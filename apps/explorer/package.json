@@ -1,0 +1,11 @@
+{
+  "name": "@openteardown/explorer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The website: a model picker and the explorer for every model pack",
+  "type": "module",
+  "dependencies": {
+    "@openteardown/core": "*",
+    "@openteardown/aster-a1": "*"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@openteardown/aster-a1",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Aster A1, a fictional hatchback: parts data, 3D model, Blender build script and eight working views",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@openteardown/core": "*"
+  }
+}

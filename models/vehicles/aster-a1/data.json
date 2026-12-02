@@ -1,0 +1,6205 @@
+{
+  "schemaVersion": 1,
+  "model": {
+    "id": "aster-a1",
+    "name": "Aster A1",
+    "kind": "vehicle",
+    "maker": "Aster",
+    "year": 2026,
+    "fictional": true,
+    "notice": "Fictional car. All specifications are illustrative and not for repair use."
+  },
+  "sources": {
+    "design": {
+      "title": "Fictional design assumption",
+      "type": "assumption"
+    }
+  },
+  "components": [
+    {
+      "id": "body_shell",
+      "parentId": null,
+      "name": "Body structure",
+      "category": "exterior",
+      "meshName": "Body_Structure",
+      "description": "The steel body the panels bolt to: a five-door hatchback unibody. Open it on its own and the parts show their steel grade, the way car makers draw them: grey mild steel, green high-strength, yellow advanced high-strength, red press-hardened boron steel, silver aluminium. The red cage round the cabin (sills, A and B pillars, roof rails, windscreen header) is the strongest, so the cabin keeps its shape in a crash, while the front and rear rails are softer and fold up to absorb it. Simplified for demonstration.",
+      "group": "Body",
+      "specs": [
+        {
+          "label": "Body style",
+          "value": "Five-door hatchback",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Construction",
+          "value": "Welded steel unibody",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall length",
+          "value": 4050,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall width",
+          "value": 1750,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheelbase",
+          "value": 2550,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Kerb weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ],
+      "isolate": true,
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.6,
+        0.55,
+        0.7
+      ],
+      "related": [
+        "suspension",
+        "engine_bay"
+      ]
+    },
+    {
+      "id": "body_front_crash",
+      "parentId": "body_shell",
+      "name": "Front crash structure",
+      "category": "structure",
+      "meshName": "Body_FrontCrash",
+      "description": "Aluminium bumper beam and crush cans in front, and the two front rails running back beside the engine, over the drive shafts and down under the floor. In a frontal crash the crush cans and the front of the rails fold up first, absorbing the impact; behind them the rails split the load into the sills and the tunnel.",
+      "explode": {
+        "direction": [
+          0,
+          0.15,
+          1
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Rails",
+          "value": "Advanced high-strength steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bumper beam and crush cans",
+          "value": "Aluminium",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "body_front_wheelhouses",
+      "parentId": "body_shell",
+      "name": "Front wheelhouses and strut towers",
+      "category": "structure",
+      "meshName": "Body_FrontWheelhouses",
+      "description": "The inner wings either side of the engine bay. Each front strut pushes up into a strut tower: the spring sits inside the tower and the strut's top mount bolts on top of it, so the body rests on the springs. The upper rails above them run from the windscreen pillars to the front end carrier.",
+      "explode": {
+        "direction": [
+          0,
+          0.7,
+          0.4
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Strut tower reinforcement",
+          "value": "Advanced high-strength steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "body_front_end",
+      "parentId": "body_shell",
+      "name": "Front end carrier",
+      "category": "structure",
+      "meshName": "Body_FrontEnd",
+      "description": "The frame round the radiator and condenser that carries the bonnet catch and the headlamps. It unbolts so the front of the car can come apart for repairs.",
+      "explode": {
+        "direction": [
+          0,
+          0.25,
+          1
+        ],
+        "distance": 0.75
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Steel and glass-filled plastic",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "body_bulkhead",
+      "parentId": "body_shell",
+      "name": "Bulkhead and toe pans",
+      "category": "structure",
+      "meshName": "Body_Bulkhead",
+      "description": "The wall between the engine bay and the cabin (the dash panel), and the sloping toe pans the front passengers' feet rest on. Pipes, hoses, the steering shaft and the brake pushrod pass through it in sealed grommets.",
+      "explode": {
+        "direction": [
+          0,
+          0.6,
+          0.35
+        ],
+        "distance": 0.4
+      },
+      "specs": []
+    },
+    {
+      "id": "body_underbody",
+      "parentId": "body_shell",
+      "name": "Floor and tunnel",
+      "category": "structure",
+      "meshName": "Body_Underbody",
+      "description": "Floor pans either side of the centre tunnel (which carries the exhaust and the gear cables), the crossmembers under the seats, the rear seat pan over the fuel tank, the kick-up over the rear axle, and the boot floor with its spare wheel well.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.4
+      },
+      "specs": [
+        {
+          "label": "Crossmembers and tunnel",
+          "value": "High-strength steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "body_sills",
+      "parentId": "body_shell",
+      "name": "Sills",
+      "category": "structure",
+      "meshName": "Body_Sills",
+      "description": "Box sections along the bottom of the door openings, stiffened inside with press-hardened steel. They carry front crash loads back along the car and resist side impacts.",
+      "explode": {
+        "direction": [
+          0,
+          -0.6,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Reinforcement",
+          "value": "Press-hardened boron steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "body_sides",
+      "parentId": "body_shell",
+      "name": "Pillars and roof frame",
+      "category": "structure",
+      "meshName": "Body_Sides",
+      "description": "The A pillars beside the windscreen, the B pillars between the doors, the roof rails and the windscreen header: press-hardened steel, so the cabin keeps its shape in a side impact or a roll-over. Further back, the C pillars, roof bows and the frame round the tailgate opening.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.5
+      },
+      "specs": [
+        {
+          "label": "Cage",
+          "value": "Press-hardened boron steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rear pillars and bows",
+          "value": "High-strength steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "body_rear",
+      "parentId": "body_shell",
+      "name": "Rear structure",
+      "category": "structure",
+      "meshName": "Body_Rear",
+      "description": "The rear rails under the boot floor (the rear springs push up against them), the rear wheelhouses that hold the shock absorbers' top mounts, the back panel under the tailgate and the aluminium rear bumper beam.",
+      "explode": {
+        "direction": [
+          0,
+          0.25,
+          -1
+        ],
+        "distance": 0.5
+      },
+      "specs": [
+        {
+          "label": "Rear rails",
+          "value": "Advanced high-strength steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "body_arch_liners",
+      "parentId": "body_shell",
+      "name": "Wheel arch liners",
+      "category": "structure",
+      "meshName": "Body_ArchLiners",
+      "description": "Plastic liners inside the wheelhouses that keep stones, water and salt off the steel. The front ones are open round the strut towers.",
+      "explode": {
+        "direction": [
+          0,
+          0.35,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "body_undertray",
+      "parentId": "body_shell",
+      "name": "Engine undertray",
+      "category": "structure",
+      "meshName": "Body_Undertray",
+      "description": "A plastic shield under the engine bay: it smooths the airflow under the car and keeps road dirt out.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0.3
+        ],
+        "distance": 0.35
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "front_bumper",
+      "parentId": null,
+      "name": "Front bumper",
+      "category": "exterior",
+      "meshName": "Panel_FrontBumper",
+      "description": "Front bumper cover: a slim upper grille with the badge under the bonnet's edge, the number plate, the wide lower grille for the radiator's air, fog lamps in the corner inlets and a black lower lip.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          0,
+          0,
+          1
+        ],
+        "distance": 0.95
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "fender_l",
+      "parentId": null,
+      "name": "Front left fender",
+      "category": "exterior",
+      "meshName": "Panel_FenderL",
+      "description": "Panel over the front left wheel. With the side repeater indicator.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          1,
+          0.15,
+          0.25
+        ],
+        "distance": 0.8
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "fender_r",
+      "parentId": null,
+      "name": "Front right fender",
+      "category": "exterior",
+      "meshName": "Panel_FenderR",
+      "description": "Panel over the front right wheel. With the side repeater indicator.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          -1,
+          0.15,
+          0.25
+        ],
+        "distance": 0.8
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "door_fl",
+      "parentId": null,
+      "name": "Front left door",
+      "category": "exterior",
+      "meshName": "Panel_DoorFL",
+      "description": "Door skin with a flush pull handle, black window frame and belt moulding, and the window glass.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 1.25
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Window glass",
+          "value": "Toughened",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "door_fr",
+      "parentId": null,
+      "name": "Front right door (driver)",
+      "category": "exterior",
+      "meshName": "Panel_DoorFR",
+      "description": "Door skin with a flush pull handle, black window frame and belt moulding, and the window glass. The driver's door has the key barrel.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 1.25
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Window glass",
+          "value": "Toughened",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "door_rl",
+      "parentId": null,
+      "name": "Rear left door",
+      "category": "exterior",
+      "meshName": "Panel_DoorRL",
+      "description": "Door skin with a flush pull handle, black window frame and belt moulding, and the window glass.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          1,
+          0,
+          -0.3
+        ],
+        "distance": 1.25
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Window glass",
+          "value": "Toughened",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "door_rr",
+      "parentId": null,
+      "name": "Rear right door",
+      "category": "exterior",
+      "meshName": "Panel_DoorRR",
+      "description": "Door skin with a flush pull handle, black window frame and belt moulding, and the window glass.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          -1,
+          0,
+          -0.3
+        ],
+        "distance": 1.25
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Window glass",
+          "value": "Toughened",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "quarter_l",
+      "parentId": null,
+      "name": "Rear left quarter panel",
+      "category": "exterior",
+      "meshName": "Panel_QuarterL",
+      "description": "Fixed side panel around the rear wheel, with the quarter window.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          1,
+          0.1,
+          -0.65
+        ],
+        "distance": 1.05
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "quarter_r",
+      "parentId": null,
+      "name": "Rear right quarter panel",
+      "category": "exterior",
+      "meshName": "Panel_QuarterR",
+      "description": "Fixed side panel around the rear wheel, with the quarter window and the fuel flap.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          -1,
+          0.1,
+          -0.65
+        ],
+        "distance": 1.05
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "roof",
+      "parentId": null,
+      "name": "Roof panel",
+      "category": "exterior",
+      "meshName": "Panel_Roof",
+      "description": "Outer roof skin, with the shark-fin aerial at the back.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 1.15
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "windscreen",
+      "parentId": null,
+      "name": "Windscreen",
+      "category": "exterior",
+      "meshName": "Panel_Windscreen",
+      "description": "Front glass, with the black ceramic band round its edge that hides the adhesive.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          0,
+          1,
+          0.5
+        ],
+        "distance": 0.8
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Laminated",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Thickness",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "tailgate",
+      "parentId": null,
+      "name": "Tailgate",
+      "category": "exterior",
+      "meshName": "Panel_Tailgate",
+      "description": "Rear hatch with its window, spoiler, high-level brake light, rear wiper and the inner halves of the tail lights.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          0,
+          0.45,
+          -1
+        ],
+        "distance": 1.15
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "rear_bumper",
+      "parentId": null,
+      "name": "Rear bumper",
+      "category": "exterior",
+      "meshName": "Panel_RearBumper",
+      "description": "Rear bumper cover.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "distance": 0.85
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "side_skirts",
+      "parentId": null,
+      "name": "Side skirts",
+      "category": "exterior",
+      "meshName": "Panel_SideSkirts",
+      "description": "Black plastic covers along the sills, below the doors.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "headlights",
+      "parentId": null,
+      "name": "Headlights",
+      "category": "exterior",
+      "meshName": "Headlights",
+      "description": "Swept-back lamp units on the front corners: projector lamps for dipped and main beam, an LED daytime running light along the lower edge and the indicator at the back, under a clear cover.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          0,
+          0.2,
+          1
+        ],
+        "distance": 1.4
+      },
+      "specs": [
+        {
+          "label": "Light source",
+          "value": "LED",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Luminous flux",
+          "value": null,
+          "unit": "lm",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "tail_lights",
+      "parentId": null,
+      "name": "Tail lights",
+      "category": "exterior",
+      "meshName": "Tail_Lights",
+      "description": "Rear lamps in two halves: the outer half on the body, the inner half on the tailgate, joined by an LED light bar. Brake, tail, indicator and reversing lamps.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          0,
+          0.15,
+          -1
+        ],
+        "distance": 1.45
+      },
+      "specs": [
+        {
+          "label": "Light source",
+          "value": "LED",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "mirror_l",
+      "parentId": null,
+      "name": "Left door mirror",
+      "category": "exterior",
+      "meshName": "Mirror_L",
+      "description": "Left exterior mirror: body-coloured housing on a black foot, with an indicator in its lower edge.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          1,
+          0.35,
+          0.15
+        ],
+        "distance": 1.55
+      },
+      "specs": [
+        {
+          "label": "Adjustment",
+          "value": "Electric",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "mirror_r",
+      "parentId": null,
+      "name": "Right door mirror",
+      "category": "exterior",
+      "meshName": "Mirror_R",
+      "description": "Right exterior mirror: body-coloured housing on a black foot, with an indicator in its lower edge.",
+      "group": "Body",
+      "carExplode": {
+        "direction": [
+          -1,
+          0.35,
+          0.15
+        ],
+        "distance": 1.55
+      },
+      "specs": [
+        {
+          "label": "Adjustment",
+          "value": "Electric",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "engine_bay",
+      "parentId": null,
+      "name": "Engine bay",
+      "category": "engine bay",
+      "meshName": "EngineBay_Assembly",
+      "description": "The compartment under the hood. Open the engine, clutch or transmission to take each one apart.",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.25,
+        0.85,
+        0.5
+      ],
+      "includes": [
+        {
+          "id": "abs_module",
+          "explode": {
+            "direction": [
+              0,
+              1,
+              0
+            ],
+            "distance": 0.6
+          }
+        }
+      ],
+      "group": "Systems",
+      "specs": [
+        {
+          "label": "Layout",
+          "value": "Front engine, transverse, front-wheel drive",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Driving position",
+          "value": "Right-hand drive",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "hood",
+      "parentId": "engine_bay",
+      "name": "Hood",
+      "category": "exterior",
+      "meshName": "Hood",
+      "description": "Hinged panel that covers the engine bay.",
+      "explode": {
+        "direction": [
+          0,
+          0.8,
+          -0.6
+        ],
+        "distance": 1.15,
+        "whenOpen": true
+      },
+      "carExplode": {
+        "direction": [
+          0,
+          1,
+          0.45
+        ],
+        "distance": 1.05
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Hinge position",
+          "value": "Rear edge",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "parentId": "engine_bay",
+      "name": "Engine",
+      "category": "engine",
+      "meshName": "Engine_Assembly",
+      "description": "Three-cylinder petrol engine, double overhead camshafts and four valves per cylinder. Open it to take it apart, from the ignition coils down to the oil pan. Every moving part is a separate piece posed on its own axis, ready to be animated.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.34
+      },
+      "isolate": true,
+      "viewDirection": [
+        -0.3,
+        0.25,
+        0.92
+      ],
+      "includes": [
+        {
+          "id": "oil_filler",
+          "explode": {
+            "direction": [
+              0,
+              1,
+              0
+            ],
+            "distance": 0.78
+          }
+        },
+        {
+          "id": "alternator",
+          "explode": {
+            "direction": [
+              -1,
+              0,
+              0.5
+            ],
+            "distance": 0.45
+          }
+        }
+      ],
+      "specs": [
+        {
+          "label": "Engine code",
+          "value": "AS12 (fictional)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Displacement",
+          "value": 1198,
+          "unit": "cc",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Cylinder configuration",
+          "value": "Inline",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Number of cylinders",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bore x stroke",
+          "value": "75.0 x 90.4",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Maximum power",
+          "value": "66 kW at 6000 rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Maximum torque",
+          "value": "112 Nm at 4400 rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Fuel type",
+          "value": "Petrol",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Fuel injection",
+          "value": "Multi-point",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Compression ratio",
+          "value": "11.0 : 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Cooling system",
+          "value": "Liquid cooled",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Transmission",
+          "value": "5-speed manual transaxle",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Dry weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        },
+        {
+          "label": "Firing order",
+          "value": "1-3-2",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Valves",
+          "value": "12 (4 per cylinder)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Valve train",
+          "value": "DOHC, chain driven, bucket tappets",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "clutch",
+        "transmission",
+        "alternator",
+        "radiator"
+      ]
+    },
+    {
+      "id": "spark_coils",
+      "parentId": "engine",
+      "name": "Spark plugs and ignition coils",
+      "category": "ignition",
+      "meshName": "Eng_SparkCoils",
+      "description": "One coil per cylinder, pushed down through the cam cover onto its spark plug.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 1.08
+      },
+      "specs": [
+        {
+          "label": "Plugs",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Ignition",
+          "value": "Coil on plug",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Plug gap",
+          "value": 0.8,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "cam_cover"
+      ]
+    },
+    {
+      "id": "spark_plugs",
+      "parentId": "engine",
+      "name": "Spark plugs",
+      "category": "engine",
+      "meshName": "Eng_SparkPlugs",
+      "description": "One plug per cylinder, screwed into the centre of the combustion chamber between the four valves.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.95
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Thread",
+          "value": "M12",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "spark_coils"
+      ]
+    },
+    {
+      "id": "cam_cover",
+      "parentId": "engine",
+      "name": "Cam cover",
+      "category": "engine",
+      "meshName": "Eng_CamCover",
+      "description": "Moulded cover over the camshafts, with wells for the ignition coils, the oil filler neck, the breather and the camshaft position sensor.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.76
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Glass-filled polymer",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "camshafts"
+      ]
+    },
+    {
+      "id": "camshafts",
+      "parentId": "engine",
+      "name": "Camshafts and sprockets",
+      "category": "valvetrain",
+      "meshName": "Eng_Camshafts",
+      "description": "Intake and exhaust camshafts, turning at half crank speed. The lobe shapes match the valve lift used for animation. The intake cam carries a variable valve timing phaser.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.62
+      },
+      "specs": [
+        {
+          "label": "Layout",
+          "value": "Double overhead camshaft",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Drive",
+          "value": "Chain",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Valve timing",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "valves",
+        "timing_chain"
+      ]
+    },
+    {
+      "id": "valves",
+      "parentId": "engine",
+      "name": "Valves and springs",
+      "category": "valvetrain",
+      "meshName": "Eng_Valves",
+      "description": "Twelve poppet valves, four per cylinder, leaning 18 degrees out from vertical in a pent-roof chamber. Each has its own spring, retainer and bucket tappet, and opens exactly as far as its cam lobe pushes it.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.48
+      },
+      "specs": [
+        {
+          "label": "Valves per cylinder",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Total",
+          "value": 12,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Valve clearance",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "camshafts"
+      ]
+    },
+    {
+      "id": "cylinder_head",
+      "parentId": "engine",
+      "name": "Cylinder head",
+      "category": "engine",
+      "meshName": "Eng_CylinderHead",
+      "description": "Aluminium head with the combustion chambers, ports, tappet bores, spark plug tubes and the caps that hold both camshafts.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.34
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Compression ratio",
+          "value": "11.0 : 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bolt torque",
+          "value": null,
+          "unit": "Nm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "head_gasket"
+      ]
+    },
+    {
+      "id": "head_gasket",
+      "parentId": "engine",
+      "name": "Head gasket",
+      "category": "engine",
+      "meshName": "Eng_HeadGasket",
+      "description": "Seals combustion pressure, oil and coolant between the head and the block.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.26
+      },
+      "specs": [
+        {
+          "label": "Construction",
+          "value": "Multi-layer steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Thickness",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "cylinder_head",
+        "engine_block"
+      ]
+    },
+    {
+      "id": "pistons",
+      "parentId": "engine",
+      "name": "Pistons and rings",
+      "category": "engine",
+      "meshName": "Eng_Pistons",
+      "description": "Three cast aluminium pistons, each a separate part so it can slide in its bore. Two compression rings and an oil control ring seal the gas and scrape the oil; the crown has reliefs for the valves.",
+      "explode": {
+        "direction": [
+          1,
+          0.5,
+          0
+        ],
+        "distance": 0.5
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bore",
+          "value": 75,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rings per piston",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Material",
+          "value": "Aluminium alloy",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "con_rods"
+      ]
+    },
+    {
+      "id": "engine_block",
+      "parentId": "engine",
+      "name": "Engine block",
+      "category": "engine",
+      "meshName": "Eng_Block",
+      "description": "The main casting, with the three cylinder bores and the crankcase below them.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.18
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium with iron liners",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Cylinders",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bore spacing",
+          "value": 115,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "pistons",
+        "crankshaft"
+      ]
+    },
+    {
+      "id": "con_rods",
+      "parentId": "engine",
+      "name": "Connecting rods",
+      "category": "engine",
+      "meshName": "Eng_ConRods",
+      "description": "Forged I-section rods. The small end turns on the wrist pin, the big end and its bolted cap on the crank pin.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Centre length",
+          "value": 140,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Material",
+          "value": "Forged steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "pistons",
+        "crankshaft"
+      ]
+    },
+    {
+      "id": "crankshaft",
+      "parentId": "engine",
+      "name": "Crankshaft",
+      "category": "engine",
+      "meshName": "Eng_Crankshaft",
+      "description": "Forged crankshaft with four main journals, three crank pins 120 degrees apart and counterweights opposite each pin. It carries the chain sprocket at the front and the flywheel flange at the rear.",
+      "specs": [
+        {
+          "label": "Stroke",
+          "value": 90.4,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Crank pin spacing",
+          "value": 120,
+          "unit": "degrees",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Material",
+          "value": "Forged steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Journal diameter",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "con_rods",
+        "flywheel"
+      ]
+    },
+    {
+      "id": "main_caps",
+      "parentId": "engine",
+      "name": "Main bearing caps",
+      "category": "engine",
+      "meshName": "Eng_MainCaps",
+      "description": "Four cast-iron caps bolted under the block, holding the crankshaft in its bearing shells.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.12
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bolts per cap",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "crankshaft",
+        "engine_block"
+      ]
+    },
+    {
+      "id": "oil_pump",
+      "parentId": "engine",
+      "name": "Oil pump and pick-up",
+      "category": "engine",
+      "meshName": "Eng_OilPump",
+      "description": "Gear pump in the sump. It draws oil through the strainer and sends it up to the main oil gallery.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0.7
+        ],
+        "distance": 0.24
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Gear pump",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "oil_pan",
+        "oil_filter"
+      ]
+    },
+    {
+      "id": "oil_filter",
+      "parentId": "engine",
+      "name": "Oil filter",
+      "category": "engine",
+      "meshName": "Eng_OilFilter",
+      "description": "Spin-on cartridge on the front of the block. All the oil passes through it before reaching the bearings.",
+      "explode": {
+        "direction": [
+          0,
+          -0.4,
+          1
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Spin-on cartridge",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "oil_pump"
+      ]
+    },
+    {
+      "id": "dipstick",
+      "parentId": "engine",
+      "name": "Dipstick",
+      "category": "engine",
+      "meshName": "Eng_Dipstick",
+      "description": "Shows the oil level in the sump.",
+      "explode": {
+        "direction": [
+          0,
+          0.4,
+          1
+        ],
+        "distance": 0.42
+      },
+      "specs": [],
+      "related": [
+        "oil_pan"
+      ]
+    },
+    {
+      "id": "oil_pan",
+      "parentId": "engine",
+      "name": "Oil pan",
+      "category": "lubrication",
+      "meshName": "Eng_OilPan",
+      "description": "Sump that holds the engine oil. The oil pump and strainer are not modelled.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Oil capacity with filter",
+          "value": 3.2,
+          "unit": "L",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Drain plug",
+          "value": "M14 x 1.5",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "crankshaft"
+      ]
+    },
+    {
+      "id": "timing_chain",
+      "parentId": "engine",
+      "name": "Timing chain, guide and tensioner",
+      "category": "valvetrain",
+      "meshName": "Eng_TimingChain",
+      "description": "Roller chain from the 21-tooth crank sprocket to the two 42-tooth cam sprockets, so the cams turn once for every two turns of the crank. A fixed guide steadies the tight side; a hydraulic tensioner presses an arm onto the slack side.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.22
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Roller chain",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Replacement interval",
+          "value": null,
+          "unit": "km",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "camshafts",
+        "crankshaft"
+      ]
+    },
+    {
+      "id": "timing_cover",
+      "parentId": "engine",
+      "name": "Timing cover",
+      "category": "engine",
+      "meshName": "Eng_TimingCover",
+      "description": "Encloses the timing chain.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.36
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "timing_chain"
+      ]
+    },
+    {
+      "id": "crank_pulley",
+      "parentId": "engine",
+      "name": "Crankshaft pulley",
+      "category": "engine",
+      "meshName": "Eng_CrankPulley",
+      "description": "Drives the accessory belt that turns the alternator. The belt is not modelled.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.5
+      },
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 146,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "alternator"
+      ]
+    },
+    {
+      "id": "accessory_belt",
+      "parentId": "engine",
+      "name": "Accessory belt and tensioner",
+      "category": "engine",
+      "meshName": "Eng_AccessoryBelt",
+      "description": "Six-rib belt from the crank pulley to the alternator and water pump, kept tight by a spring-loaded idler.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.62
+      },
+      "specs": [
+        {
+          "label": "Ribs",
+          "value": 6,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "crank_pulley",
+        "alternator",
+        "water_pump"
+      ]
+    },
+    {
+      "id": "water_pump",
+      "parentId": "engine",
+      "name": "Water pump",
+      "category": "cooling",
+      "meshName": "Eng_WaterPump",
+      "description": "Belt-driven pump: its impeller spins inside the body and flings coolant out into the block. It moves about 20 litres a minute at idle, five times that at high revs.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.48
+      },
+      "specs": [],
+      "related": [
+        "radiator",
+        "thermostat",
+        "coolant_hoses"
+      ]
+    },
+    {
+      "id": "thermostat",
+      "parentId": "engine",
+      "name": "Thermostat housing",
+      "category": "cooling",
+      "meshName": "Eng_Thermostat",
+      "description": "Coolant outlet at the flywheel end of the head, with the thermostat's seat inside and the outlet to the heater on top.",
+      "explode": {
+        "direction": [
+          0.3,
+          0.2,
+          -1
+        ],
+        "distance": 0.3
+      },
+      "specs": [],
+      "related": [
+        "coolant_hoses",
+        "radiator"
+      ]
+    },
+    {
+      "id": "thermostat_valve",
+      "parentId": "engine",
+      "name": "Thermostat",
+      "category": "cooling",
+      "meshName": "Eng_ThermostatValve",
+      "description": "A wax-pellet valve. Below about 88 °C it stays shut, so coolant only circulates round the engine and the engine warms up fast. Above it the wax melts and swells, pushing the valve off its seat to let coolant through to the radiator; it is fully open by 100 °C.",
+      "explode": {
+        "direction": [
+          0.6,
+          0.3,
+          0
+        ],
+        "distance": 0.25
+      },
+      "specs": [
+        {
+          "label": "Opens at",
+          "value": 88,
+          "unit": "°C",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Fully open",
+          "value": 100,
+          "unit": "°C",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Lift",
+          "value": 8,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "radiator",
+        "water_pump"
+      ]
+    },
+    {
+      "id": "starter",
+      "parentId": "engine",
+      "name": "Starter motor",
+      "category": "electrical",
+      "meshName": "Eng_Starter",
+      "description": "Bolted to the gearbox bell housing. Its pinion pushes into the flywheel ring gear to turn the engine over.",
+      "explode": {
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "distance": 0.26
+      },
+      "specs": [],
+      "related": [
+        "flywheel",
+        "battery"
+      ]
+    },
+    {
+      "id": "intake_manifold",
+      "parentId": "engine",
+      "name": "Intake manifold and throttle body",
+      "category": "intake",
+      "meshName": "Eng_Intake",
+      "description": "Shares incoming air between the three cylinders.",
+      "explode": {
+        "direction": [
+          0,
+          0.5,
+          1
+        ],
+        "distance": 0.32
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polymer",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Throttle",
+          "value": "Electronic",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "air_filter"
+      ]
+    },
+    {
+      "id": "fuel_rail",
+      "parentId": "engine",
+      "name": "Fuel rail and injectors",
+      "category": "fuel",
+      "meshName": "Eng_FuelRail",
+      "description": "Supplies pressurised petrol to one injector per cylinder.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0.6
+        ],
+        "distance": 0.55
+      },
+      "specs": [
+        {
+          "label": "Injection",
+          "value": "Multi-point",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Injectors",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rail pressure",
+          "value": 350,
+          "unit": "kPa",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "intake_manifold"
+      ]
+    },
+    {
+      "id": "exhaust_manifold",
+      "parentId": "engine",
+      "name": "Exhaust manifold",
+      "category": "exhaust",
+      "meshName": "Eng_Exhaust",
+      "description": "Collects exhaust gas from the three ports into one pipe.",
+      "explode": {
+        "direction": [
+          0,
+          0.3,
+          -1
+        ],
+        "distance": 0.32
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast iron",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Layout",
+          "value": "Three into one",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "cylinder_head"
+      ]
+    },
+    {
+      "id": "clutch",
+      "parentId": "engine_bay",
+      "name": "Clutch",
+      "category": "transmission",
+      "meshName": "Clutch_Assembly",
+      "description": "Connects and disconnects the engine from the transmission. It sits inside the bell housing.",
+      "explode": {
+        "direction": [
+          0.076,
+          0.997,
+          0
+        ],
+        "distance": 0.662
+      },
+      "isolate": true,
+      "viewDirection": [
+        0.2,
+        0.28,
+        0.94
+      ],
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Single dry plate",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Operation",
+          "value": "Pedal, hydraulic",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "engine",
+        "transmission"
+      ]
+    },
+    {
+      "id": "flywheel",
+      "parentId": "clutch",
+      "name": "Flywheel",
+      "category": "clutch",
+      "meshName": "Clutch_Flywheel",
+      "description": "Bolted to the crankshaft. Smooths the engine's pulses, gives the clutch a friction face and carries the starter ring gear.",
+      "explode": {
+        "direction": [
+          -0.196,
+          0.981,
+          0
+        ],
+        "distance": 0.306
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Single mass",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Diameter",
+          "value": 240,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "crankshaft",
+        "clutch_disc"
+      ]
+    },
+    {
+      "id": "clutch_disc",
+      "parentId": "clutch",
+      "name": "Clutch disc",
+      "category": "clutch",
+      "meshName": "Clutch_Disc",
+      "description": "Friction plate splined to the gearbox input shaft. Small springs in the hub absorb shock.",
+      "explode": {
+        "direction": [
+          0.371,
+          0.928,
+          0
+        ],
+        "distance": 0.323
+      },
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Damper springs",
+          "value": 6,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Lining",
+          "value": "Organic",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wear limit",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "flywheel",
+        "pressure_plate"
+      ]
+    },
+    {
+      "id": "pressure_plate",
+      "parentId": "clutch",
+      "name": "Pressure plate and diaphragm spring",
+      "category": "clutch",
+      "meshName": "Clutch_PressurePlate",
+      "description": "Bolted to the flywheel. The finger spring clamps the disc until the release bearing pushes on it.",
+      "explode": {
+        "direction": [
+          0.707,
+          0.707,
+          0
+        ],
+        "distance": 0.424
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Diaphragm spring",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Cover bolts",
+          "value": 6,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Clamp load",
+          "value": null,
+          "unit": "N",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "clutch_disc",
+        "release_bearing"
+      ]
+    },
+    {
+      "id": "release_bearing",
+      "parentId": "clutch",
+      "name": "Release bearing",
+      "category": "clutch",
+      "meshName": "Clutch_ReleaseBearing",
+      "description": "Presses the spinning diaphragm fingers when the pedal is pushed.",
+      "explode": {
+        "direction": [
+          0.857,
+          0.514,
+          0
+        ],
+        "distance": 0.583
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Ball bearing",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "pressure_plate",
+        "release_fork"
+      ]
+    },
+    {
+      "id": "release_fork",
+      "parentId": "clutch",
+      "name": "Release fork",
+      "category": "clutch",
+      "meshName": "Clutch_ReleaseFork",
+      "description": "Lever that pushes the release bearing. Its hydraulic actuator is not modelled.",
+      "explode": {
+        "direction": [
+          0.872,
+          0.49,
+          0
+        ],
+        "distance": 0.734
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "release_bearing"
+      ]
+    },
+    {
+      "id": "transmission",
+      "parentId": "engine_bay",
+      "name": "Transmission",
+      "category": "transmission",
+      "meshName": "Trans_Assembly",
+      "description": "Five-speed manual transaxle: gearbox, final drive and differential in one casing. With the engine mounted across the car it sits beside the engine, in line with the crankshaft, rather than under the gear lever as in a rear-wheel-drive car. The lever works it through two cables.",
+      "explode": {
+        "direction": [
+          0.811,
+          0.585,
+          0
+        ],
+        "distance": 0.444
+      },
+      "isolate": true,
+      "viewDirection": [
+        0.15,
+        0.5,
+        0.85
+      ],
+      "specs": [
+        {
+          "label": "Type",
+          "value": "5-speed manual transaxle",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Driven wheels",
+          "value": "Front",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "engine",
+        "clutch",
+        "drive_shafts"
+      ]
+    },
+    {
+      "id": "bell_housing",
+      "parentId": "transmission",
+      "name": "Bell housing",
+      "category": "transmission",
+      "meshName": "Trans_BellHousing",
+      "description": "Front part of the casing, around the clutch and final drive.",
+      "explode": {
+        "direction": [
+          -0.707,
+          0.707,
+          0
+        ],
+        "distance": 0.481
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "gear_case",
+        "clutch"
+      ]
+    },
+    {
+      "id": "gear_case",
+      "parentId": "transmission",
+      "name": "Gear case",
+      "category": "transmission",
+      "meshName": "Trans_GearCase",
+      "description": "Rear part of the casing, holding the gears and their oil.",
+      "explode": {
+        "direction": [
+          0.777,
+          0.629,
+          0
+        ],
+        "distance": 0.54
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Oil",
+          "value": "75W-80",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Oil capacity",
+          "value": 1.7,
+          "unit": "L",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "bell_housing"
+      ]
+    },
+    {
+      "id": "input_shaft",
+      "parentId": "transmission",
+      "name": "Input shaft and gears",
+      "category": "transmission",
+      "meshName": "Trans_InputShaft",
+      "description": "Driven by the clutch disc. Carries one gear of each forward pair.",
+      "explode": {
+        "direction": [
+          0.032,
+          0.999,
+          0
+        ],
+        "distance": 0.62
+      },
+      "specs": [
+        {
+          "label": "Forward pairs",
+          "value": 5,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Gear ratios",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "output_shaft",
+        "clutch_disc"
+      ]
+    },
+    {
+      "id": "output_shaft",
+      "parentId": "transmission",
+      "name": "Output shaft and gears",
+      "category": "transmission",
+      "meshName": "Trans_OutputShaft",
+      "description": "Carries the gears that mesh with the input shaft and the pinion that drives the differential ring gear.",
+      "explode": {
+        "direction": [
+          0.053,
+          0.947,
+          -0.316
+        ],
+        "distance": 0.38
+      },
+      "specs": [
+        {
+          "label": "Forward speeds",
+          "value": 5,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Final drive ratio",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "input_shaft",
+        "differential"
+      ]
+    },
+    {
+      "id": "differential",
+      "parentId": "transmission",
+      "name": "Differential",
+      "category": "transmission",
+      "meshName": "Trans_Differential",
+      "description": "Ring gear, carrier, spider gears and side gears. Lets the two front wheels turn at different speeds in a corner.",
+      "explode": {
+        "direction": [
+          0.707,
+          0.707,
+          0
+        ],
+        "distance": 0.028
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Open",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Backlash",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "drive_shafts",
+        "output_shaft"
+      ]
+    },
+    {
+      "id": "synchronisers",
+      "parentId": "transmission",
+      "name": "Synchronisers",
+      "category": "transmission",
+      "meshName": "Trans_Synchros",
+      "description": "Hubs, sliding sleeves and bronze baulk rings for 1-2, 3-4 and 5. A sleeve matches the speed of a gear before locking it to its shaft.",
+      "explode": {
+        "direction": [
+          0,
+          0.5,
+          1
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "selector_forks"
+      ]
+    },
+    {
+      "id": "reverse_idler",
+      "parentId": "transmission",
+      "name": "Reverse idler",
+      "category": "transmission",
+      "meshName": "Trans_ReverseIdler",
+      "description": "An extra gear between the shafts that turns the output the other way for reverse.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0.3
+        ],
+        "distance": 0.18
+      },
+      "specs": [],
+      "related": [
+        "input_shaft",
+        "output_shaft"
+      ]
+    },
+    {
+      "id": "selector_forks",
+      "parentId": "transmission",
+      "name": "Selector forks and rod",
+      "category": "transmission",
+      "meshName": "Trans_SelectorForks",
+      "description": "Slide along to engage the chosen gear when the lever moves.",
+      "explode": {
+        "direction": [
+          0.03,
+          1,
+          0
+        ],
+        "distance": 0.66
+      },
+      "specs": [
+        {
+          "label": "Forks",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "console"
+      ]
+    },
+    {
+      "id": "shift_tower",
+      "parentId": "transmission",
+      "name": "Shift tower",
+      "category": "transmission",
+      "meshName": "Trans_ShiftTower",
+      "description": "Selector housing on top of the case. Its two levers take the shift and select cables from the gear lever.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.85
+      },
+      "specs": [],
+      "related": [
+        "shift_cables",
+        "selector_forks"
+      ]
+    },
+    {
+      "id": "drive_shafts",
+      "parentId": "engine_bay",
+      "name": "Drive shafts and CV joints",
+      "category": "transmission",
+      "meshName": "Trans_DriveShafts",
+      "description": "Carry drive to the front hubs. Constant-velocity joints let them work while the wheels steer and move.",
+      "explode": {
+        "direction": [
+          0,
+          0.333,
+          -0.943
+        ],
+        "distance": 0.361
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Joints",
+          "value": "Constant velocity, both ends",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Boot part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "differential",
+        "fl_hub"
+      ]
+    },
+    {
+      "id": "shift_cables",
+      "parentId": "engine_bay",
+      "name": "Gear shift cables",
+      "category": "transmission",
+      "meshName": "Trans_ShiftCables",
+      "description": "Two cables, one for shifting and one for selecting, from the gear lever through the bulkhead to the shift tower on the gearbox.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Cables",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "transmission",
+        "shift_tower",
+        "console"
+      ]
+    },
+    {
+      "id": "coolant_hoses",
+      "parentId": "engine_bay",
+      "name": "Radiator hoses",
+      "category": "cooling",
+      "meshName": "Bay_CoolantHoses",
+      "description": "Upper hose from the thermostat housing to the radiator, lower hose from the radiator back to the water pump, with a tee where the heater's return joins it.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0.3
+        ],
+        "distance": 0.5
+      },
+      "specs": [],
+      "related": [
+        "radiator",
+        "thermostat",
+        "water_pump"
+      ]
+    },
+    {
+      "id": "heater_hoses",
+      "parentId": "engine_bay",
+      "name": "Heater hoses",
+      "category": "cooling",
+      "meshName": "Bay_HeaterHoses",
+      "description": "Feed from the thermostat housing, through the bulkhead, to the heater core behind the dashboard, and return to the lower radiator hose. Coolant runs through them whenever the engine does.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          -0.3
+        ],
+        "distance": 0.45
+      },
+      "specs": [],
+      "related": [
+        "ac_hvac",
+        "thermostat"
+      ]
+    },
+    {
+      "id": "engine_mounts",
+      "parentId": "engine_bay",
+      "name": "Engine mounts",
+      "category": "engine",
+      "meshName": "Eng_Mounts",
+      "description": "Rubber-bushed mounts that hold the engine and gearbox in the body and soak up vibration.",
+      "specs": [],
+      "related": [
+        "engine"
+      ]
+    },
+    {
+      "id": "oil_filler",
+      "parentId": "engine_bay",
+      "name": "Engine oil filler cap",
+      "category": "engine",
+      "meshName": "Bay_OilFiller",
+      "description": "Cap on the cam cover where engine oil is added. Check the level on the dipstick, which is not modelled.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.62
+      },
+      "specs": [
+        {
+          "label": "Oil grade",
+          "value": "5W-30",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Capacity with filter",
+          "value": 3.2,
+          "unit": "L",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "engine"
+      ]
+    },
+    {
+      "id": "alternator",
+      "parentId": "engine_bay",
+      "name": "Alternator",
+      "category": "electrical",
+      "meshName": "Bay_Alternator",
+      "description": "Belt-driven generator that powers the electrics and recharges the battery while the engine runs.",
+      "explode": {
+        "direction": [
+          -1,
+          0.6,
+          0.2
+        ],
+        "distance": 0.42
+      },
+      "specs": [
+        {
+          "label": "Rated current",
+          "value": 80,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Nominal voltage",
+          "value": 14,
+          "unit": "V",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "battery",
+        "engine"
+      ]
+    },
+    {
+      "id": "battery",
+      "parentId": "engine_bay",
+      "name": "Battery",
+      "category": "electrical",
+      "meshName": "Bay_Battery",
+      "description": "Starts the engine and supplies the electrics when the engine is off.",
+      "explode": {
+        "direction": [
+          0.4,
+          1,
+          0
+        ],
+        "distance": 0.55
+      },
+      "specs": [
+        {
+          "label": "Chemistry",
+          "value": "Lead-acid, maintenance free",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Nominal voltage",
+          "value": 12,
+          "unit": "V",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rated capacity",
+          "value": 35,
+          "unit": "Ah",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Cold cranking amps (EN)",
+          "value": 300,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Dimensions (L x W x H)",
+          "value": "197 x 129 x 227",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Location",
+          "value": "Left side of the engine bay, near the firewall",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "alternator",
+        "fuse_box"
+      ]
+    },
+    {
+      "id": "fuse_box",
+      "parentId": "engine_bay",
+      "name": "Engine bay fuse box",
+      "category": "electrical",
+      "meshName": "Bay_FuseBox",
+      "description": "Holds the high-current fuses. This fictional layout is for demonstration only.",
+      "explode": {
+        "direction": [
+          0.6,
+          1,
+          0.1
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Location",
+          "value": "Left side of the engine bay, ahead of the battery",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F01 Starter motor",
+          "value": 150,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F02 Cooling fans",
+          "value": 40,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F03 ABS pump",
+          "value": 40,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F04 Headlights",
+          "value": 20,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F05 Horn",
+          "value": 10,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Manual reference",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "battery"
+      ]
+    },
+    {
+      "id": "air_filter",
+      "parentId": "engine_bay",
+      "name": "Air filter box",
+      "category": "intake",
+      "meshName": "Bay_AirFilter",
+      "description": "Cleans the intake air before it reaches the engine.",
+      "explode": {
+        "direction": [
+          -0.4,
+          1,
+          -0.1
+        ],
+        "distance": 0.55
+      },
+      "specs": [
+        {
+          "label": "Element",
+          "value": "Dry paper panel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Replacement interval",
+          "value": null,
+          "unit": "km",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "engine"
+      ]
+    },
+    {
+      "id": "radiator",
+      "parentId": "engine_bay",
+      "name": "Radiator",
+      "category": "cooling",
+      "meshName": "Bay_Radiator",
+      "description": "Passes hot coolant from the engine down through thin tubes, so the air that the car's speed or the fans push through can carry the heat away.",
+      "explode": {
+        "direction": [
+          0,
+          0.45,
+          1
+        ],
+        "distance": 0.5
+      },
+      "specs": [
+        {
+          "label": "Core material",
+          "value": "Aluminium",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure cap",
+          "value": 110,
+          "unit": "kPa",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Heat rejection",
+          "value": null,
+          "unit": "kW",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "cooling_fans",
+        "coolant_reservoir"
+      ]
+    },
+    {
+      "id": "cooling_fans",
+      "parentId": "engine_bay",
+      "name": "Cooling fans",
+      "category": "cooling",
+      "meshName": "Bay_CoolingFans",
+      "description": "Two electric fans in a shroud behind the radiator. The engine control unit runs them when the coolant passes 99 °C, and stops them below 94 °C; at speed the passing air does the job.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0.45
+        ],
+        "distance": 0.48
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Control",
+          "value": "Switched by the engine control unit",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Power draw",
+          "value": null,
+          "unit": "W",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "radiator",
+        "fuse_box"
+      ]
+    },
+    {
+      "id": "coolant_reservoir",
+      "parentId": "engine_bay",
+      "name": "Expansion tank",
+      "category": "cooling",
+      "meshName": "Bay_CoolantReservoir",
+      "description": "Coolant expands as it warms: it flows along the hose from the radiator's top tank into here, and is drawn back as the engine cools. The pressure cap on top holds the system at up to 1.1 bar, which raises the coolant's boiling point to about 125 °C.",
+      "explode": {
+        "direction": [
+          -0.7,
+          1,
+          0.4
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Coolant type",
+          "value": "Ethylene glycol, organic acid",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "System capacity",
+          "value": 4.5,
+          "unit": "L",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Cap opens at",
+          "value": 1.1,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "radiator"
+      ]
+    },
+    {
+      "id": "brake_fluid",
+      "parentId": "engine_bay",
+      "name": "Brake fluid reservoir and servo",
+      "category": "brakes",
+      "meshName": "Bay_BrakeFluid",
+      "description": "Reservoir on the brake master cylinder, with the vacuum servo behind it that reduces pedal effort.",
+      "explode": {
+        "direction": [
+          -0.3,
+          1,
+          -0.5
+        ],
+        "distance": 0.5
+      },
+      "specs": [
+        {
+          "label": "Fluid",
+          "value": "DOT 4",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "System capacity",
+          "value": null,
+          "unit": "L",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "fl_caliper"
+      ]
+    },
+    {
+      "id": "washer_reservoir",
+      "parentId": "engine_bay",
+      "name": "Washer fluid reservoir",
+      "category": "exterior",
+      "meshName": "Bay_WasherReservoir",
+      "description": "Supplies the windscreen washer jets.",
+      "explode": {
+        "direction": [
+          0.8,
+          0.8,
+          0.5
+        ],
+        "distance": 0.42
+      },
+      "specs": [
+        {
+          "label": "Capacity",
+          "value": 2.5,
+          "unit": "L",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "suspension",
+      "parentId": null,
+      "name": "Suspension",
+      "category": "chassis",
+      "meshName": "Suspension_Assembly",
+      "description": "Carries the car on its wheels and keeps the tyres in contact with the road. MacPherson struts at the front, a torsion (twist) beam at the rear. Press Suspension in the toolbar to push each wheel up and down and watch the parts move.",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.75,
+        0.55,
+        0.5
+      ],
+      "group": "Systems",
+      "specs": [
+        {
+          "label": "Front",
+          "value": "MacPherson strut with anti-roll bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rear",
+          "value": "Torsion beam",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "braking"
+      ]
+    },
+    {
+      "id": "front_dampers",
+      "parentId": "suspension",
+      "name": "Front shock absorbers",
+      "category": "suspension",
+      "meshName": "Susp_FrontDampers",
+      "description": "The damper inside each front strut. It controls how fast the spring can move, so the body does not keep bouncing.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 1
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Twin tube, gas filled",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Damping rate",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "front_springs",
+        "knuckles"
+      ]
+    },
+    {
+      "id": "front_springs",
+      "parentId": "suspension",
+      "name": "Front coil springs",
+      "category": "suspension",
+      "meshName": "Susp_FrontSprings",
+      "description": "Support the front of the car and absorb bumps. Each sits round its strut, inside the strut tower of the body.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.58
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wire diameter",
+          "value": 12,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Spring rate",
+          "value": null,
+          "unit": "N/mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "front_dampers"
+      ]
+    },
+    {
+      "id": "knuckles",
+      "parentId": "suspension",
+      "name": "Steering knuckles",
+      "category": "suspension",
+      "meshName": "Susp_Knuckles",
+      "description": "Cast knuckles that carry the wheel hubs. Each turns about its kingpin axis, through the lower ball joint and the strut top mount, when the tie rod pushes its steering arm.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.25
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast iron",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "fl_hub",
+        "control_arms",
+        "tie_rods"
+      ]
+    },
+    {
+      "id": "control_arms",
+      "parentId": "suspension",
+      "name": "Front lower control arms",
+      "category": "suspension",
+      "meshName": "Susp_ControlArms",
+      "description": "Triangulated arms that locate each front wheel while letting it move up and down. A ball joint connects each to its knuckle.",
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Pressed steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Ball joint part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "bushes",
+        "knuckles"
+      ]
+    },
+    {
+      "id": "bushes",
+      "parentId": "suspension",
+      "name": "Control arm bushes",
+      "category": "suspension",
+      "meshName": "Susp_Bushes",
+      "description": "Rubber mounts between the arms and the body that allow movement and cut noise.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.14
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Bonded rubber",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Quantity",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Hardness",
+          "value": null,
+          "unit": "Shore A",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "control_arms"
+      ]
+    },
+    {
+      "id": "anti_roll_bar",
+      "parentId": "suspension",
+      "name": "Front anti-roll bar",
+      "category": "suspension",
+      "meshName": "Susp_AntiRollBar",
+      "description": "Torsion bar linking the two front sides to reduce body roll in corners.",
+      "explode": {
+        "direction": [
+          0,
+          0.15,
+          1
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 22,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Material",
+          "value": "Spring steel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "control_arms"
+      ]
+    },
+    {
+      "id": "rear_beam",
+      "parentId": "suspension",
+      "name": "Rear torsion beam",
+      "category": "suspension",
+      "meshName": "Susp_RearBeam",
+      "description": "Two trailing arms joined by a cross member that twists to allow some independent wheel movement.",
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Torsion beam with trailing arms",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pivot bushes",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "rear_springs",
+        "rear_shocks"
+      ]
+    },
+    {
+      "id": "rear_springs",
+      "parentId": "suspension",
+      "name": "Rear coil springs",
+      "category": "suspension",
+      "meshName": "Susp_RearSprings",
+      "description": "Support the rear of the car, between the torsion beam and the underside of the body's rear rails. Mounted separately from the rear dampers.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.38
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Spring rate",
+          "value": null,
+          "unit": "N/mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "rear_beam"
+      ]
+    },
+    {
+      "id": "rear_shocks",
+      "parentId": "suspension",
+      "name": "Rear shock absorbers",
+      "category": "suspension",
+      "meshName": "Susp_RearShocks",
+      "description": "Damp the movement of the rear springs. Each stands inside its rear wheelhouse, bolted to the wheelhouse roof.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          -0.35
+        ],
+        "distance": 0.68
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Twin tube, gas filled",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "rear_beam"
+      ]
+    },
+    {
+      "id": "steering_system",
+      "parentId": null,
+      "name": "Steering system",
+      "category": "steering",
+      "meshName": "Steering_Assembly",
+      "description": "Rack and pinion with electric power assistance. The steering wheel turns the column and two jointed shafts down to the pinion; the pinion slides the rack sideways, and the tie rods push and pull the steering arms on the knuckles. Open the Steer view to try it.",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.55,
+        0.7,
+        0.75
+      ],
+      "group": "Systems",
+      "includes": [
+        {
+          "id": "steering"
+        },
+        {
+          "id": "knuckles"
+        }
+      ],
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Rack and pinion, electric power assisted",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Turns lock to lock",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rack travel per turn",
+          "value": 39,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Road wheel angle at full lock (inner / outer)",
+          "value": "39° / 30°",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Turning circle",
+          "value": 10.3,
+          "unit": "m",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Geometry",
+          "value": "Ackermann: the inner wheel turns more",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "suspension",
+        "steering"
+      ]
+    },
+    {
+      "id": "steering_column",
+      "parentId": "steering_system",
+      "name": "Steering column and power assistance",
+      "category": "steering",
+      "meshName": "Steer_Column",
+      "description": "Shaft from the steering wheel inside a collapsible column. An electric motor drives a worm gear on the column to add force when you turn.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.25
+      },
+      "specs": [
+        {
+          "label": "Assistance",
+          "value": "Electric motor on the column",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "steering",
+        "intermediate_shaft"
+      ]
+    },
+    {
+      "id": "intermediate_shaft",
+      "parentId": "steering_system",
+      "name": "Intermediate shaft and universal joints",
+      "category": "steering",
+      "meshName": "Steer_IntermediateShaft",
+      "description": "Two short shafts and two universal joints that carry the turn round the corner from the column, through the bulkhead, down to the pinion. A rubber damper stops road shocks reaching your hands.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.12
+      },
+      "specs": [
+        {
+          "label": "Universal joints",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "steering_column",
+        "steering_rack"
+      ]
+    },
+    {
+      "id": "steering_rack",
+      "parentId": "steering_system",
+      "name": "Rack and pinion",
+      "category": "steering",
+      "meshName": "Steer_Rack",
+      "description": "The pinion at the bottom of the shaft meshes with teeth on the rack, so turning it slides the rack left or right. Rubber bellows keep dirt off the rack at each end.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.12
+      },
+      "specs": [
+        {
+          "label": "Pinion pitch radius",
+          "value": 6.2,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rack travel",
+          "value": "±58",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "tie_rods",
+        "intermediate_shaft"
+      ]
+    },
+    {
+      "id": "tie_rods",
+      "parentId": "steering_system",
+      "name": "Tie rods",
+      "category": "steering",
+      "meshName": "Steer_TieRods",
+      "description": "Rods with a ball joint at each end, from the rack to the steering arm on each knuckle. Their length is adjustable to set the wheel alignment (toe).",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.25
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "steering_rack",
+        "knuckles"
+      ]
+    },
+    {
+      "id": "wipers",
+      "parentId": null,
+      "name": "Windscreen wipers",
+      "category": "exterior",
+      "meshName": "Wiper_Assembly",
+      "description": "One electric motor drives both wipers through a worm gear, a crank and a linkage. Use the Wipers view to work them.",
+      "group": "Systems",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.3,
+        0.75,
+        0.9
+      ],
+      "related": [
+        "windscreen"
+      ],
+      "specs": [
+        {
+          "label": "Speeds",
+          "value": "Intermittent, low, high",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Low speed",
+          "value": 45,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "wipes/min"
+        },
+        {
+          "label": "High speed",
+          "value": 65,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "wipes/min"
+        },
+        {
+          "label": "Sweep",
+          "value": 100,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "°"
+        }
+      ]
+    },
+    {
+      "id": "wiper_motor",
+      "parentId": "wipers",
+      "name": "Wiper motor and gearbox",
+      "category": "electrical",
+      "meshName": "Wiper_MotorUnit",
+      "description": "A 12 V motor with a worm on its shaft. The worm turns a worm wheel 50 times slower, and the crank on the wheel goes round and round. A cam on the wheel is the park switch.",
+      "explode": {
+        "direction": [
+          0,
+          -0.4,
+          0.9
+        ],
+        "distance": 0.25
+      },
+      "related": [
+        "wiper_linkage"
+      ],
+      "specs": [
+        {
+          "label": "Gear ratio",
+          "value": "50 : 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Supply voltage",
+          "value": 12,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "V"
+        },
+        {
+          "label": "Crank radius",
+          "value": 50,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "wiper_linkage",
+      "parentId": "wipers",
+      "name": "Wiper linkage",
+      "category": "exterior",
+      "meshName": "Wiper_Linkage",
+      "description": "Connecting rod from the crank to the driver's spindle lever, and a tandem link that makes the passenger's spindle follow. The crank turns; the spindles only rock.",
+      "explode": {
+        "direction": [
+          0,
+          -0.3,
+          0.9
+        ],
+        "distance": 0.12
+      },
+      "related": [
+        "wiper_motor"
+      ],
+      "specs": [
+        {
+          "label": "Connecting rod",
+          "value": 260,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "mm"
+        },
+        {
+          "label": "Spindle lever",
+          "value": 65,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "mm"
+        },
+        {
+          "label": "Type",
+          "value": "Crank-rocker, tandem",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "wiper_arm_r",
+      "parentId": "wipers",
+      "name": "Driver's wiper arm and blade",
+      "category": "exterior",
+      "meshName": "Wiper_ArmR",
+      "description": "Sprung arm on the driver's spindle, carrying a 520 mm blade.",
+      "explode": {
+        "direction": [
+          0,
+          0.8,
+          0.5
+        ],
+        "distance": 0.15
+      },
+      "specs": [
+        {
+          "label": "Blade length",
+          "value": 520,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "wiper_arm_l",
+      "parentId": "wipers",
+      "name": "Passenger's wiper arm and blade",
+      "category": "exterior",
+      "meshName": "Wiper_ArmL",
+      "description": "Sprung arm on the passenger's spindle, carrying a 420 mm blade.",
+      "explode": {
+        "direction": [
+          0,
+          0.8,
+          0.5
+        ],
+        "distance": 0.15
+      },
+      "specs": [
+        {
+          "label": "Blade length",
+          "value": 420,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "fuel_system",
+      "parentId": null,
+      "name": "Fuel system",
+      "category": "fuel",
+      "meshName": "Fuel_Assembly",
+      "description": "Petrol from the tank under the rear seat is pumped along the floor, through the filter and up to the fuel rail on the engine. Open the Drive view and choose Fuel to watch it flow.",
+      "group": "Systems",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.85,
+        0.6,
+        0.2
+      ],
+      "includes": [
+        {
+          "id": "fuel_rail"
+        }
+      ],
+      "related": [],
+      "specs": [
+        {
+          "label": "Tank capacity",
+          "value": 40,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "L"
+        },
+        {
+          "label": "Fuel",
+          "value": "Petrol, 95 RON",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "System",
+          "value": "Returnless, 3.5 bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "fuel_tank",
+      "parentId": "fuel_system",
+      "name": "Fuel tank",
+      "category": "fuel",
+      "meshName": "Fuel_Tank",
+      "description": "Moulded plastic saddle tank under the rear seat. Its two halves are joined over the exhaust, and steel straps hold it up to the floor.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.25
+      },
+      "specs": [
+        {
+          "label": "Capacity",
+          "value": 40,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "L"
+        },
+        {
+          "label": "Material",
+          "value": "HDPE",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "fuel_pump",
+      "parentId": "fuel_system",
+      "name": "Fuel pump module",
+      "category": "fuel",
+      "meshName": "Fuel_PumpModule",
+      "description": "Electric pump, strainer and pressure regulator in one unit, through the top of the tank's left half. The float on its arm works the fuel gauge.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.3
+      },
+      "related": [
+        "fuel_tank"
+      ],
+      "specs": [
+        {
+          "label": "Pressure",
+          "value": 3.5,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "bar"
+        },
+        {
+          "label": "Supply voltage",
+          "value": 12,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "V"
+        }
+      ]
+    },
+    {
+      "id": "fuel_filter",
+      "parentId": "fuel_system",
+      "name": "Fuel filter",
+      "category": "fuel",
+      "meshName": "Fuel_Filter",
+      "description": "In-line filter under the floor that stops dirt reaching the injectors.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.15
+      },
+      "specs": [
+        {
+          "label": "Rating",
+          "value": 10,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "µm"
+        },
+        {
+          "label": "Replacement interval",
+          "value": null,
+          "unit": "km",
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "fuel_lines",
+      "parentId": "fuel_system",
+      "name": "Fuel feed line",
+      "category": "fuel",
+      "meshName": "Fuel_Lines",
+      "description": "One pipe from the pump to the fuel rail: along the floor, up the bulkhead and across the engine bay. No return line: the regulator is in the tank.",
+      "explode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.08
+      },
+      "specs": [
+        {
+          "label": "Outside diameter",
+          "value": 8,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "fuel_filler",
+      "parentId": "fuel_system",
+      "name": "Filler neck and cap",
+      "category": "fuel",
+      "meshName": "Fuel_FillerNeck",
+      "description": "Pipe from the cap behind the fuel flap, on the right rear quarter above the wheel, forward of the wheelhouse and down into the tank, with a vent pipe beside it.",
+      "explode": {
+        "direction": [
+          -1,
+          0.3,
+          0
+        ],
+        "distance": 0.25
+      },
+      "specs": [
+        {
+          "label": "Side",
+          "value": "Right",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "cooling_system",
+      "parentId": null,
+      "name": "Engine cooling",
+      "category": "cooling",
+      "meshName": "Cooling_System",
+      "description": "The engine turns about a third of its fuel into heat that the coolant must carry away. The water pump pushes coolant round the engine; the thermostat keeps it in the engine until it is warm, then lets it through to the radiator, where the air takes the heat. A share always flows through the heater core for the cabin. Use the Cooling view to work it.",
+      "group": "Systems",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.55,
+        0.65,
+        0.9
+      ],
+      "includes": [
+        {
+          "id": "radiator"
+        },
+        {
+          "id": "cooling_fans"
+        },
+        {
+          "id": "coolant_hoses"
+        },
+        {
+          "id": "heater_hoses"
+        },
+        {
+          "id": "coolant_reservoir"
+        },
+        {
+          "id": "water_pump"
+        },
+        {
+          "id": "thermostat"
+        },
+        {
+          "id": "thermostat_valve"
+        },
+        {
+          "id": "ac_hvac"
+        }
+      ],
+      "related": [
+        "engine",
+        "air_conditioning"
+      ],
+      "specs": [
+        {
+          "label": "Coolant",
+          "value": "50% water, 50% glycol",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Capacity",
+          "value": 4.5,
+          "unit": "l",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Working temperature",
+          "value": "88–100 °C",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Fans on / off",
+          "value": "99 / 94 °C",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "exhaust_system",
+      "parentId": null,
+      "name": "Exhaust system",
+      "category": "exhaust",
+      "meshName": "Exhaust_System",
+      "description": "The whole path of the exhaust gas: from the manifold on the engine, through the close-coupled catalytic converter, down the front pipe under the bulkhead, along the floor through the centre resonator and rear silencer, to the tailpipe. The manifold and converter bolt to the engine; the rest hangs under the floor on rubber mounts.",
+      "carExplode": {
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "distance": 0.35
+      },
+      "specs": [
+        {
+          "label": "Layout",
+          "value": "Single pipe, rear exit",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "exhaust_manifold"
+      ],
+      "group": "Systems",
+      "includes": [
+        {
+          "id": "exhaust_manifold"
+        }
+      ],
+      "isolate": true,
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.85,
+        0.3,
+        0.15
+      ]
+    },
+    {
+      "id": "air_conditioning",
+      "parentId": null,
+      "name": "AC & heater",
+      "category": "climate",
+      "meshName": "AC_Assembly",
+      "description": "Heating and air conditioning. A sealed loop of refrigerant: the compressor squeezes it, the condenser gets rid of its heat, the expansion valve drops its pressure, and the evaporator behind the dashboard cools the cabin air. Then the blend door sends that air over the heater core or through it, where hot coolant from the engine warms it again. Use the Climate view to work it.",
+      "group": "Systems",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.6,
+        0.7,
+        0.75
+      ],
+      "related": [
+        "engine",
+        "cooling_system"
+      ],
+      "specs": [
+        {
+          "label": "Refrigerant",
+          "value": "R134a",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Charge",
+          "value": 450,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "g"
+        },
+        {
+          "label": "Cooling, full fan",
+          "value": 3.5,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "kW"
+        }
+      ]
+    },
+    {
+      "id": "ac_compressor",
+      "parentId": "air_conditioning",
+      "name": "A/C compressor",
+      "category": "climate",
+      "meshName": "AC_Compressor",
+      "description": "Driven by the accessory belt. An electromagnetic clutch locks the pulley to the shaft when cooling is wanted; inside, a tilted swashplate on the shaft drives five pistons to and fro.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Swashplate, 5 pistons",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Displacement",
+          "value": 90,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "cm³"
+        },
+        {
+          "label": "Pulley ratio",
+          "value": "1.13 : 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "ac_condenser",
+      "parentId": "air_conditioning",
+      "name": "Condenser",
+      "category": "climate",
+      "meshName": "AC_Condenser",
+      "description": "In front of the radiator. The hot high-pressure gas gives its heat to the air flowing through and condenses to a liquid.",
+      "explode": {
+        "direction": [
+          0,
+          0,
+          1
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Core width",
+          "value": 800,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "mm"
+        }
+      ]
+    },
+    {
+      "id": "ac_drier",
+      "parentId": "air_conditioning",
+      "name": "Receiver-drier",
+      "category": "climate",
+      "meshName": "AC_ReceiverDrier",
+      "description": "Holds a reserve of liquid refrigerant and a desiccant that soaks up any moisture, which would otherwise freeze in the expansion valve.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.2
+      },
+      "specs": [
+        {
+          "label": "Position",
+          "value": "Beside the condenser",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "ac_valve",
+      "parentId": "air_conditioning",
+      "name": "Expansion valve",
+      "category": "climate",
+      "meshName": "AC_ExpansionValve",
+      "description": "Block valve on the bulkhead. A small opening lets the liquid through and drops its pressure; a capsule sensing the gas leaving the evaporator sets how far it opens.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.2
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Thermostatic block valve",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "ac_hvac",
+      "parentId": "air_conditioning",
+      "name": "Heater box with evaporator and blower",
+      "category": "climate",
+      "meshName": "AC_HVACBox",
+      "description": "Behind the dashboard. The blower draws air in from the scuttle (or from the cabin when recirculating) and pushes it through the evaporator, where the boiling refrigerant cools it. The temperature knob moves a sliding blend door: at full cold it covers the heater core and the air goes over it; turned to hot it uncovers the core and closes the way over, so the air goes through and is warmed by the engine's coolant. The two streams mix before the vents.",
+      "explode": {
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Blower speeds",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Evaporator cut-out",
+          "value": 1,
+          "sourceId": "design",
+          "status": "illustrative",
+          "unit": "°C"
+        },
+        {
+          "label": "Heater output, full",
+          "value": 5,
+          "unit": "kW",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "ac_lines",
+      "parentId": "air_conditioning",
+      "name": "Refrigerant lines",
+      "category": "climate",
+      "meshName": "AC_Lines",
+      "description": "Thin pipes on the high side (compressor to condenser, condenser to valve) and a fat pipe on the low side, where the cool gas takes up more room. Red and blue caps mark the service ports.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.1
+      },
+      "specs": [
+        {
+          "label": "Service ports",
+          "value": "High (red), low (blue)",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "braking",
+      "parentId": null,
+      "name": "Braking system",
+      "category": "brakes",
+      "meshName": "Brake_Assembly",
+      "description": "Hydraulic brakes with anti-lock control. The pedal pushes through the servo into the master cylinder, whose two circuits feed the ABS module and then each wheel. Use the Brake view to work them.",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.7,
+        0.65,
+        0.45
+      ],
+      "includes": [
+        {
+          "id": "fl_disc"
+        },
+        {
+          "id": "fl_pads",
+          "explode": {
+            "direction": [
+              0,
+              1,
+              0
+            ],
+            "distance": 0.3
+          }
+        },
+        {
+          "id": "fl_caliper",
+          "explode": {
+            "direction": [
+              0,
+              1,
+              0
+            ],
+            "distance": 0.55
+          }
+        },
+        {
+          "id": "brake_fluid"
+        }
+      ],
+      "group": "Systems",
+      "specs": [
+        {
+          "label": "Front",
+          "value": "Ventilated disc",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rear",
+          "value": "Drum",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Anti-lock",
+          "value": "ABS, four channel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Fluid",
+          "value": "DOT 4",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "suspension"
+      ]
+    },
+    {
+      "id": "fr_brake",
+      "parentId": "braking",
+      "name": "Front right brake",
+      "category": "brakes",
+      "meshName": "FR_BrakeUnit",
+      "description": "Disc, pads and caliper on the front right, shown as one unit. See the front left parts for detail.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Disc diameter",
+          "value": 258,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Type",
+          "value": "Ventilated disc, floating caliper",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "fl_disc",
+        "fl_caliper",
+        "wheel_fr"
+      ]
+    },
+    {
+      "id": "rear_drums",
+      "parentId": "braking",
+      "name": "Rear drum brakes",
+      "category": "brakes",
+      "meshName": "Rear_Drums",
+      "description": "Two shoes inside each drum. The wheel cylinder at the top pushes their upper ends apart, onto the inside of the turning drum.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.42
+      },
+      "specs": [
+        {
+          "label": "Drum inside diameter",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Shoe lining limit",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "brake_lines"
+      ]
+    },
+    {
+      "id": "drum_l",
+      "parentId": "rear_drums",
+      "name": "Rear left drum brake",
+      "category": "brakes",
+      "meshName": "Drum_AssemblyL",
+      "description": "Drum, backing plate and two shoes on the rear left. The drum turns with the wheel; the backing plate is bolted to the trailing arm, so the whole brake rides up and down with the suspension.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.25
+      },
+      "specs": [
+        {
+          "label": "Drum inside diameter",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Shoe lining limit",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "rear_drums",
+        "wheel_rl"
+      ]
+    },
+    {
+      "id": "drum_r",
+      "parentId": "rear_drums",
+      "name": "Rear right drum brake",
+      "category": "brakes",
+      "meshName": "Drum_AssemblyR",
+      "description": "Drum, backing plate and two shoes on the rear right. The drum turns with the wheel; the backing plate is bolted to the trailing arm, so the whole brake rides up and down with the suspension.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.25
+      },
+      "specs": [
+        {
+          "label": "Drum inside diameter",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Shoe lining limit",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "rear_drums",
+        "wheel_rr"
+      ]
+    },
+    {
+      "id": "abs_module",
+      "parentId": "braking",
+      "name": "ABS module",
+      "category": "brakes",
+      "meshName": "ABS_Module",
+      "description": "Hydraulic unit and controller that releases and reapplies pressure to stop a wheel locking.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.6
+      },
+      "specs": [
+        {
+          "label": "Channels",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Supply voltage",
+          "value": 12,
+          "unit": "V",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "abs_sensors",
+        "brake_fluid"
+      ]
+    },
+    {
+      "id": "abs_sensors",
+      "parentId": "braking",
+      "name": "Wheel speed sensors",
+      "category": "sensors",
+      "meshName": "ABS_Sensors",
+      "description": "One at each wheel, reporting wheel speed to the ABS module. Only a short length of each cable is shown.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.85
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Type",
+          "value": "Active, magnetic",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Resistance",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "abs_module"
+      ]
+    },
+    {
+      "id": "brake_lines",
+      "parentId": "braking",
+      "name": "Brake lines",
+      "category": "brakes",
+      "meshName": "Brake_Lines",
+      "description": "Steel pipes carrying fluid from the master cylinder through the ABS module to the four wheels. Flexible hoses at the wheels are not modelled.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.22
+      },
+      "specs": [
+        {
+          "label": "Outside diameter",
+          "value": 4.75,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Circuit layout",
+          "value": "Diagonal split",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "abs_module"
+      ]
+    },
+    {
+      "id": "brake_pedal",
+      "parentId": "braking",
+      "name": "Brake pedal",
+      "category": "brakes",
+      "meshName": "Brake_PedalBox",
+      "description": "Hung from a bracket on the bulkhead under the dashboard. Pressing it swings the arm about its pivot pin, and the pushrod just below the pivot goes forward into the servo, so the pedal multiplies the foot's force about four times.",
+      "explode": {
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Pedal ratio",
+          "value": "4.1 : 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Travel at the pad",
+          "value": 100,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "master_cylinder",
+        "brake_fluid"
+      ]
+    },
+    {
+      "id": "master_cylinder",
+      "parentId": "braking",
+      "name": "Master cylinder pistons",
+      "category": "brakes",
+      "meshName": "Brake_MasterCylinder",
+      "description": "Inside the servo and master cylinder: the servo's diaphragm plate, then two pistons in one bore. The pushrod drives the primary piston; the fluid trapped ahead of it drives the secondary piston. Each chamber feeds one of the two diagonal circuits.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.35
+      },
+      "specs": [
+        {
+          "label": "Bore",
+          "value": 22.2,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Servo ratio",
+          "value": "5 : 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Circuits",
+          "value": "2, diagonal split",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "brake_fluid",
+        "brake_lines",
+        "abs_module"
+      ]
+    },
+    {
+      "id": "interior",
+      "parentId": null,
+      "name": "Interior",
+      "category": "interior",
+      "meshName": "Interior_Assembly",
+      "description": "Seats and driver controls. Right-hand drive. Airbags are not modelled; heating and air conditioning are under Systems.",
+      "group": "Systems",
+      "explodeOnOpen": false,
+      "viewDirection": [
+        0.55,
+        0.75,
+        0.35
+      ],
+      "specs": [
+        {
+          "label": "Seats",
+          "value": 5,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Driving position",
+          "value": "Right-hand drive",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "dashboard",
+      "parentId": "interior",
+      "name": "Dashboard",
+      "category": "interior",
+      "meshName": "Int_Dashboard",
+      "description": "Panel across the front of the cabin that houses the instruments and vents.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.55
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Soft-touch polymer",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Airbag specification",
+          "value": null,
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "cluster",
+      "parentId": "interior",
+      "name": "Instrument cluster",
+      "category": "interior",
+      "meshName": "Int_Cluster",
+      "description": "Speedometer and engine speed dials in front of the driver.",
+      "explode": {
+        "direction": [
+          -0.2,
+          1,
+          0.1
+        ],
+        "distance": 0.95
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Two analogue dials",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "infotainment",
+      "parentId": "interior",
+      "name": "Infotainment screen",
+      "category": "interior",
+      "meshName": "Int_Infotainment",
+      "description": "Centre display for audio and navigation.",
+      "explode": {
+        "direction": [
+          0.15,
+          1,
+          0.1
+        ],
+        "distance": 0.95
+      },
+      "specs": [
+        {
+          "label": "Screen size",
+          "value": 7,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Software version",
+          "value": null,
+          "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "steering",
+      "parentId": "interior",
+      "name": "Steering wheel",
+      "category": "interior",
+      "meshName": "Int_Steering",
+      "description": "Turns the front wheels through the steering gear, which is not modelled.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          -0.45
+        ],
+        "distance": 0.8
+      },
+      "specs": [
+        {
+          "label": "Wheel diameter",
+          "value": 365,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Assistance",
+          "value": "Electric, column mounted",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "steering_system"
+      ]
+    },
+    {
+      "id": "console",
+      "parentId": "interior",
+      "name": "Centre console and gear lever",
+      "category": "interior",
+      "meshName": "Int_Console",
+      "description": "Houses the gear lever between the front seats.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Gear lever",
+          "value": "5-speed manual",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "transmission"
+      ]
+    },
+    {
+      "id": "front_seats",
+      "parentId": "interior",
+      "name": "Front seats",
+      "category": "interior",
+      "meshName": "Int_FrontSeats",
+      "description": "Driver and front passenger seats with head restraints.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.6
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Upholstery",
+          "value": "Synthetic leather",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "rear_seat",
+      "parentId": "interior",
+      "name": "Rear bench seat",
+      "category": "interior",
+      "meshName": "Int_RearSeat",
+      "description": "Rear bench with two head restraints.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.6
+      },
+      "specs": [
+        {
+          "label": "Places",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Folding",
+          "value": "60:40",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "wheel_fl",
+      "parentId": null,
+      "name": "Front left wheel assembly",
+      "category": "wheels and brakes",
+      "meshName": "FL_WheelAssembly",
+      "description": "Wheel, tyre, brake and hub at the front left corner. Open it to see how the parts stack along the axle.",
+      "carExplode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.55
+      },
+      "group": "Wheels",
+      "specs": [
+        {
+          "label": "Wheel size",
+          "value": "16 x 6J",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Tyre size",
+          "value": "195/55 R16",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    {
+      "id": "fl_tyre",
+      "parentId": "wheel_fl",
+      "name": "Tyre",
+      "category": "wheels",
+      "meshName": "FL_Tyre",
+      "description": "Tubeless radial tyre. It is the only part of the car that touches the road, carrying load and transmitting drive, braking and cornering forces.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.62
+      },
+      "specs": [
+        {
+          "label": "Manufacturer",
+          "value": null,
+          "status": "unavailable"
+        },
+        {
+          "label": "Size",
+          "value": "195/55 R16",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Section width",
+          "value": 195,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Aspect ratio",
+          "value": 55,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rim diameter",
+          "value": 16,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Load index",
+          "value": "87 (545 kg)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Speed rating",
+          "value": "V (240 km/h)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Recommended pressure",
+          "value": 230,
+          "unit": "kPa",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Compatible types",
+          "value": "Summer or all-season radial in the same size",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "fl_rim"
+      ]
+    },
+    {
+      "id": "fl_rim",
+      "parentId": "wheel_fl",
+      "name": "Alloy rim",
+      "category": "wheels",
+      "meshName": "FL_Rim",
+      "description": "Cast aluminium wheel that seats the tyre and bolts to the hub.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.98
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium alloy",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Diameter",
+          "value": 16,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Width",
+          "value": "6J",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Offset (ET)",
+          "value": 45,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bolt pattern (PCD)",
+          "value": "4 x 100",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Centre bore",
+          "value": 54.1,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "fl_tyre",
+        "fl_bolts",
+        "fl_hub"
+      ]
+    },
+    {
+      "id": "fl_bolts",
+      "parentId": "wheel_fl",
+      "name": "Wheel bolts",
+      "category": "wheels",
+      "meshName": "FL_WheelBolts",
+      "description": "Four bolts that clamp the rim and brake disc to the hub.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 1.32
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Thread",
+          "value": "M12 x 1.5",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Tightening torque",
+          "value": 110,
+          "unit": "Nm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "fl_rim",
+        "fl_hub"
+      ]
+    },
+    {
+      "id": "fl_disc",
+      "parentId": "wheel_fl",
+      "name": "Front left brake disc",
+      "category": "brakes",
+      "meshName": "FL_BrakeDisc",
+      "description": "Ventilated disc that turns with the hub. The pads squeeze it to slow the car, and the internal vanes help shed heat.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Ventilated",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Diameter",
+          "value": 258,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Thickness",
+          "value": 22,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Minimum thickness",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "fl_caliper",
+        "fl_hub"
+      ]
+    },
+    {
+      "id": "fl_caliper",
+      "parentId": "wheel_fl",
+      "name": "Front left brake caliper",
+      "category": "brakes",
+      "meshName": "FL_BrakeCaliper",
+      "description": "Single-piston floating caliper. Hydraulic pressure pushes the pads against the disc. It mounts to the steering knuckle, not the wheel.",
+      "explode": {
+        "direction": [
+          0.2,
+          0.75,
+          -0.65
+        ],
+        "distance": 0.4
+      },
+      "specs": [
+        {
+          "label": "Type",
+          "value": "Floating, single piston",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Piston diameter",
+          "value": 54,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake fluid",
+          "value": "DOT 4",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "fl_disc",
+        "fl_pads"
+      ]
+    },
+    {
+      "id": "fl_pads",
+      "parentId": "wheel_fl",
+      "name": "Front left brake pads",
+      "category": "brakes",
+      "meshName": "FL_BrakePads",
+      "description": "Two friction pads, one each side of the disc. The caliper piston pushes the inboard pad; the caliper body slides back and pulls the outboard pad on.",
+      "explode": {
+        "direction": [
+          0.2,
+          0.75,
+          -0.65
+        ],
+        "distance": 0.22
+      },
+      "specs": [
+        {
+          "label": "Quantity per wheel",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Friction material",
+          "value": "Low-metallic",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "New friction thickness",
+          "value": 10,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wear limit",
+          "value": null,
+          "unit": "mm",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "fl_caliper",
+        "fl_disc"
+      ]
+    },
+    {
+      "id": "fl_hub",
+      "parentId": "wheel_fl",
+      "name": "Wheel hub",
+      "category": "wheels",
+      "meshName": "FL_Hub",
+      "description": "Rotating flange that carries the disc and wheel. The wheel bearing sits behind it and is not modelled separately.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.02
+      },
+      "specs": [
+        {
+          "label": "Studs or bolt holes",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Spigot diameter",
+          "value": 54.1,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bearing part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "fl_disc",
+        "fl_bolts"
+      ]
+    },
+    {
+      "id": "wheel_fr",
+      "parentId": null,
+      "name": "Front right wheel assembly",
+      "category": "wheels and brakes",
+      "meshName": "FR_Wheel",
+      "description": "Wheel, tyre and hub at the front right corner, with its disc brake. Open it to see how the parts stack along the axle.",
+      "carExplode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.55
+      },
+      "group": "Wheels",
+      "specs": [
+        {
+          "label": "Wheel size",
+          "value": "16 x 6J",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Tyre size",
+          "value": "195/55 R16",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "wheel_fl",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "includes": [
+        {
+          "id": "fr_brake",
+          "explode": {
+            "direction": [
+              -0.2,
+              0.75,
+              -0.65
+            ],
+            "distance": 0.3
+          }
+        }
+      ],
+      "viewDirection": [
+        -0.55,
+        0.3,
+        0.8
+      ]
+    },
+    {
+      "id": "fr_tyre",
+      "parentId": "wheel_fr",
+      "name": "Tyre",
+      "category": "wheels",
+      "meshName": "FR_Tyre",
+      "description": "Tubeless radial tyre. It is the only part of the car that touches the road, carrying load and transmitting drive, braking and cornering forces.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.62
+      },
+      "specs": [
+        {
+          "label": "Manufacturer",
+          "value": null,
+          "status": "unavailable"
+        },
+        {
+          "label": "Size",
+          "value": "195/55 R16",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Section width",
+          "value": 195,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Aspect ratio",
+          "value": 55,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rim diameter",
+          "value": 16,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Load index",
+          "value": "87 (545 kg)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Speed rating",
+          "value": "V (240 km/h)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Recommended pressure",
+          "value": 230,
+          "unit": "kPa",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Compatible types",
+          "value": "Summer or all-season radial in the same size",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "fr_rim"
+      ]
+    },
+    {
+      "id": "fr_rim",
+      "parentId": "wheel_fr",
+      "name": "Alloy rim",
+      "category": "wheels",
+      "meshName": "FR_Rim",
+      "description": "Cast aluminium wheel that seats the tyre and bolts to the hub.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.98
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium alloy",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Diameter",
+          "value": 16,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Width",
+          "value": "6J",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Offset (ET)",
+          "value": 45,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bolt pattern (PCD)",
+          "value": "4 x 100",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Centre bore",
+          "value": 54.1,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "fr_tyre",
+        "fr_bolts",
+        "fr_hub"
+      ]
+    },
+    {
+      "id": "fr_bolts",
+      "parentId": "wheel_fr",
+      "name": "Wheel bolts",
+      "category": "wheels",
+      "meshName": "FR_WheelBolts",
+      "description": "Four bolts that clamp the rim and brake disc to the hub.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 1.32
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Thread",
+          "value": "M12 x 1.5",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Tightening torque",
+          "value": 110,
+          "unit": "Nm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "fr_rim",
+        "fr_hub"
+      ]
+    },
+    {
+      "id": "fr_hub",
+      "parentId": "wheel_fr",
+      "name": "Wheel hub",
+      "category": "wheels",
+      "meshName": "FR_Hub",
+      "description": "Rotating flange that carries the disc and wheel. The wheel bearing sits behind it and is not modelled separately.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.06
+      },
+      "specs": [
+        {
+          "label": "Studs or bolt holes",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Spigot diameter",
+          "value": 54.1,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bearing part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "fr_brake",
+        "fr_bolts"
+      ]
+    },
+    {
+      "id": "wheel_rl",
+      "parentId": null,
+      "name": "Rear left wheel assembly",
+      "category": "wheels and brakes",
+      "meshName": "RL_Wheel",
+      "description": "Wheel, tyre and hub at the rear left corner, with its drum brake. Open it to see how the parts stack along the axle.",
+      "carExplode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.55
+      },
+      "group": "Wheels",
+      "specs": [
+        {
+          "label": "Wheel size",
+          "value": "16 x 6J",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Tyre size",
+          "value": "195/55 R16",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rr"
+      ],
+      "includes": [
+        {
+          "id": "drum_l",
+          "explode": {
+            "direction": [
+              1,
+              0,
+              0
+            ],
+            "distance": 0.2
+          }
+        }
+      ],
+      "viewDirection": [
+        0.55,
+        0.3,
+        -0.8
+      ]
+    },
+    {
+      "id": "rl_tyre",
+      "parentId": "wheel_rl",
+      "name": "Tyre",
+      "category": "wheels",
+      "meshName": "RL_Tyre",
+      "description": "Tubeless radial tyre. It is the only part of the car that touches the road, carrying load and transmitting drive, braking and cornering forces.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.62
+      },
+      "specs": [
+        {
+          "label": "Manufacturer",
+          "value": null,
+          "status": "unavailable"
+        },
+        {
+          "label": "Size",
+          "value": "195/55 R16",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Section width",
+          "value": 195,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Aspect ratio",
+          "value": 55,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rim diameter",
+          "value": 16,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Load index",
+          "value": "87 (545 kg)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Speed rating",
+          "value": "V (240 km/h)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Recommended pressure",
+          "value": 230,
+          "unit": "kPa",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Compatible types",
+          "value": "Summer or all-season radial in the same size",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "rl_rim"
+      ]
+    },
+    {
+      "id": "rl_rim",
+      "parentId": "wheel_rl",
+      "name": "Alloy rim",
+      "category": "wheels",
+      "meshName": "RL_Rim",
+      "description": "Cast aluminium wheel that seats the tyre and bolts to the hub.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.98
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium alloy",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Diameter",
+          "value": 16,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Width",
+          "value": "6J",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Offset (ET)",
+          "value": 45,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bolt pattern (PCD)",
+          "value": "4 x 100",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Centre bore",
+          "value": 54.1,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "rl_tyre",
+        "rl_bolts",
+        "rl_hub"
+      ]
+    },
+    {
+      "id": "rl_bolts",
+      "parentId": "wheel_rl",
+      "name": "Wheel bolts",
+      "category": "wheels",
+      "meshName": "RL_WheelBolts",
+      "description": "Four bolts that clamp the rim and brake disc to the hub.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 1.32
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Thread",
+          "value": "M12 x 1.5",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Tightening torque",
+          "value": 110,
+          "unit": "Nm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "rl_rim",
+        "rl_hub"
+      ]
+    },
+    {
+      "id": "rl_hub",
+      "parentId": "wheel_rl",
+      "name": "Wheel hub",
+      "category": "wheels",
+      "meshName": "RL_Hub",
+      "description": "Rotating flange on the stub axle that carries the drum and wheel. The wheel bearing sits behind it and is not modelled separately.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.06
+      },
+      "specs": [
+        {
+          "label": "Studs or bolt holes",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Spigot diameter",
+          "value": 54.1,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bearing part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "rl_bolts"
+      ]
+    },
+    {
+      "id": "wheel_rr",
+      "parentId": null,
+      "name": "Rear right wheel assembly",
+      "category": "wheels and brakes",
+      "meshName": "RR_Wheel",
+      "description": "Wheel, tyre and hub at the rear right corner, with its drum brake. Open it to see how the parts stack along the axle.",
+      "carExplode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.55
+      },
+      "group": "Wheels",
+      "specs": [
+        {
+          "label": "Wheel size",
+          "value": "16 x 6J",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Tyre size",
+          "value": "195/55 R16",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl"
+      ],
+      "includes": [
+        {
+          "id": "drum_r",
+          "explode": {
+            "direction": [
+              -1,
+              0,
+              0
+            ],
+            "distance": 0.2
+          }
+        }
+      ],
+      "viewDirection": [
+        -0.55,
+        0.3,
+        -0.8
+      ]
+    },
+    {
+      "id": "rr_tyre",
+      "parentId": "wheel_rr",
+      "name": "Tyre",
+      "category": "wheels",
+      "meshName": "RR_Tyre",
+      "description": "Tubeless radial tyre. It is the only part of the car that touches the road, carrying load and transmitting drive, braking and cornering forces.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.62
+      },
+      "specs": [
+        {
+          "label": "Manufacturer",
+          "value": null,
+          "status": "unavailable"
+        },
+        {
+          "label": "Size",
+          "value": "195/55 R16",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Section width",
+          "value": 195,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Aspect ratio",
+          "value": 55,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rim diameter",
+          "value": 16,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Load index",
+          "value": "87 (545 kg)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Speed rating",
+          "value": "V (240 km/h)",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Recommended pressure",
+          "value": 230,
+          "unit": "kPa",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Compatible types",
+          "value": "Summer or all-season radial in the same size",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "rr_rim"
+      ]
+    },
+    {
+      "id": "rr_rim",
+      "parentId": "wheel_rr",
+      "name": "Alloy rim",
+      "category": "wheels",
+      "meshName": "RR_Rim",
+      "description": "Cast aluminium wheel that seats the tyre and bolts to the hub.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.98
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Cast aluminium alloy",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Diameter",
+          "value": 16,
+          "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Width",
+          "value": "6J",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Offset (ET)",
+          "value": 45,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bolt pattern (PCD)",
+          "value": "4 x 100",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Centre bore",
+          "value": 54.1,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Weight",
+          "value": null,
+          "unit": "kg",
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "rr_tyre",
+        "rr_bolts",
+        "rr_hub"
+      ]
+    },
+    {
+      "id": "rr_bolts",
+      "parentId": "wheel_rr",
+      "name": "Wheel bolts",
+      "category": "wheels",
+      "meshName": "RR_WheelBolts",
+      "description": "Four bolts that clamp the rim and brake disc to the hub.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 1.32
+      },
+      "specs": [
+        {
+          "label": "Quantity",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Thread",
+          "value": "M12 x 1.5",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Tightening torque",
+          "value": 110,
+          "unit": "Nm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "rr_rim",
+        "rr_hub"
+      ]
+    },
+    {
+      "id": "rr_hub",
+      "parentId": "wheel_rr",
+      "name": "Wheel hub",
+      "category": "wheels",
+      "meshName": "RR_Hub",
+      "description": "Rotating flange on the stub axle that carries the drum and wheel. The wheel bearing sits behind it and is not modelled separately.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.06
+      },
+      "specs": [
+        {
+          "label": "Studs or bolt holes",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Spigot diameter",
+          "value": 54.1,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bearing part number",
+          "value": null,
+          "status": "unavailable"
+        }
+      ],
+      "related": [
+        "rr_bolts"
+      ]
+    }
+  ]
+}

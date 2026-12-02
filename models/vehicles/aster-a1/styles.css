@@ -1,0 +1,203 @@
+@import '@openteardown/core/kit.css';
+
+/* The Aster A1's working views */
+/* Drive view */
+.ignition.running { border-color: #5fd38d; }
+.ignition.cranking { border-color: #ffc46b; }
+.gate {
+  display: grid; gap: 0.3rem; grid-template: 'g1 g3 g5' 'gn gn gn' 'g2 g4 gr' / 1fr 1fr 1fr;
+}
+.gate button { padding: 0.35rem 0; font-weight: 600; }
+.gate button.current { background: #ff8a1f; border-color: #ff8a1f; color: #10141a; }
+.pedal-track.clutch .pedal-fill { background: #7cc0ff; }
+.pedal-track.brake .pedal-fill { background: #ff5a4a; }
+.pedal-track.throttle .pedal-fill { background: #5fd38d; }
+.pedal-pad {
+  position: absolute; left: 12%; width: 76%; height: 22%; border-radius: 5px;
+  background: repeating-linear-gradient(0deg, #3b4350 0 3px, #2a313b 3px 6px); border: 1px solid #56606e;
+  transform-origin: 50% 0;
+}
+.pedal-track.throttle .pedal-pad { left: 22%; width: 56%; height: 30%; }
+.cluster-row { display: flex; gap: 0.6rem; align-items: center; }
+.tacho { width: 9.5rem; flex: none; }
+.tacho .scale { fill: none; stroke: #3a4452; stroke-width: 4; }
+.tacho .red { fill: none; stroke: #ff5a4a; stroke-width: 4; }
+.tacho .tick { stroke: #98a4b5; stroke-width: 1.5; }
+.tacho .needle { stroke: #ff8a1f; stroke-width: 2.5; stroke-linecap: round; }
+.tacho .hub { fill: #ff8a1f; }
+.tacho text { fill: #98a4b5; font-size: 7px; text-anchor: middle; }
+.tacho text.big { fill: #e6eaf0; font-size: 13px; font-weight: 600; }
+.speed { display: grid; gap: 0.3rem; color: #98a4b5; }
+.speed .big { color: #e6eaf0; font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gear-now { font-size: 1.3rem; font-weight: 700; color: #ff8a1f; }
+.chip.running, .chip.engaged { color: #5fd38d; }
+.chip.cranking, .chip.slipping { color: #ffc46b; }
+.chip.off, .chip.disengaged { color: #98a4b5; }
+.bar.clutch > span { background: linear-gradient(90deg, #ffc46b, #ff8a1f); }
+.bar.brake > span { background: linear-gradient(90deg, #ff8a1f, #ff3a0a); }
+
+/* Steering view */
+.steer-panel {
+  display: grid; justify-items: center; gap: 0.45rem; padding: 0.6rem; width: 15rem;
+  background: #0b0e12d9; border: 1px solid #222a34; border-radius: 8px;
+}
+.steer-wheel { width: 8.5rem; cursor: grab; touch-action: none; }
+.steer-wheel:active { cursor: grabbing; }
+.steer-wheel .rim { fill: none; stroke: #3b4350; stroke-width: 9; }
+.steer-wheel .hub { fill: #2a313b; stroke: #56606e; }
+.steer-wheel .spoke { stroke: #3b4350; stroke-width: 7; stroke-linecap: round; }
+.steer-wheel .mark { fill: #ff8a1f; }
+.steer-panel input[type='range'] { width: 100%; padding: 0; }
+.steer-buttons { display: flex; gap: 0.3rem; }
+.steer-buttons button { padding: 0.2rem 0.45rem; font-size: 0.8rem; }
+.plan { width: 100%; background: #10151c; border-radius: 6px; }
+.plan .body { fill: #1b222c; stroke: #3a4452; }
+.plan .axle { stroke: #3a4452; stroke-dasharray: 3 3; }
+.plan .ray { stroke: #3aa0ff; stroke-dasharray: 4 3; }
+.plan .centre { fill: #3aa0ff; }
+.plan .wheel { fill: #98a4b5; }
+.plan .wheel.front { fill: #ff8a1f; }
+.plan .label { fill: #98a4b5; font-size: 9px; text-anchor: middle; }
+
+/* Brake view */
+.brake-pedals { align-items: flex-end; }
+.presets { display: grid; gap: 0.3rem; align-content: end; }
+.presets button { padding: 0.25rem 0.5rem; font-size: 0.8rem; text-align: left; }
+.presets button[aria-pressed='true'] { border-color: #ff5a4a; }
+.brake-diagram { width: 100%; background: #10151c; border-radius: 6px; }
+.brake-diagram .lever { stroke: #98a4b5; stroke-width: 3; stroke-linecap: round; }
+.brake-diagram .pin { fill: #56606e; }
+.brake-diagram .pad { fill: #6b4a2e; }
+.brake-diagram .servo { fill: #1b222c; stroke: #3a4452; }
+.brake-diagram .body { fill: #1b222c; stroke: #56606e; }
+.brake-diagram .piston { fill: #c9d3e0; }
+.brake-diagram .pipe { fill: none; stroke-width: 3; }
+.brake-diagram .abs { fill: #1b222c; stroke: #3a4452; }
+.brake-diagram .abs.on { stroke: #3aa0ff; fill: #12304d; }
+.brake-diagram .disc { fill: #56606e; }
+.brake-diagram .label { fill: #98a4b5; font-size: 8px; text-anchor: middle; }
+.brake-diagram .label.start { text-anchor: start; }
+.brake-diagram .label.value { fill: #e6eaf0; }
+.brake-diagram .label.tiny { font-size: 6px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; color: #98a4b5; margin-top: 0.4rem; }
+.swatch { display: inline-block; width: 0.8rem; height: 0.5rem; border-radius: 2px; margin-left: 0.3rem; }
+
+/* Wipers view */
+.stalk { flex-direction: column; align-items: stretch; gap: 0.3rem; }
+.stalk button { display: flex; justify-content: space-between; gap: 0.6rem; min-width: 6rem; }
+.stalk button.current { background: #3aa0ff; border-color: #3aa0ff; color: #10141a; }
+.wiper-diagram { width: 100%; background: #10151c; border-radius: 6px; }
+.wiper-diagram .glass { stroke: #3a6a8a; stroke-width: 2; stroke-dasharray: 5 4; }
+.wiper-diagram .arm { stroke: #56606e; stroke-width: 6; stroke-linecap: round; }
+.wiper-diagram .wheel { fill: #2a2418; stroke: #8a6a3a; }
+.wiper-diagram .crank { stroke: #ff8a1f; stroke-width: 4; stroke-linecap: round; }
+.wiper-diagram .rod { stroke: #e6eaf0; stroke-width: 2.5; }
+.wiper-diagram .lever { stroke: #3aa0ff; stroke-width: 4; stroke-linecap: round; }
+.wiper-diagram .link { stroke: #98a4b5; stroke-width: 2.5; stroke-dasharray: 6 3; }
+.wiper-diagram .fixed { fill: #10151c; stroke: #e6eaf0; stroke-width: 1.5; }
+.wiper-diagram .joint { fill: #e6eaf0; }
+.wiper-diagram .label { fill: #98a4b5; font-size: 8px; text-anchor: middle; }
+
+/* Air-conditioning view */
+.climate { flex-direction: column; align-items: stretch; gap: 0.45rem; }
+.ac-button { font-weight: 700; font-size: 1rem; }
+.ac-button.on { background: #39c6ff; border-color: #39c6ff; color: #10141a; }
+.climate .fan, .engine-speed { display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; }
+.climate .fan button, .engine-speed button { padding: 0.15rem 0.45rem; font-size: 0.8rem; }
+.climate button.current, .engine-speed button.current { border-color: #39c6ff; color: #39c6ff; }
+.ac-diagram { width: 100%; background: #10151c; border-radius: 6px; }
+.ac-diagram .side { fill: none; stroke-dasharray: 4 3; }
+.ac-diagram .side.high { stroke: #6b3a2a; }
+.ac-diagram .side.low { stroke: #2a4a6b; }
+.ac-diagram .pipe { fill: none; stroke-width: 4; }
+.ac-diagram .pipe.thick { stroke-width: 7; }
+.ac-diagram .box { stroke: #10151c; }
+.ac-diagram .valve { fill: #98a4b5; }
+.ac-diagram .compressor { fill: #2a313b; stroke: #56606e; stroke-width: 2; }
+.ac-diagram .compressor.on { stroke: #ff8a1f; }
+.ac-diagram .label { fill: #98a4b5; font-size: 7.5px; text-anchor: middle; }
+.ac-diagram .label.start { text-anchor: start; }
+.ac-diagram .label.dark { fill: #10151c; font-weight: 600; }
+.ac-diagram .label.tiny { font-size: 6.5px; fill: #c9d3e0; }
+.ac-diagram .pipe.idle { stroke-dasharray: 3 3; opacity: 0.5; }
+.ac-diagram + .ac-diagram { margin-top: 0.4rem; }
+.temperature-knob { display: grid; gap: 0.2rem; font-size: 0.8rem; color: #98a4b5; }
+.temperature-knob input {
+  width: 100%;
+  padding: 0;
+  accent-color: #ff8a1f;
+  background: linear-gradient(90deg, #39c6ff, #c9d3e0 50%, #ff5a2a);
+  height: 0.45rem;
+  border-radius: 4px;
+}
+.temperature-knob strong { color: #e6eaf0; }
+
+/* Engine cooling view */
+.ac-button.heat.on { background: #ff8a1f; border-color: #ff8a1f; color: #10141a; }
+.engine-speed.driving { flex-direction: column; align-items: stretch; }
+.engine-speed.driving button { text-align: left; }
+.legend { display: flex; gap: 2px; margin: 0.2rem 0 0.4rem; }
+.legend span { flex: 1; font-size: 0.7rem; color: #10141a; font-weight: 600; text-align: center; border-radius: 3px; padding: 1px 0; }
+.cool-gauge { display: block; width: 150px; margin: 0 auto 0.3rem; }
+.cool-gauge .dial { fill: none; stroke: #39424e; stroke-width: 6; }
+.cool-gauge .dial.hot { stroke: #ff2a1a; }
+.cool-gauge .needle { stroke: #ff8a1f; stroke-width: 2.5; stroke-linecap: round; }
+.cool-gauge .hub { fill: #e6eaf0; }
+.cool-gauge .label { fill: #98a4b5; font-size: 9px; text-anchor: middle; }
+.cool-gauge .label.value { fill: #e6eaf0; font-size: 11px; font-weight: 600; }
+.cool-diagram { width: 100%; background: #10151c; border-radius: 6px; }
+.cool-diagram .pipe { fill: none; stroke-linejoin: round; }
+.cool-diagram .pipe.idle { stroke-dasharray: 3 3; opacity: 0.55; }
+.cool-diagram .box { stroke: #10151c; }
+.cool-diagram .fins { stroke: #10151c; stroke-opacity: 0.35; }
+.cool-diagram .valve { fill: #56606e; }
+.cool-diagram .valve-open { fill: #ff8a1f; opacity: 0.8; }
+.cool-diagram .pump { fill: #2a313b; stroke: #56606e; stroke-width: 2; }
+.cool-diagram .pump.on { stroke: #7ee08a; }
+.cool-diagram .fan circle { fill: #2a313b; stroke: #56606e; }
+.cool-diagram .fan path { fill: #56606e; }
+.cool-diagram .fan.on circle { stroke: #39c6ff; }
+.cool-diagram .fan.on path { fill: #39c6ff; }
+.cool-diagram .label { fill: #98a4b5; font-size: 7.5px; text-anchor: middle; }
+.cool-diagram .label.start { text-anchor: start; }
+.cool-diagram .label.dark { fill: #10151c; font-weight: 600; }
+.cool-diagram .label.tiny { font-size: 6.5px; fill: #c9d3e0; }
+
+/* Suspension view */
+.suspension { align-items: flex-end; }
+.susp-pick { display: grid; gap: 0.4rem; width: 13rem; }
+.susp-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; }
+.susp-wheels button { padding: 0.3rem 0; font-weight: 600; }
+.susp-wheels button.current, .suspension .engine-speed button.current { border-color: #ff8a1f; color: #ff8a1f; }
+.susp-track { height: 10rem; cursor: ns-resize; }
+.susp-rest { position: absolute; left: 0; right: 0; border-top: 1px dashed #56606e; }
+.susp-fill { position: absolute; left: 0; right: 0; background: #ff8a1f; opacity: 0.3; }
+.susp-knob { position: absolute; left: 0.3rem; right: 0.3rem; height: 0.5rem; margin-top: -0.25rem; border-radius: 3px; background: #ff8a1f; }
+.susp-diagram { width: 100%; background: #10151c; border-radius: 6px; }
+.susp-diagram + .susp-diagram { margin-top: 0.4rem; }
+.susp-diagram .label { fill: #98a4b5; font-size: 7.5px; text-anchor: middle; }
+.susp-diagram .label.start { text-anchor: start; }
+.susp-diagram .label.end { text-anchor: end; }
+.susp-diagram .label.value { fill: #e6eaf0; font-weight: 600; }
+.susp-diagram .label.tiny { font-size: 6.5px; }
+.susp-diagram .tyre { fill: #1b212a; stroke: #56606e; stroke-width: 1.5; }
+.susp-diagram .arm { stroke: #c9d3e0; stroke-width: 4; stroke-linecap: round; }
+.susp-diagram .arm.thin { stroke-width: 2.5; }
+.susp-diagram .knuckle { stroke: #98a4b5; stroke-width: 3; stroke-linecap: round; }
+.susp-diagram .strut { stroke: #98a4b5; stroke-width: 7; stroke-linecap: round; }
+.susp-diagram .rod { stroke: #e6eaf0; stroke-width: 2.5; }
+.susp-diagram .spring { fill: none; stroke: #3a7bff; stroke-width: 2; stroke-linejoin: round; }
+.susp-diagram .spring.squeezed { stroke: #ff5a2a; }
+.susp-diagram .spring.stretched { stroke: #39c6ff; }
+.susp-diagram .bar { stroke: #ffc21a; stroke-width: 3; }
+.susp-diagram .bar.twisted { stroke: #ff8a1f; stroke-dasharray: 5 2; }
+.susp-diagram .body { stroke: #39424e; stroke-width: 3; stroke-dasharray: 6 3; }
+.susp-diagram .fixed { fill: #10151c; stroke: #e6eaf0; stroke-width: 1.5; }
+.susp-diagram .joint { fill: #e6eaf0; }
+.susp-diagram .car { fill: #151a21; stroke: #2c3541; }
+.susp-diagram .wheel { fill: #1b212a; stroke: #56606e; }
+.susp-diagram .wheel.picked { stroke: #ff8a1f; stroke-width: 2; }
+.susp-diagram .rest { stroke: #56606e; stroke-dasharray: 2 2; }
+.susp-diagram .travel { fill: #ff8a1f; opacity: 0.85; }
+.susp-diagram .travel.stop { fill: #ff2a1a; }
+.susp-diagram .tyre.outline { fill: none; stroke-dasharray: 5 3; }

@@ -1,0 +1,6 @@
+The models, parts data, Blender build scripts' output (model.glb and preview images) and documentation in this
+folder are licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
+
+You may share and adapt them for any purpose, as long as you give credit to the OpenTeardown contributors and say
+what you changed. The code in this folder (*.ts, *.tsx, *.css, *.py) is under the MIT licence in the repository root.

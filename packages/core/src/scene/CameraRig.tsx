@@ -1,0 +1,120 @@
+import { useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Box3, MathUtils, Object3D, PerspectiveCamera, Sphere, Vector3 } from 'three'
+import type { OrbitControls } from 'three-stdlib'
+import { offsetFor, type Index } from '../data/hierarchy.ts'
+import { useStore } from '../store.ts'
+import { useActiveView, type WorkingView } from '../views.ts'
+
+export const HOME_POSITION: [number, number, number] = [5.2, 2.4, 5.2]
+export const HOME_TARGET: [number, number, number] = [0, 0.6, 0]
+/** Higher and further back, to take in the whole car pulled apart. */
+const APART_POSITION: [number, number, number] = [6.3, 5.3, 6.3]
+
+const VIEW_DIRECTION = new Vector3(0.45, 0.3, 0.85).normalize()
+
+/** Glides the camera to the focused assembly, then hands control back to the user. */
+export default function CameraRig({ index, views }: { index: Index; views: WorkingView[] }) {
+  const { scene, camera, size } = useThree()
+  const controls = useThree((s) => s.controls) as OrbitControls | null
+  const focusId = useStore((s) => s.focusId)
+  const exploded = useStore((s) => s.exploded)
+  const resetCount = useStore((s) => s.resetCount)
+  const { view: working, look } = useActiveView(views)
+  const goal = useRef<{ position: Vector3; target: Vector3 } | null>(null)
+
+  useEffect(() => {
+    if (!controls) return
+    const stop = () => (goal.current = null)
+    controls.addEventListener('start', stop)
+    return () => controls.removeEventListener('start', stop)
+  }, [controls])
+
+  useEffect(() => {
+    if (working) {
+      const box = new Box3()
+      const { frame, from } = working.looks[look] ?? Object.values(working.looks)[0]
+      const wide = working.wide?.includes(look) ?? false
+      for (const name of frame) {
+        const object = scene.getObjectByName(name)
+        if (object) box.union(new Box3().setFromObject(object))
+      }
+      if (box.isEmpty()) return
+      const sphere = box.getBoundingSphere(new Sphere())
+      const lens = camera as PerspectiveCamera
+      const halfFov = MathUtils.degToRad(lens.fov / 2)
+      const narrowest = Math.min(halfFov, Math.atan(Math.tan(halfFov) * (size.width / size.height)))
+      // A little lower than centre, so the pedals at the bottom of the view do not cover the wheels.
+      const target = sphere.center.clone().add(new Vector3(0, wide ? -0.12 * sphere.radius : 0, 0))
+      goal.current = { target, position: target.clone().addScaledVector(new Vector3(...from).normalize(), ((wide ? 0.85 : 1.25) * sphere.radius) / Math.sin(narrowest)) }
+      return
+    }
+    const focused = focusId ? index.byId.get(focusId) : null
+    const node = focused?.meshName ? scene.getObjectByName(focused.meshName) : null
+    if (!node) {
+      // Narrow screens need to stand further back to fit the whole car.
+      const pullBack = Math.max(1, 1.3 / (size.width / size.height))
+      const target = new Vector3(...HOME_TARGET)
+      const position = new Vector3(...(exploded ? APART_POSITION : HOME_POSITION))
+        .sub(target).multiplyScalar(pullBack).add(target)
+      goal.current = { position, target }
+      return
+    }
+    // Frame the assembled bounds of everything in the view, grown by each explode offset.
+    // Parts may still be gliding from the previous view, so measure with all of them at home.
+    const moving: [Object3D, Vector3][] = []
+    scene.traverse((object) => {
+      if (!object.userData.home) return
+      moving.push([object, object.position.clone()])
+      object.position.copy(object.userData.home as Vector3)
+    })
+    scene.updateMatrixWorld(true)
+    const box = new Box3()
+    const ids = [
+      ...(index.children.get(focusId) ?? []).map((c) => c.id),
+      ...(focused?.includes ?? []).map((e) => e.id),
+    ]
+    // A system that is a part itself (the exhaust) frames its own part as well as what it borrows.
+    if (!index.children.get(focusId)?.length && focused?.includes?.length && focusId) ids.push(focusId)
+    for (const id of ids) {
+      const part = index.byId.get(id)
+      const object = part?.meshName ? scene.getObjectByName(part.meshName) : null
+      // Covers that move out of the way should not widen the framing.
+      if (!object || part?.explode?.whenOpen) continue
+      const home = new Box3().setFromObject(object)
+      box.union(home)
+      const offset = offsetFor(index, focusId, id, exploded)
+      if (offset) {
+        box.union(home.translate(new Vector3(...offset.direction).normalize().multiplyScalar(offset.distance)))
+      }
+    }
+    if (box.isEmpty()) box.setFromObject(node)
+    for (const [object, position] of moving) object.position.copy(position)
+    scene.updateMatrixWorld(true)
+    const sphere = box.getBoundingSphere(new Sphere())
+    const lens = camera as PerspectiveCamera
+    const halfFov = MathUtils.degToRad(lens.fov / 2)
+    const narrowest = Math.min(halfFov, Math.atan(Math.tan(halfFov) * (size.width / size.height)))
+    const distance = (sphere.radius / Math.sin(narrowest)) * 0.95
+    goal.current = {
+      target: sphere.center.clone(),
+      position: sphere.center
+        .clone()
+        .addScaledVector(
+          focused?.viewDirection ? new Vector3(...focused.viewDirection).normalize() : VIEW_DIRECTION,
+          distance,
+        ),
+    }
+  }, [focusId, exploded, resetCount, working, look, index, scene, camera, size.width, size.height])
+
+  useFrame((_, delta) => {
+    if (!goal.current || !controls) return
+    const k = 1 - Math.exp(-5 * delta)
+    camera.position.lerp(goal.current.position, k)
+    controls.target.lerp(goal.current.target, k)
+    controls.update()
+    if (camera.position.distanceTo(goal.current.position) < 0.005) goal.current = null
+  })
+
+  return null
+}

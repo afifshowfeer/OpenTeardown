@@ -1,0 +1,118 @@
+import { Component, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { buildIndex } from './data/hierarchy.ts'
+import { validateModel, type ModelFile } from './data/schema.ts'
+import Viewer from './scene/Viewer.tsx'
+import { useStore } from './store.ts'
+import Breadcrumb from './ui/Breadcrumb.tsx'
+import ComponentTree from './ui/ComponentTree.tsx'
+import SpecPanel from './ui/SpecPanel.tsx'
+import { closeAll, useActiveView, type ModelPack } from './views.ts'
+
+function hasWebGL() {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2')
+  } catch {
+    return false
+  }
+}
+
+class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    if (this.state.failed) {
+      return <p className="message">The 3D view could not load. The parts list and specifications still work.</p>
+    }
+    return this.props.children
+  }
+}
+
+/**
+ * The explorer for one model: parts list, 3D view, specifications, and the model's working views.
+ * `onHome`, when given, adds a link back to the model picker.
+ */
+export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: () => void }) {
+  const [data, setData] = useState<ModelFile | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const webgl = useMemo(hasWebGL, [])
+  const index = useMemo(() => (data ? buildIndex(data) : null), [data])
+  const reset = useStore((s) => s.reset)
+  const partsHidden = useStore((s) => s.partsHidden)
+  const toggleParts = useStore((s) => s.toggleParts)
+  const { view: working } = useActiveView(pack.views)
+
+  useEffect(() => {
+    setData(null)
+    fetch(pack.dataUrl)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Model data not found (${r.status})`)
+        return r.json()
+      })
+      .then((json: ModelFile) => {
+        const problems = validateModel(json)
+        if (problems.length) throw new Error(problems.join('; '))
+        setData(json)
+      })
+      .catch((e: Error) => setError(e.message))
+    return () => {
+      closeAll(pack.views)
+      useStore.getState().reset()
+    }
+  }, [pack])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      closeAll(pack.views)
+      reset()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [reset, pack])
+
+  if (error) return <p className="message">Could not load {pack.name}: {error}</p>
+  if (!data || !index) return <p className="message">Loading {pack.name}…</p>
+  const { model } = data
+
+  return (
+    <div className={partsHidden ? 'app no-parts' : 'app'}>
+      <header>
+        {onHome && (
+          <button className="parts-toggle" onClick={onHome} title="Choose another model">
+            ← All models
+          </button>
+        )}
+        <button className="parts-toggle" aria-pressed={!partsHidden} aria-controls="parts-list" onClick={toggleParts}
+          title={partsHidden ? 'Show the parts list' : 'Hide the parts list'}>
+          ☰ Parts
+        </button>
+        <h1>{model.name}</h1>
+        <p>
+          {model.maker}
+          {model.year ? ` · ${model.year}` : ''}
+        </p>
+        {model.notice && <p className="notice">{model.notice}</p>}
+      </header>
+      {!partsHidden && (
+        <nav id="parts-list" aria-label="Parts">
+          <ComponentTree index={index} />
+        </nav>
+      )}
+      <main>
+        <Breadcrumb index={index} modelName={model.name} />
+        {webgl ? (
+          <ViewerBoundary>
+            <Viewer index={index} pack={pack} />
+          </ViewerBoundary>
+        ) : (
+          <p className="message">3D is not available on this device. Use the parts list.</p>
+        )}
+      </main>
+      <aside aria-label="Specifications">
+        {working ? <working.Readouts /> : <SpecPanel index={index} sources={data.sources} />}
+      </aside>
+    </div>
+  )
+}

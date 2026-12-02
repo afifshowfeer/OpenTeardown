@@ -1,0 +1,42 @@
+/* Building blocks for working views: control panels along the bottom of the 3D view, keys, sliders,
+   and the side panel's explanation and readout rows. A model pack imports this and adds its own. */
+kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; color: #c9d3e0; }
+.drive-controls {
+  position: absolute; inset: auto 0.8rem 0.8rem 0.8rem;
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; pointer-events: none;
+}
+.drive-controls > * { pointer-events: auto; }
+.drive-side {
+  display: grid; gap: 0.5rem; padding: 0.6rem; width: 11.5rem;
+  background: #0b0e12d9; border: 1px solid #222a34; border-radius: 8px;
+}
+.drive-side label { display: flex; gap: 0.4rem; align-items: center; color: #98a4b5; font-size: 0.85rem; }
+.drive-side select { font: inherit; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 6px; padding: 0.2rem; }
+.looks { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.looks button { padding: 0.15rem 0.4rem; font-size: 0.8rem; }
+.looks button[aria-pressed='true'] { border-color: #ff8a1f; }
+.pedals { display: flex; gap: 0.7rem; padding: 0.6rem; background: #0b0e12d9; border: 1px solid #222a34; border-radius: 8px; }
+.pedal { display: grid; justify-items: center; gap: 0.25rem; font-size: 0.8rem; }
+.pedal-track {
+  position: relative; width: 3.4rem; height: 8.5rem; border-radius: 6px; overflow: hidden; cursor: ns-resize;
+  background: #151a21; border: 1px solid #2c3541; touch-action: none;
+}
+.pedal-fill { position: absolute; inset: 0 0 auto 0; opacity: 0.28; }
+.pedal-label { color: #c9d3e0; white-space: nowrap; }
+.pedal-value { color: #98a4b5; font-variant-numeric: tabular-nums; }
+.drive-readouts p { line-height: 1.45; }
+.drive-message { background: #3a2a12; border: 1px solid #ffc46b; border-radius: 6px; padding: 0.45rem 0.6rem; color: #ffe2b0; }
+.chip { font-size: 0.75rem; border: 1px solid currentColor; border-radius: 99px; padding: 0 0.5rem; width: fit-content; }
+.explain { background: #141a22; border-left: 3px solid #3aa0ff; padding: 0.5rem 0.6rem; border-radius: 4px; }
+.shafts > div { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0; border-top: 1px solid #222a34; }
+.shafts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.bar { display: inline-block; width: 7rem; height: 0.5rem; background: #1b212a; border-radius: 99px; overflow: hidden; }
+.bar > span { display: block; height: 100%; }
+.small { font-size: 0.8rem; }
+@media (max-width: 800px) {
+  .drive-controls { position: static; flex-wrap: wrap; padding: 0.6rem; }
+  .pedal-track { height: 6.5rem; }
+}
+.drive-side label.stack { display: grid; gap: 0.2rem; }
+.drive-side label.stack input { width: 100%; padding: 0; }
+.drive-readouts h3.small { font-size: 0.85rem; margin: 0.6rem 0 0.2rem; color: #c9d3e0; }

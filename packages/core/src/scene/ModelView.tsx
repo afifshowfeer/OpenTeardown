@@ -1,0 +1,222 @@
+import { useEffect, useMemo, useRef } from 'react'
+import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import {
+  Box3,
+  Color,
+  EdgesGeometry,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Vector3,
+} from 'three'
+import { isInView, offsetFor, pathTo, resolvePick, selectedOffset, type Index } from '../data/hierarchy.ts'
+import { picks, useStore } from '../store.ts'
+import { activeView, useActiveView, type ModelPack, type Role } from '../views.ts'
+
+const HOVER = new Color('#3aa0ff')
+const SELECTED = new Color('#ff8a1f')
+const PAPER = new Color('#ffffff')
+const GLASS_INK = new Color('#b9ccff')
+const INK = '#2b3040'
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Whether an object is drawn: hidden parts (the body in a working view) must not catch the pointer. */
+function shown(object: Object3D | null) {
+  for (; object; object = object.parent) if (!object.visible) return false
+  return true
+}
+
+/** Walks up from a hit mesh to the nearest node that the data knows about. */
+function componentIdFor(index: Index, object: Object3D | null): string | null {
+  while (object) {
+    const component = index.byMesh.get(object.name)
+    if (component) return component.id
+    object = object.parent
+  }
+  return null
+}
+
+/** The model itself: picking, highlighting, exploding, the drawing style, and each working view's rig. */
+export default function ModelView({ index, pack }: { index: Index; pack: ModelPack }) {
+  const gltf = useGLTF(pack.modelUrl)
+  const views = pack.views
+  const workingView = () => activeView(views) !== null
+
+  // Clone so that tinting and moving parts never mutates the cached asset.
+  const { root, meshes, parts, centres, middle, paint } = useMemo(() => {
+    const root = gltf.scene.clone(true)
+    const meshes: {
+      mesh: Mesh
+      material: MeshStandardMaterial
+      base: MeshStandardMaterial
+      componentId: string | null
+      /** Its role in each working view, by view id. */
+      roles: Record<string, Role>
+    }[] = []
+    let paint: MeshStandardMaterial | null = null
+    root.traverse((object) => {
+      if (!(object instanceof Mesh)) return
+      const base = object.material as MeshStandardMaterial
+      if (base.name === pack.paintOver?.paint) paint = base
+      const material = base.clone()
+      object.material = material
+      const roles = Object.fromEntries(views.map((view) => [view.id, view.role(object)]))
+      meshes.push({ mesh: object, material, base, componentId: componentIdFor(index, object), roles })
+    })
+    const parts = [...index.byId.values()].flatMap((component) => {
+      const object = component.meshName ? root.getObjectByName(component.meshName) : undefined
+      if (!object) {
+        if (component.meshName) console.warn(`Model has no node named ${component.meshName}`)
+        return []
+      }
+      object.userData.home = object.position.clone()
+      return [{ id: component.id, object }]
+    })
+    // Where each part sits, for working out which way it should jump out when picked.
+    root.updateMatrixWorld(true)
+    const centres = new Map(parts.map(({ id, object }) => {
+      const box = new Box3().setFromObject(object)
+      return [id, { centre: box.getCenter(new Vector3()), size: box.isEmpty() ? 0 : box.getSize(new Vector3()).length() }]
+    }))
+    const middle = new Box3().setFromObject(root).getCenter(new Vector3())
+    return { root, meshes, parts, centres, middle, paint: paint as MeshStandardMaterial | null }
+  }, [gltf.scene, index, views, pack.paintOver])
+
+  const focusId = useStore((s) => s.focusId)
+  const selectedId = useStore((s) => s.selectedId)
+  const hoveredId = useStore((s) => s.hoveredId)
+  const select = useStore((s) => s.select)
+  const hover = useStore((s) => s.hover)
+  const drawing = useStore((s) => s.drawing)
+  const { view: working, xray } = useActiveView(views)
+
+  // Outlines are only computed the first time the drawing style is used.
+  const outlines = useRef(new Map<Mesh, LineSegments<EdgesGeometry, LineBasicMaterial>>())
+  useEffect(() => () => outlines.current.clear(), [meshes])
+
+  useEffect(() => {
+    // A working view shows only its own parts, with casings see-through if asked.
+    const special = working !== null
+    const over = pack.paintOver
+    const unpainted = !special && focusId !== null && pathTo(index, focusId).some((c) => c.meshName === over?.unlessOpen)
+    const repaint = new Set(over?.materials ?? [])
+    for (const { mesh, material, base, componentId, roles } of meshes) {
+      const role = working ? roles[working.id] : null
+      const path = componentId ? pathTo(index, componentId).map((c) => c.id) : []
+      const dimmed = !special && focusId !== null && !(componentId && isInView(index, focusId, componentId))
+      const ghost = special && xray && role === 'casing'
+      mesh.visible = special ? role !== null : !(dimmed && focusId !== null && index.byId.get(focusId)?.isolate)
+      material.transparent = dimmed || ghost || base.transparent
+      material.opacity = dimmed ? 0.035 : ghost ? 0.14 : base.opacity
+      material.depthWrite = dimmed || ghost ? false : base.depthWrite
+
+      material.emissive.copy(base.emissive)
+      material.emissiveIntensity = base.emissiveIntensity
+      const isHovered = hoveredId !== null && path.includes(hoveredId)
+      // A selected assembly is already framed and isolated, so only parts get tinted.
+      const isSelected = selectedId !== null && selectedId !== focusId && path.includes(selectedId)
+      if (!dimmed && (isHovered || isSelected)) {
+        material.emissive.copy(isSelected ? SELECTED : HOVER)
+        material.emissiveIntensity = 0.45
+      }
+      // Drawing style: flat paper-white surfaces, tinted glass and dark edges.
+      const glass = base.transparent
+      const painted = paint && repaint.has(base.name) && !unpainted ? paint : base
+      material.color.copy(painted.color)
+      material.metalness = painted.metalness
+      material.roughness = painted.roughness
+      if (drawing) {
+        const tinted = !dimmed && (isHovered || isSelected)
+        const paper = glass ? GLASS_INK : PAPER
+        // A little lit grey keeps curved forms readable; dark materials sit a shade lower.
+        const dark = base.color.r + base.color.g + base.color.b < 0.12
+        material.color.setScalar(0.16)
+        material.metalness = 0
+        material.roughness = 1
+        material.emissive.copy(tinted ? (isSelected ? SELECTED : HOVER) : paper)
+        material.emissiveIntensity = tinted ? 0.85 : dark && !glass ? 0.42 : 0.72
+      }
+
+      let lines = outlines.current.get(mesh)
+      if (drawing && !lines) {
+        lines = new LineSegments(new EdgesGeometry(mesh.geometry, 20), new LineBasicMaterial({ color: INK }))
+        lines.raycast = () => {} // outlines must never block picking
+        mesh.add(lines)
+        outlines.current.set(mesh, lines)
+      }
+      if (lines) {
+        lines.visible = drawing
+        lines.material.transparent = dimmed
+        lines.material.opacity = dimmed ? 0.12 : 1
+      }
+      material.toneMapped = !drawing
+      material.needsUpdate = true
+    }
+  }, [meshes, paint, index, focusId, selectedId, hoveredId, drawing, working, xray, pack.paintOver])
+
+  useFrame((_, delta) => {
+    const { focusId, exploded, selectedId } = useStore.getState()
+    const k = reducedMotion ? 1 : 1 - Math.exp(-6 * delta)
+    const goal = new Vector3()
+    for (const { id, object } of parts) {
+      if (object.userData.rigged) continue // a working view is moving it
+      goal.copy(object.userData.home as Vector3)
+      const picked = id === selectedId && id !== focusId
+      const offset = picked ? selectedOffset(index, focusId, id, exploded) ?? popOut(id, focusId) : offsetFor(index, focusId, id, exploded)
+      if (offset) goal.add(new Vector3(...offset.direction).normalize().multiplyScalar(offset.distance))
+      object.position.lerp(goal, k)
+    }
+  })
+
+  /** A picked part with no explode direction of its own jumps straight out from the middle of its assembly. */
+  const popOut = (id: string, focusId: string | null) => {
+    const part = centres.get(id)
+    if (!part || part.size === 0) return null
+    const from = (focusId && centres.get(focusId)?.centre) || middle
+    const direction = part.centre.clone().sub(from)
+    if (direction.lengthSq() < 1e-6) direction.set(0, 1, 0)
+    return { direction: direction.toArray() as [number, number, number], distance: Math.min(0.45, 0.06 + 0.5 * part.size) }
+  }
+
+  /** The component this event refers to, or null so the ray can pass through. */
+  const resolve = (event: ThreeEvent<PointerEvent | MouseEvent>) => {
+    const hit = componentIdFor(index, event.object)
+    return hit ? resolvePick(index, useStore.getState().focusId, hit) : null
+  }
+  /** The most specific named part under the pointer. */
+  const exactPart = (event: ThreeEvent<PointerEvent>) => componentIdFor(index, event.object)
+
+  return (
+    <>
+    {views.map((view) => <view.Rig key={view.id} root={root} />)}
+    <primitive
+      object={root}
+      onPointerMove={(event: ThreeEvent<PointerEvent>) => {
+        // The drive and steering views cannot be clicked into, so they name and light the exact part.
+        if (!shown(event.object)) return // let the ray carry on to what is drawn behind
+        const special = workingView()
+        const part = exactPart(event)
+        const id = special ? part : resolve(event)
+        if (!id) return
+        event.stopPropagation()
+        const { hoveredId, hoveredPart } = useStore.getState()
+        if (hoveredId !== id || hoveredPart !== part) hover(id, part)
+      }}
+      onPointerOut={() => hover(null)}
+      onClick={(event: ThreeEvent<MouseEvent>) => {
+        if (event.delta > 5) return // the pointer was dragging the camera
+        if (workingView()) return // these views are for working the car
+        if (!shown(event.object)) return
+        const id = resolve(event)
+        if (!id) return
+        event.stopPropagation()
+        picks.last = performance.now()
+        select(index, id)
+      }}
+    />
+    </>
+  )
+}

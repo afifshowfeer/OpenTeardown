@@ -1,0 +1,23 @@
+{
+  "name": "@openteardown/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The explorer: 3D view, parts list, specifications, explode, and the working-view plugin interface",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./data": "./src/data/index.ts",
+    "./store": "./src/store.ts",
+    "./views": "./src/views.ts",
+    "./fluid-pipes": "./src/scene/fluidPipes.ts",
+    "./styles.css": "./src/styles.css",
+    "./kit.css": "./src/kit.css"
+  },
+  "peerDependencies": {
+    "@react-three/drei": "*",
+    "@react-three/fiber": "*",
+    "react": "*",
+    "three": "*",
+    "zustand": "*"
+  }
+}

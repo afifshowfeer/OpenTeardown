@@ -1,0 +1,58 @@
+# OpenTeardown
+
+Interactive 3D teardowns: take machines apart and watch them work.
+
+Open a model, click any part to see what it is and what it does, pull the whole thing apart, then switch to a
+**working view** and run it: drive the car through its gears, push a wheel up into its arch, press the brake and
+watch the fluid move. Cars come first; bikes, electronics and other machines are meant to follow, and anyone can add one.
+
+The first model is the **Aster A1**, a fictional hatchback with eight working views: drive and gearbox, steering,
+suspension, brakes, wipers, AC and heater, and engine cooling. See [its README](models/vehicles/aster-a1/README.md).
+
+## Run it
+
+Needs Node.js 22 or later.
+
+```
+npm install
+npm run dev        # http://localhost:5173
+npm test           # every package's and model's tests
+npm run build      # the static website, in apps/explorer/dist
+```
+
+## How it is organised
+
+One repository, in three parts: the explorer everything shares, the models, and the website.
+
+```
+packages/core/        @openteardown/core: the explorer (3D view, picking, explode, parts list, specifications,
+                      drawing style) and the plugin interface for working views. Knows nothing about cars.
+models/<kind>/<id>/   One model pack each: its parts data, its glTF model, the script that builds the model,
+                      and its working views. models/vehicles/aster-a1 is the first.
+apps/explorer/        The website: a model picker and the explorer for every pack in src/models.ts.
+docs/                 How to add a model, and how the pieces fit.
+```
+
+A model pack is a folder with an `index.ts` that exports a `ModelPack`:
+
+```ts
+export const myRadio: ModelPack = {
+  id: 'my-radio', name: 'Valve radio', kind: 'electronics', summary: '…',
+  dataUrl,          // import dataUrl from './data.json?url'
+  modelUrl,         // import modelUrl from './model.glb?url'
+  views: [],        // working views: optional, a model works without any
+}
+```
+
+With just `data.json` and `model.glb` a model already gets the parts list, specifications, picking, exploding and the
+drawing style. Working views are where it comes alive; each one is a store, a rig that moves the model, controls and
+a side panel. See **[docs/ADDING_A_MODEL.md](docs/ADDING_A_MODEL.md)**.
+
+## Status
+
+A working proof of concept. Tested in desktop Edge; not yet on phones or touch screens. The car's figures are
+illustrative, not for repair use.
+
+## Licence
+
+Code: [MIT](LICENSE). Models, data and documentation in `models/`: [CC BY 4.0](models/LICENSE).

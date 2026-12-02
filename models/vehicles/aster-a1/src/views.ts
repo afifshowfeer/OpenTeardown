@@ -1,0 +1,54 @@
+import type { WorkingView } from '@openteardown/core/views'
+import DriveRig from './scene/DriveRig.tsx'
+import DriveControls from './ui/DriveControls.tsx'
+import DriveReadouts from './ui/DriveReadouts.tsx'
+import { useDrive } from './sim/driveStore.ts'
+import { driveRole, LOOKS } from './sim/driveView.ts'
+import SteerRig from './scene/SteerRig.tsx'
+import SteerControls from './ui/SteerControls.tsx'
+import SteerReadouts from './ui/SteerReadouts.tsx'
+import { useSteer } from './sim/steerStore.ts'
+import { steerRole, STEER_LOOKS } from './sim/steerView.ts'
+import SuspRig from './scene/SuspRig.tsx'
+import SuspControls from './ui/SuspControls.tsx'
+import SuspReadouts from './ui/SuspReadouts.tsx'
+import { useSusp } from './sim/suspStore.ts'
+import { suspRole, SUSP_LOOKS } from './sim/suspView.ts'
+import BrakeRig from './scene/BrakeRig.tsx'
+import BrakeControls from './ui/BrakeControls.tsx'
+import BrakeReadouts from './ui/BrakeReadouts.tsx'
+import { useBrake } from './sim/brakeStore.ts'
+import { brakeRole, BRAKE_LOOKS } from './sim/brakeView.ts'
+import WiperRig from './scene/WiperRig.tsx'
+import WiperControls from './ui/WiperControls.tsx'
+import WiperReadouts from './ui/WiperReadouts.tsx'
+import { useWipers } from './sim/wiperStore.ts'
+import { wiperRole, WIPER_LOOKS } from './sim/wiperView.ts'
+import AcRig from './scene/AcRig.tsx'
+import AcControls from './ui/AcControls.tsx'
+import AcReadouts from './ui/AcReadouts.tsx'
+import { useAc } from './sim/acStore.ts'
+import { acRole, AC_LOOKS } from './sim/acView.ts'
+import CoolRig from './scene/CoolRig.tsx'
+import CoolControls from './ui/CoolControls.tsx'
+import CoolReadouts from './ui/CoolReadouts.tsx'
+import { useCool } from './sim/coolStore.ts'
+import { coolRole, COOL_LOOKS } from './sim/coolView.ts'
+
+/** The car's working views, in toolbar order. */
+export const views: WorkingView[] = [
+  { id: 'drive', label: 'Drive', leave: 'Leave drive view', store: useDrive, role: driveRole, looks: LOOKS, wide: ['all'],
+    Rig: DriveRig, Controls: DriveControls, Readouts: DriveReadouts },
+  { id: 'steer', label: 'Steer', leave: 'Leave steering view', store: useSteer, role: steerRole, looks: STEER_LOOKS,
+    wide: ['all', 'top'], Rig: SteerRig, Controls: SteerControls, Readouts: SteerReadouts },
+  { id: 'suspension', label: 'Suspension', leave: 'Leave suspension view', store: useSusp, role: suspRole,
+    looks: SUSP_LOOKS, wide: ['all', 'under'], Rig: SuspRig, Controls: SuspControls, Readouts: SuspReadouts },
+  { id: 'brake', label: 'Brake', leave: 'Leave brake view', store: useBrake, role: brakeRole, looks: BRAKE_LOOKS,
+    wide: ['all', 'above'], Rig: BrakeRig, Controls: BrakeControls, Readouts: BrakeReadouts },
+  { id: 'wipers', label: 'Wipers', leave: 'Leave wipers view', store: useWipers, role: wiperRole, looks: WIPER_LOOKS,
+    wide: ['all', 'front'], Rig: WiperRig, Controls: WiperControls, Readouts: WiperReadouts },
+  { id: 'climate', label: 'AC & Heater', leave: 'Leave AC & heater view', store: useAc, role: acRole, looks: AC_LOOKS,
+    wide: ['all'], Rig: AcRig, Controls: AcControls, Readouts: AcReadouts },
+  { id: 'cooling', label: 'Engine Cooling', leave: 'Leave engine cooling view', store: useCool, role: coolRole,
+    looks: COOL_LOOKS, wide: ['all'], Rig: CoolRig, Controls: CoolControls, Readouts: CoolReadouts },
+]
