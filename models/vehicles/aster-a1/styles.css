@@ -4,11 +4,6 @@
 /* Drive view */
 .ignition.running { border-color: #5fd38d; }
 .ignition.cranking { border-color: #ffc46b; }
-.gate {
-  display: grid; gap: 0.3rem; grid-template: 'g1 g3 g5' 'gn gn gn' 'g2 g4 gr' / 1fr 1fr 1fr;
-}
-.gate button { padding: 0.35rem 0; font-weight: 600; }
-.gate button.current { background: #ff8a1f; border-color: #ff8a1f; color: #10141a; }
 .pedal-track.clutch .pedal-fill { background: #7cc0ff; }
 .pedal-track.brake .pedal-fill { background: #ff5a4a; }
 .pedal-track.throttle .pedal-fill { background: #5fd38d; }
@@ -35,21 +30,15 @@
 .chip.off, .chip.disengaged { color: #98a4b5; }
 .bar.clutch > span { background: linear-gradient(90deg, #ffc46b, #ff8a1f); }
 .bar.brake > span { background: linear-gradient(90deg, #ff8a1f, #ff3a0a); }
+.bar.throttle > span { background: linear-gradient(90deg, #3fae6d, #5fd38d); }
 
 /* Steering view */
-.steer-panel {
-  display: grid; justify-items: center; gap: 0.45rem; padding: 0.6rem; width: 15rem;
-  background: #0b0e12d9; border: 1px solid #222a34; border-radius: 8px;
-}
 .steer-wheel { width: 8.5rem; cursor: grab; touch-action: none; }
 .steer-wheel:active { cursor: grabbing; }
 .steer-wheel .rim { fill: none; stroke: #3b4350; stroke-width: 9; }
 .steer-wheel .hub { fill: #2a313b; stroke: #56606e; }
 .steer-wheel .spoke { stroke: #3b4350; stroke-width: 7; stroke-linecap: round; }
 .steer-wheel .mark { fill: #ff8a1f; }
-.steer-panel input[type='range'] { width: 100%; padding: 0; }
-.steer-buttons { display: flex; gap: 0.3rem; }
-.steer-buttons button { padding: 0.2rem 0.45rem; font-size: 0.8rem; }
 .plan { width: 100%; background: #10151c; border-radius: 6px; }
 .plan .body { fill: #1b222c; stroke: #3a4452; }
 .plan .axle { stroke: #3a4452; stroke-dasharray: 3 3; }
@@ -60,10 +49,6 @@
 .plan .label { fill: #98a4b5; font-size: 9px; text-anchor: middle; }
 
 /* Brake view */
-.brake-pedals { align-items: flex-end; }
-.presets { display: grid; gap: 0.3rem; align-content: end; }
-.presets button { padding: 0.25rem 0.5rem; font-size: 0.8rem; text-align: left; }
-.presets button[aria-pressed='true'] { border-color: #ff5a4a; }
 .brake-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .brake-diagram .lever { stroke: #98a4b5; stroke-width: 3; stroke-linecap: round; }
 .brake-diagram .pin { fill: #56606e; }
@@ -83,8 +68,6 @@
 .swatch { display: inline-block; width: 0.8rem; height: 0.5rem; border-radius: 2px; margin-left: 0.3rem; }
 
 /* Wipers view */
-.stalk { flex-direction: column; align-items: stretch; gap: 0.3rem; }
-.stalk button { display: flex; justify-content: space-between; gap: 0.6rem; min-width: 6rem; }
 .stalk button.current { background: #3aa0ff; border-color: #3aa0ff; color: #10141a; }
 .wiper-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .wiper-diagram .glass { stroke: #3a6a8a; stroke-width: 2; stroke-dasharray: 5 4; }
@@ -164,11 +147,10 @@
 .cool-diagram .label.tiny { font-size: 6.5px; fill: #c9d3e0; }
 
 /* Suspension view */
-.suspension { align-items: flex-end; }
 .susp-pick { display: grid; gap: 0.4rem; width: 13rem; }
 .susp-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; }
 .susp-wheels button { padding: 0.3rem 0; font-weight: 600; }
-.susp-wheels button.current, .suspension .engine-speed button.current { border-color: #ff8a1f; color: #ff8a1f; }
+.susp-wheels button.current, .susp-pick .engine-speed button.current { border-color: #ff8a1f; color: #ff8a1f; }
 .susp-track { height: 10rem; cursor: ns-resize; }
 .susp-rest { position: absolute; left: 0; right: 0; border-top: 1px dashed #56606e; }
 .susp-fill { position: absolute; left: 0; right: 0; background: #ff8a1f; opacity: 0.3; }
@@ -201,3 +183,107 @@
 .susp-diagram .travel { fill: #ff8a1f; opacity: 0.85; }
 .susp-diagram .travel.stop { fill: #ff2a1a; }
 .susp-diagram .tyre.outline { fill: none; stroke-dasharray: 5 3; }
+
+/* Dock controls */
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
+.choices button { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+.choices button[aria-pressed='true'], .choices button.current { border-color: #ff8a1f; }
+.choices.stalk button { min-width: 5rem; }
+.choices.stalk button.current { background: #3aa0ff; border-color: #3aa0ff; color: #10141a; }
+.dock .ignition { align-self: center; }
+.dock .ac-button, .dock-main > button { align-self: center; }
+.dock-main > .engine-speed.driving { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; max-width: 30rem; }
+.dock .susp-pick { width: auto; grid-template-columns: 9rem auto auto; align-items: end; }
+.dock .susp-pick > .engine-speed { flex-direction: column; align-items: stretch; }
+.dock .susp-track { height: 8.5rem; }
+.dock .temperature-knob { width: 12rem; align-self: center; }
+.dock .fan { align-self: center; }
+.ac-panel { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem; }
+.dock .steer-wheel { width: 9rem; }
+.shifter { width: 8.5rem; cursor: grab; touch-action: none; user-select: none; }
+.shifter:active { cursor: grabbing; }
+.shifter .slot { fill: none; stroke: #39424e; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.shifter text { fill: #98a4b5; font-size: 11px; font-weight: 700; text-anchor: middle; }
+.shifter text.current { fill: #ff8a1f; }
+.shifter .knob { fill: #ff8a1f; stroke: #10141a; stroke-width: 2; }
+.pedal-track.clutch { cursor: pointer; }
+
+/* The dock on a phone */
+.hud { display: none; }
+@media (max-width: 800px), (max-height: 520px) {
+  .hud { display: flex; flex-basis: 100%; justify-content: center; gap: 0.3rem 0.8rem; flex-wrap: wrap; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .hud strong { color: #ff8a1f; }
+  .hud .warn { flex-basis: 100%; text-align: center; color: #ffe2b0; }
+  .dock .steer-wheel { width: 7rem; }
+  .dock .susp-track { height: 6.5rem; }
+  .dock .susp-pick { grid-template-columns: 7rem auto auto; gap: 0.25rem; }
+  .dock .susp-pick button { padding: 0.15rem 0.35rem; font-size: 0.75rem; }
+  .dock .temperature-knob { width: 9rem; }
+  .shifter { width: 6.8rem; }
+}
+/* Drive, phone on its side: clutch and lever under the left thumb, the stick under the right, road between. */
+@media (max-height: 520px) and (min-width: 600px) {
+  .dock-main:has(.stick) { width: 100%; justify-content: flex-start; background: none; border: 0; max-height: none; }
+  .dock-main:has(.stick) > .pedal { background: #0b0e12d9; border-radius: 8px; padding: 0.3rem; }
+  .dock-main:has(.stick) > .pedal:has(.stick) { order: 2; margin-left: auto; }
+  .dock-main:has(.stick) > .hud { order: -1; }
+}
+
+/* Test drive: messages over the view, the steering pad, the corner table. */
+.td-messages {
+  position: absolute; top: 4rem; left: 50%; translate: -50% 0; z-index: 2; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 0.3rem; max-width: min(36rem, 90%);
+}
+.td-messages p {
+  margin: 0; padding: 0.3rem 0.7rem; border-radius: 0.4rem; font-size: 0.85rem; text-align: center;
+  background: rgb(16 20 26 / 0.78); color: #e8edf3; border: 1px solid #2c3541;
+}
+.td-messages p.warn { color: #ffe2b0; border-color: #6b4a1f; }
+.stick.steer-pad { width: 9rem; height: 3.6rem; border-radius: 1.8rem; background: linear-gradient(90deg, #1d2a3a, #151a21 40% 60%, #1d2a3a); }
+.stick.steer-pad::before { top: 0.6rem; bottom: 0.6rem; left: 50%; right: auto; border-top: 0; border-left: 1px dashed #56606e; }
+.td-buttons { max-width: 22rem; }
+.td-corners { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.td-corners th, .td-corners td { padding: 0.15rem 0.3rem; text-align: left; }
+.td-corners tr.warn td { color: #ff8a6b; }
+@media (max-width: 800px), (max-height: 520px) {
+  .stick.steer-pad { width: 7rem; height: 3rem; }
+}
+
+/* Test drive challenges: the HUD line, the result card with its charts, the session's results. */
+.td-messages p.td-challenge { font-size: 0.95rem; font-variant-numeric: tabular-nums; border-color: #3d5a7a; }
+.td-messages p.td-challenge strong { color: #ff8a1f; }
+.td-messages p.td-challenge.pass { border-color: #2f7a4a; color: #c9f2d6; }
+.td-messages p.td-challenge.fail { border-color: #8a3b2c; color: #ffd0c4; }
+.td-challenge-time { display: inline-block; min-width: 3.6em; text-align: right; }
+.td-card {
+  position: absolute; top: 4rem; left: 50%; translate: -50% 0; z-index: 3; width: min(26rem, 92%);
+  max-height: calc(100% - 13rem); overflow: auto; padding: 0.8rem 1rem; border-radius: 0.6rem;
+  background: rgb(16 20 26 / 0.94); color: #e8edf3; border: 1px solid #2c3541; box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
+}
+.td-card.pass { border-top: 4px solid #3fae67; }
+.td-card.fail { border-top: 4px solid #d45a3c; }
+.td-card header { display: flex; align-items: center; gap: 0.6rem; }
+.td-card header h2 { margin: 0; font-size: 1.1rem; flex: 1; }
+.td-card-badge { padding: 0.1rem 0.5rem; border-radius: 0.3rem; font-weight: 700; font-size: 0.8rem; text-transform: uppercase; }
+.td-card.pass .td-card-badge { background: #1f5a35; color: #c9f2d6; }
+.td-card.fail .td-card-badge { background: #6b2a1d; color: #ffd0c4; }
+.td-card-time { font-variant-numeric: tabular-nums; color: #98a4b5; }
+.td-card-close { background: none; border: 0; color: #98a4b5; font-size: 1.3rem; line-height: 1; cursor: pointer; padding: 0 0.2rem; }
+.td-card-reason { margin: 0.6rem 0; font-size: 0.9rem; line-height: 1.4; }
+.td-card-figures { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.2rem 0.8rem; margin: 0 0 0.6rem; font-size: 0.8rem; }
+.td-card-figures div { display: flex; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid #222a34; }
+.td-card-figures dt { color: #98a4b5; }
+.td-card-figures dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.td-card footer { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.6rem; }
+.td-card-link { background: #ff8a1f; color: #10141a; font-weight: 700; border-color: #ff8a1f; }
+.td-chart { margin: 0.4rem 0; }
+.td-chart svg { width: 100%; height: auto; display: block; }
+.td-chart line.grid { stroke: #2a323d; stroke-width: 1; }
+.td-chart text { fill: #98a4b5; font-size: 9px; font-variant-numeric: tabular-nums; }
+.td-chart text.axis { fill: #c3ccd8; font-size: 10px; }
+.td-chart figcaption { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; font-size: 0.72rem; color: #c3ccd8; }
+.td-chart figcaption i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.3rem; vertical-align: -1px; }
+.td-results { margin: 0; padding: 0; list-style: none; font-size: 0.8rem; }
+.td-results button { width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 0.15rem 0; cursor: pointer; }
+.td-results .pass { color: #6cc08a; font-weight: 700; }
+.td-results .fail { color: #ff8a6b; font-weight: 700; }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  barAngle, CORNERS, cornerPose, damperForce, loads, motionRatio, scenarioTravel, twistAt,
+  barAngle, CORNERS, cornerPose, damperForce, loads, motionRatio, newCornerPose, scenarioTravel, twistAt,
   type CornerId, type StrutCorner, type SuspRigData,
 } from '../src/sim/suspension.ts'
 
@@ -85,4 +85,21 @@ test('dampers resist rebound harder than bump; the scenarios stay inside the tra
   }
   const late = scenarioTravel('hump', 0.3 + 0.9 / (10 / 3.6) / 2 + 2.55 / (10 / 3.6), 2.55)
   assert.ok(late.RL > 0.045 && late.FL === 0, 'the rear wheels meet the hump a wheelbase later')
+})
+
+test('cornerPose into a reused pose gives the same pose as a fresh one, and returns it', () => {
+  const out = newCornerPose()
+  for (const id of CORNERS) {
+    for (const travel of [-0.08, -0.02, 0, 0.03, 0.07]) {
+      const fresh = cornerPose(rig.corners[id], travel)
+      const into = cornerPose(rig.corners[id], travel, out)
+      assert.equal(into, out)
+      for (const k of ['travel', 'armAngle', 'spring', 'springRest', 'damper', 'damperRest', 'camber', 'scrub'] as const) {
+        assert.ok(Math.abs(fresh[k] - into[k]) < 1e-12, `${id} ${travel} ${k}`)
+      }
+      assert.ok(fresh.wheel.distanceTo(into.wheel) < 1e-12 && fresh.carried.to.distanceTo(into.carried.to) < 1e-12)
+      assert.ok(Math.abs(Math.abs(fresh.carried.rotation.dot(into.carried.rotation)) - 1) < 1e-12)
+      assert.ok(Math.abs(Math.abs(fresh.armRotation.dot(into.armRotation)) - 1) < 1e-12)
+    }
+  }
 })

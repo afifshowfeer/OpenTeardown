@@ -1,21 +1,9 @@
 /* Building blocks for working views: control panels along the bottom of the 3D view, keys, sliders,
    and the side panel's explanation and readout rows. A model pack imports this and adds its own. */
 kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; color: #c9d3e0; }
-.drive-controls {
-  position: absolute; inset: auto 0.8rem 0.8rem 0.8rem;
-  display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; pointer-events: none;
-}
-.drive-controls > * { pointer-events: auto; }
-.drive-side {
-  display: grid; gap: 0.5rem; padding: 0.6rem; width: 11.5rem;
-  background: #0b0e12d9; border: 1px solid #222a34; border-radius: 8px;
-}
-.drive-side label { display: flex; gap: 0.4rem; align-items: center; color: #98a4b5; font-size: 0.85rem; }
-.drive-side select { font: inherit; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 6px; padding: 0.2rem; }
 .looks { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .looks button { padding: 0.15rem 0.4rem; font-size: 0.8rem; }
 .looks button[aria-pressed='true'] { border-color: #ff8a1f; }
-.pedals { display: flex; gap: 0.7rem; padding: 0.6rem; background: #0b0e12d9; border: 1px solid #222a34; border-radius: 8px; }
 .pedal { display: grid; justify-items: center; gap: 0.25rem; font-size: 0.8rem; }
 .pedal-track {
   position: relative; width: 3.4rem; height: 8.5rem; border-radius: 6px; overflow: hidden; cursor: ns-resize;
@@ -23,6 +11,7 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 }
 .pedal-fill { position: absolute; inset: 0 0 auto 0; opacity: 0.28; }
 .pedal-label { color: #c9d3e0; white-space: nowrap; }
+.dock-drawer label.stack input { width: 100%; padding: 0; }
 .pedal-value { color: #98a4b5; font-variant-numeric: tabular-nums; }
 .drive-readouts p { line-height: 1.45; }
 .drive-message { background: #3a2a12; border: 1px solid #ffc46b; border-radius: 6px; padding: 0.45rem 0.6rem; color: #ffe2b0; }
@@ -33,10 +22,62 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 .bar { display: inline-block; width: 7rem; height: 0.5rem; background: #1b212a; border-radius: 99px; overflow: hidden; }
 .bar > span { display: block; height: 100%; }
 .small { font-size: 0.8rem; }
-@media (max-width: 800px) {
-  .drive-controls { position: static; flex-wrap: wrap; padding: 0.6rem; }
-  .pedal-track { height: 6.5rem; }
-}
-.drive-side label.stack { display: grid; gap: 0.2rem; }
-.drive-side label.stack input { width: 100%; padding: 0; }
 .drive-readouts h3.small { font-size: 0.85rem; margin: 0.6rem 0 0.2rem; color: #c9d3e0; }
+
+/* The dock: one layout for every working view's controls (see controls/Dock.tsx). */
+.dock {
+  position: absolute; inset: auto 0.8rem 0.8rem 0.8rem;
+  display: grid; justify-items: center; gap: 0.4rem; pointer-events: none;
+}
+.dock > * { pointer-events: auto; }
+.dock-main, .dock-drawer {
+  background: #0b0e12d9; border: 1px solid #222a34; border-radius: 10px; padding: 0.6rem 0.8rem;
+}
+.dock-main { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 0.9rem; }
+.dock-drawer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem 1rem; max-width: 34rem; }
+.dock-drawer label { display: flex; gap: 0.4rem; align-items: center; color: #98a4b5; font-size: 0.85rem; }
+.dock-drawer label.stack { display: grid; gap: 0.2rem; }
+.dock-drawer select { font: inherit; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 6px; padding: 0.2rem; }
+.dock-tools { display: flex; gap: 0.3rem; }
+.dock-tools button { padding: 0.15rem 0.5rem; font-size: 0.8rem; background: #0b0e12d9; }
+.dock-tools button[aria-expanded='true'] { border-color: #ff8a1f; }
+.dock-keys { display: grid; justify-items: center; gap: 0.5rem; font-size: 0.82rem; max-height: 45vh; overflow-y: auto; max-width: 40rem; }
+.dock-keys p { margin: 0; color: #98a4b5; }
+.dock-keys dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.15rem 1.2rem; width: 36rem; max-width: 100%; margin: 0; }
+.dock-keys dl > div { display: flex; gap: 0.6rem; justify-content: space-between; align-items: center; }
+.dock-keys dt { color: #c9d3e0; }
+.dock-keys dd { margin: 0; }
+.dock-keys dd button { display: flex; gap: 0.2rem; justify-content: flex-end; min-width: 6rem; padding: 0.1rem 0.3rem; font-size: 0.8rem; }
+.dock-keys dd button.waiting { border-color: #ff8a1f; color: #ff8a1f; }
+.stick {
+  position: relative; width: 6.5rem; height: 8.5rem; border-radius: 3.25rem; cursor: grab; touch-action: none;
+  background: linear-gradient(#173524, #151a21 40% 60%, #3a1d1b); border: 1px solid #2c3541;
+}
+.stick:active { cursor: grabbing; }
+.stick::before { content: ''; position: absolute; left: 0.6rem; right: 0.6rem; top: 50%; border-top: 1px dashed #56606e; }
+.stick-knob {
+  position: absolute; left: 50%; width: 2.8rem; height: 2.8rem; translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #8a96a8, #2a313b); border: 1px solid #98a4b5; pointer-events: none;
+}
+.stick-end { font-size: 0.75rem; color: #98a4b5; }
+
+.dock { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dock button { touch-action: manipulation; }
+
+@media (hover: none) and (pointer: coarse) {
+  .dock-tools .keys-tool { display: none; }
+}
+
+/* Phones: a smaller dock that leaves room for the 3D view. */
+@media (max-width: 800px), (max-height: 520px) {
+  .dock { inset: auto 0.3rem 0.3rem 0.3rem; gap: 0.25rem; }
+  .dock-main, .dock-drawer { padding: 0.35rem 0.45rem; }
+  .dock-main { gap: 0.45rem; max-height: 46dvh; overflow-y: auto; }
+  .dock-main button { font-size: 0.8rem; }
+  .dock-drawer { max-height: 38dvh; overflow-y: auto; }
+  .pedal { gap: 0.1rem; font-size: 0.72rem; }
+  .pedal-track { height: 6rem; width: 3.2rem; }
+  .stick { height: 6rem; width: 5.5rem; }
+  .stick-knob { width: 2.3rem; height: 2.3rem; }
+  .stick-end { font-size: 0.65rem; }
+}

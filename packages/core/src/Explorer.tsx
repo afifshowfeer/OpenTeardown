@@ -16,6 +16,9 @@ function hasWebGL() {
   }
 }
 
+/** A phone, either way up: the lists become drawers over the 3D view. Matches the query in styles.css. */
+const COMPACT = '(max-width: 800px), (max-height: 520px)'
+
 class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -41,6 +44,14 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
   const reset = useStore((s) => s.reset)
   const partsHidden = useStore((s) => s.partsHidden)
   const toggleParts = useStore((s) => s.toggleParts)
+  const selectedId = useStore((s) => s.selectedId)
+  const [infoOpen, setInfoOpen] = useState(false)
+
+  // On a phone the parts list covers the car, so picking from it puts it away.
+  useEffect(() => {
+    const { partsHidden, toggleParts } = useStore.getState()
+    if (selectedId && !partsHidden && window.matchMedia(COMPACT).matches) toggleParts()
+  }, [selectedId])
   const { view: working } = useActiveView(pack.views)
 
   useEffect(() => {
@@ -88,6 +99,10 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
           title={partsHidden ? 'Show the parts list' : 'Hide the parts list'}>
           ☰ Parts
         </button>
+        <button className={selectedId || working ? 'info-toggle has-info' : 'info-toggle'} aria-expanded={infoOpen}
+          onClick={() => setInfoOpen(!infoOpen)}>
+          ⓘ Info
+        </button>
         <h1>{model.name}</h1>
         <p>
           {model.maker}
@@ -110,7 +125,8 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
           <p className="message">3D is not available on this device. Use the parts list.</p>
         )}
       </main>
-      <aside aria-label="Specifications">
+      <aside aria-label="Specifications" className={infoOpen ? 'open' : undefined}>
+        {model.notice && <p className="notice only-compact">{model.notice}</p>}
         {working ? <working.Readouts /> : <SpecPanel index={index} sources={data.sources} />}
       </aside>
     </div>

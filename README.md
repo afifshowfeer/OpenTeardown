@@ -50,7 +50,7 @@ a side panel. See **[docs/ADDING_A_MODEL.md](docs/ADDING_A_MODEL.md)**.
 
 ## Status
 
-A working proof of concept. Tested in desktop Edge; not yet on phones or touch screens. The car's figures are
+A working proof of concept. Tested in desktop Edge, and in its phone and touch emulation; not yet on a real phone. The car's figures are
 illustrative, not for repair use.
 
 ## Licence

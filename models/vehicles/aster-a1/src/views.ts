@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import type { WorkingView } from '@openteardown/core/views'
 import DriveRig from './scene/DriveRig.tsx'
 import DriveControls from './ui/DriveControls.tsx'
@@ -34,6 +35,11 @@ import CoolControls from './ui/CoolControls.tsx'
 import CoolReadouts from './ui/CoolReadouts.tsx'
 import { useCool } from './sim/coolStore.ts'
 import { coolRole, COOL_LOOKS } from './sim/coolView.ts'
+import TestDriveRig from './scene/TestDriveRig.tsx'
+import TestDriveControls from './ui/TestDriveControls.tsx'
+import TestDriveReadouts from './ui/TestDriveReadouts.tsx'
+import { useTestDrive } from './sim/testDriveStore.ts'
+import { testDriveRole } from './sim/testDriveView.ts'
 
 /** The car's working views, in toolbar order. */
 export const views: WorkingView[] = [
@@ -51,4 +57,8 @@ export const views: WorkingView[] = [
     wide: ['all'], Rig: AcRig, Controls: AcControls, Readouts: AcReadouts },
   { id: 'cooling', label: 'Engine Cooling', leave: 'Leave engine cooling view', store: useCool, role: coolRole,
     looks: COOL_LOOKS, wide: ['all'], Rig: CoolRig, Controls: CoolControls, Readouts: CoolReadouts },
+  // The island's code is loaded only when the view opens.
+  { id: 'testdrive', label: 'Test drive', leave: 'Leave test drive', store: useTestDrive, role: testDriveRole,
+    looks: { chase: { label: 'Chase', frame: [], from: [0, 0.3, -1] } }, Rig: TestDriveRig, Controls: TestDriveControls,
+    Readouts: TestDriveReadouts, World: lazy(() => import('./scene/World.tsx')), ownsCamera: true, far: 2500 },
 ]

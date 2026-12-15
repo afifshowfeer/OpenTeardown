@@ -1,8 +1,6 @@
-import { useEffect, useRef, type PointerEvent } from 'react'
-import { useBrake, type BrakeLook } from '../sim/brakeStore.ts'
+import { Dock, Looks, Pedal, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { useBrake } from '../sim/brakeStore.ts'
 import { BRAKE_LOOKS } from '../sim/brakeView.ts'
-
-const KEYS = new Set(['s', 'b', 'arrowdown'])
 
 /** Pedal positions to try: a light touch, a normal stop, and an emergency stop. */
 const PRESETS = [
@@ -11,54 +9,17 @@ const PRESETS = [
   { label: 'Emergency', value: 1 },
 ]
 
-function BrakePedal() {
-  const value = useBrake((s) => s.readout.pedal)
-  const setPointer = useBrake((s) => s.setPointer)
-  const track = useRef<HTMLDivElement>(null)
-  const fromPointer = (e: PointerEvent) => {
-    const box = track.current!.getBoundingClientRect()
-    setPointer((e.clientY - box.top) / box.height)
-  }
-  return (
-    <div className="pedal">
-      <div
-        ref={track}
-        className="pedal-track brake"
-        role="slider"
-        aria-label="Brake pedal"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(value * 100)}
-        tabIndex={0}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          fromPointer(e)
-        }}
-        onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && fromPointer(e)}
-        onDoubleClick={() => setPointer(0)}
-        onWheel={(e) => setPointer(useBrake.getState().pointer + (e.deltaY > 0 ? 0.04 : -0.04))}
-        onKeyDown={(e) => {
-          const step = e.key === 'PageDown' ? 0.1 : e.key === 'PageUp' ? -0.1 : 0
-          if (step) {
-            e.preventDefault()
-            setPointer(useBrake.getState().pointer + step)
-          }
-        }}
-      >
-        <div className="pedal-fill" style={{ height: `${value * 100}%` }} />
-        <div className="pedal-pad" style={{ top: `${value * 78}%`, rotate: `${value * 14}deg` }} />
-      </div>
-      <span className="pedal-label">
-        Brake <kbd>S</kbd>
-      </span>
-      <span className="pedal-value">{Math.round(value * 100)}%</span>
-    </div>
-  )
-}
+const press = (value: number) => () => useBrake.getState().setPointer(value)
 
-/** Brake pedal, speed, ABS switch and camera choices for the brake view. */
+const ACTIONS: Action[] = [
+  { id: 'brake', label: 'Press the brake', keys: ['KeyS', 'ArrowDown', 'Space'], hold: (down) => useBrake.getState().hold(down) },
+  ...PRESETS.map((p, i) => ({ id: p.label, label: `${p.label} stop`, keys: [`Digit${i + 1}`], press: press(p.value) })),
+  { id: 'release', label: 'Let go', keys: ['KeyX'], press: press(0) },
+]
+
+/** Brake pedal and stops to try, with the ABS switch. */
 export default function BrakeControls() {
-  const hold = useBrake((s) => s.hold)
+  const value = useBrake((s) => s.readout.pedal)
   const setPointer = useBrake((s) => s.setPointer)
   const pointer = useBrake((s) => s.pointer)
   const look = useBrake((s) => s.look)
@@ -71,77 +32,40 @@ export default function BrakeControls() {
   const setCruise = useBrake((s) => s.setCruise)
   const slowMotion = useBrake((s) => s.slowMotion)
   const setSlowMotion = useBrake((s) => s.setSlowMotion)
-
-  useEffect(() => {
-    const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement
-    const down = (e: KeyboardEvent) => {
-      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return
-      const key = e.key.toLowerCase()
-      if (KEYS.has(key)) {
-        e.preventDefault()
-        hold(true)
-      } else if (key === 'x' && !e.repeat) {
-        setPointer(0)
-      }
-    }
-    const up = (e: KeyboardEvent) => KEYS.has(e.key.toLowerCase()) && hold(false)
-    const release = () => hold(false)
-    window.addEventListener('keydown', down)
-    window.addEventListener('keyup', up)
-    window.addEventListener('blur', release)
-    return () => {
-      window.removeEventListener('keydown', down)
-      window.removeEventListener('keyup', up)
-      window.removeEventListener('blur', release)
-      release()
-    }
-  }, [hold, setPointer])
+  const keys = useKeys('brake', ACTIONS)
 
   return (
-    <div className="drive-controls">
-      <div className="drive-side">
-        <div className="looks" role="group" aria-label="Look at">
-          {(Object.keys(BRAKE_LOOKS) as BrakeLook[]).map((name) => (
-            <button key={name} aria-pressed={look === name} onClick={() => setLook(name)}>
-              {BRAKE_LOOKS[name].label}
-            </button>
-          ))}
-        </div>
-        <label className="stack">
-          <span>
-            Speed off the brake <strong>{cruise} km/h</strong>
-          </span>
-          <input type="range" min={0} max={120} step={5} value={cruise} onChange={(e) => setCruise(Number(e.target.value))} />
-        </label>
-        <label>
-          Motion{' '}
-          <select value={slowMotion} onChange={(e) => setSlowMotion(Number(e.target.value))}>
-            <option value={1}>real speed</option>
-            <option value={4}>4× slower</option>
-            <option value={10}>10× slower</option>
-            <option value={30}>30× slower</option>
-          </select>
-        </label>
-        <label>
-          <input type="checkbox" checked={abs} onChange={(e) => setAbs(e.target.checked)} /> ABS
-        </label>
-        <label>
-          <input type="checkbox" checked={xray} onChange={(e) => setXray(e.target.checked)} /> See-through casings
-        </label>
-      </div>
-      <div className="pedals brake-pedals">
-        <div className="presets" role="group" aria-label="Pedal positions">
-          {PRESETS.map(({ label, value }) => (
-            <button key={label} aria-pressed={Math.abs(pointer - value) < 0.01} onClick={() => setPointer(value)}>
-              {label}
-            </button>
-          ))}
-          <button onClick={() => setPointer(0)}>
-            Let go <kbd>X</kbd>
+    <Dock
+      settings={
+        <>
+          <Looks looks={BRAKE_LOOKS} value={look} onChange={setLook} />
+          <label className="stack">
+            <span>
+              Speed off the brake <strong>{cruise} km/h</strong>
+            </span>
+            <input type="range" min={0} max={120} step={5} value={cruise} onChange={(e) => setCruise(Number(e.target.value))} />
+          </label>
+          <Select label="Motion" value={slowMotion} onChange={setSlowMotion}
+            options={[[1, 'real speed'], [4, '4× slower'], [10, '10× slower'], [30, '30× slower']]} />
+          <Toggle label="See-through casings" checked={xray} onChange={setXray} />
+        </>
+      }
+      keys={keys}
+    >
+      <div className="choices" role="group" aria-label="Pedal positions">
+        {PRESETS.map((p) => (
+          <button key={p.label} aria-pressed={Math.abs(pointer - p.value) < 0.01} onClick={press(p.value)}>
+            {p.label} <kbd>{keys.name(p.label)}</kbd>
           </button>
-        </div>
-        <BrakePedal />
+        ))}
+        <button onClick={press(0)}>
+          Let go <kbd>{keys.name('release')}</kbd>
+        </button>
       </div>
-    </div>
+      <Pedal label="Brake" hotkey={keys.name('brake')} tone="brake" value={value} set={setPointer} />
+      <button className={abs ? 'ac-button on' : 'ac-button'} aria-pressed={abs} onClick={() => setAbs(!abs)}>
+        ABS {abs ? 'on' : 'off'}
+      </button>
+    </Dock>
   )
 }

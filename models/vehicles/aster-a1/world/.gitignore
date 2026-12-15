@@ -1,0 +1,6 @@
+# Downloaded Poly Haven textures: fetched again by build.py from the ids in wb/surfaces.py.
+.cache/
+# Blender working files: the world is rebuilt from build.py.
+*.blend
+*.blend1
+__pycache__/

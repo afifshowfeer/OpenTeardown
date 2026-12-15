@@ -135,7 +135,7 @@ export default function CoolReadouts() {
     <div className="drive-readouts">
       <h2>Engine cooling</h2>
       <p className="muted">
-        Pick what the car is doing (<kbd>0</kbd>–<kbd>4</kbd>) and watch the engine warm up from cold. <kbd>H</kbd> turns the
+        Pick what the car is doing and watch the engine warm up from cold. The <strong>Heater</strong> button turns the
         heater on. Colours show the coolant's temperature:
       </p>
       <div className="legend" aria-hidden="true">

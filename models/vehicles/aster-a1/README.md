@@ -20,7 +20,11 @@ Rebuild the model (Blender 5.3), from the repository root:
 blender --background --factory-startup --python models/vehicles/aster-a1/blender/build.py -- --render
 ```
 
-`meshName` in `data.json` must match a node name in `model.glb`; `npm test` checks this.
+`meshName` in `data.json` must match a node name in `model.glb`; `npm test` checks this. Then compress it (15 MB to about 2 MB):
+
+```
+npm run compress-model -- models/vehicles/aster-a1/model.glb
+```
 
 How each system is animated: [engine and gearbox](docs/ENGINE_RIG.md), [steering](docs/STEERING_RIG.md),
 [suspension](docs/SUSPENSION_RIG.md), [brakes](docs/BRAKE_RIG.md), [wipers](docs/WIPER_RIG.md),
@@ -28,7 +32,12 @@ How each system is animated: [engine and gearbox](docs/ENGINE_RIG.md), [steering
 
 ## Controls
 
-**☰ Parts** at the top left hides or shows the parts list.
+Every working view has its controls in a bar at the bottom of the picture. **⚙ Settings** there holds the camera
+buttons, drawing speed, see-through and weather; **⌨ Keys** lists the keys: click one to change it (your choice is remembered in the browser).
+
+**☰ Parts** at the top left shows or hides the parts list (closed at first).
+On a phone the parts list and the side panel (**ⓘ Info**) slide over the picture, and Drive works with two thumbs:
+turned sideways, the clutch and gear lever sit on the left and the stick on the right.
 **Explode** with nothing open pulls the whole car apart. **Drawing style** switches to a line-drawing look.
 Click any of the four wheels and it comes apart: tyre, rim, bolts and hub, with its brake (a disc at the front, a
 drum at the rear). Click a single part, a door for example, and it jumps out of the car so it can be seen on its own; a
@@ -53,24 +62,27 @@ In the finished car the same steel is painted body colour. The front springs sit
 springs and shocks push up against the rear rails and wheelhouses.
 
 **Drive** opens the working powertrain: engine, clutch, gearbox, drive shafts and front wheels, with the casings
-see-through. Start the engine (`I`), hold the clutch (`A`), pick a gear (`1`–`5`, `R`, `N`), then let the clutch up
-while pressing the accelerator (`D`); brake with `S`. The pedals can also be dragged and stay where they are left.
+see-through. It is a full manual. To move off: start the engine (`I`), click the clutch down, drag the gear lever into 1,
+click the clutch again to let it up and push the joystick up (down is the brake). Holding the right mouse button on
+the controls also presses the clutch. On the keyboard: `Shift` or `Space` clutch, `W` accelerator, `S` brake,
+`Q` `E` gear down and up (or `1`–`5`, `R`, `N`), `X` lets go of everything. **Clutch anti-stall** (on by default, in Settings)
+waits at the biting point when you let the clutch up too quickly, instead of stalling.
 Let the clutch up too fast and the engine stalls; change gear without the clutch and it refuses. The right-hand panel
 shows engine speed, the speed of each shaft, clutch slip and heat. Physics runs in real time; the parts are drawn
-slower (20× by default) so they can be followed.
+slower (5× by default) so they can be followed.
 The **Gearbox** camera button shows gear changes: the fork slides its synchroniser sleeve onto the chosen gear,
 the reverse idler slides into mesh for reverse, and the gear pair carrying the drive lights green.
 Other buttons frame the engine, clutch, front wheel or everything.
 
 **Steer** opens the steering system: steering wheel, column with power assistance, universal joints, rack and pinion,
-tie rods, knuckles and front wheels. Drag the steering wheel round, use the slider or hold `←` `→` (`C` centres it).
+tie rods, knuckles and front wheels. Drag the steering wheel round, or hold `A` `D` or `←` `→` (`C` or a double click centres it).
 Each road wheel turns to the angle its tie rod allows, so the inner wheel turns further than the outer (Ackermann);
 the side panel shows the angles, rack travel, steering ratio, turning circle and a plan view. The steering system is
 also in the normal view under **Steering system**. The rules for driving the model are in
 [docs/STEERING_RIG.md](docs/STEERING_RIG.md).
 
 **Suspension** opens the four corners with the wheel arches see-through. Drag a wheel up or down in the picture, use
-the slider or `↑` `↓`, and pick wheels with `1`–`4` (or both front `5`, both rear `6`, all four `7`); `C` centres
+the slider, `W` `S` or `↑` `↓`, and pick wheels with `1`–`4` (or both front `5`, both rear `6`, all four `7`); `C` centres
 them. The body is held still and the road pushes the wheel. At the front (MacPherson struts) the control arm swings
 about its bushes, the strut body slides up its piston rod, the spring squashes against the top mount, and the drive
 shaft and tie rod swing to follow; the wheel moves on an arc, so its camber changes. At the rear (twist beam) the
@@ -81,8 +93,8 @@ a live front view of the front axle and a side view of a trailing arm, the sprin
 camber and the tyre loads. The rules are in [docs/SUSPENSION_RIG.md](docs/SUSPENSION_RIG.md).
 
 **Brake** opens the brakes: pedal, pushrod, servo, master cylinder, ABS module, pipes, calipers and drums, with
-the car rolling at a set speed (the engine holds it whenever you are off the brake). Hold `S` (or `↓`, `B`), drag
-the pedal, or pick **Light**, **Firm** or **Emergency**; `X` lets go. The pedal swings on its pivot and the pushrod
+the car rolling at a set speed (the engine holds it whenever you are off the brake). Hold `S` (or `↓`, `Space`), drag
+the pedal, or pick **Light**, **Firm** or **Emergency** (`1`–`3`); `X` lets go. The pedal swings on its pivot and the pushrod
 drives the servo and the two master cylinder pistons; the fluid inside the pipes changes colour with pressure, and
 white beads move with it, so you can see it flow while the pedal moves and stop once the pads are clamped. Pads,
 caliper pistons and drum shoes close their (exaggerated) gaps, and the wheels slow. Brake hard with **ABS** on and
@@ -90,7 +102,7 @@ the module lights up, letting pressure out and back in to keep the front wheels 
 The side panel has a live circuit diagram, the forces and pressures, wheel slip and the stopping distance. The whole
 car runs 4× slower by default. The rules for driving the model are in [docs/BRAKE_RIG.md](docs/BRAKE_RIG.md).
 
-**Wipers** opens the windscreen wipers. Move the stalk (**OFF**, **INT**, **LO**, **HI**, or keys `0`–`3`; `W` steps
+**Wipers** opens the windscreen wipers. Move the stalk (**OFF**, **INT**, **LO**, **HI**, or keys `0`–`3`; `W` `S` step
 it): the motor spins a worm, the worm turns a worm wheel and its crank round and round, the connecting rod rocks the
 driver's spindle to and fro, and the tandem link makes the passenger's arm copy it. Switch off mid-wipe and the motor
 runs on until the blades are parked. The side panel draws the linkage live. The rules are in
@@ -125,7 +137,5 @@ it, and the side panel shows the flow.
 ## Not yet done
 
 Wiring and airbags; door inner panels, door intrusion beams and a front subframe; the body is generated by script from
-lofted sections, so its surfaces are simpler than a real car's; testing on a real phone,
-with touch, or in browsers other than Edge; the no-WebGL fallback has not been exercised; code splitting
-(the JavaScript bundle is about 1.3 MB and the model about 15 MB and 560k triangles, uncompressed);
-the drive view has not been tried with touch screens; deployment.
+lofted sections, so its surfaces are simpler than a real car's; testing on a real phone
+(the phone layout and touch have only been tried in Edge's emulation) or in browsers other than Edge; the no-WebGL fallback has not been exercised; deployment.

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import {
   Box3,
   Color,
   EdgesGeometry,
+  Group,
   LineBasicMaterial,
   LineSegments,
   Mesh,
@@ -15,7 +16,10 @@ import {
 import { isInView, offsetFor, pathTo, resolvePick, selectedOffset, type Index } from '../data/hierarchy.ts'
 import { picks, useStore } from '../store.ts'
 import { activeView, useActiveView, type ModelPack, type Role } from '../views.ts'
+import { resetPose } from './keep.ts'
 
+/** Where the site serves the decoder for Draco-compressed models (apps/explorer/public/draco). */
+const DRACO_DECODER = 'draco/'
 const HOVER = new Color('#3aa0ff')
 const SELECTED = new Color('#ff8a1f')
 const PAPER = new Color('#ffffff')
@@ -41,7 +45,7 @@ function componentIdFor(index: Index, object: Object3D | null): string | null {
 
 /** The model itself: picking, highlighting, exploding, the drawing style, and each working view's rig. */
 export default function ModelView({ index, pack }: { index: Index; pack: ModelPack }) {
-  const gltf = useGLTF(pack.modelUrl)
+  const gltf = useGLTF(pack.modelUrl, DRACO_DECODER)
   const views = pack.views
   const workingView = () => activeView(views) !== null
 
@@ -92,6 +96,13 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
   const hover = useStore((s) => s.hover)
   const drawing = useStore((s) => s.drawing)
   const { view: working, xray } = useActiveView(views)
+
+  // The model's pose in the scene, which the open view's rig may set (pitch, roll, bounce, a place in a world).
+  // It sits above the model, so the model keeps its own frame. Left alone while the view is open; put back when
+  // it closes, or when another opens.
+  const pose = useMemo(() => new Group(), [])
+  const poseOwner = working?.id ?? null
+  useLayoutEffect(() => () => resetPose(pose), [pose, poseOwner])
 
   // Outlines are only computed the first time the drawing style is used.
   const outlines = useRef(new Map<Mesh, LineSegments<EdgesGeometry, LineBasicMaterial>>())
@@ -191,7 +202,8 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
 
   return (
     <>
-    {views.map((view) => <view.Rig key={view.id} root={root} />)}
+    {views.map((view) => <view.Rig key={view.id} root={root} pose={pose} />)}
+    <primitive object={pose}>
     <primitive
       object={root}
       onPointerMove={(event: ThreeEvent<PointerEvent>) => {
@@ -217,6 +229,7 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
         select(index, id)
       }}
     />
+    </primitive>
     </>
   )
 }

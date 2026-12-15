@@ -72,8 +72,8 @@ function gearbox(gear: Readout['gear']) {
 function explain(r: Readout) {
   if (r.engine === 'off') {
     const start = r.gear === 'N' || r.pedals.clutch > 0.7
-      ? 'The engine is stopped. Press Start (I): the starter motor turns the flywheel through its ring gear until the engine fires.'
-      : 'The engine is stopped and a gear is engaged. Press the clutch (hold A) or select neutral (N) before starting.'
+      ? 'The engine is stopped. Press Start engine: the starter motor turns the flywheel through its ring gear until the engine fires.'
+      : 'The engine is stopped and a gear is engaged. Press the clutch or select neutral before starting.'
     return `${start} ${gearbox(r.gear)}`
   }
   if (r.engine === 'cranking') return 'The starter motor is turning the engine over. The pistons move and the valves open, but it has not fired yet.'
@@ -111,9 +111,8 @@ export default function DriveReadouts() {
     <div className="drive-readouts">
       <h2>Drive</h2>
       <p className="muted">
-        Engine, clutch, gearbox and front wheels, working together. Hold <kbd>A</kbd> clutch, <kbd>S</kbd> brake,{' '}
-        <kbd>D</kbd> accelerator; <kbd>1</kbd>–<kbd>5</kbd>, <kbd>R</kbd>, <kbd>N</kbd> for gears; <kbd>I</kbd> to start. Or
-        drag the pedals: they stay where you leave them (double-click or <kbd>X</kbd> to let them all up).
+        Engine, clutch, gearbox and front wheels, working together. To move off: start the engine, click the
+        clutch down, put the lever in 1, click the clutch to let it up and push the stick up. <span className="keys-note"><strong>⌨ Keys</strong> below lists the keyboard controls, and lets you change them.</span>
       </p>
       {r.message && <p className="drive-message" role="status">{r.message}</p>}
       <div className="cluster-row">

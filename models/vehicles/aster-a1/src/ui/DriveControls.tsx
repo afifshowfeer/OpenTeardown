@@ -1,84 +1,87 @@
-import { useEffect, useRef, type PointerEvent } from 'react'
-import type { Gear } from '../sim/drivetrain.ts'
-import { car, useDrive, type Look, type PedalName } from '../sim/driveStore.ts'
+import { useEffect } from 'react'
+import { Dock, Looks, Pedal, Select, Stick, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { GEARS, type Gear } from '../sim/drivetrain.ts'
+import { car, useDrive, type PedalName } from '../sim/driveStore.ts'
 import { currentPedals, LOOKS } from '../sim/driveView.ts'
+import Shifter from './Shifter.tsx'
 
-const PEDALS: { pedal: PedalName; label: string; key: string }[] = [
-  { pedal: 'clutch', label: 'Clutch', key: 'A' },
-  { pedal: 'brake', label: 'Brake', key: 'S' },
-  { pedal: 'throttle', label: 'Accelerator', key: 'D' },
-]
-
-/** The usual five-speed gate: 1-3-5 across the top, 2-4-R across the bottom, neutral between. */
-const GATE: { gear: Gear; area: string }[] = [
-  { gear: 1, area: 'g1' }, { gear: 3, area: 'g3' }, { gear: 5, area: 'g5' },
-  { gear: 'N', area: 'gn' },
-  { gear: 2, area: 'g2' }, { gear: 4, area: 'g4' }, { gear: 'R', area: 'gr' },
-]
-
-const KEYS: Record<string, PedalName> = {
-  a: 'clutch', s: 'brake', d: 'throttle', arrowup: 'throttle', arrowdown: 'brake',
-}
+const PEDALS: PedalName[] = ['clutch', 'brake', 'throttle']
 
 function selectGear(gear: Gear) {
   car.selectGear(gear, currentPedals())
+}
+
+/** One place up or down the lever's order: R, N, 1 to 5. */
+function shift(by: number) {
+  const gear = GEARS[GEARS.indexOf(car.gear) + by]
+  if (gear !== undefined) selectGear(gear)
 }
 
 function ignition() {
   car.ignition(currentPedals())
 }
 
-function Pedal({ pedal, label, hotkey }: { pedal: PedalName; label: string; hotkey: string }) {
-  const value = useDrive((s) => s.readout.pedals[pedal])
-  const setPointer = useDrive((s) => s.setPointer)
-  const track = useRef<HTMLDivElement>(null)
-
-  const fromPointer = (e: PointerEvent) => {
-    const box = track.current!.getBoundingClientRect()
-    setPointer(pedal, (e.clientY - box.top) / box.height)
+function releaseAll() {
+  for (const pedal of PEDALS) {
+    useDrive.getState().setPointer(pedal, 0)
+    useDrive.getState().hold(pedal, false)
   }
-
-  return (
-    <div className="pedal">
-      <div
-        ref={track}
-        className={`pedal-track ${pedal}`}
-        role="slider"
-        aria-label={`${label} pedal`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(value * 100)}
-        tabIndex={0}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId)
-          fromPointer(e)
-        }}
-        onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && fromPointer(e)}
-        onDoubleClick={() => setPointer(pedal, 0)}
-        onWheel={(e) => setPointer(pedal, useDrive.getState().pointer[pedal] + (e.deltaY > 0 ? 0.04 : -0.04))}
-        onKeyDown={(e) => {
-          const step = e.key === 'PageDown' ? 0.1 : e.key === 'PageUp' ? -0.1 : 0
-          if (step) {
-            e.preventDefault()
-            setPointer(pedal, useDrive.getState().pointer[pedal] + step)
-          }
-        }}
-      >
-        <div className="pedal-fill" style={{ height: `${value * 100}%` }} />
-        <div className="pedal-pad" style={{ top: `${value * 78}%`, rotate: `${value * 14}deg` }} />
-      </div>
-      <span className="pedal-label">
-        {label} <kbd>{hotkey}</kbd>
-      </span>
-      <span className="pedal-value">{Math.round(value * 100)}%</span>
-    </div>
-  )
 }
 
-/** Pedals, gear lever and ignition for the drive view, with keyboard control. */
+const hold = (pedal: PedalName) => (down: boolean) => useDrive.getState().hold(pedal, down)
+
+const ACTIONS: Action[] = [
+  { id: 'throttle', label: 'Accelerate', keys: ['KeyW', 'ArrowUp'], hold: hold('throttle') },
+  { id: 'brake', label: 'Brake', keys: ['KeyS', 'ArrowDown'], hold: hold('brake') },
+  { id: 'clutch', label: 'Clutch', keys: ['ShiftLeft', 'ShiftRight', 'Space'], hold: hold('clutch') },
+  { id: 'ignition', label: 'Start or stop the engine', keys: ['KeyI'], press: ignition },
+  { id: 'up', label: 'Gear up', keys: ['KeyE'], press: () => shift(1) },
+  { id: 'down', label: 'Gear down', keys: ['KeyQ'], press: () => shift(-1) },
+  ...([1, 2, 3, 4, 5] as const).map((g) => ({ id: `gear${g}`, label: `Gear ${g}`, keys: [`Digit${g}`], press: () => selectGear(g) })),
+  { id: 'reverse', label: 'Reverse', keys: ['KeyR'], press: () => selectGear('R') },
+  { id: 'neutral', label: 'Neutral', keys: ['KeyN', 'Digit0'], press: () => selectGear('N') },
+  { id: 'release', label: 'Let go of all pedals', keys: ['KeyX'], press: releaseAll },
+]
+
+/** The right mouse button, held anywhere on the dock, is the clutch: it leaves the left one for the stick or lever. */
+function useRightButtonClutch() {
+  useEffect(() => {
+    let held = false
+    let menu = false
+    const inDock = (e: Event) => e.target instanceof Element && !!e.target.closest('.dock')
+    const down = (e: MouseEvent) => {
+      if (e.button !== 2 || !inDock(e)) return
+      held = menu = true
+      hold('clutch')(true)
+    }
+    const up = (e: MouseEvent) => {
+      if (e.button !== 2 || !held) return
+      held = false
+      hold('clutch')(false)
+    }
+    const contextMenu = (e: Event) => {
+      if (menu || inDock(e)) e.preventDefault()
+      menu = false
+    }
+    window.addEventListener('mousedown', down)
+    window.addEventListener('mouseup', up)
+    window.addEventListener('contextmenu', contextMenu)
+    return () => {
+      window.removeEventListener('mousedown', down)
+      window.removeEventListener('mouseup', up)
+      window.removeEventListener('contextmenu', contextMenu)
+    }
+  }, [])
+}
+
+/** Clutch, a stick for accelerator and brake, the gear lever and the ignition. */
 export default function DriveControls() {
-  const hold = useDrive((s) => s.hold)
   const setPointer = useDrive((s) => s.setPointer)
+  const speed = useDrive((s) => Math.round(Math.abs(s.readout.speedKmh)))
+  const rpm = useDrive((s) => Math.round(s.readout.rpm / 50) * 50)
+  const message = useDrive((s) => s.readout.message)
+  const pedals = useDrive((s) => s.readout.pedals)
+  const clutchDown = useDrive((s) => s.held.clutch)
   const gear = useDrive((s) => s.readout.gear)
   const engine = useDrive((s) => s.readout.engine)
   const slowMotion = useDrive((s) => s.slowMotion)
@@ -87,90 +90,53 @@ export default function DriveControls() {
   const setXray = useDrive((s) => s.setXray)
   const look = useDrive((s) => s.look)
   const setLook = useDrive((s) => s.setLook)
-
-  useEffect(() => {
-    const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement
-    const down = (e: KeyboardEvent) => {
-      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return
-      const key = e.key.toLowerCase()
-      if (KEYS[key]) {
-        e.preventDefault()
-        hold(KEYS[key], true)
-      } else if (e.repeat) {
-        return
-      } else if ('12345'.includes(key)) {
-        selectGear(Number(key) as Gear)
-      } else if (key === 'r') {
-        selectGear('R')
-      } else if (key === 'n' || key === '0') {
-        selectGear('N')
-      } else if (key === 'i') {
-        ignition()
-      } else if (key === 'x') {
-        for (const { pedal } of PEDALS) setPointer(pedal, 0)
-      }
-    }
-    const up = (e: KeyboardEvent) => {
-      const pedal = KEYS[e.key.toLowerCase()]
-      if (pedal) hold(pedal, false)
-    }
-    const release = () => PEDALS.forEach(({ pedal }) => hold(pedal, false))
-    window.addEventListener('keydown', down)
-    window.addEventListener('keyup', up)
-    window.addEventListener('blur', release)
-    return () => {
-      window.removeEventListener('keydown', down)
-      window.removeEventListener('keyup', up)
-      window.removeEventListener('blur', release)
-      release()
-    }
-  }, [hold, setPointer])
+  const antiStall = useDrive((s) => s.antiStall)
+  const setAntiStall = useDrive((s) => s.setAntiStall)
+  const keys = useKeys('drive', ACTIONS)
+  useRightButtonClutch()
 
   return (
-    <div className="drive-controls">
-      <div className="drive-side">
-        <button className={`ignition ${engine}`} onClick={ignition}>
-          {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} <kbd>I</kbd>
-        </button>
-        <div className="gate" role="radiogroup" aria-label="Gear lever">
-          {GATE.map(({ gear: g, area }) => (
-            <button
-              key={String(g)}
-              role="radio"
-              aria-checked={gear === g}
-              className={gear === g ? 'current' : ''}
-              style={{ gridArea: area }}
-              onClick={() => selectGear(g)}
-            >
-              {g}
-            </button>
-          ))}
-        </div>
-        <div className="looks" role="group" aria-label="Look at">
-          {(Object.keys(LOOKS) as Look[]).map((name) => (
-            <button key={name} aria-pressed={look === name} onClick={() => setLook(name)}>
-              {LOOKS[name].label}
-            </button>
-          ))}
-        </div>
-        <label>
-          Motion{' '}
-          <select value={slowMotion} onChange={(e) => setSlowMotion(Number(e.target.value))}>
-            <option value={1}>real speed</option>
-            <option value={5}>5× slower</option>
-            <option value={20}>20× slower</option>
-            <option value={60}>60× slower</option>
-          </select>
-        </label>
-        <label>
-          <input type="checkbox" checked={xray} onChange={(e) => setXray(e.target.checked)} /> See-through casings
-        </label>
+    <Dock
+      settings={
+        <>
+          <Looks looks={LOOKS} value={look} onChange={setLook} />
+          <Select label="Motion" value={slowMotion} onChange={setSlowMotion}
+            options={[[1, 'real speed'], [5, '5× slower'], [20, '20× slower'], [60, '60× slower']]} />
+          <Toggle label="Clutch anti-stall" checked={antiStall} onChange={setAntiStall} />
+          <Toggle label="See-through casings" checked={xray} onChange={setXray} />
+        </>
+      }
+      keys={keys}
+      note="The right mouse button, held on the controls, is also the clutch."
+    >
+      {/* The side panel is put away on a phone, so the figures needed to drive show here. */}
+      <div className="hud">
+        <span><strong>{speed}</strong> km/h</span>
+        <span><strong>{rpm}</strong> rpm</span>
+        <span>gear <strong>{gear}</strong></span>
+        {message && <span className="warn" role="status">{message}</span>}
       </div>
-      <div className="pedals">
-        {PEDALS.map(({ pedal, label, key }) => (
-          <Pedal key={pedal} pedal={pedal} label={label} hotkey={key} />
-        ))}
-      </div>
-    </div>
+      <button className={`ignition ${engine}`} onClick={ignition}>
+        {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} <kbd>{keys.name('ignition')}</kbd>
+      </button>
+      <Pedal
+        label="Clutch"
+        hotkey={keys.name('clutch')}
+        tone="clutch"
+        value={pedals.clutch}
+        set={(value) => setPointer('clutch', value)}
+        onDown={() => {
+          setPointer('clutch', 0)
+          hold('clutch')(!clutchDown)
+        }}
+        onDoubleClick={() => {}}
+      />
+      <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
+        onChange={(value) => {
+          setPointer('throttle', Math.max(0, value))
+          setPointer('brake', Math.max(0, -value))
+        }} />
+      <Shifter gear={gear} onSelect={selectGear} hotkeys={[keys.name('down'), keys.name('up')]} />
+    </Dock>
   )
 }

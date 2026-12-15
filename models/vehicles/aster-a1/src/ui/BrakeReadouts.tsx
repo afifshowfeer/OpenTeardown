@@ -85,7 +85,7 @@ function explain(r: BrakeReadout, abs: boolean) {
   }
   if (r.pedal <= 0.08) {
     if (r.pedalMoving < 0 || r.master > 0.5) return 'Pedal up: return springs push the pistons back, the fluid flows back to the master cylinder, and the master cylinder refills from the reservoir. The pads draw back off the discs.'
-    return `Pedal up. The pistons in the master cylinder sit back with the ports to the reservoir open, so the fluid is still and at no pressure. The wheels turn freely${moving ? ', and the engine holds the speed' : ''}. Press the pedal (hold S, drag it, or pick Light, Firm or Emergency).`
+    return `Pedal up. The pistons in the master cylinder sit back with the ports to the reservoir open, so the fluid is still and at no pressure. The wheels turn freely${moving ? ', and the engine holds the speed' : ''}. Press the pedal (drag it, or pick Light, Firm or Emergency).`
   }
   if (r.master < 3) {
     return 'The pushrod has moved the master cylinder pistons past the reservoir ports, closing them. Fluid is pushed down the pipes and the caliper pistons and wheel cylinders move out, but the pressure stays low: nothing is pressing back until the pads and shoes reach the disc and drum. (The gaps are drawn about ten times larger than they really are.)'
@@ -125,8 +125,7 @@ export default function BrakeReadouts() {
     <div className="drive-readouts">
       <h2>Brakes</h2>
       <p className="muted">
-        Pedal to wheels: servo, master cylinder, ABS module, pipes, calipers and drums. Hold <kbd>S</kbd> or drag the
-        pedal; <kbd>X</kbd> lets it go. The car keeps rolling at the set speed until you brake.
+        Pedal to wheels: servo, master cylinder, ABS module, pipes, calipers and drums. Drag the pedal or use its key; a double click lets it go. The car keeps rolling at the set speed until you brake.
       </p>
       <Schematic r={r} />
       <div className="legend small">

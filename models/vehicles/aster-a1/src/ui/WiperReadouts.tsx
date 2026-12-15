@@ -54,7 +54,7 @@ function explain(r: WiperReadout) {
     return 'Switched off mid-wipe, so the motor keeps going: a cam on the worm wheel holds a contact closed until the crank reaches the park position, and only then cuts the power. The blades always stop at the bottom of the glass.'
   }
   if (r.mode === 'off') {
-    return 'Off and parked. Move the stalk (or press 1, 2, 3, or W): the motor will turn the crank round and round, and the linkage turns that into the wipers swinging to and fro.'
+    return 'Off and parked. Move the stalk: the motor will turn the crank round and round, and the linkage turns that into the wipers swinging to and fro.'
   }
   const parts = [
     `The motor spins at about ${r.motorRpm.toFixed(0)} rpm. The worm on its shaft turns the worm wheel once for every ${(r.motorRpm / Math.max(r.crankRpm, 1)).toFixed(0)} turns, so the crank goes round ${r.crankRpm.toFixed(0)} times a minute with plenty of torque.`,
@@ -83,8 +83,7 @@ export default function WiperReadouts() {
     <div className="drive-readouts">
       <h2>Wipers</h2>
       <p className="muted">
-        One motor drives both wipers through a worm gear, a crank and a linkage. Use the switch, keys <kbd>0</kbd>–<kbd>3</kbd>,
-        or <kbd>W</kbd>.
+        One motor drives both wipers through a worm gear, a crank and a linkage. Use the switch.
       </p>
       <Diagram r={r} />
       <p className="explain">{explain(r)}</p>

@@ -5,7 +5,8 @@ import { canExplodeCar, hasChildren, pathTo, type Index } from '../data/hierarch
 import { picks, useStore } from '../store.ts'
 import CameraRig, { HOME_POSITION, HOME_TARGET } from './CameraRig.tsx'
 import ModelView from './ModelView.tsx'
-import { closeAll, useActiveView, type ModelPack } from '../views.ts'
+import Stage from './Stage.tsx'
+import { closeAll, stageFor, useActiveView, type ModelPack } from '../views.ts'
 
 /** Plain DOM overlay, so loading never creates a second React root inside the canvas. */
 function Loading() {
@@ -26,6 +27,9 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
   const within = part ? pathTo(index, part.id).slice(0, -1).map((c) => c.name) : []
   // An assembly shown on its own has nothing around it, so it gets more light.
   const isolated = !!(working || (focusId && index.byId.get(focusId)?.isolate))
+  // A view with a world of its own brings its own light and sky; a view may also move the camera itself.
+  const stage = stageFor(working)
+  const World = working?.World
 
   return (
     <div
@@ -45,18 +49,27 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
       style={{ cursor: hovered ? 'pointer' : 'grab' }}
     >
       <Canvas camera={{ position: HOME_POSITION, fov: 35 }} dpr={[1, 2]}>
-        <color attach="background" args={[drawing ? '#dbe4ff' : '#11151b']} />
-        <hemisphereLight args={['#dfe8f5', '#20242c', isolated ? 3.2 : 1.4]} />
-        {isolated && <directionalLight position={[-1, 2, 6]} intensity={2.4} />}
-        <directionalLight position={[5, 8, 4]} intensity={2.2} />
-        <directionalLight position={[-6, 3, -5]} intensity={0.9} />
+        <Stage stage={stage} drawing={drawing} />
+        {stage.homeLighting && (
+          <>
+            <hemisphereLight args={['#dfe8f5', '#20242c', isolated ? 3.2 : 1.4]} />
+            {isolated && <directionalLight position={[-1, 2, 6]} intensity={2.4} />}
+            <directionalLight position={[5, 8, 4]} intensity={2.2} />
+            <directionalLight position={[-6, 3, -5]} intensity={0.9} />
+          </>
+        )}
+        {World && (
+          <Suspense fallback={null}>
+            <World key={working.id} />
+          </Suspense>
+        )}
         <Suspense fallback={null}>
           <ModelView index={index} pack={pack} />
-          {!drawing && !isolated && (
+          {stage.homeLighting && !drawing && !isolated && (
             <ContactShadows position={[0, 0, 0]} opacity={0.55} scale={9} blur={2.4} far={2} frames={1} />
           )}
         </Suspense>
-        <OrbitControls makeDefault target={HOME_TARGET} minDistance={0.2} maxDistance={14} maxPolarAngle={Math.PI * 0.52} />
+        <OrbitControls makeDefault target={HOME_TARGET} {...stage.orbit} />
         <CameraRig index={index} views={pack.views} />
       </Canvas>
       <Loading />

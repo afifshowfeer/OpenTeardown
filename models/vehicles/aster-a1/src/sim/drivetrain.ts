@@ -48,6 +48,10 @@ const LIMIT_RPM = 6400
 const STALL_RPM = 380
 const START_RPM = 650
 const STEP = 1 / 4000 // the clutch is a stiff coupling, so the model takes small steps
+/** The driveline's own step, for callers that sub-step it themselves (the test drive). */
+export const DRIVELINE_STEP = STEP
+/** Closed-throttle pumping loss at 3000 rpm, N·m (test drive only: engine braking, TEST_DRIVE 4.5). */
+const PUMPING = 25
 
 /** Full-throttle torque in N·m: 112 N·m peak at 4400 rpm, as in the engine's data. */
 export function fullLoadTorque(rpm: number) {
@@ -62,8 +66,54 @@ export function clutchEngagement(pedal: number) {
   return e * e
 }
 
+/** Below this the anti-stall stops the clutch coming up, and below the lower figure eases it back down. */
+const HOLD_RPM = 760
+const BACK_RPM = 650
+
+/**
+ * Where the clutch pedal is after dt seconds of coming up at `rate` per second. With anti-stall it does what a
+ * driver's left foot does when the engine starts to labour: waits at the biting point until the revs recover.
+ */
+export function releaseClutch(car: Drivetrain, pedal: number, rate: number, dt: number, antiStall: boolean) {
+  const up = Math.max(0, pedal - rate * dt)
+  if (!antiStall || car.state !== 'running' || car.gear === 'N' || clutchEngagement(up) < 0.01) return up
+  if (car.rpm < BACK_RPM) return Math.min(1, pedal + 0.5 * dt)
+  return car.rpm < HOLD_RPM ? pedal : up
+}
+
+/** Options for the test drive's extended driveline (TEST_DRIVE 4.5). Leaving them out gives the Drive view's model. */
+export interface DrivetrainOptions {
+  /**
+   * End the driveline at an open differential with two front wheels, each loaded by whatever the caller puts in
+   * `load` (tyre, brake, rolling resistance), and add closed-throttle engine braking. The car's mass, road load and
+   * brakes inside `Drivetrain` are then not used.
+   */
+  differential?: boolean
+}
+
+/**
+ * Torque on each front wheel from outside the driveline (N·m, positive turning it forwards), and how fast it falls
+ * as the wheel speeds up (N·m per rad/s, ≥ 0). The stiffness lets the step treat tyre and brake implicitly, so a
+ * stiff tyre or a clamped brake cannot make the wheel speed oscillate.
+ */
+export interface WheelLoad {
+  torqueL: number
+  torqueR: number
+  stiffL: number
+  stiffR: number
+}
+
 export class Drivetrain {
   readonly spec: DrivetrainSpec
+  /** True when built with the open differential (test drive). */
+  readonly differential: boolean
+  /** Front wheel speeds with the differential, rad/s; `wheel` is then the carrier: their average. */
+  wheelL = 0
+  wheelR = 0
+  /** Outside torques on the front wheels, set by the caller before each step (differential only). */
+  load: WheelLoad = { torqueL: 0, torqueR: 0, stiffL: 0, stiffR: 0 }
+  /** Closed-throttle pumping loss being taken from the engine, N·m (differential only). */
+  pumpingTorque = 0
   engine = 0 // crankshaft, rad/s
   input = 0 // gearbox input shaft, rad/s
   wheel = 0 // road wheels, rad/s (positive = forwards)
@@ -84,8 +134,9 @@ export class Drivetrain {
   private crankTime = 0
   private wantStart = false
 
-  constructor(spec: DrivetrainSpec = DEFAULT_SPEC) {
+  constructor(spec: DrivetrainSpec = DEFAULT_SPEC, options: DrivetrainOptions = {}) {
     this.spec = spec
+    this.differential = options.differential ?? false
   }
 
   /** Overall reduction from input shaft to wheels in the current gear; null in neutral. */
@@ -195,13 +246,25 @@ export class Drivetrain {
         this.say('The engine would not start: press the clutch so the starter can turn it.')
       }
     }
-    const friction = (7 + 0.0032 * Math.abs(rpm)) * Math.tanh(this.engine / 2)
+    let friction = (7 + 0.0032 * Math.abs(rpm)) * Math.tanh(this.engine / 2)
+    if (this.differential) {
+      // Engine braking: with the throttle shut the pistons pull against the manifold's vacuum.
+      const shut = this.state === 'running' ? 1 - pedals.throttle : 1
+      this.pumpingTorque = PUMPING * shut * Math.min(2, Math.abs(rpm) / 3000) * Math.tanh(this.engine / 2)
+      friction += this.pumpingTorque
+    }
     this.combustionTorque = combustion
     this.engineTorque = combustion + starter - friction
 
     // Clutch: friction torque grows with slip up to what the springs allow.
     const capacity = CLUTCH_CAPACITY * clutchEngagement(pedals.clutch)
     this.clutchTorque = capacity * Math.tanh((this.engine - this.input) / 4)
+
+    if (this.differential) {
+      this.stepWheels(h)
+      this.stepEngine(h)
+      return
+    }
 
     // Road loads at the wheels: rolling resistance, air drag and the brakes.
     const v = this.wheel * spec.wheelRadius
@@ -223,6 +286,44 @@ export class Drivetrain {
       this.input += (h * torque) / inertia
       this.wheel = this.input / reduction
     }
+    this.stepEngine(h)
+
+    // Heat: the work done by slipping friction, slowly cooling.
+    const brakePower = Math.abs(this.brakeTorque * this.wheel)
+    this.brakeHeat = Math.min(1, Math.max(0, this.brakeHeat + h * (brakePower / 400000 - 0.08 * this.brakeHeat)))
+  }
+
+  /**
+   * The open differential (test drive): the carrier's torque is shared equally between the front wheels, which
+   * may turn at different speeds, the carrier turning at their average. Each wheel also feels `load`. Solved
+   * implicitly in the outside torques' stiffness: (ΔL, ΔR) from the sum and difference equations.
+   */
+  private stepWheels(h: number) {
+    const { torqueL, torqueR, stiffL, stiffR } = this.load
+    const reduction = this.reduction
+    if (reduction === null) {
+      // Neutral: the input shaft spins on its own; the carrier is free, so each wheel turns on its own.
+      this.input += (h * (this.clutchTorque - 0.4 * Math.tanh(this.input))) / J_INPUT
+      this.wheelL += (h * torqueL) / (J_WHEEL + h * stiffL)
+      this.wheelR += (h * torqueR) / (J_WHEEL + h * stiffR)
+    } else {
+      // In gear: the input shaft turns with the carrier, so its inertia is felt by the sum of the wheels.
+      const a = (2 * J_WHEEL + J_INPUT * reduction * reduction) / (2 * h)
+      const b = J_WHEEL / h
+      const sum = reduction * this.clutchTorque + torqueL + torqueR
+      const diff = torqueL - torqueR
+      const det = -(a + stiffL) * (b + stiffR) - (a + stiffR) * (b + stiffL)
+      const dL = (-sum * (b + stiffR) - (a + stiffR) * diff) / det
+      const dR = ((a + stiffL) * diff - (b + stiffL) * sum) / det
+      this.wheelL += dL
+      this.wheelR += dR
+      this.input = (reduction * (this.wheelL + this.wheelR)) / 2
+    }
+    this.wheel = (this.wheelL + this.wheelR) / 2
+    this.brakeTorque = 0
+  }
+
+  private stepEngine(h: number) {
     this.engine += (h * (this.engineTorque - this.clutchTorque)) / J_ENGINE
 
     if (this.state === 'running' && this.engine * RPM < STALL_RPM) {
@@ -236,8 +337,6 @@ export class Drivetrain {
     if (this.state === 'off' && Math.abs(this.engine) < 0.5) this.engine *= 0.98
 
     // Heat: the work done by slipping friction, slowly cooling.
-    const brakePower = Math.abs(this.brakeTorque * this.wheel)
-    this.brakeHeat = Math.min(1, Math.max(0, this.brakeHeat + h * (brakePower / 400000 - 0.08 * this.brakeHeat)))
     const slipPower = Math.abs(this.clutchTorque * (this.engine - this.input))
     this.clutchHeat = Math.min(1, Math.max(0, this.clutchHeat + h * (slipPower / 60000 - 0.1 * this.clutchHeat)))
   }

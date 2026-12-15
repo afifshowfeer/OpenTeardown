@@ -70,7 +70,7 @@ export const useAc = create<AcState>((set) => ({
   recirculate: false,
   outside: 35,
   engine: 'idle',
-  slowMotion: 20,
+  slowMotion: 5,
   timeScale: 1,
   temperature: 0,
   restarts: 0,
