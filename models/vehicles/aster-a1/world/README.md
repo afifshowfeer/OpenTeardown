@@ -163,7 +163,10 @@ barely shows the bonnet; (5) looks: far `broadleaf_b`/`bush` read as dark discs,
 town facade detail lost in the bake, posts showing air on coarse terrain; (6) `suspension.cornerPose` allocates per
 call. Each is ticked in the merge to-do below when done. **State 2026-12-16:** (3) done, (5) world side done (far
 trees, facades, posts; rebuilt live and saved, `check.py` 387 ok, `npm test` 155 pass); (4), (6) and the dark town
-streets done too (game side, see the to-do lines); typecheck and build pass. **All four items done.** Next:
+streets done too (game side, see the to-do lines); typecheck and build pass. **All four items done.** Committed as
+b2d6cd4 on `feature/test-drive`. **Phase 4 (TEST_DRIVE 10) done 2026-12-16** (replay, moments, picture in picture,
+force arrows, torque path, handbrake in the model; see TEST_DRIVE 4.6, 4.9, 5.3, 6.2, 6.3). Next: phase 5 (sound,
+gamepad, trackside cameras, performance), or what TEST_DRIVE 10 lists as left after phase 4. Before that:
 them: phase 4 (TEST_DRIVE 10), or the tidy-ups left in
 the to-do. How to check everything: `check.py` (all pass), `npm test` (all pass), `npm run typecheck`,
 `npm run build`; the live world is rebuilt through the Blender MCP (`exec(open(build.py))` with `WB_ARGS ["--save"]`).

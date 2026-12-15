@@ -128,6 +128,11 @@ function TrackRig({ pose }: RigProps) {
 const track: WorkingView = { /* ...the usual fields... */ Rig: TrackRig, World: TrackWorld, ownsCamera: true, far: 2500 }
 ```
 
+A rig (or world) that needs to draw the scene more than once a frame, such as a second viewport, can do it from a
+`useFrame` callback with priority 1: while that callback is mounted, React Three Fiber stops drawing by itself, so it
+draws the main camera first and then its own (see `models/vehicles/aster-a1/src/scene/PictureInPicture.tsx`). Mount it
+only while it is needed.
+
 ## 5. Tests
 
 Put tests in `tests/*.test.ts`; `npm test` runs them. At least check that every `meshName` exists in the model (copy

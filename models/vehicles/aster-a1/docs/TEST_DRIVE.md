@@ -350,8 +350,10 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
   angles, so the road wheels point exactly where the real geometry puts them (Ackermann, the inner wheel more).
   Bump steer from the tie rods is taken from the suspension pose. Steering at the keyboard ramps the wheel at a rate
   that falls with speed (full lock in 0.7 s parked, 2 s at 100 km/h) and centres when released.
-- **Handbrake** (a new control, `Space`): a cable on the rear drums. The model has no handbrake lever or cables yet;
-  they are added to `build.py` in phase 4.
+- **Handbrake** (a new control, `Space`): a cable on the rear drums. In the model since phase 4 (`build.py`
+  `build_handbrake`): the lever on the console (pulled up by up to 26°, `brakeMotion: 'handbrake'`), the front cable
+  to an equaliser under the rear seat, two cables to the drums, and an expander strut and lever in each drum; the
+  rear shoes close with it.
 
 ### 4.7 Solid things, and keeping it upright
 
@@ -381,6 +383,10 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
 - **Replay:** the last 12 s of the full state (body pose, corner travel, wheel and shaft angles, pedals, steering,
   temperatures) are recorded at 120 Hz into a ring buffer (about 1.5 MB). Replay plays it back through the same rigs
   at any speed, scrubbing forwards and back, without running the physics.
+  *Built (phase 4):* `src/sim/replay.ts`, 1,440 samples of 85 numbers (979 KB), one per 1/120 s slot of simulated
+  time; at 60 frames a second that is one a frame, so up to 24 s are held. Shaft and wheel angles are accumulated, so
+  they interpolate linearly; the body's rotation as a quaternion. `Z` replays everything held (again to drive on);
+  during a replay `P` and `T` work its playback and a bar scrubs it. Any jump or reset clears the recording.
 
 ## 5. Cameras
 
@@ -420,6 +426,9 @@ so they stay correct if the model changes.
 With **Picture in picture** on (`B`), the driving camera fills the screen and the chosen system camera is drawn in a
 corner window (a second viewport of the same scene: no second copy of the model). So one can drive the pothole lane
 looking ahead and watch the front left strut at the same time. The windows can be swapped (`Tab`).
+*Built (phase 4):* `scene/PictureInPicture.tsx` draws the scene a second time into a window 32 % of the width in the
+top right, through its own camera rig; the casings are switched see-through or solid for that draw, whichever the
+window's camera needs, and the shadow map is reused.
 
 ## 6. The learning layer
 
@@ -448,6 +457,12 @@ Shown only with the system camera that needs them, so the view stays clean:
 - **Heat colours:** brake discs, clutch disc and coolant, as in the existing views.
 - **Labels:** small names on the parts in the frame, fading out after a few seconds of driving.
 
+*Built (phase 4):* force arrows (`scene/forceArrows.ts`) with the suspension, anti-roll bar and steering cameras:
+blue up for each tyre's load, green flat for the force it makes (orange while it slides), 1 m to 5 kN, drawn over
+everything; spring forces are not drawn yet. The torque path (`DrivelinePoser.torquePath`) with the engine, gearbox
+and differential cameras: each shaft's parts yellow by the share of full torque it carries (engine 150 N·m, a front
+wheel 900 N·m), a spinning front wheel's parts blue, the slipping clutch orange over it. Labels are not built.
+
 ### 6.3 Moments
 
 A watcher runs every step and recognises events worth explaining. Each one gives a short message with a reason and
@@ -469,6 +484,14 @@ the action `Replay` (slow, from the right camera):
 | Understeer | front slip angle far above rear | Running wide: the front tyres are at their grip limit. |
 
 Each message is shown once per zone visit, so it does not nag. All of them can be switched off.
+
+*Built (phase 4):* every row above except a separate lock-up message (ABS covers it). A moment's message has a
+`Replay` button: from 2.5 s before the event, at ¼ speed, through the camera that shows it (bump stop: that
+corner's suspension camera; wheel in the air or wheelspin: differential; stall: clutch and gearbox; lugging and
+the limiter: engine; ABS and fade: brakes; thermostat and fans: cooling; grounding: suspension; understeer:
+steering). Understeer is the front tyres' mean slip angle over 0.1 rad and 0.06 rad above the rear's for 0.3 s
+above 8 m/s. A zone visit ends when the nearest road's zone (roads.json) changes; "into the sea" and "set back on
+its wheels" are status messages, always shown. The setting is *Moments* in the dock.
 
 ### 6.4 Challenges
 
@@ -502,14 +525,15 @@ Task 2 is redesigning the controls for all views, and the test drive will follow
 | Accelerator | `↑` or `W` | Pedal on screen (drag, stays put), right trigger |
 | Brake | `↓` or `S` | Pedal, left trigger |
 | Clutch | `Shift` (left) | Pedal, `LB` |
-| Gear | `1`–`5`, `R`, `N` | The gate on screen, `X` / `Y` up and down a gear |
+| Gear | `E` / `Q` up and down, `R`, `N` | The gate on screen, `X` / `Y` up and down a gear |
 | Ignition | `I` | Button, `Start` |
 | Handbrake | `Space` | `B` |
 | Driving camera | `V` | |
-| System camera | `C` cycles, numeric pad `1`–`9` | Camera bar |
+| System camera | `C` cycles | Camera bar |
+| Places | `1`–`9`, `Home` the yard | Places in the dock's settings |
 | Picture in picture | `B`; swap with `Tab` | |
 | Slow motion | `T` (1 → ¼ → 1/10) | |
-| Pause / replay | `P` / `Q` | |
+| Pause / replay | `P` / `Z` | |
 | Back to the yard | `Home` | |
 
 The Drive view uses `A`, `S`, `D` for clutch, brake and accelerator. With steering added, `A` and `D` are needed for
@@ -557,7 +581,7 @@ The contact shadow and the home lighting are switched off when a view provides a
 
 - **Differential:** the spider gears and side gears are now part of one mesh (`Trans_Differential`). Split them into
   their own nodes with rotation data, so the differential camera can show them turning when the wheels' speeds differ.
-- **Handbrake:** lever, cables to the rear drums, and the drums' shoe expander.
+- **Handbrake:** lever, cables to the rear drums, and the drums' shoe expander. *Done (phase 4).*
 - **Rotation data on the rear wheels**, if not already present, so all four can spin at their own speeds.
 - **Underbody contact points:** six named empties (sump, gearbox, beam, sills) for section 4.7.
 
@@ -603,6 +627,8 @@ Each phase ends with something to drive.
    motion and pause, every system camera, the readouts. *Done when:* each zone shows what section 3.2 says it shows.
 4. **Learning layer.** Moments, replay, picture in picture, force arrows and torque path, challenges and result cards,
    the handbrake in the model. Documentation (this file, the README, `docs/ADDING_A_MODEL.md` for the core additions).
+   *Done 2026-12-16* (see 4.6, 4.9, 5.3, 6.2, 6.3). Left: spring force arrows, part labels, the readout graphs and
+   the tyre diagram of 6.1.
 5. **Polish.** Engine and tyre sound (the engine note following rpm and load is itself a lesson), gamepad, trackside
    cameras, performance pass.
 

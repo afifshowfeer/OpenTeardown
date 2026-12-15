@@ -71,6 +71,8 @@ export interface RoadModel {
   mods: Mod[]
   from: string
   to: string
+  /** The zone the road belongs to (roads.json), or null for the linking roads. */
+  zone: number | null
 }
 
 /** Where a query landed on a road (written by evalSegment / roadFormula). */
@@ -178,6 +180,7 @@ export function buildRoad(json: RoadJson, index: number, surfaceId: (name: strin
     name: json.name, kind: json.kind, index, surface: surfaceId(json.surface),
     shoulderSurface: surfaceId(SHOULDER[json.surface] ?? 'dirt'), cam: num(json.camber), sh: num(json.shoulder), n,
     x, y, z, h, s, lx, ly, chop, kerbs: [], mods: [], from: json.from, to: json.to,
+    zone: json.zone === null || json.zone === undefined || json.zone === '' ? null : Number(json.zone),
   }
 }
 

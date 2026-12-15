@@ -202,15 +202,20 @@ export function eventMessage(e: Pick<TestDriveEvent, 'kind' | 'index' | 'speedKm
     case 'solid': return `Hit something solid at ${kmh} km/h.`
     case 'sea': return 'Into the sea: put back on the last road.'
     case 'righted': return 'The car tipped over and was set back on its wheels.'
-    case 'stall': return 'Stalled: clutch down, then start the engine again.'
+    case 'stall': return Math.abs(e.value) >= 3
+      ? `Stalled on a ${Math.round(Math.abs(e.value))} % slope: hold the brake, clutch down, then start the engine again.`
+      : 'Stalled: clutch down, then start the engine again.'
     case 'wheelInAir': return `${corner} wheel off the ground${e.index < 2 ? ': the open differential lets it spin.' : '.'}`
-    case 'wheelspin': return 'Front wheels spinning: ease off the accelerator.'
+    case 'wheelspin': return e.value >= 5
+      ? `Front wheels spinning on a ${Math.round(e.value)} % climb: weight moved back, off the driven wheels. Ease off.`
+      : 'Front wheels spinning: ease off the accelerator.'
     case 'abs': return 'ABS working: the wheels were about to lock.'
     case 'fade': return `Front brakes at ${Math.round(e.value)} °C and fading: use a lower gear downhill.`
     case 'thermostat': return `Thermostat opening at ${Math.round(e.value)} °C: coolant now goes through the radiator.`
     case 'fans': return `Coolant at ${Math.round(e.value)} °C: the fans switched on.`
     case 'revLimiter': return 'On the rev limiter: change up.'
     case 'lugging': return `Engine labouring at ${Math.round(e.value)} rpm: change down.`
+    case 'understeer': return `Running wide at ${kmh} km/h: the front tyres are at their grip limit (${Math.round(e.value)}° slip). Slow down before the bend.`
     default: return null
   }
 }
@@ -219,29 +224,67 @@ export function eventMessage(e: Pick<TestDriveEvent, 'kind' | 'index' | 'speedKm
 export const MESSAGE_LIFE = 4
 export const MESSAGE_REPEAT = 8
 
+/** Seconds a moment with a Replay button stays up (longer, so there is time to press it). */
+export const MOMENT_LIFE = 7
+/** Seconds of replay before the moment, and the speed it plays at. */
+export const MOMENT_LEAD = 2.5
+export const MOMENT_REPLAY_SPEED = 0.25
+
+/** A moment's replay: from simulated time `at` (already `MOMENT_LEAD` before the event), through `camera`. */
+export interface MomentReplay { at: number; camera: string }
+
 export interface Message {
   id: number
   kind: string
   text: string
   /** Time (s, the store's clock) it goes away. */
   until: number
+  replay?: MomentReplay
+}
+
+/** Events that are status, not moments: always shown, never switched off, no replay. */
+export const STATUS_EVENTS = new Set(['sea', 'righted'])
+
+/**
+ * The camera a moment is replayed through (TEST_DRIVE 6.3: "slow, from the right camera"); null for none. Names are
+ * the store's camera modes.
+ */
+export function momentCamera(e: Pick<TestDriveEvent, 'kind' | 'index'>): string | null {
+  const corner = e.index === 0 ? 'frontLeft' : e.index === 1 ? 'frontRight' : 'rear'
+  switch (e.kind) {
+    case 'bumpStop': case 'reboundStop': return corner
+    case 'wheelInAir': return e.index < 2 ? 'differential' : 'rear'
+    case 'wheelspin': return 'differential'
+    case 'underbody': return 'suspension'
+    case 'stall': return 'gearbox'
+    case 'lugging': case 'revLimiter': return 'engine'
+    case 'abs': case 'fade': return 'brakes'
+    case 'thermostat': case 'fans': return 'cooling'
+    case 'understeer': return 'steering'
+    case 'solid': return 'chase'
+    default: return null
+  }
 }
 
 /**
- * The short-lived messages: adds one for an event unless the same kind was shown less than `MESSAGE_REPEAT` s ago,
+ * The short-lived messages: adds one for an event unless the same kind (or `key`) was shown less than `repeat` s ago,
  * drops those whose time is up, keeps at most `max`. Returns a new list when anything changed, else the same one.
  */
-export function updateMessages(list: Message[], now: number, add: { kind: string; text: string } | null,
-  lastShown: Map<string, number>, nextId: () => number, max = 3): Message[] {
+export function updateMessages(list: Message[], now: number,
+  add: { kind: string; text: string; key?: string; replay?: MomentReplay } | null,
+  lastShown: Map<string, number>, nextId: () => number, max = 3, repeat = MESSAGE_REPEAT): Message[] {
   let out = list
   let expired = false
   for (let i = 0; i < list.length; i++) if (list[i].until <= now) expired = true
   if (expired) out = list.filter((m) => m.until > now)
   if (add) {
-    const last = lastShown.get(add.kind)
-    if (last === undefined || now - last >= MESSAGE_REPEAT) {
-      lastShown.set(add.kind, now)
-      out = [...out, { id: nextId(), kind: add.kind, text: add.text, until: now + MESSAGE_LIFE }].slice(-max)
+    const key = add.key ?? add.kind
+    const last = lastShown.get(key)
+    if (last === undefined || now - last >= repeat) {
+      lastShown.set(key, now)
+      const m: Message = { id: nextId(), kind: add.kind, text: add.text, until: now + (add.replay ? MOMENT_LIFE : MESSAGE_LIFE) }
+      if (add.replay) m.replay = add.replay
+      out = [...out, m].slice(-max)
     }
   }
   return out

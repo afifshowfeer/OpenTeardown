@@ -8,8 +8,10 @@ import type { Ground } from '../world/ground.ts'
 import type { RoadPlace } from '../world/terrain.ts'
 import {
   combineInputs, compassFromSim, eventMessage, followHeight, nextTimeScale, newHeightFollow, newHeld, newKeys, newPointer,
-  rampKeys, simFromCompass, updateMessages, type Held, type KeyControls, type Message, type PointerControls,
+  rampKeys, simFromCompass, updateMessages, momentCamera, MOMENT_LEAD, MOMENT_REPLAY_SPEED, STATUS_EVENTS,
+  type Held, type KeyControls, type Message, type PointerControls,
 } from './testDriveLogic.ts'
+import { Replay, copyFrame, type ReplayCar } from './replay.ts'
 
 /**
  * The test drive view's store (docs/TEST_DRIVE.md 8.1): opens the view, loads the island's ground for the physics,
@@ -143,6 +145,13 @@ export interface ChallengeView {
 /** Seconds (real time) between a run ending and its card appearing. */
 export const CARD_PAUSE = 1.5
 
+/** A replay in progress (TEST_DRIVE 4.9): the simulated time shown and the span held, s. */
+export interface ReplayView {
+  t: number
+  start: number
+  end: number
+}
+
 export interface SimStatus {
   state: 'idle' | 'loading' | 'ready' | 'error'
   message: string
@@ -165,6 +174,15 @@ interface TestDriveState {
   pointer: PointerControls
   timeScale: number
   paused: boolean
+  /**
+   * Picture in picture (TEST_DRIVE 5.3): with `on`, `inset` is drawn in a corner window over the main camera (the
+   * driving camera, unless swapped with `Tab`).
+   */
+  pip: { on: boolean; inset: CameraState }
+  /** Moments (TEST_DRIVE 6.3) on: messages that explain an event, with a Replay button. */
+  moments: boolean
+  /** The replay being shown, or null while driving. During a replay `paused` and `timeScale` work its playback. */
+  replay: ReplayView | null
   abs: boolean
   antiStall: boolean
   open: () => void
@@ -186,6 +204,22 @@ interface TestDriveState {
   setTimeScale: (scale: number) => void
   cycleTimeScale: () => void
   togglePause: () => void
+  setMoments: (on: boolean) => void
+  /** `B`: picture in picture on or off (on: the driving camera fills the screen, the system camera goes in the corner). */
+  togglePip: () => void
+  /** `Tab`: the main and the corner camera change places. */
+  swapPip: () => void
+  /**
+   * Plays back the recording (the physics stands still meanwhile): from simulated time `at` (default: the oldest held),
+   * through `camera` (default: the one in use), at `speed` (default 1). Nothing happens when nothing is recorded.
+   */
+  startReplay: (at?: number, camera?: CameraMode, speed?: number) => void
+  /** Back to driving, where the replay was started. */
+  stopReplay: () => void
+  /** `Z`: starts a replay of everything held, or ends the one showing. */
+  toggleReplay: () => void
+  /** Moves the replay to simulated time t. */
+  scrubReplay: (t: number) => void
   /** Sets the car back on its wheels at rest on the nearest road, facing along it. */
   recover: () => void
   setXray: (xray: boolean) => void
@@ -220,6 +254,14 @@ let messageId = 0
 const keys: KeyControls = newKeys()
 const follow = newHeightFollow()
 const lastShown = new Map<string, number>()
+const recording = new Replay()
+let replayFrame: TestDriveFrame | null = null
+const replayCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
+const recordCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
+/** Where a replay was started from, to go back to. */
+const beforeReplay = { camera: null as CameraState | null, timeScale: 1, paused: false }
+/** Zone visits, for showing each moment once per visit. */
+const visit = { zone: null as number | null, id: 0 }
 const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera }
 const inputs = { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
 
@@ -270,6 +312,9 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   pointer: newPointer(),
   timeScale: 1,
   paused: false,
+  moments: true,
+  pip: { on: false, inset: { mode: 'suspension', yaw: 0, pitch: 0, distance: 1 } },
+  replay: null,
   abs: true,
   antiStall: true,
   open: () => {
@@ -336,6 +381,54 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   setTimeScale: (timeScale) => set({ timeScale }),
   cycleTimeScale: () => set((s) => ({ timeScale: nextTimeScale(s.timeScale) })),
   togglePause: () => set((s) => ({ paused: !s.paused })),
+  setMoments: (moments) => set({ moments }),
+  togglePip: () => {
+    const s = get()
+    if (s.pip.on) {
+      set({ pip: { ...s.pip, on: false } })
+      return
+    }
+    // The system camera in use (or the last one) goes in the corner; the driving camera fills the screen.
+    const inset = isSystemCamera(s.camera.mode) ? s.camera : isSystemCamera(s.pip.inset.mode) ? s.pip.inset
+      : { mode: 'suspension' as CameraMode, yaw: 0, pitch: 0, distance: 1 }
+    set({ pip: { on: true, inset } })
+    if (isSystemCamera(s.camera.mode)) get().pickCamera(live.driving)
+  },
+  swapPip: () => {
+    const s = get()
+    if (!s.pip.on) return
+    const main = s.camera
+    set({ pip: { on: true, inset: main } })
+    get().setCamera(s.pip.inset)
+  },
+  startReplay: (at, camera, speed) => {
+    if (!sim || !recording.count) return
+    const s = get()
+    if (!s.replay) {
+      beforeReplay.camera = s.camera
+      beforeReplay.timeScale = s.timeScale
+      beforeReplay.paused = s.paused
+      get().releaseAll()
+    }
+    replayFrame ??= copyFrame(sim.frame)
+    const t = Math.min(Math.max(at ?? recording.start, recording.start), recording.end)
+    set({ replay: { t, start: recording.start, end: recording.end }, paused: false, timeScale: speed ?? 1 })
+    if (camera) get().pickCamera(camera)
+    live.jumps++
+  },
+  stopReplay: () => {
+    if (!get().replay) return
+    set({ replay: null, timeScale: beforeReplay.timeScale, paused: beforeReplay.paused })
+    if (beforeReplay.camera) get().setCamera(beforeReplay.camera)
+    follow.ready = false
+    live.jumps++
+    if (sim) writeCar(sim.frame, 0)
+  },
+  toggleReplay: () => (get().replay ? get().stopReplay() : get().startReplay()),
+  scrubReplay: (t) => {
+    const r = get().replay
+    if (r) set({ replay: { ...r, t: Math.min(Math.max(t, r.start), r.end) } })
+  },
   recover: () => {
     if (!sim) return
     const f = sim.frame
@@ -369,6 +462,8 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
 function afterReset() {
   follow.ready = false
   live.jumps++
+  recording.clear()
+  if (useTestDrive.getState().replay) useTestDrive.setState({ replay: null })
   // A car put somewhere new ends any run without a result.
   challenges?.abort()
   if (useTestDrive.getState().challenge.run) setChallenge({ run: null })
@@ -453,8 +548,12 @@ export const jumps = () => live.jumps
 
 /** How much higher the car's origin is than the height the world follows, m: drawn on the model as bounce. */
 export function bodyLift() {
+  if (useTestDrive.getState().replay) return replayCar.lift
   return sim ? sim.frame.position[2] - useTestDrive.getState().car.z : 0
 }
+
+/** The recording replays play from (for tests and the timeline). */
+export const replayRecording = () => recording
 
 /**
  * One frame: held keys move the controls, the inputs go in, the simulation runs `dt` seconds of real time (scaled
@@ -464,6 +563,7 @@ export function bodyLift() {
 export function tick(dt: number): TestDriveFrame | null {
   const state = useTestDrive.getState()
   if (!sim || !state.active) return null
+  if (state.replay) return replayTick(dt, state)
   rampKeys(keys, state.held, dt, letClutchUp)
   applyInputs(Math.abs(sim.frame.speed))
   sim.timeScale = state.timeScale
@@ -475,11 +575,28 @@ export function tick(dt: number): TestDriveFrame | null {
   const f = sim.frame
   writeCar(f, state.paused ? 0 : dt * state.timeScale)
   simClock += dt
+  const car = state.car
+  recordCar.x = car.x
+  recordCar.y = car.y
+  recordCar.z = car.z
+  recordCar.heading = car.heading
+  recordCar.lift = f.position[2] - car.z
+  recording.record(f, recordCar)
 
   let messages = state.messages
   for (const e of f.events) {
     const text = eventMessage(e)
-    if (text) messages = updateMessages(messages, simClock, { kind: e.kind, text }, lastShown, () => ++messageId)
+    if (!text) continue
+    if (STATUS_EVENTS.has(e.kind)) {
+      messages = updateMessages(messages, simClock, { kind: e.kind, text }, lastShown, () => ++messageId)
+      continue
+    }
+    if (!state.moments) continue
+    // A moment: once per zone visit (TEST_DRIVE 6.3), with a slow replay from the camera that shows it.
+    const camera = momentCamera(e)
+    const replay = camera ? { at: e.time - MOMENT_LEAD, camera } : undefined
+    messages = updateMessages(messages, simClock, { kind: e.kind, text, key: `${e.kind}:${e.index < 2 ? 'f' : 'r'}:${visit.id}`, replay },
+      lastShown, () => ++messageId, 3, Infinity)
   }
   messages = updateMessages(messages, simClock, null, lastShown, () => ++messageId)
   if (messages !== state.messages) useTestDrive.setState({ messages })
@@ -492,6 +609,30 @@ export function tick(dt: number): TestDriveFrame | null {
     publishRun()
   }
   return f
+}
+
+/** A replay frame: no physics, the recording sampled at the replay's time, which runs at `timeScale` unless paused. */
+function replayTick(dt: number, state: TestDriveState): TestDriveFrame | null {
+  const r = state.replay!
+  if (!replayFrame) return null
+  let t = r.t
+  if (!state.paused) t = Math.min(r.end, t + dt * state.timeScale)
+  if (!recording.sample(t, replayFrame, replayCar)) return null
+  const car = state.car
+  car.x = replayCar.x
+  car.y = replayCar.y
+  car.z = replayCar.z
+  car.heading = replayCar.heading
+  simClock += dt
+  if (t !== r.t) {
+    r.t = t
+    if (t >= r.end) useTestDrive.setState({ paused: true })
+  }
+  if (simClock - live.published > 0.1) {
+    live.published = simClock
+    useTestDrive.setState({ replay: { ...r }, readout: readout(replayFrame, state) })
+  }
+  return replayFrame
 }
 
 function setChallenge(part: Partial<ChallengeView>) {
@@ -542,6 +683,11 @@ function readout(f: TestDriveFrame, state: TestDriveState): TestDriveReadout {
   const surf = (id: number) => (ground && 'grips' in ground ? (ground as { grips: { name: string }[] }).grips[id]?.name : undefined) ?? String(id)
   const place = ground?.nearestRoad?.(f.position[0], f.position[1])
   if (place) live.lastRoad = place.road
+  const zone = place ? (ground?.road?.(place.road) as { zone?: number | null } | undefined)?.zone ?? null : null
+  if (zone !== visit.zone) {
+    visit.zone = zone
+    visit.id++
+  }
   return {
     speedKmh: f.speedKmh,
     rpm: f.rpm,
@@ -609,6 +755,12 @@ export async function whenReady() {
  * screenshots (`nocar` hides the car, to count the island's own draws). Read once by the rig after the model has
  * loaded; the store is then also on `globalThis.__testDrive` for scripts.
  */
+/** The moment's Replay button: slow, from the moment's camera. */
+export function replayMoment(m: Message) {
+  if (!m.replay) return
+  useTestDrive.getState().startReplay(m.replay.at, m.replay.camera as CameraMode, MOMENT_REPLAY_SPEED)
+}
+
 export function openFromUrl(search: string) {
   const params = new URLSearchParams(search)
   const spot = params.get('testdrive')

@@ -10,9 +10,13 @@ import {
 import { DrivelinePoser } from './pose/driveline.ts'
 import { SteeringPoser } from './pose/steering.ts'
 import { SuspensionPoser, type SteeringInput } from './pose/suspension.ts'
-import { BrakePoser } from './pose/brakes.ts'
+import { BrakePoser, type BrakePose } from './pose/brakes.ts'
 import { setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
+import PictureInPicture from './PictureInPicture.tsx'
+import { ForceArrows } from './forceArrows.ts'
+import { TYRE } from '../sim/tyre.ts'
+import type { CameraMode } from '../sim/testDriveStore.ts'
 
 /**
  * The test drive's rig (TEST_DRIVE 8.1): steps the simulation every frame (through the store's `tick`) and moves
@@ -21,6 +25,14 @@ import { testDriveRole } from '../sim/testDriveView.ts'
  * gearbox, spin each road wheel at its own speed, steer, carry each corner up and down its travel and work the
  * brakes. Then the cameras (testDriveCameras.ts) follow.
  */
+
+/** Cameras that show the force arrows, and those that show the torque path (TEST_DRIVE 6.2). */
+const FORCE_CAMERAS = new Set<CameraMode>(['suspension', 'frontLeft', 'frontRight', 'rear', 'antiRollBar', 'steering'])
+const TORQUE_CAMERAS = new Set<CameraMode>(['engine', 'gearbox', 'differential'])
+/** Full torque for the tint: the engine's (N·m), and a front wheel's in first gear. */
+const ENGINE_FULL = 150
+const WHEEL_FULL = 900
+const torque = { crank: 0, input: 0, wheels: new Float64Array(4), spinning: [false, false, false, false] }
 
 /** Car parts at least this big (bounding radius, m) cast shadows. */
 const SHADOW_SIZE = 0.3
@@ -32,6 +44,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
   const active = useTestDrive((s) => s.active)
+  const pip = useTestDrive((s) => s.active && s.pip.on)
   const shadowed = useRef(false)
 
   const rig = useMemo(() => {
@@ -51,7 +64,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       brakes: new BrakePoser(root),
       cameras: new TestDriveCameras(root),
       wheelAngles: { crank: 0, input: 0, wheel: 0, wheels: null as Float64Array | null },
-      brakePose: { pedal: 0, closed: { front: 0, rear: 0 }, wheels: null },
+      brakePose: { pedal: 0, closed: { front: 0, rear: 0 }, wheels: null, handbrake: 0 } as BrakePose,
       steerInput: null as SteeringInput | null,
       heat: { front: 0, rear: 0 },
     }
@@ -60,6 +73,18 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   useEffect(() => {
     if (rig.geometry) attachGeometry(rig.geometry)
   }, [rig])
+
+  // Made in an effect (not a memo), so React's mount, unmount, mount in development leaves one set in the scene.
+  const arrowsRef = useRef<ForceArrows | null>(null)
+  useEffect(() => {
+    const a = new ForceArrows(root, pose)
+    arrowsRef.current = a
+    return () => {
+      a.dispose()
+      arrowsRef.current = null
+    }
+  }, [root, pose])
+  const tinted = useRef(false)
 
   // `?testdrive=<spot>` opens the view, once the model is in (see openFromUrl).
   useEffect(() => {
@@ -76,8 +101,10 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     rig.susp?.restore()
     rig.brakes.restore()
     rig.brakes.setRigged(false)
+    rig.driveline.torquePath(null)
     rig.driveline.restore()
     rig.driveline.setRigged(false)
+    arrowsRef.current?.update(null)
   }), [rig])
 
   // The car casts shadows on the island while the view is open: its bigger parts only (body, wheels, glass...),
@@ -223,11 +250,29 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       a.wheel = f.carrierAngle
       a.wheels = f.wheelAngle
       rig.driveline.pose(a, f.gear, dt)
+      const { mode } = state.camera
+      const inset = state.pip.on ? state.pip.inset.mode : null
+      if (TORQUE_CAMERAS.has(mode) || (inset && TORQUE_CAMERAS.has(inset))) {
+        torque.crank = f.engineTorque / ENGINE_FULL
+        torque.input = f.clutchTorque / ENGINE_FULL
+        for (let i = 0; i < 4; i++) {
+          torque.wheels[i] = i < 2 ? (f.forceAlong[i] * TYRE.radius) / WHEEL_FULL : 0
+          torque.spinning[i] = i < 2 && f.slip[i] > 0.25
+        }
+        rig.driveline.torquePath(torque)
+        tinted.current = true
+      } else if (tinted.current) {
+        rig.driveline.torquePath(null)
+        tinted.current = false
+      }
       rig.driveline.glow(null, f.clutchHeat)
+      arrowsRef.current?.update(FORCE_CAMERAS.has(mode) || (inset && FORCE_CAMERAS.has(inset)) ? f : null)
       const bp = rig.brakePose
       bp.pedal = f.pedals.brake
       bp.closed.front = contact(f.pressure.front * BAR)
-      bp.closed.rear = contact(f.pressure.rear * BAR)
+      // The handbrake's cables spread the rear shoes as the wheel cylinders do.
+      bp.closed.rear = Math.max(contact(f.pressure.rear * BAR), f.pedals.handbrake)
+      bp.handbrake = f.pedals.handbrake
       rig.brakes.pose(bp)
       rig.heat.front = Math.max(f.brakeTemp[0], f.brakeTemp[1])
       rig.heat.rear = Math.max(f.brakeTemp[2], f.brakeTemp[3])
@@ -243,6 +288,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     } else {
       pose.position.set(0, 0, 0)
       pose.quaternion.identity()
+      arrowsRef.current?.update(null)
     }
     pose.updateMatrixWorld()
 
@@ -255,5 +301,5 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     rig.cameras.update(state.camera, context)
   })
 
-  return null
+  return pip ? <PictureInPicture root={root} main={context} /> : null
 }

@@ -37,6 +37,8 @@ export interface BrakePose {
   closed: Record<Axle, number>
   /** Each axle's wheel angle, radians; null leaves the wheels to another poser. */
   wheels: Record<Axle, number> | null
+  /** Handbrake lever, 0 (down) to 1 (pulled fully up); left down when not given. */
+  handbrake?: number
 }
 
 export class BrakePoser {
@@ -82,7 +84,7 @@ export class BrakePoser {
   }
 
   /** Poses the parts; returns the pushrod's travel, m. */
-  pose({ pedal, closed, wheels }: BrakePose) {
+  pose({ pedal, closed, wheels, handbrake = 0 }: BrakePose) {
     let travel = 0 // pushrod travel, metres
     for (const part of this.parts) {
       const { object, quaternion } = part
@@ -94,6 +96,9 @@ export class BrakePoser {
       switch (data.brakeMotion) {
         case 'pedal':
           object.quaternion.multiplyQuaternions(turn.setFromAxisAngle(axis.fromArray(data.axis), pedal * data.maxAngle), quaternion)
+          break
+        case 'handbrake':
+          object.quaternion.multiplyQuaternions(turn.setFromAxisAngle(axis.fromArray(data.axis), handbrake * data.maxAngle), quaternion)
           break
         case 'pushrod': {
           // The clevis swings round with the pedal; the rod's front end stays on the servo's axis.

@@ -19,7 +19,23 @@ interface Part {
   glow: MeshStandardMaterial[]
   /** For a 'wheel' shaft part: the road wheel it turns with (0 FL, 1 FR, 2 RL, 3 RR), or −1 for the carrier side. */
   corner: number
+  /** The shaft it turns with ('crank' for pistons, rods and valves), and every material under it (torque path). */
+  shaft: 'crank' | 'input' | 'wheel' | null
+  paint: MeshStandardMaterial[]
 }
+
+/**
+ * The torque path (TEST_DRIVE 6.2): how much of its full torque each shaft carries, 0 to 1 (`wheels` per corner, the
+ * carrier side takes the larger front one), and which road wheels spin (κ over 0.25).
+ */
+export interface TorquePath {
+  crank: number
+  input: number
+  wheels: ArrayLike<number>
+  spinning: ArrayLike<boolean>
+}
+const TORQUE = new Color('#ffd23a')
+const SPIN = new Color('#3d8bff')
 
 /** Shaft angles, radians. `wheels`, when given, turns each road wheel (and its drive shaft) at its own angle. */
 export interface DrivelineAngles {
@@ -92,8 +108,13 @@ export class DrivelinePoser {
         slide: 0,
         glow,
         corner: data.shaft === 'wheel' ? wheelCorner(object.name) : -1,
+        shaft: data.shaft ?? (data.motion ? 'crank' : null),
+        paint: [],
       })
     })
+    for (const part of this.parts) {
+      part.object.traverse((o) => o instanceof Mesh && part.paint.push(o.material as MeshStandardMaterial))
+    }
     this.brakes = meshesUnder(root, ['FL_BrakeDisc', 'FR_Disc'])
     this.clutch = meshesUnder(root, ['Clutch_Disc'])
   }
@@ -109,6 +130,33 @@ export class DrivelinePoser {
     }
     for (const { material } of this.brakes) material.emissive.setRGB(0, 0, 0)
     for (const { material } of this.clutch) material.emissive.setRGB(0, 0, 0)
+  }
+
+  /**
+   * Tints each moving part by the torque its shaft carries (yellow, brighter with more), a spinning road wheel's
+   * parts blue; null takes the tint off (the selected gear lights again at the next `pose`). Call after `pose` and
+   * before `glow`, so the slipping clutch's orange shows over it.
+   */
+  torquePath(t: TorquePath | null) {
+    for (const part of this.parts) {
+      if (!part.shaft) continue
+      let k = 0
+      let spin = false
+      if (t) {
+        if (part.shaft === 'crank') k = t.crank
+        else if (part.shaft === 'input') k = t.input
+        else if (part.corner >= 0) {
+          k = t.wheels[part.corner] ?? 0
+          spin = !!t.spinning[part.corner]
+        } else k = Math.max(t.wheels[0] ?? 0, t.wheels[1] ?? 0)
+      }
+      for (const material of part.paint) {
+        if (spin) material.emissive.copy(SPIN).multiplyScalar(0.7)
+        else material.emissive.copy(TORQUE).multiplyScalar(0.12 + 0.6 * Math.min(1, Math.abs(k)))
+        if (!t) material.emissive.setRGB(0, 0, 0)
+        material.emissiveIntensity = 1
+      }
+    }
   }
 
   /** Marks the parts as moved by a view, so the explorer's explode animation leaves them alone. */

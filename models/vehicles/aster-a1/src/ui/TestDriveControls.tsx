@@ -1,11 +1,13 @@
 import { Dock, Pedal, Select, Stick, Toggle, useKeys, type Action } from '@openteardown/core/controls'
 import {
-  CAMERA_LABELS, DRIVING_CAMERAS, isSystemCamera, SPOTS, SYSTEM_CAMERAS, useTestDrive, type CameraMode, type Held,
+  CAMERA_LABELS, DRIVING_CAMERAS, isSystemCamera, replayMoment, SPOTS, SYSTEM_CAMERAS, useTestDrive, type CameraMode,
+  type Held,
 } from '../sim/testDriveStore.ts'
 import { TIME_SCALES } from '../sim/testDriveLogic.ts'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import SteerPad from './SteerPad.tsx'
+import { PIP } from '../scene/PictureInPicture.tsx'
 
 const SPOT_IDS = Object.keys(SPOTS)
 const td = () => useTestDrive.getState()
@@ -34,6 +36,9 @@ const ACTIONS: Action[] = [
   { id: 'system', label: 'System camera (next)', keys: ['KeyC'], press: () => td().cycleSystem() },
   { id: 'slow', label: 'Slow motion (1, ¼, 1/10)', keys: ['KeyT'], press: () => td().cycleTimeScale() },
   { id: 'pause', label: 'Pause', keys: ['KeyP'], press: () => td().togglePause() },
+  { id: 'pip', label: 'Picture in picture (system camera in the corner)', keys: ['KeyB'], press: () => td().togglePip() },
+  { id: 'swap', label: 'Swap the picture-in-picture windows', keys: ['Tab'], press: () => td().swapPip() },
+  { id: 'replay', label: 'Replay the last 12 s (again to drive on)', keys: ['KeyZ'], press: () => td().toggleReplay() },
   { id: 'recover', label: 'Back on the road', keys: ['Backspace'], press: () => td().recover() },
   { id: 'yard', label: 'Back to the yard', keys: ['Home'], press: () => td().jumpTo('yard') },
   ...SPOT_IDS.map((id, i) => ({
@@ -56,6 +61,9 @@ export default function TestDriveControls() {
   const xray = useTestDrive((s) => s.xray)
   const timeScale = useTestDrive((s) => s.timeScale)
   const paused = useTestDrive((s) => s.paused)
+  const moments = useTestDrive((s) => s.moments)
+  const replay = useTestDrive((s) => s.replay)
+  const pip = useTestDrive((s) => s.pip)
   const keys = useKeys('testdrive', ACTIONS)
   const { setPointer } = td()
   const engine = readout?.engine ?? 'off'
@@ -70,9 +78,36 @@ export default function TestDriveControls() {
         <ChallengeHud />
         {status && <p className="warn">{status}</p>}
         {readout?.message && <p>{readout.message}</p>}
-        {messages.map((m) => <p key={m.id}>{m.text}</p>)}
-        {paused && <p className="warn">Paused <kbd>{keys.name('pause')}</kbd></p>}
+        {!replay && messages.map((m) => (
+          <p key={m.id} className={m.replay ? 'moment' : undefined}>
+            {m.text}
+            {m.replay && <button onClick={() => replayMoment(m)}>Replay</button>}
+          </p>
+        ))}
+        {paused && !replay && <p className="warn">Paused <kbd>{keys.name('pause')}</kbd></p>}
       </div>
+      {replay && (
+        <div className="td-replay" role="group" aria-label="Replay">
+          <strong>Replay</strong>
+          <button onClick={() => td().togglePause()}>{paused ? 'Play' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
+          <button onClick={() => td().scrubReplay(replay.start)} aria-label="Back to the start">⏮</button>
+          <input type="range" aria-label="Replay time" min={replay.start} max={replay.end} step={1 / 120} value={replay.t}
+            onChange={(e) => {
+              td().scrubReplay(Number(e.target.value))
+              if (!td().paused) td().togglePause()
+            }} />
+          <span className="muted">{(replay.t - replay.end).toFixed(1)} s</span>
+          <button onClick={() => td().cycleTimeScale()}>{SCALE_NAMES[timeScale] ?? timeScale} <kbd>{keys.name('slow')}</kbd></button>
+          <button onClick={() => td().stopReplay()}>Drive on <kbd>{keys.name('replay')}</kbd></button>
+        </div>
+      )}
+      {pip.on && (
+        <div className="td-pip-label" style={{ top: PIP.top, right: PIP.right, width: `${PIP.width * 100}%` }}>
+          <span>{CAMERA_LABELS[pip.inset.mode]}</span>
+          <button onClick={() => td().swapPip()}>Swap <kbd>{keys.name('swap')}</kbd></button>
+          <button onClick={() => td().togglePip()} aria-label="Close picture in picture">✕</button>
+        </div>
+      )}
       <ChallengeCard />
       <Dock
         keys={keys}
@@ -92,6 +127,7 @@ export default function TestDriveControls() {
             </div>
             <Select label="Time" value={timeScale} onChange={(v) => td().setTimeScale(v)}
               options={TIME_SCALES.map((s) => [s, SCALE_NAMES[s] ?? `${s}×`] as [number, string])} />
+            <Toggle label="Moments (explain events, with a replay)" checked={moments} onChange={(v) => td().setMoments(v)} />
             <Toggle label="ABS" checked={abs} onChange={(v) => td().setAbs(v)} />
             <Toggle label="Clutch anti-stall" checked={antiStall} onChange={(v) => td().setAntiStall(v)} />
             <Toggle label="See-through body" checked={xray} onChange={(v) => td().setXray(v)} />
@@ -130,6 +166,8 @@ export default function TestDriveControls() {
             {SCALE_NAMES[timeScale] ?? timeScale} <kbd>{keys.name('slow')}</kbd>
           </button>
           <button aria-pressed={paused} onClick={() => td().togglePause()}>{paused ? 'Resume' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
+          <button aria-pressed={pip.on} onClick={() => td().togglePip()}>Picture in picture <kbd>{keys.name('pip')}</kbd></button>
+          <button aria-pressed={!!replay} onClick={() => td().toggleReplay()}>{replay ? 'Drive on' : 'Replay'} <kbd>{keys.name('replay')}</kbd></button>
           <button onClick={() => td().recover()}>Back on the road <kbd>{keys.name('recover')}</kbd></button>
         </div>
       </Dock>

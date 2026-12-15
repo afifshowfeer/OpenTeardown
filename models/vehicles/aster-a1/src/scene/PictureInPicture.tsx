@@ -1,0 +1,108 @@
+import { useEffect, useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { Color, PerspectiveCamera, Vector2, type Material, type Mesh, type Object3D } from 'three'
+import { isSystemCamera, useTestDrive } from '../sim/testDriveStore.ts'
+import { testDriveRole } from '../sim/testDriveView.ts'
+import { LENS, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
+
+/**
+ * Picture in picture (TEST_DRIVE 5.3): a second viewport of the same scene in the top right corner, through a second
+ * camera that follows `pip.inset` (its own chase lag and system camera aims). No second copy of the model: the scene
+ * is drawn twice. While mounted it takes over R3F's rendering (a priority-1 frame callback): the main camera first,
+ * then the corner.
+ *
+ * The body is see-through for a system camera and solid for a driving one, whichever window it is in: for the corner's
+ * draw the casings' materials are switched to the other state and back. The shadow map is drawn once a frame, by the
+ * main draw.
+ */
+
+/** The corner window as shares of the canvas width, and its offsets from the top and right, CSS px. */
+export const PIP = { width: 0.32, aspect: 1.6, top: 60, right: 12, border: 2 }
+const BORDER = new Color('#3d5a7a')
+const GHOST = { transparent: true, opacity: 0.14, depthWrite: false }
+
+interface Look { transparent: boolean; opacity: number; depthWrite: boolean }
+
+export default function PictureInPicture({ root, main }: { root: Object3D; main: CameraContext }) {
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+  const inset = useMemo(() => new PerspectiveCamera(LENS.fov, PIP.aspect, LENS.near, 2500), [])
+  const cameras = useMemo(() => new TestDriveCameras(root), [root])
+  const ctx = useMemo<CameraContext>(() => ({ ...main, camera: inset }), [main, inset])
+  // The casings' materials, and how each looks solid (read while the body is drawn solid).
+  const casings = useMemo(() => {
+    const set = new Set<Material>()
+    root.traverse((o) => {
+      const m = o as Mesh
+      if (m.isMesh && testDriveRole(m) === 'casing') for (const mat of [m.material].flat()) set.add(mat)
+    })
+    return { materials: [...set], solid: new Map<Material, Look>(), saved: new Map<Material, Look>() }
+  }, [root])
+  const size = useMemo(() => new Vector2(), [])
+  const clear = useMemo(() => new Color(), [])
+
+  useEffect(() => cameras.snap(), [cameras])
+
+  useFrame(() => {
+    gl.render(scene, camera)
+    const { pip, xray } = useTestDrive.getState()
+    gl.getSize(size)
+    const w = Math.round(size.x * PIP.width)
+    const h = Math.round(w / PIP.aspect)
+    const x = size.x - PIP.right - w
+    const y = size.y - PIP.top - h
+    if (w < 40 || y < 0) return
+
+    ctx.heading = main.heading
+    ctx.speed = main.speed
+    ctx.dt = main.dt
+    const p = camera as PerspectiveCamera
+    inset.far = p.far ?? inset.far
+    inset.aspect = w / h
+    inset.updateProjectionMatrix()
+    cameras.update(pip.inset, ctx)
+    inset.updateMatrixWorld()
+
+    // The body as the corner's camera wants it.
+    if (!xray) {
+      for (const m of casings.materials) {
+        if (!casings.solid.has(m)) casings.solid.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite })
+      }
+    }
+    const want = isSystemCamera(pip.inset.mode)
+    const flip = want !== xray && (want || casings.solid.size > 0)
+    if (flip) {
+      for (const m of casings.materials) {
+        casings.saved.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite })
+        Object.assign(m, want ? GHOST : casings.solid.get(m) ?? GHOST)
+      }
+    }
+
+    const autoShadow = gl.shadowMap.autoUpdate
+    const autoClear = gl.autoClear
+    gl.getClearColor(clear)
+    const alpha = gl.getClearAlpha()
+    gl.shadowMap.autoUpdate = false
+    gl.setScissorTest(true)
+    // A thin frame, then the corner's picture.
+    const b = PIP.border
+    gl.setScissor(x - b, y - b, w + 2 * b, h + 2 * b)
+    gl.setViewport(x - b, y - b, w + 2 * b, h + 2 * b)
+    gl.setClearColor(BORDER, 1)
+    gl.clear(true, true, false)
+    gl.setClearColor(clear, alpha)
+    gl.setScissor(x, y, w, h)
+    gl.setViewport(x, y, w, h)
+    gl.autoClear = true
+    gl.render(scene, inset)
+    gl.setScissorTest(false)
+    gl.setViewport(0, 0, size.x, size.y)
+    gl.autoClear = autoClear
+    gl.shadowMap.autoUpdate = autoShadow
+
+    if (flip) for (const m of casings.materials) Object.assign(m, casings.saved.get(m))
+  }, 1)
+
+  return null
+}

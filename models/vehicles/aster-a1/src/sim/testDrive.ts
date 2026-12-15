@@ -40,6 +40,9 @@ export const BRAKE_HEAT = {
 }
 
 /** Pads' friction share at a temperature, °C (1 cold, 0.7 when fully faded). */
+/** Understeer: front slip angle (rad, mean of the two) above `front` and above the rear's by `margin`. */
+export const UNDERSTEER = { front: 0.1, margin: 0.06 }
+
 export function fade(celsius: number) {
   const { fadeStart, fadeEnd, fadeMin } = BRAKE_HEAT
   if (celsius <= fadeStart) return 1
@@ -60,7 +63,7 @@ export interface DriveInputs {
 
 export type TestDriveEventKind =
   | VehicleEventKind
-  | 'stall' | 'wheelInAir' | 'wheelspin' | 'abs' | 'fade' | 'thermostat' | 'fans' | 'revLimiter' | 'lugging'
+  | 'stall' | 'wheelInAir' | 'wheelspin' | 'abs' | 'fade' | 'thermostat' | 'fans' | 'revLimiter' | 'lugging' | 'understeer'
 
 /** Something worth explaining (TEST_DRIVE 6.3), for the moments watcher. */
 export interface TestDriveEvent {
@@ -204,7 +207,7 @@ export class TestDrive {
   private coolHeat = 0
   private coolTime = 0
   private readonly ambient: number
-  private readonly flags = { stall: false, abs: false, fade: false, thermostat: false, fans: false, limiter: false, lugging: 0, spin: 0 }
+  private readonly flags = { stall: false, abs: false, fade: false, thermostat: false, fans: false, limiter: false, lugging: 0, spin: 0, understeer: 0 }
   private lastState: EngineState = 'off'
 
   constructor(geometry: VehicleGeometry, ground: Ground, options: TestDriveOptions = {}) {
@@ -443,7 +446,7 @@ export class TestDrive {
     const f = this.flags
     for (const e of v.events) this.event(e.kind, e.index)
     v.events.length = 0
-    if (this.lastState === 'running' && d.state === 'off' && d.gear !== 'N') this.event('stall', -1, d.rpm)
+    if (this.lastState === 'running' && d.state === 'off' && d.gear !== 'N') this.event('stall', -1, this.frame.slope)
     this.lastState = d.state
     for (let i = 0; i < 4; i++) {
       this.airTime[i] = v.load[i] > 0 ? 0 : this.airTime[i] + h
@@ -451,7 +454,7 @@ export class TestDrive {
     }
     const spinning = Math.max(this.tyre[0].kappa, this.tyre[1].kappa) > 0.25 && d.gear !== 'N' && speed > 0.5
     f.spin = spinning ? f.spin + h : 0
-    if (f.spin >= 0.1 && f.spin - h < 0.1) this.event('wheelspin', this.tyre[0].kappa > this.tyre[1].kappa ? 0 : 1)
+    if (f.spin >= 0.1 && f.spin - h < 0.1) this.event('wheelspin', this.tyre[0].kappa > this.tyre[1].kappa ? 0 : 1, this.frame.slope)
     const absOn = this.brakes.axles.front.abs !== 'off' || this.brakes.axles.rear.abs !== 'off'
     if (absOn && !f.abs) this.event('abs', this.brakes.axles.front.abs !== 'off' ? 0 : 2)
     f.abs = absOn
@@ -469,6 +472,12 @@ export class TestDrive {
     const lugging = d.state === 'running' && typeof gear === 'number' && gear >= 3 && d.rpm < 1300 && this.pedals.throttle > 0.8
     f.lugging = lugging ? f.lugging + h : 0
     if (f.lugging >= 0.5 && f.lugging - h < 0.5) this.event('lugging', -1, d.rpm)
+    // Understeer: the front tyres' slip angle well above the rear's (TEST_DRIVE 6.3), for 0.3 s at speed.
+    const front = (Math.abs(this.tyre[0].alpha) + Math.abs(this.tyre[1].alpha)) / 2
+    const rear = (Math.abs(this.tyre[2].alpha) + Math.abs(this.tyre[3].alpha)) / 2
+    const wide = speed > 8 && front > UNDERSTEER.front && front - rear > UNDERSTEER.margin
+    f.understeer = wide ? f.understeer + h : 0
+    if (f.understeer >= 0.3 && f.understeer - h < 0.3) this.event('understeer', 0, (front * 180) / Math.PI)
   }
 
   /** Copies the state into `frame`. */
