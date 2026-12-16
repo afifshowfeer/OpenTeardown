@@ -240,6 +240,12 @@ export class TestDriveCameras {
 const INSIDE = ['EngineBay_Assembly', 'AC_Assembly']
 /** What of those does show: the bonnet itself, what the grille and the wheel arches show, the box behind the dash. */
 const SEEN = new Set(['Hood', 'Bay_Radiator', 'Bay_CoolingFans', 'Trans_DriveShafts', 'AC_Condenser', 'AC_HVACBox'])
+/**
+ * Parts elsewhere that no outside camera sees either (2026-12-16, pixel for pixel at five places in the chase and
+ * trackside cameras, phone performance): the pedal box, steering column, wiper motor, and the pump and filter inside
+ * and under the fuel tank. 21 meshes and their shadows.
+ */
+const ENCLOSED = ['Brake_PedalBox', 'Steer_Column', 'Wiper_MotorUnit', 'Fuel_PumpModule', 'Fuel_Filter']
 const OUTSIDE = new Set<CameraState['mode']>(['chase', 'trackside'])
 
 /** Whether a camera can leave the parts under the bonnet out. */
@@ -253,6 +259,10 @@ export class InsideParts {
 
   constructor(root: Object3D) {
     this.parts = INSIDE.flatMap((name) => root.getObjectByName(name)?.children ?? []).filter((o) => !SEEN.has(o.name))
+    for (const name of ENCLOSED) {
+      const part = root.getObjectByName(name)
+      if (part) this.parts.push(part)
+    }
   }
 
   set(hide: boolean) {

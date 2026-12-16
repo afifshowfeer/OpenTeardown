@@ -10,8 +10,11 @@ import {
   PCFShadowMap,
   Quaternion,
   Vector3,
+  type Camera,
   type Object3D,
+  type Scene,
   type Texture,
+  type WebGLRenderer,
 } from 'three'
 import { useTestDrive } from '../sim/testDriveStore.ts'
 import {
@@ -25,9 +28,10 @@ import {
 } from './worldData.ts'
 import { Terrain } from './worldTerrain.ts'
 import { terrainMaterial, type TerrainLook } from './worldTerrainMaterial.ts'
-import { Scatter } from './worldScatter.ts'
+import { Scatter, SHADOW_LAYER, shadowBox, type ShadowBox } from './worldScatter.ts'
 import { agx, setUpObjects, skyDome, skyEnvironment } from './worldSky.ts'
 import WorldBoards from './WorldBoards.tsx'
+import { currentGraphics, DynamicResolution, useGraphicsPrefs } from './graphics.ts'
 
 /**
  * The test drive's island (docs/TEST_DRIVE.md 3.5): terrain with levels of detail, roads and zones, trees and
@@ -68,11 +72,19 @@ interface Loaded {
   objects: Group | null
   objectNodes: { mesh: Mesh; centre: Vector3; radius: number }[]
   sun: Vector3
+  /** The sun's shadow box round the car, in build axes (the scatter's shadow lists). */
+  shadow: ShadowBox
+  /** The warm-up (see warmUp): waiting, compiling the shaders, uploading, done. */
+  warm: 'wait' | 'compiling' | 'upload' | 'done'
 }
 
 export default function World() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
+  const setDpr = useThree((s) => s.setDpr)
+  const choice = useGraphicsPrefs((s) => s.graphics)
+  const graphics = useMemo(() => currentGraphics(choice), [choice])
+  const resolution = useMemo(() => new DynamicResolution(1, 2), [])
   const island = useMemo(() => {
     const g = new Group()
     g.name = 'Island'
@@ -84,6 +96,8 @@ export default function World() {
   const sun = useMemo(() => {
     const light = new DirectionalLight()
     light.castShadow = true
+    // The scatter's shadow-only copies of the near trees are on their own layer, seen by this camera alone.
+    light.shadow.camera.layers.enable(SHADOW_LAYER)
     return light
   }, [])
   const sky = useRef<Mesh | null>(null)
@@ -97,6 +111,28 @@ export default function World() {
     gl.shadowMap.type = PCFShadowMap
     gl.shadowMap.needsUpdate = true
   }, [gl])
+
+  // The canvas's own pixel ratio (Viewer's) comes back when the view closes. Before the level's effect, which sets it.
+  const get = useThree((s) => s.get)
+  useEffect(() => {
+    const saved = get().viewport.dpr
+    return () => setDpr(saved)
+  }, [get, setDpr])
+
+  // The graphics level (graphics.ts): the canvas's pixel ratio range, the shadow map, the scatter's distances.
+  useEffect(() => {
+    const screen = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1
+    resolution.range(Math.min(graphics.minDpr, screen), Math.min(graphics.maxDpr, screen))
+    resolution.dpr = resolution.max
+    setDpr(resolution.dpr)
+    const size = Math.min(graphics.shadowMap, atmosphere.current?.sun.shadow.map_size ?? graphics.shadowMap)
+    if (sun.shadow.mapSize.x !== size) {
+      sun.shadow.mapSize.set(size, size)
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+    }
+    loaded.current?.scatter?.setGraphics(graphics)
+  }, [graphics, resolution, setDpr, sun])
 
   useEffect(() => {
     let gone = false
@@ -137,7 +173,8 @@ export default function World() {
       const half = atmo.sun.shadow.frustum_m / 2
       Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 400 })
       sun.shadow.camera.updateProjectionMatrix()
-      sun.shadow.mapSize.set(atmo.sun.shadow.map_size, atmo.sun.shadow.map_size)
+      const shadowSize = Math.min(atmo.sun.shadow.map_size, currentGraphics().shadowMap)
+      sun.shadow.mapSize.set(shadowSize, shadowSize)
       sun.shadow.bias = atmo.sun.shadow.bias
       sun.shadow.normalBias = atmo.sun.shadow.normal_bias
       sun.shadow.radius = 2
@@ -167,10 +204,13 @@ export default function World() {
           objectNodes.push({ mesh, centre: s.center.clone(), radius: s.radius })
         })
         const scatter = new Scatter(scatterFile, scatterGltf, anisotropy)
+        scatter.setGraphics(currentGraphics())
         island.add(terrain.group, objects.scene, scatter.group)
         const [sx, sy, sz] = atmo.sun.direction_gltf
-        loaded.current = { terrain, scatter, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize() }
-        setWorld({ state: 'ready', message: '' })
+        // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
+        const shadow = shadowBox(atmo.sun.direction_build, atmo.sun.shadow.frustum_m)
+        loaded.current = { terrain, scatter, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize(), shadow, warm: 'wait' }
+        setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
         console.error(e)
         setWorld({ state: 'error', message: `The island could not be loaded: ${(e as Error).message}` })
@@ -201,10 +241,28 @@ export default function World() {
     }
   }, [gl, scene, island, sun, hemi])
 
+  // The main thread's time in each frame, for the dynamic resolution: from the first frame callback to the end of the
+  // render call (the draw calls are submitted by then; the graphics chip's own work is not in it).
+  const busy = useRef({ start: 0, end: 0 })
+  useFrame(() => {
+    busy.current.start = performance.now()
+  }, -1000)
+  useEffect(() => {
+    const render = gl.render
+    gl.render = function (this: WebGLRenderer, ...args: Parameters<WebGLRenderer['render']>) {
+      render.apply(this, args)
+      busy.current.end = performance.now()
+    }
+    return () => {
+      gl.render = render
+    }
+  }, [gl])
+
   const q = useMemo(() => new Quaternion(), [])
   const v = useMemo(() => new Vector3(), [])
   const cam = useMemo(() => new Vector3(), [])
   const timing = useRef({ ms: 16.7, sent: 0 })
+  const lastStart = useRef(0)
 
   useFrame(({ camera }, delta) => {
     const { car, setWorld } = useTestDrive.getState()
@@ -217,6 +275,11 @@ export default function World() {
 
     const l = loaded.current
     if (!l) return
+    if (l.warm !== 'done' && !warmStep(l, gl, scene, camera)) return
+    // Last frame's busy time (this frame's render has not run yet).
+    const b = busy.current
+    if (resolution.frame(delta * 1000, b.end > 0 ? Math.max(0, b.end - lastStart.current) : 0)) setDpr(resolution.dpr)
+    lastStart.current = b.start
     // The sun's direction turns with the island; its shadow box stays round the car.
     sun.position.copy(l.sun).applyQuaternion(q).multiplyScalar(150)
     sun.target.position.set(0, 0, 0)
@@ -228,7 +291,10 @@ export default function World() {
     const by = -cam.z
     const t0 = performance.now()
     l.terrain.update(bx, by)
-    l.scatter?.update(bx, by)
+    l.shadow.x = car.x
+    l.shadow.y = car.y
+    l.shadow.z = car.z
+    l.scatter?.update(bx, by, false, l.shadow)
     const drawM = 1000
     for (const n of l.objectNodes) {
       const d = Math.hypot(n.centre.x - cam.x, n.centre.z - cam.z) - n.radius
@@ -250,6 +316,8 @@ export default function World() {
         terrainTriangles: ts.triangles,
         terrainDraws: l.terrain.batches.filter((b) => b && b.visible && hasVisible(ts.chunksPerLevel, b.name)).length,
         frameMs: Math.round(t.ms * 10) / 10,
+        dpr: resolution.dpr,
+        level: graphics.level,
         chunksPerLevel: ts.chunksPerLevel,
         pagesLoaded: ts.pagesLoaded,
       }
@@ -259,6 +327,7 @@ export default function World() {
         updateMs: Math.round(updateMs * 100) / 100,
         pagesLoading: ts.pagesLoading,
         scatterInstances: l.scatter?.instances ?? 0,
+        scatterShadows: l.scatter?.shadowInstances ?? 0,
         settled: l.terrain.settled,
         camera: [Math.round(bx * 10) / 10, Math.round(by * 10) / 10, Math.round(cam.y * 10) / 10],
         drawables: drawables(scene, island),
@@ -277,6 +346,54 @@ export default function World() {
       <WorldBoards island={island} />
     </>
   )
+}
+
+/**
+ * The warm-up, while "Getting the island ready…" shows: three.js makes a shader, uploads a texture's mipmaps and a
+ * mesh's buffers the first time each is drawn, which stalls that frame (on a phone, for a large texture or a new
+ * shader, a tenth of a second or more): the first look round, the first trees of a kind, the first system camera.
+ * Everything in the scene (car parts hidden by a camera, every scatter version, the whole island) is shown for two
+ * steps: the shaders are compiled in the background where the browser can (KHR_parallel_shader_compile), then one
+ * frame is drawn into a single pixel, which uploads the rest. Then each object's own visibility comes back.
+ */
+function warmStep(l: Loaded, gl: WebGLRenderer, scene: Scene, camera: Camera): boolean {
+  if (l.warm === 'wait') {
+    const undo = showEverything(scene, l)
+    l.warm = 'compiling'
+    const done = () => { if (l.warm === 'compiling') l.warm = 'upload' }
+    gl.compileAsync(scene, camera).then(done, done)
+    undo()
+    return false
+  }
+  if (l.warm !== 'upload') return false
+  const undo = showEverything(scene, l)
+  const scissor = gl.getScissorTest()
+  gl.setScissorTest(true)
+  gl.setScissor(0, 0, 1, 1)
+  gl.render(scene, camera)
+  gl.setScissorTest(scissor)
+  undo()
+  l.scatter?.invalidate()
+  l.warm = 'done'
+  useTestDrive.getState().setWorld({ state: 'ready', message: '' })
+  return true
+}
+
+/** Shows every object and turns off frustum culling; returns what puts each one back. */
+function showEverything(scene: Scene, l: Loaded) {
+  const saved: [Object3D, boolean, boolean][] = []
+  scene.traverse((o) => {
+    saved.push([o, o.visible, o.frustumCulled])
+    o.visible = true
+    o.frustumCulled = false
+  })
+  l.scatter?.showAll()
+  return () => {
+    for (const [o, visible, culled] of saved) {
+      o.visible = visible
+      o.frustumCulled = culled
+    }
+  }
 }
 
 const hasVisible = (perLevel: number[], name: string) => perLevel[Number(name.slice(-1))] > 0

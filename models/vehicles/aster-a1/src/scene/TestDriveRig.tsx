@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Mesh, Quaternion, Vector3 } from 'three'
+import { Mesh, Quaternion, Vector3, type Object3D } from 'three'
 import type { RigProps } from '@openteardown/core/views'
 import { BAR, contact } from '../sim/braking.ts'
 import { vehicleGeometry } from '../sim/vehicle.ts'
@@ -42,6 +42,31 @@ const torque = { crank: 0, input: 0, wheels: new Float64Array(4), spinning: [fal
 
 /** Car parts at least this big (bounding radius, m) cast shadows. */
 const SHADOW_SIZE = 0.3
+
+/**
+ * Parts inside the shell (cabin, engine bay under the bonnet, fuel system, steering rack, inner body structure):
+ * with the body solid their shadow falls inside the shell's own, so they cast none (2026-12-16: 63 of the 109
+ * casters changed no pixel in the chase, trackside and orbit cameras at five places; phone performance). The bonnet
+ * itself and the outer panels, wheels, suspension, brakes and exhaust still cast.
+ */
+const ENCLOSED_SHADOWS = new Set([
+  'Interior_Assembly', 'AC_Assembly', 'Fuel_Assembly', 'EngineBay_Assembly', 'Steer_Rack', 'Steer_IntermediateShaft',
+  'Steer_Column', 'Body_Bulkhead', 'Body_FrontCrash', 'Body_FrontEnd', 'Body_FrontWheelhouses', 'Body_ArchLiners', 'Body_Rear',
+])
+const OPEN_SHADOWS = new Set(['Hood'])
+
+/** Whether a mesh sits inside one of the ENCLOSED_SHADOWS assemblies (and not in the bonnet). */
+function enclosedShadow(mesh: Object3D, root: Object3D) {
+  for (let o: Object3D | null = mesh; o && o !== root; o = o.parent) {
+    if (OPEN_SHADOWS.has(o.name)) return false
+    if (ENCLOSED_SHADOWS.has(o.name)) return true
+  }
+  return false
+}
+
+/** A caster's shadow: a casing casts unless see-through; an enclosed part only when the shell is see-through. */
+const casts = (c: { casing: boolean; enclosed: boolean }, seeThrough: boolean) => (seeThrough ? !c.casing : !c.enclosed)
+
 const Y = new Vector3(0, 1, 0)
 const yaw = new Quaternion()
 const body = new Quaternion()
@@ -125,12 +150,13 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   // since each caster is drawn again in the shadow pass and the car has some 580 meshes. While a system camera has
   // the body see-through, its ghosted casings cast none (a solid shadow from a glass-like body looks wrong, and
   // darkens the parts it is ghosted to show); they cast again when the view leaves see-through. Only meshes this
-  // rig turned on are touched, so closing the view leaves every mesh as it found it.
+  // rig turned on are touched, so closing the view leaves every mesh as it found it. Parts the shell encloses
+  // (`ENCLOSED_SHADOWS`) cast only while it is see-through: otherwise their shadow lies inside the shell's.
   const xray = useTestDrive((s) => s.xray)
-  const casters = useRef<{ mesh: Mesh; casing: boolean }[]>([])
+  const casters = useRef<{ mesh: Mesh; casing: boolean; enclosed: boolean }[]>([])
   useEffect(() => {
     if (!active || shadowed.current) return
-    const meshes: { mesh: Mesh; casing: boolean }[] = []
+    const meshes: { mesh: Mesh; casing: boolean; enclosed: boolean }[] = []
     const scale = new Vector3()
     root.updateMatrixWorld(true)
     root.traverse((o) => {
@@ -139,11 +165,11 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere()
       m.getWorldScale(scale)
       if (m.geometry.boundingSphere!.radius * Math.max(scale.x, scale.y, scale.z) >= SHADOW_SIZE) {
-        meshes.push({ mesh: m, casing: testDriveRole(m) === 'casing' })
+        meshes.push({ mesh: m, casing: testDriveRole(m) === 'casing', enclosed: enclosedShadow(m, root) })
       }
     })
     const ghosted = useTestDrive.getState().xray
-    meshes.forEach((c) => (c.mesh.castShadow = !(ghosted && c.casing)))
+    meshes.forEach((c) => (c.mesh.castShadow = casts(c, ghosted)))
     casters.current = meshes
     shadowed.current = true
     return () => {
@@ -153,7 +179,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     }
   }, [active, root])
   useEffect(() => {
-    for (const c of casters.current) if (c.casing) c.mesh.castShadow = !xray
+    for (const c of casters.current) c.mesh.castShadow = casts(c, xray)
   }, [xray, active])
 
   useEffect(() => {
@@ -305,20 +331,29 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     return () => inside.set(false)
   }, [active, inside])
 
-  // Sound starts on the first key or pointer press after the view opens (browsers allow audio only after one).
+  // Sound is made as the view opens (suspended, so the engine's worklet loads meanwhile) and starts on the first key,
+  // touch or click (browsers allow audio only after one). The listeners capture, so a control that stops its press
+  // from bubbling (the pedals, the wheel) still starts it; iOS Safari unlocks audio on touchend and click.
   const sound = useRef<CarSound | null>(null)
   useEffect(() => {
     if (!active || typeof AudioContext === 'undefined') return
-    const start = () => {
-      if (!sound.current) sound.current = new CarSound()
-      sound.current.resume()
+    let made: CarSound | null = null
+    try {
+      made = new CarSound()
+    } catch (e) {
+      console.warn('No sound: the browser refused an audio context.', e)
+      return
     }
-    window.addEventListener('keydown', start)
-    window.addEventListener('pointerdown', start)
+    sound.current = made
+    const presses = ['keydown', 'pointerdown', 'touchend', 'click'] as const
+    // Kept all the time: iOS suspends audio again after a call or another app, and only a press resumes it.
+    const start = () => made.resume()
+    presses.forEach((p) => window.addEventListener(p, start, true))
+    // A view opened by a tap may already be allowed to play.
+    made.resume()
     return () => {
-      window.removeEventListener('keydown', start)
-      window.removeEventListener('pointerdown', start)
-      sound.current?.close()
+      presses.forEach((p) => window.removeEventListener(p, start, true))
+      made.close()
       sound.current = null
     }
   }, [active])

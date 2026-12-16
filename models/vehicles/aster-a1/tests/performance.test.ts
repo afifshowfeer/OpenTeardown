@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { autoLevel, CPU_SHARE, DynamicResolution, GRAPHICS } from '../src/scene/graphics.ts'
+import { bayer4, drawDistances, FADE, inShadowBox, keptFraction, nearWeight, shadowBox } from '../src/scene/worldScatter.ts'
+import { evalSegment, segmentBoxes } from '../src/world/terrainRoads.ts'
+import type { Terrain } from '../src/world/terrain.ts'
+import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+
+// Phone performance (2026-12-16): the graphics levels, dynamic resolution, the scatter's near/far cross-fade and
+// thinning, and the road segments' boxes the ground queries turn points away with.
+
+test('graphics: phones and tablets get the light level, a desktop the full one', () => {
+  assert.equal(autoLevel({ touch: true, cores: 8, memoryGb: 8 }), 'light')
+  assert.equal(autoLevel({ touch: false, cores: 8, memoryGb: 16 }), 'full')
+  assert.equal(autoLevel({ touch: false, cores: 2 }), 'light')
+  assert.equal(autoLevel({ touch: false, memoryGb: 2 }), 'light')
+  assert.equal(autoLevel({ touch: false }), 'full')
+  // Light keeps the near trees' distance (the forest by the car looks the same) and draws fewer far ones.
+  assert.equal(drawDistances([60, 600], GRAPHICS.light)[0], 60)
+  assert.ok(drawDistances([60, 600], GRAPHICS.light)[1] < 600)
+  assert.deepEqual(drawDistances([60, 600], GRAPHICS.full), [60, 600])
+  assert.ok(GRAPHICS.light.shadowMap < GRAPHICS.full.shadowMap && GRAPHICS.light.maxDpr < GRAPHICS.full.maxDpr)
+})
+
+/** Runs `seconds` of frames of `ms` each, `cpu` of it on the main thread; returns the pixel ratio after. */
+function run(r: DynamicResolution, seconds: number, ms: number, cpu: number) {
+  for (let t = 0; t < seconds * 1000; t += ms) r.frame(ms, cpu)
+  return r.dpr
+}
+
+test('dynamic resolution: steps down when the graphics chip is slow, back up when there is time to spare', () => {
+  const r = new DynamicResolution(1, 1.5)
+  assert.equal(run(r, 0.5, 33, 8), 1.5, 'no step within the first second')
+  assert.equal(run(r, 1.5, 33, 8), 1.375, 'one step a second at most')
+  assert.equal(run(r, 10, 33, 8), 1, 'never below the minimum')
+  assert.equal(run(r, 2, 10, 5), 1, 'three fast seconds before a step up')
+  assert.equal(run(r, 2, 10, 5), 1.125)
+  assert.equal(run(r, 60, 10, 5), 1.5, 'never above the maximum')
+})
+
+test('dynamic resolution: a slow frame held up by the main thread keeps its sharpness', () => {
+  const r = new DynamicResolution(1, 1.5)
+  assert.equal(run(r, 10, 33, 33 * (CPU_SHARE + 0.1)), 1.5)
+  // A hidden tab's gap is not a slow frame.
+  assert.equal(r.frame(2000, 0), false)
+  assert.equal(r.dpr, 1.5)
+})
+
+test('scatter: near and far versions share each pixel through the fade, and only there', () => {
+  const near = 60
+  assert.equal(nearWeight(near - FADE, near), 1)
+  assert.equal(nearWeight(near + FADE, near), 0)
+  assert.ok(Math.abs(nearWeight(near, near) - 0.5) < 1e-12)
+  let last = 1
+  for (let d = near - FADE / 2; d <= near + FADE / 2; d += 0.25) {
+    const w = nearWeight(d, near)
+    assert.ok(w <= last + 1e-12 && w >= 0 && w <= 1, `falls smoothly at ${d}`)
+    last = w
+    // The shader keeps a pixel for the near version when its threshold is under w, for the far one (fade w − 1)
+    // when it is at least w: every threshold goes to exactly one of them.
+    for (let k = 0; k < 16; k++) {
+      const b = (k + 0.5) / 16
+      const nearKeeps = w > 0 && b < w
+      const farKeeps = w < 1 && b >= 1 + (w - 1)
+      assert.ok(nearKeeps !== farKeeps, `pixel ${k} at ${d} m drawn once`)
+    }
+  }
+})
+
+test('scatter: the 4x4 dither uses every threshold once, neighbours far apart', () => {
+  const seen = new Set<number>()
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) seen.add(bayer4(x, y))
+  assert.equal(seen.size, 16)
+  assert.deepEqual([0, 1, 2, 3].map((x) => bayer4(x, 0)), [0, 8, 2, 10])
+  assert.equal(bayer4(4, 4), bayer4(0, 0))
+  assert.ok(Math.abs(bayer4(0, 0) - bayer4(1, 0)) >= 4 && Math.abs(bayer4(0, 0) - bayer4(0, 1)) >= 4)
+})
+
+test('scatter: light thins far placements to a third by the far end, none near', () => {
+  const g = GRAPHICS.light
+  assert.equal(keptFraction(100, 480, g), 1)
+  assert.equal(keptFraction(g.thinFrom, 480, g), 1)
+  assert.ok(Math.abs(keptFraction(480, 480, g) - g.thinTo) < 1e-12)
+  assert.ok(keptFraction(300, 480, g) < 1 && keptFraction(300, 480, g) > g.thinTo)
+  assert.equal(keptFraction(480, 480, GRAPHICS.full), 1)
+  // Plants (far end within 100 m) never reach thinFrom.
+  const [, plantFar] = drawDistances([45, 70], g)
+  assert.ok(plantFar < g.thinFrom)
+})
+
+test('scatter: the shadow box keeps the trees whose shadow can reach it, along the sun, and no others', () => {
+  // The island's sun: south-west... north-east at 34 degrees up (atmosphere.json direction_build).
+  const sun: [number, number, number] = [0.58622, 0.58622, 0.55919]
+  const b = shadowBox(sun, 60)
+  b.x = 100; b.y = 200; b.z = 10
+  const dot = (a: number[], c: number[]) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2]
+  for (const [a, c] of [[b.d, b.e1], [b.d, b.e2], [b.e1, b.e2]]) assert.ok(Math.abs(dot(a, c)) < 1e-12, 'axes square to each other')
+  for (const a of [b.d, b.e1, b.e2]) assert.ok(Math.abs(dot(a, a) - 1) < 1e-12, 'unit axes')
+  assert.equal(b.e1[2], 0, 'one cross axis level')
+  const tree = (dx: number, dy: number, h = 10, crown = 3) => inShadowBox(b, b.x + dx, b.y + dy, b.z, h, crown)
+  assert.ok(tree(0, 0), 'a tree at the car')
+  // The box's footprint on the ground runs ±30 / sin 34° = ±54 m along the sun. Towards the sun a tall tree past it
+  // still throws its shadow in (15 m tall: 22 m long); a bush there does not; across the sun nothing past 30 m does.
+  const toSun = Math.hypot(sun[0], sun[1])
+  const along = (m: number): [number, number] => [(sun[0] / toSun) * m, (sun[1] / toSun) * m]
+  assert.ok(tree(...along(50), 1, 0.5), 'up-sun 50 m, inside the footprint')
+  assert.ok(tree(...along(70), 15), 'up-sun 70 m, 15 m tall: its shadow falls in the box')
+  assert.ok(!tree(...along(70), 1, 0.5), 'a low bush there does not reach')
+  assert.ok(!tree(...along(-70), 15), 'down-sun 70 m: its shadow falls away from the box')
+  assert.ok(!tree(b.e1[0] * 40, b.e1[1] * 40, 15, 3), 'across the sun, 40 m out: never')
+  assert.ok(tree(b.e1[0] * 32, b.e1[1] * 32, 15, 3), 'across the sun, its crown over the edge')
+})
+
+const EXPORT = process.env.WB_EXPORT ?? fileURLToPath(new URL('../world/export', import.meta.url))
+const HAVE = existsSync(join(EXPORT, 'height.bin')) && existsSync(join(EXPORT, 'roads.json'))
+let cached: Terrain | null = null
+const terrain = (): Terrain => (cached ??= loadTerrainFromDir(EXPORT, false))
+
+test('road segment boxes: every point a segment takes is inside its box', { skip: HAVE ? false : `no world export at ${EXPORT}` }, () => {
+  const roads = (terrain() as unknown as { roads: Parameters<typeof segmentBoxes>[0][] }).roads
+  let taken = 0
+  for (const r of roads) {
+    const box = segmentBoxes(r)
+    // A box that takes everything: the answer without the early turn-away.
+    const open = new Float64Array(box.length).map((_, k) => (k % 2 ? Infinity : -Infinity))
+    // Points across and along each segment (every 7th, to keep it quick), out past the skirt.
+    for (let i = 0; i + 1 < r.n; i += 7) {
+      const w = r.h[i] + r.sh + 3
+      for (let a = -1; a <= 1.0001; a += 0.125) {
+        for (let t = -0.05; t <= 1.05; t += 0.1) {
+          const x = r.x[i] + t * (r.x[i + 1] - r.x[i]) + a * w * r.lx[i]
+          const y = r.y[i] + t * (r.y[i + 1] - r.y[i]) + a * w * r.ly[i]
+          r.box = open
+          const takes = evalSegment(r, i, x, y)
+          r.box = box
+          if (!takes) continue
+          taken++
+          assert.ok(x >= box[i * 4] && x <= box[i * 4 + 1] && y >= box[i * 4 + 2] && y <= box[i * 4 + 3], `${r.name} ${i} (${x}, ${y})`)
+          assert.equal(evalSegment(r, i, x, y), true)
+        }
+      }
+    }
+  }
+  assert.ok(taken > 10000, `${taken} points tested`)
+})
