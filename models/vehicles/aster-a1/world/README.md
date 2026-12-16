@@ -54,7 +54,7 @@ ground poking through roads, level areas, and that the export files match their 
 | `wb/bake.py` | Step 7: terrain chunks, `objects.glb`, `scatter.glb` + `scatter.json`, Draco (Node), `world.json` with budget and totals |
 | `wb/bake_terrain.py`, `bake_gltf.py`, `bake_objects.py`, `bake_compress.mjs` | Terrain chunks, levels, skirts, seam proof, worst-spot budget (numpy, shared with check.py); numpy .glb writer/reader; Blender materials and meshes to glTF, 1k textures; Draco via gltf-transform (task 1's pipeline) |
 | `wb/zones/__init__.py` | The zone hook (step 4): one module per zone, each with optional `shape_ground(ctx)`, `build(ctx)` returning physics features, `checks(ctx, check)`. Order in `ORDER` |
-| `wb/zones/<zone>*.py` | One zone each: `yard`, `skid_pad`, `potholes`, `rock_garden`, `mountain`, `straight`, `town`, `forest` (helpers carry the zone's prefix) |
+| `wb/zones/<zone>*.py` | One zone each: `yard`, `skid_pad`, `potholes`, `rock_garden`, `mountain`, `straight`, `town`, `forest`, `suspension` (helpers carry the zone's prefix) |
 | `wb/scatter.py` | Step 5: `plan(ctx)` (pure numpy, seed fixed) places 15 kinds of trees, bushes, ground cover, rocks, driftwood; `build()` instances them in Blender (`WB_Scatter`, sources in `WB_Scatter_Sources`); `checks()`; `credits()` |
 | `wb/scatter_kinds.py`, `scatter_assets.py`, `scatter_blend.py` | The kinds (model recipe, sizes, `solid` collision shape, `draw` distances); Poly Haven model download and near/far reduction (cache `.cache/polyhaven_models/`, about 285 MB); the Blender side |
 | `wb/atmosphere.py` | Step 6: sun, sky, fog, baked terrain AO; `web_settings()`; `write()` adds `atmosphere.json` and `ao.png` to the export |
@@ -263,6 +263,18 @@ Merge to-do (shared files):
   casters in chase, 41 in system cameras, restored after). Bonnet camera at y 1.06, z 0.95, 10 deg down: the bonnet edge
   shows above the controls at 1280x720 (on phones it may sit lower). Two new tests.
 - [ ] Docs: TEST_DRIVE.md 3.2 and 3.6 (yard apron and ramp position, slalom on a bend), this README, `TRACKER.md`.
+- [x] Road edges (2026-12-16): the shoulder's edge stood up to 15 cm over the land beside it (the land sits under
+  roads, `terrain.UNDER`) as a 5 cm-wide skirt, so a car that had left the road could not crawl back up at a shallow
+  angle (west link s 120, 5 km/h at 7 deg: stuck 0.55 m short). Every road now has a verge apron past its shoulder,
+  0.8 m falling 1 in 3 (`roads.APRON`, `VERGE_FALL`, `verge_offsets`, `verge_z`; also the pothole lane's `Ribbon`
+  and the forest's rebuilt stretches), then the skirt; the surface is the higher of apron and land, so the lip is a
+  short ramp. Town pavements end the same way (`street_edges`, `town.PROFILE`), not in a 29 cm gutter. The game's
+  formula follows (`terrainRoads.ts APRON`, `STREET_KERB`, `terrain.ts TOWN_KERB`); the apron is not "on the road"
+  for the skid pad's run-off. New "verge" probes (2670, within 7.2 mm); zones test "road edges" drives six of them.
+- [x] Zone 11, the suspension road (2026-12-16, `wb/zones/suspension.py`): rollers, one-side humps and ripples on the
+  town link (TEST_DRIVE 3.2), 73 `speed_bump` features the game already reads; drawn as `Suspension_Humps` (in
+  `probes.ZONE_SURFACES`, 5135 probes within 6.5 mm). Spot `suspension` in the game. One-side humps were 7 cm: the
+  right rear met its bump stop for a frame at 30 km/h; now 6 cm.
 
 ## Things learned the hard way
 

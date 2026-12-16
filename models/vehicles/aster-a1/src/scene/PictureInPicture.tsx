@@ -18,6 +18,19 @@ import { hidesInside, LENS, TestDriveCameras, type CameraContext, type InsidePar
 
 /** The corner window as shares of the canvas width, and its offsets from the top and right, CSS px. */
 export const PIP = { width: 0.32, aspect: 1.6, top: 60, right: 12, border: 2 }
+/** On a touch screen it is smaller and higher, clear of the tall pedals (lower on a narrow phone, under the bar). */
+const TOUCH_PIP = { width: 0.24, top: 52, right: 10 }
+/** The corner's system cameras look a little above their parts, so the parts sit below the window's bar. */
+const PIP_LIFT = -0.05
+const TOUCH_NARROW_TOP = 84
+const touchQuery = typeof window !== 'undefined' ? window.matchMedia('(hover: none) and (pointer: coarse)') : null
+const narrowQuery = typeof window !== 'undefined' ? window.matchMedia('(hover: none) and (pointer: coarse) and (max-width: 780px)') : null
+
+/** Where the corner window is now: share of the width, and offsets from the top and right, CSS px. */
+export function pipBox(): { width: number; top: number; right: number } {
+  if (!touchQuery?.matches) return PIP
+  return { ...TOUCH_PIP, top: narrowQuery?.matches ? TOUCH_NARROW_TOP : TOUCH_PIP.top }
+}
 const BORDER = new Color('#3d5a7a')
 const GHOST = { transparent: true, opacity: 0.14, depthWrite: false }
 
@@ -48,10 +61,11 @@ export default function PictureInPicture({ root, main, inside }: { root: Object3
     gl.render(scene, camera)
     const { pip, xray } = useTestDrive.getState()
     gl.getSize(size)
-    const w = Math.round(size.x * PIP.width)
+    const box = pipBox()
+    const w = Math.round(size.x * box.width)
     const h = Math.round(w / PIP.aspect)
-    const x = size.x - PIP.right - w
-    const y = size.y - PIP.top - h
+    const x = size.x - box.right - w
+    const y = size.y - box.top - h
     if (w < 40 || y < 0) return
 
     ctx.heading = main.heading
@@ -61,7 +75,7 @@ export default function PictureInPicture({ root, main, inside }: { root: Object3
     inset.far = p.far ?? inset.far
     inset.aspect = w / h
     inset.updateProjectionMatrix()
-    cameras.update(pip.inset, ctx)
+    cameras.update(pip.inset, ctx, PIP_LIFT)
     inset.updateMatrixWorld()
 
     // The body as the corner's camera wants it.

@@ -87,6 +87,7 @@ and small-scale noise is added by a fixed seed, so every visit is the same world
 | 8 | **Forest trail** | Gravel and mud, 1.2 km, washboard section | Low grip (wheelspin, slides), washboard ripples (damper working fast), long-wave dips (body pitch and heave) |
 | 9 | **Town block** | Asphalt grid, 4 junctions, 6 speed bumps | Stop and go: clutch, first and second, braking to a line. Speed bumps taken at 10, 30 and 50 km/h show the damper's job: the strut reaches its bump stop at all three, and the damper speed rises (about 1.5, 2.5 and 3 m/s, step 8 zone drives); the 3.6 m speed table shows travel instead |
 | 10 | **Long straight** | Flat asphalt, 1 km | Top speed in each gear, gear ratios, air drag growing with speed, braking distance from 100 km/h |
+| 11 | **Suspension road** | The town link, 60–220 m from the town: six rollers (4 m, 6 cm, 7 m apart), eight one-side humps (1 m, 6 cm) alternating under each lane's wheel tracks, 51 ripples (35 cm, 2 cm, every 0.8 m) | The suspension at an ordinary 30 km/h, between the pothole lane's sharp edges and the rock garden's crawl: body pitch and heave near its own bounce (rollers), roll with the anti-roll bar and rear beam twisting (one side), fast damper work with a calm body (ripples). At 30 km/h in either lane: travel up to 52 mm, roll 2°, no bump stop, nothing under the car touches (added 2026-12-16, `wb/zones/suspension.py`) |
 
 The car is a front-wheel-drive road hatchback, so it is *meant* to struggle in zones 4 and 8. Finding out why is the lesson.
 
@@ -439,6 +440,19 @@ looking ahead and watch the front left strut at the same time. The windows can b
 top right, through its own camera rig; the casings are switched see-through or solid for that draw, whichever the
 window's camera needs, and the shadow map is reused.
 
+*Easier to find and to use (2026-12-16, `ui/PipControls.tsx`):* a **⧉ Watch parts** button (on the dock and the
+touch layout's top row; marked with a dot until it has been used once) opens it on the suspension; the window's own
+bar has a list of every camera, swap and close. On a road where the suspension is busy (pothole lane, rock garden,
+the suspension road, the forest trail, the town's bumps) a tip offers it once a visit, on the camera that shows that
+road best. Dragging inside the window turns the window's own camera, a pinch or the mouse wheel over it zooms, and a
+double tap puts it back; the main view is not touched. On a touch screen it is 24 % of the width, higher, clear of
+the pedals, and its system cameras look a little above their parts so they sit below the bar.
+
+*Camera handling (2026-12-16):* a system camera now turns right round its aim point and from well above to well
+below (it was limited to about 70° each way), and zooms from 0.35 to 3 times its distance. A drag from a driving
+camera is a look round: let go while the car is moving and after 2.5 s the view goes back to the camera it came from
+(Orbit picked from the list stays). A double tap or double click puts the camera back.
+
 ## 6. The learning layer
 
 ### 6.1 Always-on readouts (the side panel)
@@ -554,17 +568,30 @@ allows it (it also asks a phone for landscape; iPhone Safari cannot, so the butt
 **Readouts**, which opens the side panel as a drawer. Leaving puts everything back. The layout keeps clear of a
 phone's notch (`viewport-fit=cover` with safe-area insets), and a phone held upright is told to turn sideways.
 
-*Touch screens (added 2026-12-16, `ui/TouchDrive.tsx`):* phones and tablets get their own layout, landscape only
-(held upright, a screen asks to turn the phone; opening the test drive from a tap also asks for full screen and
-landscape where the browser allows). Left thumb: clutch, brake and accelerator pedals, the key above them. Each
-pedal goes down as far as the thumb is up it (the top quarter is fully down) and comes up when let go; the clutch
-comes up through the keys' ramp and anti-stall from where it was. Right thumb: the gear lever above a 900°
-steering wheel (450° each way, turned round its middle with a finger, one to one with the car with no speed limit,
-winding back to the middle when let go, *provisional*), the handbrake beside it. Settings, Steering offers **Tilt
-the phone** instead (full lock at 40°, a 2° dead zone; centred when switched on and by **Centre**; **Reverse tilt**
-for phones that report it mirrored; iPhones ask permission). A finger swiping across the view turns the camera the
-opposite way from a mouse drag. Along the top: speed, revs and gear, the two camera lists and Settings, which opens
-as a sheet down the right side.
+*Touch screens (added 2026-12-16, `ui/TouchDrive.tsx`; redesigned the same day for two thumbs):* phones and
+tablets get their own layout, landscape only (held upright, a screen asks to turn the phone; opening the test drive
+from a tap also asks for full screen and landscape where the browser allows). The first layout put all three pedals
+under the left thumb, so clutch and accelerator could not be held together. Now the thumbs work as the feet do,
+with a layout for each way of steering (chosen on the first-time card or in Settings, Steering):
+
+- **Tilt** (the phone is the wheel; full lock at 40°, a 2° dead zone, **Centre** and **Reverse tilt** in Settings,
+  iPhones ask permission): left thumb, the **clutch** alone at the left edge with the handbrake beside it; right
+  thumb, **brake and accelerator** side by side at the right edge with the gear lever just inside them.
+- **Wheel** (the 900° wheel, 450° each way, one to one with the car): left thumb, the wheel, with the clutch as a
+  strip at the very edge beside it; right thumb, brake and accelerator, the gear lever and the handbrake. Let go,
+  the wheel winds back as caster would: fully from 20 km/h, a fifth as fast at a standstill, so it is still turned
+  after the thumb has been on the clutch at a junction.
+
+The **clutch** (`ui/TouchClutch.tsx`) is worked as a left foot works it: put the thumb on it and it is fully down,
+slide the thumb down and the pedal comes up with it through the biting point (a blue band on the pedal, 90 % to 30 %
+of its travel) to fully up; lift the thumb and it comes up through the keys' ramp and anti-stall from where it
+was. Its whole height is its travel, so the bite has most of the pedal to be found in; a phone that can vibrate
+ticks as it starts to bite. With the thumb on it the player has it entirely (no automatic clutch). **Brake and
+accelerator** (`ui/TouchFoot.tsx`) are one pad: the thumb presses the one it is on, higher for more (the top sixth
+fully down), and rocks across from one to the other without lifting. Along the top: speed, revs and gear, the
+engine, the camera list, **⧉ Watch parts** (the corner window), **?** (how to drive) and Settings, which opens as a
+sheet down the right side. The first time, a card shows the two thumbs' jobs, how to pull away, and the corner
+window; **?** shows it again.
 
 *Cameras and settings:* the camera buttons are now two lists, **Camera** and **Corner** (picture in picture: off,
 or any driving or system camera), with **Swap** while the corner is on; the keys `V`, `C`, `B` and `Tab` still

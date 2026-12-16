@@ -2,16 +2,23 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { WHEEL_LOCK } from '../sim/testDriveLogic.ts'
 
 const HALF = WHEEL_LOCK / 2
-/** How fast the wheel winds back to the middle when let go, degrees a second (as the car's caster would). */
+/**
+ * How fast the wheel winds back to the middle when let go, degrees a second, as the car's caster would: fully from
+ * 20 km/h, slower below, and only a fifth as fast at a standstill, so a thumb can leave it for the clutch at a
+ * junction and find it still turned.
+ */
 const RETURN = 720
+const returnRate = (kmh: number) => RETURN * Math.max(0.2, Math.min(1, Math.abs(kmh) / 20))
 
 /**
  * A steering wheel turned with a finger (TEST_DRIVE 7): grab it anywhere and turn it round its middle, as far as a
  * real one, 450° each way (900° lock to lock), and it goes to the car one to one. Let go and it winds back to the
  * middle. `value` (−1 full right to 1 full left) is shown while it is not held (the keys or a pad steering).
  */
-export default function SteeringWheel({ value, onChange }: {
+export default function SteeringWheel({ value, onChange, speedKmh = 20 }: {
   value: number
+  /** The car's speed, for how fast the wheel winds back. */
+  speedKmh?: number
   /** The wheel's position while held or winding back, −1 to 1; null once it is back in the middle and let go. */
   onChange: (value: number | null) => void
 }) {
@@ -20,6 +27,8 @@ export default function SteeringWheel({ value, onChange }: {
   const held = useRef<{ id: number; last: number } | null>(null)
   const turnRef = useRef(0)
   const back = useRef(0)
+  const speed = useRef(speedKmh)
+  speed.current = speedKmh
 
   const set = (deg: number | null) => {
     turnRef.current = deg ?? 0
@@ -39,7 +48,8 @@ export default function SteeringWheel({ value, onChange }: {
       const dt = Math.min(0.05, (now - then) / 1000)
       then = now
       const t = turnRef.current
-      const next = Math.abs(t) <= RETURN * dt ? 0 : t - Math.sign(t) * RETURN * dt
+      const rate = returnRate(speed.current) * dt
+      const next = Math.abs(t) <= rate ? 0 : t - Math.sign(t) * rate
       if (next === 0) return set(null)
       set(next)
       back.current = requestAnimationFrame(step)

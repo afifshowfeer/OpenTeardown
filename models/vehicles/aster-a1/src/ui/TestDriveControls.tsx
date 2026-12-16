@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { Dock, Pedal, Stick, useKeys } from '@openteardown/core/controls'
-import { CAMERA_LABELS, replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
+import { replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
+import { PipBar, PipButton, PipTip } from './PipControls.tsx'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import SteerPad from './SteerPad.tsx'
-import { PIP } from '../scene/PictureInPicture.tsx'
+import { pipBox } from '../scene/PictureInPicture.tsx'
 import { ACTIONS } from './testDriveActions.ts'
 import CameraPicker from './CameraPicker.tsx'
 import TestDriveSettings, { SCALE_NAMES } from './TestDriveSettings.tsx'
@@ -41,6 +42,8 @@ export default function TestDriveControls() {
   const pip = useTestDrive((s) => s.pip)
   const keys = useKeys('testdrive', ACTIONS)
   const touch = useMedia(TOUCH)
+  useMedia('(max-width: 780px)') // the corner window moves on a narrow phone: redraw its bar
+  const box = pipBox()
   const { setPointer } = td()
   const engine = readout?.engine ?? 'off'
   const gear = readout?.gear ?? 'N'
@@ -77,16 +80,15 @@ export default function TestDriveControls() {
         </div>
       )}
       {pip.on && (
-        <div className="td-pip-label" style={{ top: PIP.top, right: PIP.right, width: `${PIP.width * 100}%` }}>
-          <span>{CAMERA_LABELS[pip.inset.mode]}</span>
-          <button onClick={() => td().swapPip()}>Swap <kbd>{keys.name('swap')}</kbd></button>
-          <button onClick={() => td().togglePip()} aria-label="Close picture in picture">✕</button>
+        <div className="td-pip-label" style={{ top: box.top, right: box.right, width: `${box.width * 100}%` }}>
+          <PipBar swapKey={touch ? undefined : keys.name('swap')} />
         </div>
       )}
       <ChallengeCard />
+      <PipTip />
       {touch ? <TouchDrive /> : <Dock
         keys={keys}
-        note="Drag on the view to look round the car; the wheel or a pinch zooms. Gears change with the clutch down."
+        note="Drag on the view (or the corner window) to look round; the mouse wheel zooms; double-click puts the camera back. A look round from a driving camera comes back by itself as you drive on. Gears change with the clutch down."
         settings={<TestDriveSettings name={keys.name} />}
       >
         <div className="hud">
@@ -106,6 +108,7 @@ export default function TestDriveControls() {
           }} />
         <SteerPad value={pointer.steer ?? 0} onChange={(v) => setPointer('steer', v)} hotkeys={[keys.name('left'), keys.name('right')]} />
         <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={[keys.name('down'), keys.name('up')]} />
+        <PipButton hotkey={keys.name('pip')} />
         <CameraPicker keys={{ main: `${keys.name('driving')} ${keys.name('system')}`, corner: keys.name('pip'), swap: keys.name('swap') }} />
         <div className="choices td-buttons" role="group" aria-label="Car and time">
           <button

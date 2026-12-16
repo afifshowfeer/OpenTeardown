@@ -341,54 +341,106 @@
 .td-settings .choices { justify-content: flex-start; }
 .td-settings .warn { margin: 0; color: #ffc46b; font-size: 0.8rem; }
 
-/* The touch layout (ui/TouchDrive.tsx): landscape, pedals left, gear lever over the wheel right. */
-.td-touch { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* The touch layout (ui/TouchDrive.tsx): landscape, two thumbs. Tilt: clutch left; brake and accelerator right, the
+   gear lever inside them. Wheel: clutch strip and wheel left; the same right. */
+.td-touch { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  --td-pedal-h: clamp(7.5rem, 46vh, 13rem); }
 .td-touch > *, .td-touch button, .td-touch select { pointer-events: auto; }
 .td-touch button { touch-action: manipulation; }
 .td-touch-top {
   position: absolute; top: calc(0.5rem + env(safe-area-inset-top)); left: 50%; translate: -50% 0;
   display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;
 }
-.td-touch-top > button { background: #0b0e12cc; padding: 0.25rem 0.55rem; font-size: 0.78rem; }
+.td-touch-top > button, .td-touch-top > select { background: #0b0e12cc; padding: 0.25rem 0.55rem; font-size: 0.78rem; min-height: 2rem; }
+.td-touch-top > select { color: #e6eaf0; border: 1px solid #2c3541; border-radius: 6px; max-width: 8.5rem; }
 .td-touch-hud {
   background: #0b0e12cc; border: 1px solid #2c3541; border-radius: 6px; padding: 0.2rem 0.5rem; font-size: 0.75rem;
   color: #98a4b5; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 0.25rem;
 }
 .td-touch-hud strong { color: #e6eaf0; font-size: 0.95rem; margin-left: 0.25rem; }
 .td-touch-hud strong.gear { color: #ff8a1f; margin-left: 0.5rem; }
-.td-touch-left, .td-touch-right { position: absolute; bottom: calc(0.5rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.4rem; }
-.td-touch-left { left: calc(0.6rem + env(safe-area-inset-left)); align-items: flex-start; }
-.td-touch-right { right: calc(0.6rem + env(safe-area-inset-right)); align-items: flex-end; }
+.td-touch-left, .td-touch-right { position: absolute; bottom: calc(0.5rem + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 0.45rem; }
+.td-touch-left { left: calc(0.5rem + env(safe-area-inset-left)); }
+.td-touch-right { right: calc(0.5rem + env(safe-area-inset-right)); }
+.td-touch-gears { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
 .td-touch .ignition { background: #0b0e12cc; padding: 0.3rem 0.7rem; font-size: 0.8rem; }
-.td-pedals { display: flex; gap: 0.45rem; align-items: flex-end; }
 .td-pedal {
-  position: relative; width: 4.3rem; height: clamp(7.5rem, 44vh, 12rem); border-radius: 12px; overflow: hidden; touch-action: none;
+  position: relative; width: 4.3rem; height: var(--td-pedal-h); border-radius: 12px; overflow: hidden; touch-action: none;
   background: #151a21d9; border: 1px solid #3a4452; display: flex; align-items: flex-end; justify-content: center;
 }
-.td-pedal.throttle { width: 4.8rem; height: clamp(8.5rem, 50vh, 13.5rem); }
 .td-pedal span { position: relative; padding-bottom: 0.5rem; font-size: 0.75rem; color: #e6eaf0; font-weight: 600; }
-.td-pedal-fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0.45; }
-.td-pedal.clutch .td-pedal-fill { background: #7cc0ff; }
+.td-pedal-fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0.45; pointer-events: none; }
 .td-pedal.brake .td-pedal-fill { background: #ff5a4a; }
 .td-pedal.throttle .td-pedal-fill { background: #5fd38d; }
-.td-touch .shifter { width: clamp(5.2rem, 24vh, 7rem); background: #0b0e12b3; border-radius: 10px; touch-action: none; }
-.td-touch-right > .pedal .pedal-label, .td-touch-right > .pedal .pedal-value { display: none; }
-.td-touch-steer { display: flex; align-items: flex-end; gap: 0.5rem; }
+/* Brake and accelerator in one pad: the thumb rocks across. */
+.td-foot { display: flex; gap: 0.25rem; touch-action: none; height: var(--td-pedal-h); }
+.td-foot .td-pedal { height: 100%; pointer-events: none; }
+.td-foot .td-pedal.brake { width: 3.8rem; }
+.td-foot .td-pedal.throttle { width: 5.2rem; }
+/* The clutch: hold it down, slide down to let it up through the bite (the band). */
+.td-clutch {
+  position: relative; width: 4.6rem; height: var(--td-pedal-h); border-radius: 12px; overflow: hidden; touch-action: none;
+  background: #151a21d9; border: 1px solid #3a4452; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+}
+.td-touch.wheel .td-clutch { width: 3.5rem; }
+.td-clutch .td-pedal-fill { background: #7cc0ff; }
+.td-clutch-bite {
+  position: absolute; left: 0; right: 0; background: #7cc0ff1f; border-top: 1px dashed #7cc0ff99; border-bottom: 1px dashed #7cc0ff99; pointer-events: none;
+}
+.td-clutch-bite span { position: absolute; top: 0.15rem; right: 0.3rem; font-size: 0.62rem; color: #a9d6ff; }
+.td-clutch-label { position: relative; font-size: 0.75rem; color: #e6eaf0; font-weight: 600; }
+.td-clutch-hint { position: relative; padding-bottom: 0.45rem; font-size: 0.6rem; color: #98a4b5; }
+.td-touch .shifter { width: clamp(5rem, 22vh, 6.6rem); background: #0b0e12b3; border-radius: 10px; touch-action: none; }
+.td-touch-gears > .pedal .pedal-label, .td-touch-gears > .pedal .pedal-value { display: none; }
 .td-handbrake {
-  height: 4.5rem; width: 3.6rem; padding: 0.2rem; font-size: 0.72rem; line-height: 1.1; background: #0b0e12cc;
+  height: 3.6rem; width: 3.6rem; padding: 0.2rem; font-size: 0.72rem; line-height: 1.1; background: #0b0e12cc;
   border-radius: 10px; touch-action: none; hyphens: manual;
 }
+.td-touch.wheel .td-handbrake { height: 2.6rem; width: clamp(5rem, 22vh, 6.6rem); }
 .td-handbrake[aria-pressed='true'] { border-color: #ff5a4a; color: #ffd0c4; }
 .td-wheel { display: grid; justify-items: center; gap: 0.1rem; }
-.td-wheel svg { width: clamp(8.5rem, 42vh, 11.5rem); touch-action: none; cursor: grab; }
+.td-wheel svg { width: clamp(8rem, 40vh, 11rem); touch-action: none; cursor: grab; }
 .td-wheel .rim { fill: none; stroke: #3b4350; stroke-width: 8; }
 .td-wheel .spoke { stroke: #3b4350; stroke-width: 7; stroke-linecap: round; fill: none; }
 .td-wheel .hub { fill: #2a313b; stroke: #56606e; }
 .td-wheel .mark { fill: #ff8a1f; }
 .td-wheel-angle { font-size: 0.7rem; color: #c9d3e0; background: #0b0e12b3; border-radius: 4px; padding: 0 0.35rem; font-variant-numeric: tabular-nums; }
-.td-tilt { display: grid; gap: 0.3rem; justify-items: center; font-size: 0.75rem; color: #c9d3e0; background: #0b0e12cc; border-radius: 10px; padding: 0.5rem 0.7rem; }
-.td-tilt-bar { position: relative; width: 9rem; height: 0.5rem; border-radius: 99px; background: #1b212a; }
+.td-tilt {
+  position: absolute; bottom: calc(0.6rem + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0;
+  display: grid; gap: 0.3rem; justify-items: center; font-size: 0.72rem; color: #c9d3e0; background: #0b0e12b3; border-radius: 10px; padding: 0.4rem 0.6rem;
+}
+.td-tilt-bar { position: relative; width: 8rem; height: 0.5rem; border-radius: 99px; background: #1b212a; }
 .td-tilt-bar span { position: absolute; top: -0.2rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: #ff8a1f; translate: -50% 0; }
+/* The corner window's button: a dot until first used. */
+.td-pip-button { position: relative; }
+.td-pip-button[aria-pressed='true'] { border-color: #3d5a7a; color: #cfe6ff; }
+.td-pip-button.fresh::after {
+  content: ''; position: absolute; top: -3px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: #ff8a1f;
+  animation: td-pulse 1.6s ease-in-out infinite;
+}
+@keyframes td-pulse { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: 0.4; scale: 1.5; } }
+.td-pip-label select { font: inherit; font-size: 0.72rem; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 4px; min-width: 0; flex: 1; }
+.td-pip-hint { color: #98a4b5; font-size: 0.65rem; white-space: nowrap; }
+/* A tip offering the corner window on a suspension road. */
+.td-tip {
+  position: absolute; z-index: 4; top: calc(6.2rem + env(safe-area-inset-top)); left: 50%; translate: -50% 0;
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.4rem 0.35rem 0.7rem; border-radius: 8px;
+  background: #0b0e12e6; border: 1px solid #3d5a7a; color: #e6eaf0; font-size: 0.82rem; pointer-events: auto; max-width: 90vw;
+}
+.td-tip button { padding: 0.2rem 0.55rem; font-size: 0.78rem; white-space: nowrap; }
+/* How to drive, the first time on a touch screen. */
+.td-coach { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: #05070ab3; padding: 0.5rem; }
+.td-coach-card {
+  width: min(40rem, 94vw); max-height: 92vh; overflow-y: auto; background: #10141af7; border: 1px solid #2c3541; border-radius: 12px;
+  padding: 0.7rem 0.9rem; color: #c9d3e0; font-size: 0.82rem; display: grid; gap: 0.45rem;
+}
+.td-coach-card p { margin: 0; line-height: 1.35; }
+.td-coach-card b { color: #e6eaf0; }
+.td-coach-card h3 { margin: 0 0 0.15rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #ff8a1f; }
+.td-coach-choice { display: flex; align-items: center; gap: 0.4rem; }
+.td-coach-choice button { padding: 0.3rem 0.7rem; }
+.td-coach-hands { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.td-coach-card > button.primary { justify-self: end; padding: 0.4rem 1.4rem; }
 .td-sheet {
   position: absolute; z-index: 6; overflow-y: auto; -webkit-overflow-scrolling: touch;
   top: calc(2.7rem + env(safe-area-inset-top)); bottom: calc(0.4rem + env(safe-area-inset-bottom));
@@ -417,6 +469,10 @@
 /* A narrow landscape phone: the top row goes under the bar, and the messages under it. */
 @media (hover: none) and (pointer: coarse) and (max-width: 780px) {
   .td-touch-top { top: calc(2.55rem + env(safe-area-inset-top)); }
+  /* Pedals a little shorter, clear of the corner window under the bar. */
+  .td-touch { --td-pedal-h: clamp(7rem, 41vh, 13rem); }
+  .td-pip-hint { display: none; }
   .td-sheet { top: calc(4.6rem + env(safe-area-inset-top)); }
   .td-messages { top: calc(4.6rem + env(safe-area-inset-top)); }
 }
+.td-coach button.primary, .td-tip button.primary { background: #ff8a1f; color: #10141a; border-color: #ff8a1f; font-weight: 600; }

@@ -18,7 +18,7 @@ import math
 
 import numpy as np
 
-from .. import layout, terrain
+from .. import layout, roads, terrain
 from . import town_kit
 
 importlib.reload(town_kit)
@@ -46,8 +46,10 @@ KERB_H, KERB_W, PAVE_W, PAVE_FALL = 0.12, 0.15, 2.4, 0.048  # as roads.street_ed
 SKIRT = 0.35
 # Kerb and pavement cross-section, out from the kerb line: (offset, height over the carriageway edge). A front
 # skirt reaches down to the junction disc, which falls away from the junction's middle.
+# The back edge slopes down like a road's verge (roads.APRON, roads.VERGE_FALL), then the skirt.
+_BACK = KERB_H + PAVE_FALL - roads.VERGE_FALL * roads.APRON
 PROFILE = [(0.0, -0.25), (0.0, 0.0), (0.02, KERB_H), (KERB_W, KERB_H), (KERB_W + PAVE_W, KERB_H + PAVE_FALL),
-           (KERB_W + PAVE_W, -SKIRT)]
+           (KERB_W + PAVE_W + roads.APRON, _BACK), (KERB_W + PAVE_W + roads.APRON, _BACK - SKIRT)]
 SETBACK = 0.3  # buildings stand this far behind the pavement
 STOREY = 3.1
 

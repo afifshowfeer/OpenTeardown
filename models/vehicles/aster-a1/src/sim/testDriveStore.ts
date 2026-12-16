@@ -52,6 +52,8 @@ export const SPOTS: Record<string, Spot> = {
   potholes: { label: 'Pothole lane', x: -381.829, y: -56.563, z: 21.9, heading: deg(162.8) },
   rocks: { label: 'Rock garden', x: -492.269, y: -17.017, z: 28.55, heading: deg(104.6) },
   straight: { label: 'Long straight', x: -401, y: -480, z: 4, heading: deg(90) },
+  // 15 m before the first roller of the suspension road (zone 11, on the town link), facing along it.
+  suspension: { label: 'Suspension road', x: -277.46, y: -255.33, z: 6.15, heading: deg(71) },
 }
 
 /** Driving cameras (`V` cycles) and the cameras fixed to the car that look at one system (`C` cycles). */
@@ -124,6 +126,8 @@ export interface TestDriveReadout {
   z: number
   heading: number
   road: string | null
+  /** Metres along that road. */
+  roadS: number
 }
 
 /**
@@ -205,6 +209,8 @@ interface TestDriveState {
   letGoClutch: () => void
   /** Picture in picture showing `mode` in the corner, or off (null). */
   setPip: (mode: CameraMode | null) => void
+  /** Moves the corner window's camera (dragged or pinched inside the window). */
+  setPipCamera: (camera: Partial<CameraState>) => void
   releaseAll: () => void
   ignition: () => void
   selectGear: (gear: Gear) => void
@@ -398,6 +404,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
     const inset = isSystemCamera(mode) ? { mode, yaw: 0, pitch: 0, distance: 1 } : mode === 'orbit' ? { ...CHASE, mode } : { ...s.camera, mode }
     set({ pip: { on: true, inset } })
   },
+  setPipCamera: (camera) => set((s) => ({ pip: { ...s.pip, inset: { ...s.pip.inset, ...camera } } })),
   releaseAll: () => {
     Object.assign(get().held, newHeld())
     Object.assign(keys, newKeys())
@@ -791,6 +798,7 @@ function readout(f: TestDriveFrame, state: TestDriveState): TestDriveReadout {
     z: f.position[2],
     heading: state.car.heading,
     road: place ? place.road : null,
+    roadS: place ? place.s : 0,
   }
 }
 
