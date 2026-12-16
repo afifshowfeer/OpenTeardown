@@ -158,11 +158,12 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   }, [active, camera])
 
   // Mouse and touch: dragging turns the camera round the car (from a driving camera, into the orbit camera; a
-  // system camera turns a little round its aim); the wheel or a pinch zooms.
+  // system camera turns a little round its aim); the wheel or a pinch zooms. A finger swiping across turns the
+  // camera the way it swipes (the view follows the finger), the reverse of a mouse dragging the car round.
   useEffect(() => {
     if (!active) return
     const el = gl.domElement
-    const pointers = new Map<number, { x: number; y: number }>()
+    const pointers = new Map<number, { x: number; y: number; touch: boolean }>()
     let pinch = 0
     const turn = (dx: number, dy: number) => {
       const { camera: c, setCamera } = useTestDrive.getState()
@@ -183,7 +184,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       return Math.hypot(a.x - b.x, a.y - b.y)
     }
     const down = (e: PointerEvent) => {
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' })
       if (pointers.size === 2) pinch = spread()
     }
     const move = (e: PointerEvent) => {
@@ -193,7 +194,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       const dy = e.clientY - p.y
       p.x = e.clientX
       p.y = e.clientY
-      if (pointers.size === 1) turn(dx, dy)
+      if (pointers.size === 1) turn(p.touch ? -dx : dx, dy)
       else if (pointers.size === 2 && pinch > 0) {
         const now = spread()
         zoom(pinch / Math.max(1, now))

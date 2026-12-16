@@ -1,0 +1,107 @@
+import { useState } from 'react'
+import { Select, Toggle } from '@openteardown/core/controls'
+import { SPOTS, useTestDrive } from '../sim/testDriveStore.ts'
+import { TIME_SCALES } from '../sim/testDriveLogic.ts'
+import CameraPicker from './CameraPicker.tsx'
+import PadPanel from './PadPanel.tsx'
+import { askForTilt, centreTilt } from './tilt.ts'
+import { useTouchPrefs } from './touchPrefs.ts'
+
+const td = () => useTestDrive.getState()
+export const SCALE_NAMES: Record<number, string> = { 1: 'real speed', 0.25: '¼ speed', 0.1: '1/10 speed' }
+
+/**
+ * The test drive's settings, in groups (TEST_DRIVE 7): cameras, steering on a touch screen, time and replay,
+ * places, driving aids, sound and display, and the controller. The same panel serves the desktop dock's Settings
+ * drawer and the touch layout's side sheet. `name` gives a key's hint, where there is a keyboard.
+ */
+export default function TestDriveSettings({ name, touch }: { name?: (id: string) => string; touch?: boolean }) {
+  const timeScale = useTestDrive((s) => s.timeScale)
+  const paused = useTestDrive((s) => s.paused)
+  const replay = useTestDrive((s) => s.replay)
+  const moments = useTestDrive((s) => s.moments)
+  const abs = useTestDrive((s) => s.abs)
+  const antiStall = useTestDrive((s) => s.antiStall)
+  const sound = useTestDrive((s) => s.sound)
+  const xray = useTestDrive((s) => s.xray)
+  const steer = useTouchPrefs((s) => s.steer)
+  const reverse = useTouchPrefs((s) => s.reverse)
+  const [padOpen, setPadOpen] = useState(false)
+  const [tiltRefused, setTiltRefused] = useState(false)
+  const kbd = (id: string) => (name ? <kbd>{name(id)}</kbd> : null)
+
+  return (
+    <div className="td-settings">
+      <section>
+        <h4>Camera</h4>
+        <CameraPicker keys={name ? { main: `${name('driving')} ${name('system')}`, corner: name('pip'), swap: name('swap') } : undefined} />
+      </section>
+
+      {touch && (
+        <section>
+          <h4>Steering</h4>
+          <div className="choices" role="group" aria-label="Steer with">
+            <button aria-pressed={steer === 'wheel'} onClick={() => useTouchPrefs.getState().setSteer('wheel')}>Wheel (900°)</button>
+            <button aria-pressed={steer === 'tilt'} onClick={async () => {
+              const ok = await askForTilt()
+              setTiltRefused(!ok)
+              if (ok) useTouchPrefs.getState().setSteer('tilt')
+            }}>Tilt the phone</button>
+          </div>
+          {tiltRefused && <p className="warn">This browser did not allow reading the tilt.</p>}
+          {steer === 'tilt' && (
+            <div className="td-row">
+              <button onClick={centreTilt}>Centre: straight ahead is now</button>
+              <Toggle label="Reverse tilt" checked={reverse} onChange={(v) => useTouchPrefs.getState().setReverse(v)} />
+            </div>
+          )}
+        </section>
+      )}
+
+      <section>
+        <h4>Time and replay</h4>
+        <div className="td-row">
+          <button aria-pressed={paused} onClick={() => td().togglePause()}>{paused ? 'Resume' : 'Pause'} {kbd('pause')}</button>
+          <button aria-pressed={!!replay} onClick={() => td().toggleReplay()}>{replay ? 'Drive on' : 'Replay last 12 s'} {kbd('replay')}</button>
+          <Select label="Speed" value={timeScale} onChange={(v) => td().setTimeScale(v)}
+            options={TIME_SCALES.map((s) => [s, SCALE_NAMES[s] ?? `${s}×`] as [number, string])} />
+        </div>
+        <Toggle label="Moments (explain events, with a replay)" checked={moments} onChange={(v) => td().setMoments(v)} />
+      </section>
+
+      <section>
+        <h4>Places</h4>
+        <div className="td-row">
+          <label className="td-select">
+            <span>Go to</span>
+            <select value="" onChange={(e) => e.target.value && td().jumpTo(e.target.value)}>
+              <option value="">Choose a place…</option>
+              {Object.entries(SPOTS).map(([id, s], i) => <option key={id} value={id}>{s.label}{name ? ` (${i + 1})` : ''}</option>)}
+            </select>
+          </label>
+          <button onClick={() => td().recover()}>Back on the road {kbd('recover')}</button>
+        </div>
+      </section>
+
+      <section>
+        <h4>Driving aids</h4>
+        <Toggle label="ABS" checked={abs} onChange={(v) => td().setAbs(v)} />
+        <Toggle label="Clutch anti-stall" checked={antiStall} onChange={(v) => td().setAntiStall(v)} />
+      </section>
+
+      <section>
+        <h4>Sound and display</h4>
+        <Toggle label="Sound" checked={sound} onChange={(v) => td().setSound(v)} />
+        <Toggle label="See-through body" checked={xray} onChange={(v) => td().setXray(v)} />
+      </section>
+
+      <section className="td-wide">
+        <h4>Controller</h4>
+        <button aria-expanded={padOpen} onClick={() => setPadOpen(!padOpen)}>
+          {padOpen ? 'Hide' : 'Set up'} a gamepad, wheel or pedals
+        </button>
+        {padOpen && <PadPanel />}
+      </section>
+    </div>
+  )
+}

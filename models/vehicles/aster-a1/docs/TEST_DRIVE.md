@@ -554,6 +554,23 @@ allows it (it also asks a phone for landscape; iPhone Safari cannot, so the butt
 **Readouts**, which opens the side panel as a drawer. Leaving puts everything back. The layout keeps clear of a
 phone's notch (`viewport-fit=cover` with safe-area insets), and a phone held upright is told to turn sideways.
 
+*Touch screens (added 2026-12-16, `ui/TouchDrive.tsx`):* phones and tablets get their own layout, landscape only
+(held upright, a screen asks to turn the phone; opening the test drive from a tap also asks for full screen and
+landscape where the browser allows). Left thumb: clutch, brake and accelerator pedals, the key above them. Each
+pedal goes down as far as the thumb is up it (the top quarter is fully down) and comes up when let go; the clutch
+comes up through the keys' ramp and anti-stall from where it was. Right thumb: the gear lever above a 900°
+steering wheel (450° each way, turned round its middle with a finger, one to one with the car with no speed limit,
+winding back to the middle when let go, *provisional*), the handbrake beside it. Settings, Steering offers **Tilt
+the phone** instead (full lock at 40°, a 2° dead zone; centred when switched on and by **Centre**; **Reverse tilt**
+for phones that report it mirrored; iPhones ask permission). A finger swiping across the view turns the camera the
+opposite way from a mouse drag. Along the top: speed, revs and gear, the two camera lists and Settings, which opens
+as a sheet down the right side.
+
+*Cameras and settings:* the camera buttons are now two lists, **Camera** and **Corner** (picture in picture: off,
+or any driving or system camera), with **Swap** while the corner is on; the keys `V`, `C`, `B` and `Tab` still
+work. Settings are grouped: Camera, Steering (touch), Time and replay, Places (a list), Driving aids, Sound and
+display, Controller.
+
 *Every control can be reassigned.* Keys: the dock's **Keys** drawer (click an action, press the new key; kept in
 the browser). Controller: **Settings, Controller (gamepad, wheel, pedals)** (`ui/PadPanel.tsx`, bindings in
 `sim/padBindings.ts`, kept in the browser). Click a control, then press its button, or push the pedal, stick or

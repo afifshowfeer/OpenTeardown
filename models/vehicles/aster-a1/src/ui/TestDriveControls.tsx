@@ -1,51 +1,55 @@
-import { useState } from 'react'
-import { Dock, Pedal, Select, Stick, Toggle, useKeys } from '@openteardown/core/controls'
-import {
-  CAMERA_LABELS, DRIVING_CAMERAS, isSystemCamera, replayMoment, SPOTS, SYSTEM_CAMERAS, useTestDrive, type CameraMode,
-} from '../sim/testDriveStore.ts'
-import { TIME_SCALES } from '../sim/testDriveLogic.ts'
+import { useSyncExternalStore } from 'react'
+import { Dock, Pedal, Stick, useKeys } from '@openteardown/core/controls'
+import { CAMERA_LABELS, replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import SteerPad from './SteerPad.tsx'
 import { PIP } from '../scene/PictureInPicture.tsx'
 import { ACTIONS } from './testDriveActions.ts'
-import PadPanel from './PadPanel.tsx'
+import CameraPicker from './CameraPicker.tsx'
+import TestDriveSettings, { SCALE_NAMES } from './TestDriveSettings.tsx'
+import TouchDrive from './TouchDrive.tsx'
+import { TOUCH } from './touchPrefs.ts'
 
-const SPOT_IDS = Object.keys(SPOTS)
 const td = () => useTestDrive.getState()
 
-const SCALE_NAMES: Record<number, string> = { 1: 'real speed', 0.25: '¼ speed', 0.1: '1/10 speed' }
+/** Whether a media query matches now, kept up to date. */
+function useMedia(query: string) {
+  return useSyncExternalStore(
+    (onChange) => {
+      const m = window.matchMedia(query)
+      m.addEventListener('change', onChange)
+      return () => m.removeEventListener('change', onChange)
+    },
+    () => window.matchMedia(query).matches,
+  )
+}
 
-/** Driving controls for the test drive: pedals, steering, the gear lever, ignition and handbrake, cameras and time. */
+/**
+ * Driving controls for the test drive: on a touch screen the touch layout (TouchDrive); otherwise the dock with the
+ * pedals, steering, gear lever, ignition and handbrake, the camera lists, and the settings in groups.
+ */
 export default function TestDriveControls() {
   const world = useTestDrive((s) => s.world)
   const simState = useTestDrive((s) => s.sim)
-  const mode = useTestDrive((s) => s.camera.mode)
   const pointer = useTestDrive((s) => s.pointer)
   const readout = useTestDrive((s) => s.readout)
   const messages = useTestDrive((s) => s.messages)
-  const abs = useTestDrive((s) => s.abs)
-  const antiStall = useTestDrive((s) => s.antiStall)
-  const sound = useTestDrive((s) => s.sound)
-  const xray = useTestDrive((s) => s.xray)
   const timeScale = useTestDrive((s) => s.timeScale)
   const paused = useTestDrive((s) => s.paused)
-  const moments = useTestDrive((s) => s.moments)
   const replay = useTestDrive((s) => s.replay)
   const pip = useTestDrive((s) => s.pip)
   const keys = useKeys('testdrive', ACTIONS)
-  const [padOpen, setPadOpen] = useState(false)
+  const touch = useMedia(TOUCH)
   const { setPointer } = td()
   const engine = readout?.engine ?? 'off'
   const gear = readout?.gear ?? 'N'
   const pedals = readout?.pedals ?? { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
-  const system = isSystemCamera(mode)
   const status = world.message || (simState.state !== 'ready' ? simState.message : '')
 
   return (
     <>
       <div className="td-messages" aria-live="polite">
-        <p className="td-rotate">Turn your phone sideways for more room to drive.</p>
         <ChallengeHud />
         {status && <p className="warn">{status}</p>}
         {readout?.message && <p>{readout.message}</p>}
@@ -80,33 +84,10 @@ export default function TestDriveControls() {
         </div>
       )}
       <ChallengeCard />
-      <Dock
+      {touch ? <TouchDrive /> : <Dock
         keys={keys}
         note="Drag on the view to look round the car; the wheel or a pinch zooms. Gears change with the clutch down."
-        settings={
-          <>
-            <div className="choices" role="group" aria-label="Driving cameras">
-              {DRIVING_CAMERAS.map((c) => <CameraButton key={c} mode={c} current={mode} />)}
-            </div>
-            <div className="choices" role="group" aria-label="System cameras">
-              {SYSTEM_CAMERAS.map((c) => <CameraButton key={c} mode={c} current={mode} />)}
-            </div>
-            <div className="choices" role="group" aria-label="Places">
-              {SPOT_IDS.map((id) => (
-                <button key={id} onClick={() => td().jumpTo(id)}>{SPOTS[id].label} <kbd>{keys.name(id)}</kbd></button>
-              ))}
-            </div>
-            <Select label="Time" value={timeScale} onChange={(v) => td().setTimeScale(v)}
-              options={TIME_SCALES.map((s) => [s, SCALE_NAMES[s] ?? `${s}×`] as [number, string])} />
-            <Toggle label="Moments (explain events, with a replay)" checked={moments} onChange={(v) => td().setMoments(v)} />
-            <Toggle label="ABS" checked={abs} onChange={(v) => td().setAbs(v)} />
-            <Toggle label="Clutch anti-stall" checked={antiStall} onChange={(v) => td().setAntiStall(v)} />
-            <Toggle label="Sound" checked={sound} onChange={(v) => td().setSound(v)} />
-            <Toggle label="See-through body" checked={xray} onChange={(v) => td().setXray(v)} />
-            <button aria-expanded={padOpen} onClick={() => setPadOpen(!padOpen)}>Controller (gamepad, wheel, pedals)</button>
-            {padOpen && <PadPanel />}
-          </>
-        }
+        settings={<TestDriveSettings name={keys.name} />}
       >
         <div className="hud">
           <span><strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h</span>
@@ -125,7 +106,8 @@ export default function TestDriveControls() {
           }} />
         <SteerPad value={pointer.steer ?? 0} onChange={(v) => setPointer('steer', v)} hotkeys={[keys.name('left'), keys.name('right')]} />
         <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={[keys.name('down'), keys.name('up')]} />
-        <div className="choices td-buttons" role="group" aria-label="Car and camera">
+        <CameraPicker keys={{ main: `${keys.name('driving')} ${keys.name('system')}`, corner: keys.name('pip'), swap: keys.name('swap') }} />
+        <div className="choices td-buttons" role="group" aria-label="Car and time">
           <button
             aria-pressed={pedals.handbrake > 0.5}
             onPointerDown={() => setPointer('handbrake', 1)}
@@ -134,21 +116,14 @@ export default function TestDriveControls() {
           >
             Handbrake <kbd>{keys.name('handbrake')}</kbd>
           </button>
-          <button onClick={() => td().cycleDriving()}>{system ? 'Driving camera' : CAMERA_LABELS[mode]} <kbd>{keys.name('driving')}</kbd></button>
-          <button aria-pressed={system} onClick={() => td().cycleSystem()}>{system ? CAMERA_LABELS[mode] : 'System camera'} <kbd>{keys.name('system')}</kbd></button>
           <button aria-pressed={timeScale !== 1} onClick={() => td().cycleTimeScale()}>
             {SCALE_NAMES[timeScale] ?? timeScale} <kbd>{keys.name('slow')}</kbd>
           </button>
           <button aria-pressed={paused} onClick={() => td().togglePause()}>{paused ? 'Resume' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
-          <button aria-pressed={pip.on} onClick={() => td().togglePip()}>Picture in picture <kbd>{keys.name('pip')}</kbd></button>
           <button aria-pressed={!!replay} onClick={() => td().toggleReplay()}>{replay ? 'Drive on' : 'Replay'} <kbd>{keys.name('replay')}</kbd></button>
           <button onClick={() => td().recover()}>Back on the road <kbd>{keys.name('recover')}</kbd></button>
         </div>
-      </Dock>
+      </Dock>}
     </>
   )
-}
-
-function CameraButton({ mode, current }: { mode: CameraMode; current: CameraMode }) {
-  return <button aria-pressed={mode === current} onClick={() => td().pickCamera(mode)}>{CAMERA_LABELS[mode]}</button>
 }

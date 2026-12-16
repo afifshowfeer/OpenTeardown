@@ -140,7 +140,8 @@ hill climb, switchbacks and a steep descent, forest trail, town, long straight; 
 steer, `Shift` clutch, `E`/`Q` gears, `Space` handbrake, `I` ignition, `1`–`9` places, or a gamepad (left stick,
 triggers, `LB` clutch, `Y`/`X` gears, `Start` ignition). Every key can be changed under **Keys**, and every
 controller input under **Settings, Controller**, which also takes a wheel and pedals: pedals and steering can be
-analogue or on/off. `V` cycles the chase, bonnet, orbit and trackside cameras,
+analogue or on/off. On a phone (landscape) the pedals sit under the left thumb and a 900° steering wheel with the
+gear lever under the right; Settings can switch the wheel for tilting the phone. `V` cycles the chase, bonnet, orbit and trackside cameras,
 `C` the system cameras, which look through the body at the suspension, steering, engine,
 gearbox, differential, brakes or cooling while you drive; `B` puts the system camera in a corner window (`Tab` swaps).
 The suspension and steering cameras draw each tyre's load and force as arrows; the engine, gearbox and differential

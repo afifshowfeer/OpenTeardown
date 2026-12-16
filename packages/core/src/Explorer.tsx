@@ -1,4 +1,5 @@
 import { Component, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { enterFullscreen, exitFullscreen, FULLSCREEN } from './fullscreen.ts'
 import { buildIndex } from './data/hierarchy.ts'
 import { validateModel, type ModelFile } from './data/schema.ts'
 import Viewer from './scene/Viewer.tsx'
@@ -87,7 +88,7 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
   const immersive = !!working?.immersive
   useEffect(() => {
     setInfoOpen(false)
-    if (!immersive && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    if (!immersive) void exitFullscreen()
   }, [immersive])
 
   if (error) return <p className="message">Could not load {pack.name}: {error}</p>
@@ -155,9 +156,6 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
   )
 }
 
-/** Whether this browser can take the page full screen (phones' Safari cannot, except for video). */
-const FULLSCREEN = typeof document !== 'undefined' && !!document.fullscreenEnabled
-
 /** Takes the page itself full screen (and, on a phone, asks for landscape), or back. */
 function FullscreenButton() {
   const [on, setOn] = useState(() => !!document.fullscreenElement)
@@ -166,19 +164,6 @@ function FullscreenButton() {
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
-  const toggle = async () => {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen()
-      else {
-        await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
-        if (window.matchMedia(COMPACT).matches) {
-          const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }
-          await o.lock?.('landscape').catch(() => {})
-        }
-      }
-    } catch {
-      // Refused (no gesture, or not allowed here): the view still fills the window.
-    }
-  }
+  const toggle = () => (document.fullscreenElement ? exitFullscreen() : enterFullscreen(window.matchMedia(COMPACT).matches))
   return <button aria-pressed={on} onClick={() => void toggle()}>{on ? 'Exit full screen' : '⛶ Full screen'}</button>
 }
