@@ -137,14 +137,18 @@ it, and the side panel shows the flow.
 **Test drive** puts the car on a small island built for it (ten zones: yard, skid pad, pothole lane, rock garden,
 hill climb, switchbacks and a steep descent, forest trail, town, long straight; built in Blender by
 [world/build.py](world/README.md)) and drives it with the real simulation: `W`/`S` accelerator and brake, `A`/`D`
-steer, `Shift` clutch, `E`/`Q` gears, `Space` handbrake, `I` ignition, `1`–`9` places. `V` cycles the chase, bonnet
-and orbit cameras, `C` the system cameras, which look through the body at the suspension, steering, engine,
+steer, `Shift` clutch, `E`/`Q` gears, `Space` handbrake, `I` ignition, `1`–`9` places, or a gamepad (left stick,
+triggers, `LB` clutch, `Y`/`X` gears, `Start` ignition). Every key can be changed under **Keys**, and every
+controller input under **Settings, Controller**, which also takes a wheel and pedals: pedals and steering can be
+analogue or on/off. `V` cycles the chase, bonnet, orbit and trackside cameras,
+`C` the system cameras, which look through the body at the suspension, steering, engine,
 gearbox, differential, brakes or cooling while you drive; `B` puts the system camera in a corner window (`Tab` swaps).
 The suspension and steering cameras draw each tyre's load and force as arrows; the engine, gearbox and differential
 cameras tint the driveline by the torque it carries. Events worth explaining (a bump stop, a wheel in the air,
 wheelspin, a stall, fading brakes, the thermostat opening...) come up as short messages with a **Replay** button: it
 plays the moment again slowly through the camera that shows it. `Z` replays the last seconds, `T` is slow motion, `P`
-pauses. Each zone has a challenge with a start gantry, a board and a result card. How it works:
+pauses. The engine's sound is a physical model of its three cylinders, exhaust and intake, made as it plays with no
+recordings, and the tyres squeal past their grip (`M` turns the sound off). Each zone has a challenge with a start gantry, a board and a result card. How it works:
 [docs/TEST_DRIVE.md](docs/TEST_DRIVE.md).
 
 ## Not yet done

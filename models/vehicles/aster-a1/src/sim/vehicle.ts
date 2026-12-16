@@ -45,6 +45,8 @@ export const VEHICLE = {
   rightAngle: (60 * Math.PI) / 180,
   rightAfter: 1,
   rightTime: 1,
+  /** Air drag: ½·ρ·CdA·v², the same 0.66 m² (Cd 0.36 × 1.83 m²) as the Drive view's road load, kg/m³ and m². */
+  air: { density: 1.2, cda: 0.66 },
 }
 
 export interface UnderbodyPoint {
@@ -679,6 +681,11 @@ export class Vehicle {
       Ty += cz * ix - cx * iz
       Tz += cx * iy - cy * ix
     }
+    // Air drag, at the centre of mass: what makes top speed in each gear (zone 10).
+    const drag = 0.5 * VEHICLE.air.density * VEHICLE.air.cda * Math.hypot(this.vel[0], this.vel[1], this.vel[2])
+    Fx -= drag * this.vel[0]
+    Fy -= drag * this.vel[1]
+    Fz -= drag * this.vel[2]
     // Underbody points on the ground, then solids.
     const ub = this.geometry.underbody
     for (let k = 0; k < ub.length; k++) {

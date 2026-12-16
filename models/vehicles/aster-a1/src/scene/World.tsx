@@ -197,6 +197,7 @@ export default function World() {
       island.clear()
       useTestDrive.getState().setWorld({ state: 'idle', message: '', stats: null })
       ;(window as { __worldStats?: unknown }).__worldStats = undefined
+      ;(window as { __three?: unknown }).__three = undefined
     }
   }, [gl, scene, island, sun, hemi])
 
@@ -262,6 +263,8 @@ export default function World() {
         camera: [Math.round(bx * 10) / 10, Math.round(by * 10) / 10, Math.round(cam.y * 10) / 10],
         drawables: drawables(scene, island),
       }
+      // For scripts that measure the drawing (performance checks): the renderer, scene and camera.
+      ;(window as { __three?: unknown }).__three = { gl, scene, camera }
     }
   })
 

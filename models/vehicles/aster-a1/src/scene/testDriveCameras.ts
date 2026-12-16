@@ -1,5 +1,5 @@
 import { Box3, Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3, type Camera } from 'three'
-import { chaseStep, newChase, sceneDirection } from '../sim/testDriveLogic.ts'
+import { chaseStep, newChase, newTrackside, sceneDirection, tracksideStep, worldToScene, type RoadNear } from '../sim/testDriveLogic.ts'
 import { type CameraState, type SystemCamera } from '../sim/testDriveStore.ts'
 import { LOOKS } from '../sim/driveView.ts'
 import { STEER_LOOKS } from '../sim/steerView.ts'
@@ -15,6 +15,8 @@ import { COOL_LOOKS } from '../sim/coolView.ts'
  *   with speed (`chaseStep`); never below the ground under it.
  * - **Bonnet:** low over the bonnet, fixed to the body, looking ahead.
  * - **Orbit:** round the moving car with the mouse or a finger (drag to turn, wheel or pinch to zoom).
+ * - **Trackside:** a fixed point beside the road ahead that turns to follow the car past it, then hops on
+ *   (`tracksideStep`); the lens narrows with distance, so the car keeps about the same size.
  * - **System cameras:** fixed to the body, each framing one system's parts (the bench views' own `LOOKS` where one
  *   exists, so they follow the model), with the body see-through; the mouse nudges them round their aim point.
  */
@@ -97,11 +99,37 @@ export interface CameraContext {
   dt: number
   /** Height of the ground under a scene point (x, z), in scene units (the floating origin's height is 0), or NaN. */
   groundAt: (x: number, z: number) => number
+  /** The car in the world, for the trackside camera (one object, updated in place). */
+  world: WorldPlace
 }
+
+/** The car's place in the world (simulation axes) and the ground's height there, for cameras fixed in the world. */
+export interface WorldPlace {
+  x: number
+  y: number
+  z: number
+  /** Simulation heading (radians from +X towards +Y) and velocity, m/s. */
+  heading: number
+  vx: number
+  vy: number
+  /** The floating origin's height. */
+  originZ: number
+  ground: (x: number, y: number) => number
+  /** The road near a point, for the trackside camera's verge. */
+  road?: RoadNear
+}
+
+export const newWorldPlace = (ground: (x: number, y: number) => number, road?: RoadNear): WorldPlace =>
+  ({ x: 0, y: 0, z: 0, heading: 0, vx: 0, vy: 0, originZ: 0, ground, road })
+
+/** Trackside lens: the car (about 4 m long) fills about a quarter of the picture's width, between these fields. */
+const TRACKSIDE_FOV = { min: 14, max: LENS.fov, size: 16 }
 
 /** Moves the camera for the current mode. Allocates nothing. */
 export class TestDriveCameras {
   private readonly chase = newChase()
+  private readonly trackside = newTrackside()
+  private readonly point = { x: 0, y: 0, z: 0 }
   private readonly aims: Record<SystemCamera, Aim>
 
   constructor(root: Object3D) {
@@ -111,12 +139,31 @@ export class TestDriveCameras {
   /** The chase camera starts again behind the car (after a jump). */
   snap() {
     this.chase.ready = false
+    this.trackside.ready = false
   }
 
   update(c: CameraState, ctx: CameraContext) {
     const camera = ctx.camera
     camera.up.copy(Y)
+    if (c.mode !== 'trackside') {
+      this.trackside.ready = false
+      this.lens(camera, LENS.fov)
+    }
     switch (c.mode) {
+      case 'trackside': {
+        this.chase.ready = false
+        const wp = ctx.world
+        tracksideStep(this.trackside, wp, wp.vx, wp.vy, wp.ground, wp.road)
+        const t = this.trackside
+        worldToScene(t.x, t.y, t.z, wp, ctx.heading, wp.originZ, this.point)
+        camera.position.set(this.point.x, this.point.y, this.point.z)
+        this.aboveGround(ctx, 1)
+        const distance = camera.position.distanceTo(AIM)
+        const fov = (2 * Math.atan(TRACKSIDE_FOV.size / 2 / Math.max(1, distance)) * 180) / Math.PI
+        this.lens(camera, Math.min(TRACKSIDE_FOV.max, Math.max(TRACKSIDE_FOV.min, fov)))
+        camera.lookAt(AIM)
+        return
+      }
       case 'chase': {
         const s = chaseStep(this.chase, ctx.heading, ctx.speed, ctx.dt)
         sceneDirection(s.heading, ctx.heading, dir)
@@ -164,11 +211,55 @@ export class TestDriveCameras {
     }
   }
 
+  /** Sets a perspective camera's field of view when it changes. */
+  private lens(camera: Camera, fov: number) {
+    if (!(camera instanceof PerspectiveCamera) || Math.abs(camera.fov - fov) < 0.05) return
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
+
   /** Keeps a driving camera `clearance` m above the ground under it. */
   private aboveGround(ctx: CameraContext, clearance: number) {
     const p = ctx.camera.position
     const h = ctx.groundAt(p.x, p.z)
     if (Number.isFinite(h) && p.y < h + clearance) p.y = h + clearance
+  }
+}
+
+/**
+ * Parts the solid body hides from the cameras outside it (performance, TEST_DRIVE 8.4): the engine, gearbox, clutch
+ * and the rest under the bonnet are a third of the car's meshes and a third of the frame's draw calls, and none of
+ * them shows from the chase or trackside cameras (checked pixel for pixel: leaving them out saves about 2 ms a frame
+ * of 6.7 on a desktop GPU). The bonnet camera keeps them, as its near plane cuts into the bonnet's back edge just
+ * under the picture; the orbit camera (which can look under the car) and the system cameras draw them too.
+ */
+const INSIDE = ['EngineBay_Assembly', 'AC_Assembly']
+/** What of those does show: the bonnet itself, what the grille and the wheel arches show, the box behind the dash. */
+const SEEN = new Set(['Hood', 'Bay_Radiator', 'Bay_CoolingFans', 'Trans_DriveShafts', 'AC_Condenser', 'AC_HVACBox'])
+const OUTSIDE = new Set<CameraState['mode']>(['chase', 'trackside'])
+
+/** Whether a camera can leave the parts under the bonnet out. */
+export const hidesInside = (mode: CameraState['mode'], xray: boolean) => !xray && OUTSIDE.has(mode)
+
+/** Shows or hides the parts under the bonnet, putting back each one's own visibility when shown again. */
+export class InsideParts {
+  private readonly parts: Object3D[]
+  private readonly was: boolean[] = []
+  private hidden = false
+
+  constructor(root: Object3D) {
+    this.parts = INSIDE.flatMap((name) => root.getObjectByName(name)?.children ?? []).filter((o) => !SEEN.has(o.name))
+  }
+
+  set(hide: boolean) {
+    if (hide === this.hidden) return
+    this.hidden = hide
+    this.parts.forEach((o, i) => {
+      if (hide) {
+        this.was[i] = o.visible
+        o.visible = false
+      } else o.visible = this.was[i] ?? true
+    })
   }
 }
 

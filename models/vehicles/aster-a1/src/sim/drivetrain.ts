@@ -70,15 +70,31 @@ export function clutchEngagement(pedal: number) {
 const HOLD_RPM = 760
 const BACK_RPM = 650
 
+/** Where the anti-stall holds the clutch slipping (44 % of full clamping) until the gearbox side is up to speed. */
+const SLIP_PEDAL = 0.5
+
+/** How fast the anti-stall's foot presses the clutch when the car is stopping in gear, per second. */
+const STOP_PRESS = 6
+
 /**
  * Where the clutch pedal is after dt seconds of coming up at `rate` per second. With anti-stall it does what a
  * driver's left foot does when the engine starts to labour: waits at the biting point until the revs recover.
+ * `stopping` (brake on, accelerator off) is a driver coming to a stop in gear: once the revs fall towards idle the
+ * foot presses the clutch quickly and keeps it down, as it does when the clutch is fully up and the revs sag.
  */
-export function releaseClutch(car: Drivetrain, pedal: number, rate: number, dt: number, antiStall: boolean) {
+export function releaseClutch(car: Drivetrain, pedal: number, rate: number, dt: number, antiStall: boolean, stopping = false) {
   const up = Math.max(0, pedal - rate * dt)
-  if (!antiStall || car.state !== 'running' || car.gear === 'N' || clutchEngagement(up) < 0.01) return up
-  if (car.rpm < BACK_RPM) return Math.min(1, pedal + 0.5 * dt)
-  return car.rpm < HOLD_RPM ? pedal : up
+  if (!antiStall || car.state !== 'running' || car.gear === 'N') return up
+  if (stopping && car.rpm < HOLD_RPM + 150) return Math.min(1, pedal + STOP_PRESS * dt)
+  if (clutchEngagement(up) < 0.01) return up
+  if (car.rpm < HOLD_RPM && clutchEngagement(pedal) > 0.9) return Math.min(1, pedal + STOP_PRESS * dt)
+  // Back down gently just below the figure, faster the nearer the revs are to stalling.
+  if (car.rpm < BACK_RPM) return Math.min(1, pedal + (0.5 + 10 * Math.min(1, (BACK_RPM - car.rpm) / (BACK_RPM - STALL_RPM))) * dt)
+  if (car.rpm < HOLD_RPM) return pedal
+  // Until the gearbox side turns fast enough to keep the engine running, the foot keeps the clutch slipping: let
+  // all the way up, the wheels would drag the revs down faster than any foot could catch them.
+  if (Math.abs(car.input) * RPM < HOLD_RPM && up < SLIP_PEDAL) return Math.max(up, Math.min(pedal, SLIP_PEDAL))
+  return up
 }
 
 /** Options for the test drive's extended driveline (TEST_DRIVE 4.5). Leaving them out gives the Drive view's model. */
@@ -331,7 +347,10 @@ export class Drivetrain {
       this.say(
         this.gear === 'N'
           ? 'The engine stopped.'
-          : 'Stalled! The clutch came up too fast for the engine. Press the clutch and start again.',
+          : Math.abs(this.engine - this.input) * RPM < 150
+            // The clutch was fully engaged: the road dragged the revs down (stopping in gear, or too high a gear).
+            ? 'Stalled! The revs fell too low in gear. Press the clutch before you stop, or change down, then start again.'
+            : 'Stalled! The clutch came up too fast for the engine. Press the clutch and start again.',
       )
     }
     if (this.state === 'off' && Math.abs(this.engine) < 0.5) this.engine *= 0.98

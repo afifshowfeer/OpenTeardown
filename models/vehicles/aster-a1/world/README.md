@@ -166,9 +166,12 @@ trees, facades, posts; rebuilt live and saved, `check.py` 387 ok, `npm test` 155
 streets done too (game side, see the to-do lines); typecheck and build pass. **All four items done.** Committed as
 b2d6cd4 on `feature/test-drive`. **Phase 4 (TEST_DRIVE 10) done 2026-12-16** (replay, moments, picture in picture,
 force arrows, torque path, handbrake in the model; see TEST_DRIVE 4.6, 4.9, 5.3, 6.2, 6.3). Next: phase 5 (sound,
-gamepad, trackside cameras, performance), or what TEST_DRIVE 10 lists as left after phase 4. Before that:
-them: phase 4 (TEST_DRIVE 10), or the tidy-ups left in
-the to-do. How to check everything: `check.py` (all pass), `npm test` (all pass), `npm run typecheck`,
+gamepad, trackside cameras, performance), or what TEST_DRIVE 10 lists as left after phase 4. Committed as ae5f78a.
+**Phase 5 done 2026-12-16 (not committed yet):** sound, gamepad, trackside camera, performance pass (the parts
+under the bonnet left out of the chase and trackside cameras, about 2 ms a frame), and a handling and controls
+check that fixed air drag, ABS in reverse and the anti-stall (TEST_DRIVE 10, item 5; `tests/handling.test.ts`,
+`tests/phase5.test.ts`). Next: what TEST_DRIVE 10 lists as left (bonnet camera near-plane strip, spring force
+arrows, part labels, 6.1 graphs and tyre diagram), or the tidy-ups left in the to-do. How to check everything: `check.py` (all pass), `npm test` (all pass), `npm run typecheck`,
 `npm run build`; the live world is rebuilt through the Blender MCP (`exec(open(build.py))` with `WB_ARGS ["--save"]`).
 
 Step 8 decisions (2026-12-15). Provisional: the user said to go on with the recommended options and may overrule them.

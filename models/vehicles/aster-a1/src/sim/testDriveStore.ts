@@ -8,8 +8,8 @@ import type { Ground } from '../world/ground.ts'
 import type { RoadPlace } from '../world/terrain.ts'
 import {
   combineInputs, compassFromSim, eventMessage, followHeight, nextTimeScale, newHeightFollow, newHeld, newKeys, newPointer,
-  rampKeys, simFromCompass, updateMessages, momentCamera, MOMENT_LEAD, MOMENT_REPLAY_SPEED, STATUS_EVENTS,
-  type Held, type KeyControls, type Message, type PointerControls,
+  rampKeys, simFromCompass, updateMessages, momentCamera, newPad, MOMENT_LEAD, MOMENT_REPLAY_SPEED, STATUS_EVENTS,
+  type Held, type KeyControls, type Message, type PadControls, type PointerControls,
 } from './testDriveLogic.ts'
 import { Replay, copyFrame, type ReplayCar } from './replay.ts'
 
@@ -55,7 +55,7 @@ export const SPOTS: Record<string, Spot> = {
 }
 
 /** Driving cameras (`V` cycles) and the cameras fixed to the car that look at one system (`C` cycles). */
-export const DRIVING_CAMERAS = ['chase', 'bonnet', 'orbit'] as const
+export const DRIVING_CAMERAS = ['chase', 'bonnet', 'orbit', 'trackside'] as const
 export const SYSTEM_CAMERAS = ['suspension', 'frontLeft', 'frontRight', 'rear', 'antiRollBar', 'steering', 'engine', 'gearbox', 'differential', 'brakes', 'cooling'] as const
 export type DrivingCamera = (typeof DRIVING_CAMERAS)[number]
 export type SystemCamera = (typeof SYSTEM_CAMERAS)[number]
@@ -63,7 +63,7 @@ export type CameraMode = DrivingCamera | SystemCamera
 export const isSystemCamera = (mode: CameraMode): mode is SystemCamera => (SYSTEM_CAMERAS as readonly string[]).includes(mode)
 
 export const CAMERA_LABELS: Record<CameraMode, string> = {
-  chase: 'Chase', bonnet: 'Bonnet', orbit: 'Orbit',
+  chase: 'Chase', bonnet: 'Bonnet', orbit: 'Orbit', trackside: 'Trackside',
   suspension: 'Suspension, all four', frontLeft: 'Suspension, front left', frontRight: 'Suspension, front right',
   rear: 'Suspension, rear', antiRollBar: 'Anti-roll bar', steering: 'Steering', engine: 'Engine', gearbox: 'Clutch and gearbox',
   differential: 'Differential', brakes: 'Brakes', cooling: 'Cooling',
@@ -185,6 +185,8 @@ interface TestDriveState {
   replay: ReplayView | null
   abs: boolean
   antiStall: boolean
+  /** The car's sound (engine, tyres, road and wind) on or off. */
+  sound: boolean
   open: () => void
   close: () => void
   /** Puts the car down at a named spot (and the simulation with it). */
@@ -201,6 +203,9 @@ interface TestDriveState {
   shift: (by: number) => void
   setAbs: (on: boolean) => void
   setAntiStall: (on: boolean) => void
+  setSound: (on: boolean) => void
+  /** A short status message (a gamepad connected, say), as the events' own. */
+  notify: (kind: string, text: string) => void
   setTimeScale: (scale: number) => void
   cycleTimeScale: () => void
   togglePause: () => void
@@ -252,6 +257,11 @@ let loading: Promise<void> | null = null
 let simClock = 0
 let messageId = 0
 const keys: KeyControls = newKeys()
+const pad: PadControls = newPad()
+/** Controller buttons bound on/off, held (kept apart from the keyboard's so letting go of one never lets go of the other). */
+const padHeld: Held = newHeld()
+const anyHeld: Held = newHeld()
+const HELD_KEYS = Object.keys(anyHeld) as (keyof Held)[]
 const follow = newHeightFollow()
 const lastShown = new Map<string, number>()
 const recording = new Replay()
@@ -266,7 +276,7 @@ const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, 
 const inputs = { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
 
 /** A road's centre line, as terrain.ts keeps it. */
-interface RoadLike { name: string; n: number; x: Float64Array; y: Float64Array; s: Float64Array }
+interface RoadLike { name: string; n: number; x: Float64Array; y: Float64Array; s: Float64Array; h?: Float64Array }
 
 /** How the ground is loaded: the island's terrain in the browser; tests put a flat ground here. */
 type GroundLoader = () => Promise<NonNullable<typeof ground>>
@@ -317,6 +327,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   replay: null,
   abs: true,
   antiStall: true,
+  sound: true,
   open: () => {
     const car = get().car
     Object.assign(car, atSpot('yard'))
@@ -359,6 +370,8 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   releaseAll: () => {
     Object.assign(get().held, newHeld())
     Object.assign(keys, newKeys())
+    Object.assign(pad, newPad())
+    Object.assign(padHeld, newHeld())
     set({ pointer: newPointer() })
   },
   ignition: () => {
@@ -378,6 +391,9 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   },
   setAbs: (abs) => set({ abs }),
   setAntiStall: (antiStall) => set({ antiStall }),
+  setSound: (sound) => set({ sound }),
+  notify: (kind, text) =>
+    set((s) => ({ messages: updateMessages(s.messages, simClock, { kind, text }, lastShown, () => ++messageId) })),
   setTimeScale: (timeScale) => set({ timeScale }),
   cycleTimeScale: () => set((s) => ({ timeScale: nextTimeScale(s.timeScale) })),
   togglePause: () => set((s) => ({ paused: !s.paused })),
@@ -518,13 +534,31 @@ export function attachGeometry(g: VehicleGeometry) {
 
 /** Lets the clutch key up as the Drive view does (its anti-stall holds the pedal while the revs are low). */
 const letClutchUp = (value: number, rate: number, h: number) =>
-  sim ? releaseClutch(sim.drivetrain, value, rate, h, useTestDrive.getState().antiStall) : Math.max(0, value - rate * h)
+  sim
+    ? releaseClutch(sim.drivetrain, value, rate, h, useTestDrive.getState().antiStall, stopping())
+    : Math.max(0, value - rate * h)
+
+/** Brake or handbrake on with the accelerator off: a driver coming to a stop (for the anti-stall). */
+function stopping() {
+  const { pointer } = useTestDrive.getState()
+  return Math.max(keys.brake, keys.handbrake, pointer.brake, pointer.handbrake, pad.brake, pad.handbrake) > 0.05 &&
+    Math.max(keys.throttle, pointer.throttle, pad.throttle) < 0.05
+}
+
+/**
+ * The controller's analogue controls and its on/off ones held (ui/gamepad.ts reads them each frame through the
+ * bindings; its other buttons run the store's actions).
+ */
+export function setPad(controls: PadControls, held?: Held) {
+  Object.assign(pad, controls)
+  if (held) Object.assign(padHeld, held)
+}
 
 /** Where the store's inputs go into the simulation; `speed` (m/s) limits the steering. */
 function applyInputs(speed: number) {
   if (!sim) return
   const { pointer, abs } = useTestDrive.getState()
-  combineInputs(inputs, keys, pointer, speed)
+  combineInputs(inputs, keys, pointer, speed, pad)
   const i = sim.inputs
   i.throttle = inputs.throttle
   i.brake = inputs.brake
@@ -564,7 +598,8 @@ export function tick(dt: number): TestDriveFrame | null {
   const state = useTestDrive.getState()
   if (!sim || !state.active) return null
   if (state.replay) return replayTick(dt, state)
-  rampKeys(keys, state.held, dt, letClutchUp)
+  for (const k of HELD_KEYS) anyHeld[k] = state.held[k] || padHeld[k]
+  rampKeys(keys, anyHeld, dt, letClutchUp)
   applyInputs(Math.abs(sim.frame.speed))
   sim.timeScale = state.timeScale
   sim.paused = state.paused
@@ -736,6 +771,20 @@ function roadPlace(x: number, y: number, simHeading: number) {
   let heading = Math.atan2(dy, dx)
   if (Math.cos(heading - simHeading) < 0) heading += Math.PI
   return { x: road.x[i] + dx * t, y: road.y[i] + dy * t, heading }
+}
+
+/**
+ * The road at (x, y), if there is one within reach: the nearest point of its centre line, its direction (simulation
+ * heading, the way nearest `simHeading`) and its half width, m. For the trackside camera, which stands on the verge.
+ */
+export function roadAt(x: number, y: number, simHeading: number) {
+  const place = ground?.nearestRoad?.(x, y)
+  const road = place && ground?.road?.(place.road)
+  if (!place || !road) return null
+  const p = roadPlace(x, y, simHeading)
+  let i = 0
+  while (i < road.n - 2 && road.s[i + 1] < place.s) i++
+  return { x: p.x, y: p.y, heading: p.heading, half: road.h ? road.h[i] : 3.5 }
 }
 
 /** For tests: replaces how the simulation is made (the real one is imported when the view opens). */

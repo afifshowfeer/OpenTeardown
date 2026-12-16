@@ -109,14 +109,44 @@ export interface Inputs {
   steer: number
 }
 
-/** The further of the keys and the pointer for each pedal; the pointer's steering wins while it is held. */
-export function combineInputs(out: Inputs, keys: KeyControls, pointer: PointerControls, speed: number) {
-  out.throttle = Math.max(keys.throttle, pointer.throttle)
-  out.brake = Math.max(keys.brake, pointer.brake)
-  out.clutch = Math.max(keys.clutch, pointer.clutch)
-  out.handbrake = Math.max(keys.handbrake, pointer.handbrake)
-  out.steer = (pointer.steer ?? keys.steer) * steerLimit(speed)
+/**
+ * A controller's analogue controls (sim/padBindings.ts reads them): the pedals 0 to 1, the steering −1 to 1 (null
+ * when centred, so the keys steer). Pedals bound on/off go through the keys' ramps instead.
+ */
+export interface PadControls {
+  throttle: number
+  brake: number
+  clutch: number
+  handbrake: number
+  steer: number | null
+}
+
+export const newPad = (): PadControls => ({ throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: null })
+
+/**
+ * The further of the keys, the pointer and the controller for each pedal. For the steering the pointer wins while
+ * it is held, then the stick or wheel while it is off centre, then the keys.
+ */
+export function combineInputs(out: Inputs, keys: KeyControls, pointer: PointerControls, speed: number, pad: PadControls = NO_PAD) {
+  out.throttle = Math.max(keys.throttle, pointer.throttle, pad.throttle)
+  out.brake = Math.max(keys.brake, pointer.brake, pad.brake)
+  out.clutch = Math.max(keys.clutch, pointer.clutch, pad.clutch)
+  out.handbrake = Math.max(keys.handbrake, pointer.handbrake, pad.handbrake)
+  out.steer = (pointer.steer ?? pad.steer ?? keys.steer) * steerLimit(speed)
   return out
+}
+
+const NO_PAD: PadControls = newPad()
+
+/** Controller response (the bindings themselves are in padBindings.ts). */
+export const PAD = {
+  deadzone: 0.12,
+  /** Stick response: |x|^curve past the dead zone, for fine control near the centre. */
+  curve: 1.6,
+  /** A pedal or trigger counts from this far in, so a resting finger or foot does not touch it. */
+  trigger: 0.04,
+  /** Right stick: orbit turn rate at full deflection, rad/s. */
+  look: 2.2,
 }
 
 /** The chase camera's state: the compass heading it looks along, its distance behind and its height. */
@@ -156,6 +186,98 @@ export function sceneDirection(cam: number, car: number, out: { x: number; z: nu
   const d = car - cam
   out.x = Math.sin(d)
   out.z = Math.cos(d)
+  return out
+}
+
+/**
+ * Trackside camera (TEST_DRIVE 5.1): a fixed point beside the road ahead, which turns to follow the car past it.
+ * When the car is past it (or too far from it) the camera hops to a new point ahead, on the other side: about two
+ * seconds ahead along the way the car is going, 7 m to the side and 1.7 m above the ground there.
+ */
+export interface Trackside {
+  /** World point (simulation axes: x east, y north, z up). */
+  x: number
+  y: number
+  z: number
+  /** Which side the last point was on (1 left, −1 right). */
+  side: number
+  ready: boolean
+}
+
+export const TRACKSIDE = { ahead: { min: 22, max: 70, seconds: 2.2 }, side: 7, verge: 3, height: 1.7, behind: 18, far: 110 }
+export const newTrackside = (): Trackside => ({ x: 0, y: 0, z: 0, side: 1, ready: false })
+
+/** A road's centre line near a point: where, which way (simulation heading) and its half width. */
+export type RoadNear = (x: number, y: number, simHeading: number) => { x: number; y: number; heading: number; half: number } | null
+
+/**
+ * Moves the trackside point on if it needs to. `car` is the car in the simulation's axes with its simulation
+ * heading (radians from +X towards +Y); (vx, vy) its velocity; `ground(x, y)` the height there (NaN at sea).
+ * With `road`, while the car is on a road the point stands on that road's verge ahead (clear of the trees, which
+ * keep off the roads), `TRACKSIDE.verge` beyond its edge. Returns true when the camera hopped.
+ */
+export function tracksideStep(t: Trackside, car: { x: number; y: number; z: number; heading: number }, vx: number, vy: number,
+  ground: (x: number, y: number) => number, road?: RoadNear): boolean {
+  const speed = Math.hypot(vx, vy)
+  // The way the car is going: its velocity when moving, else its heading.
+  const fx = speed > 2 ? vx / speed : Math.cos(car.heading)
+  const fy = speed > 2 ? vy / speed : Math.sin(car.heading)
+  if (t.ready) {
+    const dx = t.x - car.x
+    const dy = t.y - car.y
+    const along = dx * fx + dy * fy
+    if (along > -TRACKSIDE.behind && Math.hypot(dx, dy) < TRACKSIDE.far) return false
+  }
+  const a = TRACKSIDE.ahead
+  const ahead = Math.min(a.max, Math.max(a.min, speed * a.seconds))
+  t.side = -t.side
+  let cx = car.x + fx * ahead
+  let cy = car.y + fy * ahead
+  let gx = fx
+  let gy = fy
+  let reach = TRACKSIDE.side
+  const here = road?.(car.x, car.y, Math.atan2(fy, fx))
+  const there = here && road?.(cx, cy, Math.atan2(fy, fx))
+  if (there) {
+    cx = there.x
+    cy = there.y
+    gx = Math.cos(there.heading)
+    gy = Math.sin(there.heading)
+    reach = there.half + TRACKSIDE.verge
+  }
+  // Left of the way the car is going is (−gy, gx). Try that side, then the other, if the first is at sea.
+  for (const side of [t.side, -t.side]) {
+    const x = cx - gy * reach * side
+    const y = cy + gx * reach * side
+    const h = ground(x, y)
+    if (!Number.isFinite(h)) continue
+    t.x = x
+    t.y = y
+    t.z = Math.max(h, car.z - 3) + TRACKSIDE.height
+    t.side = side
+    t.ready = true
+    return true
+  }
+  t.x = car.x + fx * ahead
+  t.y = car.y + fy * ahead
+  t.z = car.z + TRACKSIDE.height + 2
+  t.ready = true
+  return true
+}
+
+/**
+ * A world point (simulation axes) in the drawn scene, where the car sits at the origin facing +Z with the island
+ * turned under it: `car` is the car's place, `compass` its compass heading, `originZ` the floating origin's height.
+ */
+export function worldToScene(x: number, y: number, z: number, car: { x: number; y: number }, compass: number, originZ: number,
+  out: { x: number; y: number; z: number }) {
+  const dx = x - car.x
+  const dy = y - car.y
+  const c = Math.cos(compass)
+  const s = Math.sin(compass)
+  out.x = -dx * c + dy * s
+  out.z = dx * s + dy * c
+  out.y = z - originZ
   return out
 }
 

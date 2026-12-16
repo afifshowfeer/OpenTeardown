@@ -5,13 +5,16 @@ import type { RigProps } from '@openteardown/core/views'
 import { BAR, contact } from '../sim/braking.ts'
 import { vehicleGeometry } from '../sim/vehicle.ts'
 import {
-  attachGeometry, bodyLift, CHASE, groundHeight, isSystemCamera, jumps, openFromUrl, reportPoseMs, tick, useTestDrive,
+  attachGeometry, bodyLift, CHASE, groundHeight, roadAt, isSystemCamera, jumps, openFromUrl, reportPoseMs, tick, useTestDrive,
 } from '../sim/testDriveStore.ts'
 import { DrivelinePoser } from './pose/driveline.ts'
 import { SteeringPoser } from './pose/steering.ts'
 import { SuspensionPoser, type SteeringInput } from './pose/suspension.ts'
 import { BrakePoser, type BrakePose } from './pose/brakes.ts'
-import { setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
+import { hidesInside, InsideParts, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
+import { CarSound } from './carSound.ts'
+import { pollGamepad } from '../ui/gamepad.ts'
+import { simFromCompass } from '../sim/testDriveLogic.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
 import PictureInPicture from './PictureInPicture.tsx'
 import { ForceArrows } from './forceArrows.ts'
@@ -39,6 +42,14 @@ const SHADOW_SIZE = 0.3
 const Y = new Vector3(0, 1, 0)
 const yaw = new Quaternion()
 const body = new Quaternion()
+const rear = new Vector3()
+const toCamera = new Vector3()
+
+/** A frame of silence, for the sound while the simulation is not ready. */
+const SILENT = {
+  rpm: 0, engine: 'off' as const, engineTorque: 0, pedals: { throttle: 0 }, speed: 0,
+  slip: [0, 0, 0, 0], slipAngle: [0, 0, 0, 0], load: [0, 0, 0, 0], grounded: [0, 0, 0, 0], surface: [0, 0, 0, 0],
+}
 
 export default function TestDriveRig({ root, pose }: RigProps) {
   const camera = useThree((s) => s.camera)
@@ -217,14 +228,60 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     const s = Math.sin(car.heading)
     return groundHeight(car.x - x * c + z * s, car.y + x * s + z * c) - car.z
   }, [])
-  const context = useMemo<CameraContext>(() => ({ camera, body: root.matrixWorld, heading: 0, speed: 0, dt: 0, groundAt }), [camera, root, groundAt])
+  const context = useMemo<CameraContext>(
+    () => ({ camera, body: root.matrixWorld, heading: 0, speed: 0, dt: 0, groundAt, world: newWorldPlace(groundHeight, roadAt) }),
+    [camera, root, groundAt],
+  )
   const lastJump = useRef(-1)
+
+  // The parts under the bonnet, left out where the solid body hides them; all shown again when the view closes.
+  const inside = useMemo(() => new InsideParts(root), [root])
+  useEffect(() => {
+    if (!active) inside.set(false)
+    return () => inside.set(false)
+  }, [active, inside])
+
+  // Sound starts on the first key or pointer press after the view opens (browsers allow audio only after one).
+  const sound = useRef<CarSound | null>(null)
+  useEffect(() => {
+    if (!active || typeof AudioContext === 'undefined') return
+    const start = () => {
+      if (!sound.current) sound.current = new CarSound()
+      sound.current.resume()
+    }
+    window.addEventListener('keydown', start)
+    window.addEventListener('pointerdown', start)
+    return () => {
+      window.removeEventListener('keydown', start)
+      window.removeEventListener('pointerdown', start)
+      sound.current?.close()
+      sound.current = null
+    }
+  }, [active])
 
   useFrame((_, delta) => {
     const state = useTestDrive.getState()
     if (!state.active) return
     const dt = Math.min(delta, 0.1)
+    pollGamepad(dt)
     const f = tick(dt)
+    if (sound.current) {
+      if (f) {
+        const silent = !state.sound || state.paused || document.hidden
+        // Where the camera listens from: the car's tail points along the model's −Z.
+        rear.set(0, 0, -1).applyQuaternion(pose.quaternion)
+        toCamera.subVectors(camera.position, pose.position)
+        const distance = toCamera.length()
+        sound.current.setListener(state.camera.mode === 'bonnet', distance, distance > 0 ? rear.dot(toCamera) / distance : 0)
+        sound.current.update(f, state.timeScale, silent)
+        if (!silent && !state.replay) {
+          for (const e of f.events) {
+            if (e.kind === 'solid') sound.current.knock(1)
+            else if (e.kind === 'bumpStop' || e.kind === 'underbody') sound.current.knock(0.5)
+          }
+        }
+      } else sound.current.update(SILENT, 1, true)
+    }
     if (!running.current) {
       running.current = true
       rig.steering.setRigged(true)
@@ -297,9 +354,18 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     lastJump.current = jumps()
     context.heading = state.car.heading
     context.speed = f ? f.speed : 0
+    const wp = context.world
+    wp.x = state.car.x
+    wp.y = state.car.y
+    wp.originZ = state.car.z
+    wp.z = state.car.z + bodyLift()
+    wp.heading = simFromCompass(state.car.heading)
+    wp.vx = f ? f.velocity[0] : 0
+    wp.vy = f ? f.velocity[1] : 0
     context.dt = dt
     rig.cameras.update(state.camera, context)
+    inside.set(hidesInside(state.camera.mode, state.xray))
   })
 
-  return pip ? <PictureInPicture root={root} main={context} /> : null
+  return pip ? <PictureInPicture root={root} main={context} inside={inside} /> : null
 }

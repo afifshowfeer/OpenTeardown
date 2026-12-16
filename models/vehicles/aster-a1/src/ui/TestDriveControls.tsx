@@ -1,50 +1,18 @@
-import { Dock, Pedal, Select, Stick, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { useState } from 'react'
+import { Dock, Pedal, Select, Stick, Toggle, useKeys } from '@openteardown/core/controls'
 import {
   CAMERA_LABELS, DRIVING_CAMERAS, isSystemCamera, replayMoment, SPOTS, SYSTEM_CAMERAS, useTestDrive, type CameraMode,
-  type Held,
 } from '../sim/testDriveStore.ts'
 import { TIME_SCALES } from '../sim/testDriveLogic.ts'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import SteerPad from './SteerPad.tsx'
 import { PIP } from '../scene/PictureInPicture.tsx'
+import { ACTIONS } from './testDriveActions.ts'
+import PadPanel from './PadPanel.tsx'
 
 const SPOT_IDS = Object.keys(SPOTS)
 const td = () => useTestDrive.getState()
-const hold = (control: keyof Held) => (down: boolean) => td().hold(control, down)
-
-/**
- * Keys (TEST_DRIVE 7, with task 2's choices where the views share an action): W/S or ↑/↓ for accelerator and
- * brake and A/D or ←/→ to steer, Shift for the clutch, E/Q to change gear as in the Drive view, with R and N; Space
- * the handbrake. The number row puts the car at a place (1 to 9), so gears have no number keys here.
- */
-const ACTIONS: Action[] = [
-  { id: 'throttle', label: 'Accelerate', keys: ['KeyW', 'ArrowUp'], hold: hold('throttle') },
-  { id: 'brake', label: 'Brake', keys: ['KeyS', 'ArrowDown'], hold: hold('brake') },
-  { id: 'clutch', label: 'Clutch', keys: ['ShiftLeft', 'ShiftRight'], hold: hold('clutch') },
-  { id: 'left', label: 'Steer left', keys: ['KeyA', 'ArrowLeft'], hold: hold('left') },
-  { id: 'right', label: 'Steer right', keys: ['KeyD', 'ArrowRight'], hold: hold('right') },
-  { id: 'handbrake', label: 'Handbrake', keys: ['Space'], hold: hold('handbrake') },
-  { id: 'ignition', label: 'Start or stop the engine', keys: ['KeyI'], press: () => td().ignition() },
-  { id: 'up', label: 'Gear up', keys: ['KeyE'], press: () => td().shift(1) },
-  { id: 'down', label: 'Gear down', keys: ['KeyQ'], press: () => td().shift(-1) },
-  { id: 'reverse', label: 'Reverse', keys: ['KeyR'], press: () => td().selectGear('R') },
-  { id: 'neutral', label: 'Neutral', keys: ['KeyN', 'Digit0'], press: () => td().selectGear('N') },
-  { id: 'release', label: 'Let go of all pedals', keys: ['KeyX'], press: () => td().releaseAll() },
-  { id: 'abs', label: 'ABS on or off', keys: ['KeyL'], press: () => td().setAbs(!td().abs) },
-  { id: 'driving', label: 'Driving camera (chase, bonnet, orbit)', keys: ['KeyV'], press: () => td().cycleDriving() },
-  { id: 'system', label: 'System camera (next)', keys: ['KeyC'], press: () => td().cycleSystem() },
-  { id: 'slow', label: 'Slow motion (1, ¼, 1/10)', keys: ['KeyT'], press: () => td().cycleTimeScale() },
-  { id: 'pause', label: 'Pause', keys: ['KeyP'], press: () => td().togglePause() },
-  { id: 'pip', label: 'Picture in picture (system camera in the corner)', keys: ['KeyB'], press: () => td().togglePip() },
-  { id: 'swap', label: 'Swap the picture-in-picture windows', keys: ['Tab'], press: () => td().swapPip() },
-  { id: 'replay', label: 'Replay the last 12 s (again to drive on)', keys: ['KeyZ'], press: () => td().toggleReplay() },
-  { id: 'recover', label: 'Back on the road', keys: ['Backspace'], press: () => td().recover() },
-  { id: 'yard', label: 'Back to the yard', keys: ['Home'], press: () => td().jumpTo('yard') },
-  ...SPOT_IDS.map((id, i) => ({
-    id, label: `Go to ${SPOTS[id].label}`, keys: [`Digit${i + 1}`], press: () => td().jumpTo(id),
-  })),
-]
 
 const SCALE_NAMES: Record<number, string> = { 1: 'real speed', 0.25: '¼ speed', 0.1: '1/10 speed' }
 
@@ -58,6 +26,7 @@ export default function TestDriveControls() {
   const messages = useTestDrive((s) => s.messages)
   const abs = useTestDrive((s) => s.abs)
   const antiStall = useTestDrive((s) => s.antiStall)
+  const sound = useTestDrive((s) => s.sound)
   const xray = useTestDrive((s) => s.xray)
   const timeScale = useTestDrive((s) => s.timeScale)
   const paused = useTestDrive((s) => s.paused)
@@ -65,6 +34,7 @@ export default function TestDriveControls() {
   const replay = useTestDrive((s) => s.replay)
   const pip = useTestDrive((s) => s.pip)
   const keys = useKeys('testdrive', ACTIONS)
+  const [padOpen, setPadOpen] = useState(false)
   const { setPointer } = td()
   const engine = readout?.engine ?? 'off'
   const gear = readout?.gear ?? 'N'
@@ -130,7 +100,10 @@ export default function TestDriveControls() {
             <Toggle label="Moments (explain events, with a replay)" checked={moments} onChange={(v) => td().setMoments(v)} />
             <Toggle label="ABS" checked={abs} onChange={(v) => td().setAbs(v)} />
             <Toggle label="Clutch anti-stall" checked={antiStall} onChange={(v) => td().setAntiStall(v)} />
+            <Toggle label="Sound" checked={sound} onChange={(v) => td().setSound(v)} />
             <Toggle label="See-through body" checked={xray} onChange={(v) => td().setXray(v)} />
+            <button aria-expanded={padOpen} onClick={() => setPadOpen(!padOpen)}>Controller (gamepad, wheel, pedals)</button>
+            {padOpen && <PadPanel />}
           </>
         }
       >

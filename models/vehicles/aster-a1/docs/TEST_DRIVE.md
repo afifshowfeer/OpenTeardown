@@ -335,7 +335,9 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
   turn at different speeds: carrier speed = the average of the two. When one wheel is in the air (rock garden) it
   takes almost no torque, so the other gets almost none either, and the light one spins: the classic open diff lesson.
 - Road load is no longer a formula inside `Drivetrain`: it is whatever the tyres push back with, plus gravity along
-  the slope, which now comes from the world.
+  the slope, which now comes from the world. **Air drag** (½·ρ·CdA·v², the Drive view's 0.66 m²) acts on the body at
+  its centre of mass. *Added in phase 5:* before it the body had none, and the car reached 284 km/h; it now tops out
+  near 160 km/h in fourth and coasts down from 120 km/h at about 0.45 m/s².
 - **Engine braking:** closed-throttle pumping loss is added to the engine's friction (about 25 N·m at 3000 rpm),
   so a low gear on the descent really holds the car back.
 - The physics step stays at 1/4000 s for the driveline (the clutch is a stiff coupling); the body and suspension
@@ -398,6 +400,13 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
 | **Bonnet** | | Low over the bonnet, looking ahead |
 | **Orbit** | | Free orbit round the moving car with the mouse (the explorer's usual controls, following the car) |
 | **Trackside** | | Fixed points along each zone; the camera hops to the nearest one and turns to follow |
+
+*Built (phase 5):* trackside is the fourth driving camera. It needs no hand-placed points: it stands about two
+seconds ahead along the way the car is going (22–70 m), 1.7 m above the ground. On a road it stands on the verge,
+3 m beyond the road's edge, which the tree scatter keeps clear; off the road it stands 7 m to the side. It turns to
+follow the car past it, and once the car is 18 m past (or 110 m away) it hops ahead to the other side of the road.
+The lens narrows with distance (55° to 14°), so the car keeps about the same size (`tracksideStep` in
+`testDriveLogic.ts`).
 
 ### 5.2 System cameras
 
@@ -525,16 +534,43 @@ Task 2 is redesigning the controls for all views, and the test drive will follow
 | Accelerator | `↑` or `W` | Pedal on screen (drag, stays put), right trigger |
 | Brake | `↓` or `S` | Pedal, left trigger |
 | Clutch | `Shift` (left) | Pedal, `LB` |
-| Gear | `E` / `Q` up and down, `R`, `N` | The gate on screen, `X` / `Y` up and down a gear |
+| Gear | `E` / `Q` up and down, `R`, `N` | The gate on screen, `Y` / `X` up and down a gear (down from neutral is reverse) |
 | Ignition | `I` | Button, `Start` |
 | Handbrake | `Space` | `B` |
-| Driving camera | `V` | |
-| System camera | `C` cycles | Camera bar |
+| Driving camera | `V` | `A` |
+| System camera | `C` cycles | Camera bar, `Back` |
+| Orbit camera | Mouse drag | Right stick |
+| Sound | `M` | Settings |
 | Places | `1`–`9`, `Home` the yard | Places in the dock's settings |
-| Picture in picture | `B`; swap with `Tab` | |
-| Slow motion | `T` (1 → ¼ → 1/10) | |
-| Pause / replay | `P` / `Z` | |
+| Picture in picture | `B`; swap with `Tab` | `RB` |
+| Slow motion | `T` (1 → ¼ → 1/10) | D-pad up |
+| Pause / replay | `P` / `Z` | D-pad down / left |
 | Back to the yard | `Home` | |
+
+*Every control can be reassigned.* Keys: the dock's **Keys** drawer (click an action, press the new key; kept in
+the browser). Controller: **Settings, Controller (gamepad, wheel, pedals)** (`ui/PadPanel.tsx`, bindings in
+`sim/padBindings.ts`, kept in the browser). Click a control, then press its button, or push the pedal, stick or
+wheel all the way and let go. Letting go also measures the input's rest and travel, so a wheel's pedals that rest
+at −1 (or +1) and run to the other end work, as do browsers that report an untouched axis as 0. Any action can go
+on any button or axis direction; giving an input to one control takes it from whichever had it. Each row shows how
+far its input is pressed now. Esc cancels; **Reset controller to defaults** puts back the table above.
+
+*Analogue or on/off.* Accelerator, brake, clutch, handbrake and both steering directions each have a switch. An
+axis or a trigger starts **analogue**: the control follows how far it is pressed (pedals from 4 % in; steering
+with a 12 % dead zone and a |x|^1.6 curve, then the same speed limit as the keys). Any other button starts
+**on/off**: it works as a key does, through the keys' ramps and, for the clutch, the anti-stall. A controller
+button held on/off is kept apart from the keyboard's keys, so letting go of one never lets go of the other. An
+analogue clutch goes straight to the pedal, as the on-screen pedal does; the anti-stall still adds its foot.
+
+*Defaults:* the browser's standard mapping (`defaultPadMap`): triggers analogue, `LB` and `B` on/off, `Y` up and `X`
+down (*provisional*: the top button changes up), and the rest as in the table. A non-standard controller (most
+wheels) gets the same numbers, which may not match its labels; the connect message says to set it in Settings.
+
+*Anti-stall (phase 5):* it now does what a driver's left foot does in three more cases. When braking to a stop in
+gear, it presses the clutch quickly once the revs fall towards idle. When the revs collapse (pulling against the
+handbrake), it presses faster the nearer the engine is to stalling. And when pulling away in too high a gear, it
+keeps the clutch slipping until the gearbox side turns fast enough. With anti-stall off, the engine stalls in each
+case. The stall message now names the cause: either the clutch came up too fast, or the revs fell too low in gear.
 
 The Drive view uses `A`, `S`, `D` for clutch, brake and accelerator. With steering added, `A` and `D` are needed for
 other things, so the test drive moves the clutch to `Shift`. That difference is left for task 2 to resolve.
@@ -589,7 +625,20 @@ The contact shadow and the home lighting are switched off when a view provides a
 
 Desktop, 60 frames a second: physics under 3 ms a frame (about 66 driveline steps and 16 body steps per frame, each
 cheap), terrain under 150 000 triangles drawn, the car model as today. Terrain chunks are built in a web worker so
-driving into a new area never stutters. Phones (task 3) will need the 0.5 m terrain level only right under the car and
+driving into a new area never stutters.
+
+*Measured (phase 5, 2026-12-16, headless Chrome on a desktop GPU at 1280 × 720):*
+- Physics: 0.22 ms a frame. Posing the car: 0.25 ms.
+- Terrain: 127 000 triangles at the long straight.
+- Drawing (20 frames back to back, the GPU waited for): 6.6–6.9 ms with 835 draw calls in the chase camera.
+- The car's parts under the bonnet (engine, gearbox, clutch, and the AC's compressor and lines) are a third of
+  those draw calls. The solid body hides them from the chase and trackside cameras, so those cameras now leave
+  them out. A pixel comparison found no change in chase and 8 pixels in trackside, out of 921 600. Drawing then
+  takes 3.8 ms at the yard and 4.6 ms in the forest, with 497–535 calls.
+- The orbit, bonnet and system cameras still draw everything. The bonnet camera's 0.3 m near plane cuts the
+  bonnet's back edge just under the picture, so the engine shows through a thin strip, mostly behind the
+  controls dock.
+- The tree scatter costs about 0.7 ms in the forest and nothing measurable at the yard. Phones (task 3) will need the 0.5 m terrain level only right under the car and
 lower shadow quality.
 
 ## 9. Testing
@@ -610,6 +659,24 @@ The simulation has no 3D code, so it is tested like the other systems (`node --t
   discs past 350 °C, in second it does not.
 - **Cooling:** the summit climb from cold opens the thermostat and switches the fans on.
 - **Replay:** recording and playing back gives the same poses.
+- **Handling (phase 5, `tests/handling.test.ts`):**
+  - Air drag: top speed in fourth and fifth is 145–180 km/h, and the coast-down from 120 km/h is about 0.45 m/s².
+  - ABS works in reverse.
+  - Driven through the real key ramps and speed limit, the car stays composed at 50, 80 and 110 km/h: body slip
+    stays under 6° and all four wheels stay down in lane changes, slaloms, a held bend, and lifting off mid-bend.
+    Measured: 0.46–0.72 g and body slip up to 4.5°. At the input the keys allow at 80 km/h, the steering is a
+    lesson in itself. A quarter of full lock (four times what the keys give) lifts the inside rear wheel, and the
+    car falls into a slide that a straight wheel does not recover.
+  - Anti-stall: braking to a stop in third and braking out of reverse do not stall. Pulling against the handbrake
+    and pulling away in third on the gamepad's trigger do not stall either. With anti-stall off, the engine stalls
+    and the message says why.
+- **Phase 5 logic (`tests/phase5.test.ts`):** the gamepad mapping, the trackside camera's points, the world-to-scene
+  turn, and the sound mix.
+- **Controls (`tests/controls.test.ts`):** a wheel pedal axis resting at −1 as an analogue clutch; plain buttons
+  on/off and triggers analogue; any action on an axis; learning a button, a pedal (reported as 0 until touched)
+  and a stick; and in the store, pulling away on an analogue clutch pedal with anti-stall off, and a controller
+  button letting go without letting go of a key held on the keyboard.
+- **Engine sound (`tests/engineSound.test.ts`):** see 11, *Sound*.
 - **Existing tests** all still pass with the `Drivetrain` extension switched off.
 
 ## 10. Building order
@@ -630,7 +697,19 @@ Each phase ends with something to drive.
    *Done 2026-12-16* (see 4.6, 4.9, 5.3, 6.2, 6.3). Left: spring force arrows, part labels, the readout graphs and
    the tyre diagram of 6.1.
 5. **Polish.** Engine and tyre sound (the engine note following rpm and load is itself a lesson), gamepad, trackside
-   cameras, performance pass.
+   cameras, performance pass. *Done 2026-12-16.*
+   - Sound (`sim/sound.ts`, `scene/carSound.ts`) is Web Audio with no sound files: a starter whirr, tyre squeal past
+     grip on hard ground, crunch on loose ground, road roar and wind, and a knock for bump stops and solids. The
+     engine is a physical model of this engine (see 11, *Sound*). It starts on the first press, pitches down in
+     slow motion, and is quiet when paused. `M` or Settings turns it off.
+   - Gamepad and trackside camera: see 5.1 and 7. Every key and controller input can be reassigned, and the
+     pedals and steering can be analogue or on/off (7, *added 2026-12-16*).
+   - Performance: see 8.4.
+   - A handling and controls check fixed four things. The body had no air drag. ABS did not work in reverse.
+     The anti-stall let the engine stall when stopping in gear, against the handbrake, and when pulling away in
+     a high gear. The stall message blamed the clutch in every case. See 4.5, 7 and 9.
+   - Left: the bonnet camera's near-plane strip (8.4), spring force arrows, part labels, and the readout graphs
+     and tyre diagram of 6.1.
 
 ## 11. Open questions
 
@@ -638,6 +717,35 @@ Each phase ends with something to drive.
 - **Island or larger?** 1.2 km keeps it quick to cross and cheap to draw. A bigger world would need streaming the
   height data.
 - **Sound** is listed for phase 5. It could move earlier: hearing the engine labour is one of the clearest signals.
+  *Built in phase 5; the engine replaced 2026-12-16 by a physical model.* The first version was a sawtooth at the
+  firing frequency, and treated the engine as a four (rpm / 30 Hz); the Aster's engine is an inline three
+  (ENGINE_RIG.md: firing order 1-3-2, every 240°), whose note is at rpm / 40 Hz with the three's uneven thrum.
+
+  Ways to make it accurate without recording, as weighed: (1) recorded loops crossfaded or granulated by rpm, the
+  games' usual way, need recordings of a car like this one at many revs and loads (free CC0 sets exist, such as
+  OpenGameArt's racing engine loops, but they are other engines); (2) neural synthesis (DDSP, pulse-train and
+  resonator models) needs recordings to train on; (3) a physically informed model, after Baldan, Lachambre,
+  Delle Monache and Boussard (2015), needs only the engine's own facts. (3) is built: `sim/engineVoice.ts`, run in
+  an AudioWorklet (`scene/engineWorklet.ts`), with the oscillator note kept only where AudioWorklet is missing.
+
+  The model: the crank turns at the simulation's revs; each cylinder's exhaust valve opens 130° after it fires and
+  lets out a blowdown pulse (120° long) as strong as its load, with a 9 % spread from firing to firing, the
+  cylinders 240° apart. The pulses run down three manifold runners (0.36 to 0.48 m) into a chain of waveguide tubes
+  with the exhaust's parts and lengths from the model (`Exhaust_System` runs 3.1 m along the car): converter, front
+  pipe, centre resonator, mid pipe, rear silencer, tailpipe, about 3.7 m with the manifold, gas at 510 m/s. Each
+  change of section reflects part of the wave (the chambers' areas are their effective ones, the perforated pipe
+  through them included), the converter and silencer damp the highs, the open tailpipe reflects most of the wave
+  back and radiates the rest. The intake draws suction pulses out through runner, plenum, duct, airbox and snorkel,
+  louder with the throttle open; the firing knocks ring three block resonances. The camera's place sets the mix
+  (`listenerMix`): behind the car the exhaust leads, in front the intake and engine; from the bonnet camera the
+  cabin's walls take the highs; far away it falls as 1/r and loses its highs to the air.
+
+  Measured (`tests/engineSound.test.ts`): the firing harmonics (75, 150, 225 Hz at 3000 rpm) stand over four times
+  above the half orders between them, and the same code built as a four puts its note at 100 Hz; full load is
+  about 10 dB louder at 5000 rpm than at 900 and 3 times the overrun at the same revs; switched off it falls
+  silent; one second of sound takes about 20 ms to make (2 % of one core). In the browser: silent off, 0.015 rms
+  at idle, 0.17 to 0.20 revving or pulling. What is still guessed: the valve timing, the chambers' effective
+  areas and losses, and the block's resonances. They are the numbers to tune by ear (`ENGINE_ACOUSTICS`).
 - **Damage:** this design has none. A *wear* layer (pad thickness, clutch wear over a session) would fit the idea
   of mechanisms without crashes, if wanted later.
 - **Ridge descent length:** at 840 m (760 m of it at 14 %) one run may not heat the front discs enough to show

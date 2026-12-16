@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Color, PerspectiveCamera, Vector2, type Material, type Mesh, type Object3D } from 'three'
 import { isSystemCamera, useTestDrive } from '../sim/testDriveStore.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
-import { LENS, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
+import { hidesInside, LENS, TestDriveCameras, type CameraContext, type InsideParts } from './testDriveCameras.ts'
 
 /**
  * Picture in picture (TEST_DRIVE 5.3): a second viewport of the same scene in the top right corner, through a second
@@ -23,7 +23,7 @@ const GHOST = { transparent: true, opacity: 0.14, depthWrite: false }
 
 interface Look { transparent: boolean; opacity: number; depthWrite: boolean }
 
-export default function PictureInPicture({ root, main }: { root: Object3D; main: CameraContext }) {
+export default function PictureInPicture({ root, main, inside }: { root: Object3D; main: CameraContext; inside: InsideParts }) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
@@ -72,6 +72,7 @@ export default function PictureInPicture({ root, main }: { root: Object3D; main:
     }
     const want = isSystemCamera(pip.inset.mode)
     const flip = want !== xray && (want || casings.solid.size > 0)
+    inside.set(hidesInside(pip.inset.mode, xray))
     if (flip) {
       for (const m of casings.materials) {
         casings.saved.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite })
@@ -102,6 +103,7 @@ export default function PictureInPicture({ root, main }: { root: Object3D; main:
     gl.shadowMap.autoUpdate = autoShadow
 
     if (flip) for (const m of casings.materials) Object.assign(m, casings.saved.get(m))
+    inside.set(hidesInside(useTestDrive.getState().camera.mode, xray))
   }, 1)
 
   return null

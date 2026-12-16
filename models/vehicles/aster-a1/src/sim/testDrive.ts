@@ -398,10 +398,11 @@ export class TestDrive {
     this.watch(h, speed)
   }
 
-  /** Slip the ABS sees on one wheel: positive when it turns slower than the road goes by. */
+  /** Slip the ABS sees on one wheel: positive when it turns slower than the road goes by, going either way. */
   private brakeSlip(i: number, omega: number) {
-    const v = this.vehicle.vx[i]
-    const rim = omega * TYRE.radius
+    const sign = this.vehicle.vx[i] < 0 ? -1 : 1
+    const v = sign * this.vehicle.vx[i]
+    const rim = sign * omega * TYRE.radius
     return Math.max(-1, Math.min(1, (v - rim) / Math.max(v, rim, 2)))
   }
 
