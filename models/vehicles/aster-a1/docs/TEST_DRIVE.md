@@ -511,8 +511,8 @@ the action `Replay` (slow, from the right camera):
 Each message is shown once per zone visit, so it does not nag. All of them can be switched off.
 
 *Changed 2026-12-16:* moments no longer pop up while driving (they got in the way of the road). Each kind is kept,
-with how often it happened, for the end-of-drive summary that Leave shows first (with the drive's time, distance,
-top speed and its challenge results); challenge result cards likewise wait for the summary, after a brief HUD line.
+with how often it happened, in the Readouts panel ("What the car did"); challenge result cards likewise stay in the
+panel's results after a brief HUD line. (An end-of-drive summary on Leave was tried and dropped at the user's word.)
 
 *Built (phase 4):* every row above except a separate lock-up message (ABS covers it). A moment's message had a
 `Replay` button: from 2.5 s before the event, at ¼ speed, through the camera that shows it (bump stop: that
@@ -781,7 +781,6 @@ Each phase ends with something to drive.
    - The starter's square-wave whirr (heard as a beep) is gone; the engine's own model turning over is the sound.
    - Anti-stall off by default: the clutch is the driver's own; Settings turns its foot on.
    - No loading words after the first screen: a small spinner instead; only failures are written out.
-   - The "Show in a corner" tip is gone (the Watch parts button stays).
 
 ## 11. Open questions
 

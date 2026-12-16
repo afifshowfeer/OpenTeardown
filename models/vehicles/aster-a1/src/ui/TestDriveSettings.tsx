@@ -69,7 +69,7 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
           <Select label="Speed" value={timeScale} onChange={(v) => td().setTimeScale(v)}
             options={TIME_SCALES.map((s) => [s, SCALE_NAMES[s] ?? `${s}×`] as [number, string])} />
         </div>
-        <Toggle label="Moments (explained at the end of the drive)" checked={moments} onChange={(v) => td().setMoments(v)} />
+        <Toggle label="Moments (listed under Readouts)" checked={moments} onChange={(v) => td().setMoments(v)} />
       </section>
 
       <section>

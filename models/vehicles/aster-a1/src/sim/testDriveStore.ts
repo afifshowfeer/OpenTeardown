@@ -183,8 +183,10 @@ interface TestDriveState {
    * driving camera, unless swapped with `Tab`).
    */
   pip: { on: boolean; inset: CameraState }
-  /** Moments (TEST_DRIVE 6.3) on: events worth explaining, collected quietly for the summary at the end of the drive. */
+  /** Moments (TEST_DRIVE 6.3) on: events worth explaining, kept quietly for the Readouts panel (not shown over the road). */
   moments: boolean
+  /** How many moments this drive has kept (changes when one is added, so the panel redraws). */
+  momentCount: number
   /**
    * Off the course: `off` far from every road for a while, `stuck` not moving although driven (wedged, beached, on the
    * sills); null while all is well. The HUD then offers Reset.
@@ -192,15 +194,7 @@ interface TestDriveState {
   offCourse: OffCourse
   /** The handbrake switched on: a tap puts it on or off; a long press works it only while held. */
   handbrakeOn: boolean
-  /** The end-of-drive summary showing (asked for by Leave). */
-  summary: boolean
-  /**
-   * Asked before the view closes: with anything in this drive's summary (results, moments) it shows the summary once
-   * and answers false; otherwise true.
-   */
-  beforeLeave: () => boolean
-  /** Closes the summary and goes on driving. */
-  dismissSummary: () => void
+
   /** The replay being shown, or null while driving. During a replay `paused` and `timeScale` work its playback. */
   replay: ReplayView | null
   abs: boolean
@@ -309,7 +303,7 @@ const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, 
   offRoadFor: 0, stuckFor: 0, braked: 0, handbrakeLatchHint: 0 }
 /** The handbrake switch: when it was last pressed, whether it was on then, and whether it is pressed now. */
 const handbrakeSwitch = { pressed: false, at: 0, before: false }
-/** This drive, for the summary at the end. */
+/** This drive, for the Readouts panel. */
 const session: SessionLog = newSession()
 const inputs = { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
 
@@ -363,7 +357,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   moments: true,
   offCourse: null,
   handbrakeOn: false,
-  summary: false,
+  momentCount: 0,
   pip: { on: false, inset: { mode: 'suspension', yaw: 0, pitch: 0, distance: 1 } },
   replay: null,
   abs: true,
@@ -375,22 +369,13 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
     Object.assign(car, atSpot('yard'))
     follow.ready = false
     Object.assign(session, newSession())
-    set({ active: true, look: 'chase', camera: CHASE, xray: false, messages: [], summary: false, offCourse: null })
+    set({ active: true, look: 'chase', camera: CHASE, xray: false, messages: [], momentCount: 0, offCourse: null })
     startSim()
   },
   close: () => {
     get().releaseAll()
-    set({ active: false, summary: false })
+    set({ active: false })
   },
-  beforeLeave: () => {
-    const s = get()
-    if (s.summary || !s.active) return true
-    if (!s.challenge.results.length && !session.moments.length) return true
-    get().releaseAll()
-    set({ summary: true, paused: true, challenge: { ...s.challenge, card: null, finished: null } })
-    return false
-  },
-  dismissSummary: () => set({ summary: false, paused: false }),
   jumpTo: (spot) => {
     const s = SPOTS[spot] ?? SPOTS.yard
     const car = get().car
@@ -755,7 +740,7 @@ export function tick(dt: number): TestDriveFrame | null {
       continue
     }
     // A moment (TEST_DRIVE 6.3) is not shown while driving (2026-12-16: the pop-ups got in the way); it is kept for
-    // the summary at the end of the drive, once per kind and end of the car, with how often it happened.
+    // the Readouts panel, once per kind and end of the car, with how often it happened.
     if (state.moments) logMoment(e.kind, e.index < 2 ? 'f' : 'r', text)
   }
   if (e0Sea(f)) recoverFromSea()
@@ -801,7 +786,7 @@ function setChallenge(part: Partial<ChallengeView>) {
   useTestDrive.setState((s) => ({ challenge: { ...s.challenge, ...part } }))
 }
 
-/** Feeds the frame to the challenges; a result shows in the HUD for `CARD_PAUSE`, its card at the end of the drive. */
+/** Feeds the frame to the challenges; a result shows in the HUD for `CARD_PAUSE`, its card from the Readouts panel. */
 function watchChallenges(c: Challenges, f: TestDriveFrame, s: TestDrive) {
   const done = c.update(f, s.vehicle.contactPoint)
   if (done.length) {
@@ -809,8 +794,8 @@ function watchChallenges(c: Challenges, f: TestDriveFrame, s: TestDrive) {
     const ch = useTestDrive.getState().challenge
     setChallenge({ finished: last, run: c.status(), results: [...ch.results, ...done] })
     live.runKey = ''
-    // The result shows in the HUD's line for a moment; its card waits for the summary at the end of the drive (or the
-    // side panel's results), rather than covering the road (2026-12-16).
+    // The result shows in the HUD's line for a moment; its card is in the Readouts panel's results rather than
+    // covering the road (2026-12-16).
     live.cardAt = simClock + CARD_PAUSE
   }
   if (simClock >= live.cardAt) {
@@ -982,9 +967,10 @@ function logMoment(kind: string, end: string, text: string) {
   const m = session.moments.find((x) => x.key === key)
   if (m) m.count++
   else session.moments.push({ key, kind, text, count: 1 })
+  useTestDrive.setState((s) => ({ momentCount: s.momentCount + 1 }))
 }
 
-/** This drive so far: time, distance, top speed and its moments (for the summary). */
+/** This drive so far: time, distance, top speed and its moments (for the Readouts panel). */
 export const sessionLog = (): Readonly<SessionLog> => session
 
 /**

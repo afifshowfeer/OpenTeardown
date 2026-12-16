@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { Dock, Pedal, Stick, useKeys } from '@openteardown/core/controls'
 import { replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
-import { PipBar, PipButton } from './PipControls.tsx'
-import SessionSummary, { OffCourse } from './SessionSummary.tsx'
+import { PipBar, PipButton, PipTip } from './PipControls.tsx'
+import { OffCourse } from './OffCourse.tsx'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import SteerPad from './SteerPad.tsx'
@@ -43,7 +43,6 @@ export default function TestDriveControls() {
   const paused = useTestDrive((s) => s.paused)
   const replay = useTestDrive((s) => s.replay)
   const pip = useTestDrive((s) => s.pip)
-  const summary = useTestDrive((s) => s.summary)
   const keys = useKeys('testdrive', ACTIONS)
   const touch = useMedia(TOUCH)
   useMedia('(max-width: 780px)') // the corner window moves on a narrow phone: redraw its bar
@@ -68,7 +67,7 @@ export default function TestDriveControls() {
             {m.replay && <button onClick={() => replayMoment(m)}>Replay</button>}
           </p>
         ))}
-        {paused && !replay && !summary && <p className="warn">Paused <kbd>{keys.name('pause')}</kbd></p>}
+        {paused && !replay && <p className="warn">Paused <kbd>{keys.name('pause')}</kbd></p>}
       </div>
       {replay && (
         <div className="td-replay" role="group" aria-label="Replay">
@@ -90,8 +89,8 @@ export default function TestDriveControls() {
           <PipBar swapKey={touch ? undefined : keys.name('swap')} />
         </div>
       )}
-      <SessionSummary />
       <ChallengeCard />
+      <PipTip />
       {touch ? <TouchDrive /> : <DesktopDock keys={keys} timeScale={timeScale} paused={paused} replay={!!replay} />}
     </>
   )

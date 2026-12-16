@@ -7,7 +7,7 @@ import { useStore } from './store.ts'
 import Breadcrumb from './ui/Breadcrumb.tsx'
 import ComponentTree from './ui/ComponentTree.tsx'
 import SpecPanel from './ui/SpecPanel.tsx'
-import { closeAll, mayLeave, useActiveView, type ModelPack } from './views.ts'
+import { closeAll, useActiveView, type ModelPack } from './views.ts'
 
 function hasWebGL() {
   try {
@@ -77,7 +77,6 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (!mayLeave(pack.views)) return
       closeAll(pack.views)
       reset()
     }
@@ -129,7 +128,6 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
         {immersive && working && (
           <div className="immersive-bar">
             <button onClick={() => {
-              if (!mayLeave(pack.views)) return
               closeAll(pack.views)
               reset()
             }}>

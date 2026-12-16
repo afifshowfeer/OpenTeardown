@@ -1,5 +1,6 @@
 import { useTestDrive, CAMERA_LABELS } from '../sim/testDriveStore.ts'
 import { ChallengeResults } from './ChallengeCard.tsx'
+import { DriveMoments } from './OffCourse.tsx'
 
 const CORNERS = ['FL', 'FR', 'RL', 'RR']
 const deg = (r: number) => `${Math.round((r * 180) / Math.PI)}°`
@@ -69,6 +70,7 @@ export default function TestDriveReadouts() {
           </dl>
         </>
       )}
+      <DriveMoments />
       <h3>Where</h3>
       <dl>
         <div><dt>Car at</dt><dd>{x.toFixed(0)} m E, {y.toFixed(0)} m N, {(r?.z ?? car.z).toFixed(1)} m up</dd></div>

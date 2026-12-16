@@ -9,7 +9,7 @@ import {
   attachGeometry, HANDBRAKE_TAP, OFF_ROAD_SECONDS, sessionLog, setGroundLoader, STUCK_SECONDS, tick, useTestDrive, whenReady,
 } from '../src/sim/testDriveStore.ts'
 
-// Off the course, the reset, the handbrake switch and the end-of-drive summary (2026-12-16), on a made-up island:
+// Off the course, the reset, the handbrake switch and where moments go (2026-12-16), on a made-up island:
 // flat land with one straight road east-west along y = −60 (the yard's latitude), and sea north of y = 400.
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))
@@ -152,7 +152,7 @@ test('into the sea: the car comes back on the road, not on the beach', async () 
   assert.ok(Math.abs(p[1] + 60) < 1, `on the road at y ${p[1].toFixed(1)}`)
 })
 
-test('moments go to the summary at the end of the drive, not over the road; Leave shows it first', async () => {
+test('moments are kept for the Readouts panel, not shown over the road', async () => {
   const sim = await openIsland()
   // A bump stop: drop the car from a height.
   sim.reset(0, -60, 0)
@@ -162,9 +162,5 @@ test('moments go to the summary at the end of the drive, not over the road; Leav
   const log = sessionLog()
   assert.ok(log.moments.length > 0, 'a moment was kept')
   assert.ok(!store().messages.some((m) => m.replay), 'no moment pop-up while driving')
-  assert.equal(store().beforeLeave(), false)
-  assert.equal(store().summary, true)
-  assert.equal(store().beforeLeave(), true, 'Leave again leaves')
-  store().close()
-  assert.equal(store().summary, false)
+  assert.ok(store().momentCount > 0, 'the panel hears of it')
 })

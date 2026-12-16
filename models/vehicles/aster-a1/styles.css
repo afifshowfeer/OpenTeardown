@@ -274,7 +274,7 @@
 .td-messages p.td-challenge.fail { border-color: #8a3b2c; color: #ffd0c4; }
 .td-challenge-time { display: inline-block; min-width: 3.6em; text-align: right; }
 .td-card {
-  position: absolute; top: 4rem; left: 50%; translate: -50% 0; z-index: 6; width: min(26rem, 92%);
+  position: absolute; top: 4rem; left: 50%; translate: -50% 0; z-index: 3; width: min(26rem, 92%);
   max-height: calc(100% - 13rem); overflow: auto; padding: 0.8rem 1rem; border-radius: 0.6rem;
   background: rgb(16 20 26 / 0.94); color: #e8edf3; border: 1px solid #2c3541; box-shadow: 0 8px 28px rgb(0 0 0 / 0.45);
 }
@@ -314,18 +314,7 @@
 }
 @keyframes td-spin { to { rotate: 1turn; } }
 
-/* The end of a drive (ui/SessionSummary.tsx): over the touch controls; a result's card opens over it. */
-.td-summary {
-  position: absolute; top: 50%; left: 50%; translate: -50% -50%; z-index: 5; width: min(28rem, 94%);
-  max-height: calc(100% - 2rem); overflow: auto; padding: 0.8rem 1rem; border-radius: 0.6rem;
-  background: rgb(16 20 26 / 0.96); color: #e8edf3; border: 1px solid #2c3541; border-top: 4px solid #ff8a1f;
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
-}
-.td-summary header { display: flex; align-items: center; gap: 0.6rem; }
-.td-summary header h2 { margin: 0; font-size: 1.15rem; flex: 1; }
-.td-summary h3 { margin: 0.7rem 0 0.3rem; font-size: 0.85rem; color: #98a4b5; text-transform: uppercase; letter-spacing: 0.04em; }
-.td-summary footer { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.8rem; }
-.td-summary .td-results { font-size: 0.85rem; }
+/* What the car did, in the Readouts panel (ui/OffCourse.tsx). */
 .td-moments { margin: 0; padding-left: 1.1rem; font-size: 0.82rem; line-height: 1.4; }
 .td-moments li { margin: 0.15rem 0; }
 /* Off the course: one line with Reset (it takes clicks, unlike the other messages). */
@@ -447,6 +436,13 @@
 @keyframes td-pulse { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: 0.4; scale: 1.5; } }
 .td-pip-label select { font: inherit; font-size: 0.72rem; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 4px; min-width: 0; flex: 1; }
 .td-pip-hint { color: #98a4b5; font-size: 0.65rem; white-space: nowrap; }
+/* A tip offering the corner window on a suspension road. */
+.td-tip {
+  position: absolute; z-index: 4; top: calc(6.2rem + env(safe-area-inset-top)); left: 50%; translate: -50% 0;
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.4rem 0.35rem 0.7rem; border-radius: 8px;
+  background: #0b0e12e6; border: 1px solid #3d5a7a; color: #e6eaf0; font-size: 0.82rem; pointer-events: auto; max-width: 90vw;
+}
+.td-tip button { padding: 0.2rem 0.55rem; font-size: 0.78rem; white-space: nowrap; }
 /* How to drive, the first time on a touch screen. */
 .td-coach { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: #05070ab3; padding: 0.5rem; }
 .td-coach-card {
@@ -494,4 +490,4 @@
   .td-sheet { top: calc(4.6rem + env(safe-area-inset-top)); }
   .td-messages { top: calc(4.6rem + env(safe-area-inset-top)); }
 }
-.td-coach button.primary { background: #ff8a1f; color: #10141a; border-color: #ff8a1f; font-weight: 600; }
+.td-coach button.primary, .td-tip button.primary { background: #ff8a1f; color: #10141a; border-color: #ff8a1f; font-weight: 600; }
