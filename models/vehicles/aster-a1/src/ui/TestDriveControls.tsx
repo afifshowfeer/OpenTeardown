@@ -45,6 +45,7 @@ export default function TestDriveControls() {
   return (
     <>
       <div className="td-messages" aria-live="polite">
+        <p className="td-rotate">Turn your phone sideways for more room to drive.</p>
         <ChallengeHud />
         {status && <p className="warn">{status}</p>}
         {readout?.message && <p>{readout.message}</p>}

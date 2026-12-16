@@ -60,5 +60,5 @@ export const views: WorkingView[] = [
   // The island's code is loaded only when the view opens.
   { id: 'testdrive', label: 'Test drive', leave: 'Leave test drive', store: useTestDrive, role: testDriveRole,
     looks: { chase: { label: 'Chase', frame: [], from: [0, 0.3, -1] } }, Rig: TestDriveRig, Controls: TestDriveControls,
-    Readouts: TestDriveReadouts, World: lazy(() => import('./scene/World.tsx')), ownsCamera: true, far: 2500 },
+    Readouts: TestDriveReadouts, World: lazy(() => import('./scene/World.tsx')), ownsCamera: true, far: 2500, immersive: true },
 ]

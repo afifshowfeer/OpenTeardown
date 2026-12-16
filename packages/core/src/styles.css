@@ -140,3 +140,36 @@ nav button.drop[aria-expanded='true'] { color: #ff8a1f; }
 @media (max-height: 520px) and (min-width: 600px) {
   aside { justify-self: end; align-self: stretch; width: min(20rem, 60vw); max-height: none; border-top: 0; border-left: 1px solid #3a4452; }
 }
+
+/* A view that fills the screen (WorkingView.immersive): just the 3D view, a slim bar along the top, and the
+   readouts in a drawer over the right side. Kept clear of a phone's notch and rounded corners. */
+.app.immersive, .app.immersive.no-parts { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.app.immersive main, .app.immersive aside { grid-area: 1 / 1; min-height: 0; }
+.app.immersive aside {
+  display: none; z-index: 5; justify-self: end; align-self: start; width: min(22rem, 88vw);
+  margin: calc(2.9rem + env(safe-area-inset-top)) calc(0.5rem + env(safe-area-inset-right)) 0 0;
+  max-height: calc(100% - 3.4rem - env(safe-area-inset-top)); overflow: auto;
+  background: #0b0e12eb; border: 1px solid #2c3541; border-radius: 10px; padding: 0.7rem 0.8rem;
+}
+.app.immersive aside.open { display: block; }
+.immersive-bar {
+  position: absolute; z-index: 4; display: flex; align-items: center; gap: 0.4rem; pointer-events: none;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  left: calc(0.5rem + env(safe-area-inset-left)); right: calc(0.5rem + env(safe-area-inset-right));
+}
+.immersive-bar button { pointer-events: auto; background: #0b0e12cc; padding: 0.3rem 0.65rem; font-size: 0.85rem; white-space: nowrap; }
+.immersive-bar button[aria-expanded='true'], .immersive-bar button[aria-pressed='true'] { border-color: #ff8a1f; }
+.immersive-spacer { flex: 1; }
+.app.immersive .dock {
+  left: calc(0.8rem + env(safe-area-inset-left)); right: calc(0.8rem + env(safe-area-inset-right));
+  bottom: calc(0.8rem + env(safe-area-inset-bottom));
+}
+@media (max-width: 800px), (max-height: 520px) {
+  .immersive-bar { gap: 0.3rem; }
+  .immersive-bar button { padding: 0.25rem 0.5rem; font-size: 0.78rem; }
+  .app.immersive aside { margin-top: calc(2.4rem + env(safe-area-inset-top)); max-height: calc(100% - 2.9rem - env(safe-area-inset-top)); font-size: 0.85rem; }
+  .app.immersive .dock {
+    left: calc(0.3rem + env(safe-area-inset-left)); right: calc(0.3rem + env(safe-area-inset-right));
+    bottom: calc(0.3rem + env(safe-area-inset-bottom));
+  }
+}

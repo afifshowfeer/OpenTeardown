@@ -316,3 +316,9 @@
 .td-pad-meter > span { display: block; height: 100%; background: #5fd38d; }
 .dock-keys dd button.td-pad-mode, .dock-keys dd button.td-pad-clear { min-width: 0; color: #98a4b5; }
 .dock-keys dd button.td-pad-mode[aria-pressed='true'] { color: #5fd38d; border-color: #2f7a4a; }
+
+/* A phone held upright: the controls take half the screen, so suggest turning it. */
+.td-messages p.td-rotate { display: none; }
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  .td-messages p.td-rotate { display: block; }
+}

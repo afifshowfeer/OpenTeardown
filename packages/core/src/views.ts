@@ -69,6 +69,12 @@ export interface WorkingView {
   ownsCamera?: boolean
   /** The camera's far plane while the view is open, in metres (the default is 1000); put back when it closes. */
   far?: number
+  /**
+   * The view fills the screen (a game, say): the explorer's header, parts list, breadcrumb and toolbar are put
+   * away, the readouts move into a drawer opened from a button, and Esc or the Leave button goes back. Where the
+   * browser allows it, a button also takes the page itself full screen.
+   */
+  immersive?: boolean
 }
 
 /** What a view's rig is given. */

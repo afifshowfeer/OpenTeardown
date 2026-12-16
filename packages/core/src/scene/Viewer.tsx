@@ -81,7 +81,7 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
           {part && part.id !== hovered.id && <span className="tooltip-path">Click to open {hovered.name}</span>}
         </div>
       )}
-      <div className="toolbar">
+      {!working?.immersive && <div className="toolbar">
         {pack.views.length > 0 && (
           <>
             <div className="toolbar-group" role="group" aria-label="Working views">
@@ -114,7 +114,7 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
         </button>
         <button onClick={reset}>Reset view</button>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

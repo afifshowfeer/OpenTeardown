@@ -547,6 +547,13 @@ Task 2 is redesigning the controls for all views, and the test drive will follow
 | Pause / replay | `P` / `Z` | D-pad down / left |
 | Back to the yard | `Home` | |
 
+*Full screen (added 2026-12-16):* the test drive is an immersive view (`WorkingView.immersive` in the core): while it
+is open the explorer's header, parts list, breadcrumb and toolbar are put away and the 3D view fills the window. A
+slim bar along the top has **Leave test drive** (as Esc, for touch screens), **Full screen** where the browser
+allows it (it also asks a phone for landscape; iPhone Safari cannot, so the button is not shown there) and
+**Readouts**, which opens the side panel as a drawer. Leaving puts everything back. The layout keeps clear of a
+phone's notch (`viewport-fit=cover` with safe-area insets), and a phone held upright is told to turn sideways.
+
 *Every control can be reassigned.* Keys: the dock's **Keys** drawer (click an action, press the new key; kept in
 the browser). Controller: **Settings, Controller (gamepad, wheel, pedals)** (`ui/PadPanel.tsx`, bindings in
 `sim/padBindings.ts`, kept in the browser). Click a control, then press its button, or push the pedal, stick or
