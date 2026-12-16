@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Dock, Pedal, Stick, useKeys } from '@openteardown/core/controls'
 import { replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
 import { PipBar, PipButton, PipTip } from './PipControls.tsx'
+import { OffCourse } from './OffCourse.tsx'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import SteerPad from './SteerPad.tsx'
@@ -34,6 +35,7 @@ export default function TestDriveControls() {
   // Narrow selectors: the readout changes ten times a second and the world's figures twice, and this draws the
   // whole layout (TouchDrive and DesktopDock subscribe to the figures they show themselves).
   const worldMessage = useTestDrive((s) => s.world.message)
+  const worldState = useTestDrive((s) => s.world.state)
   const simState = useTestDrive((s) => s.sim)
   const readoutMessage = useTestDrive((s) => s.readout?.message)
   const messages = useTestDrive((s) => s.messages)
@@ -45,13 +47,19 @@ export default function TestDriveControls() {
   const touch = useMedia(TOUCH)
   useMedia('(max-width: 780px)') // the corner window moves on a narrow phone: redraw its bar
   const box = pipBox()
-  const status = worldMessage || (simState.state !== 'ready' ? simState.message : '')
+  // Loading (the island, the physics' ground, the warm-up) is not worth words over the road (2026-12-16): a small
+  // spinner in the corner says it; only what goes wrong (an island missing or failing, no physics) is written out.
+  const failed = worldState === 'missing' || worldState === 'error' ? worldMessage : simState.state === 'error' ? simState.message : ''
+  const busy = !failed && (worldState === 'loading' || simState.state === 'loading')
+  const status = failed
 
   return (
     <>
+      {busy && <span className="td-busy" role="status" aria-label="Loading" title="Loading" />}
       <div className="td-messages" aria-live="polite">
         <ChallengeHud />
         {status && <p className="warn">{status}</p>}
+        <OffCourse />
         {readoutMessage && <p>{readoutMessage}</p>}
         {!replay && messages.map((m) => (
           <p key={m.id} className={m.replay ? 'moment' : undefined}>
@@ -99,7 +107,7 @@ function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typ
   return (
     <Dock
       keys={keys}
-      note="Drag on the view (or the corner window) to look round; the mouse wheel zooms; double-click puts the camera back. A look round from a driving camera comes back by itself as you drive on. Gears change with the clutch down."
+      note="Drag on the view (or the corner window) to look round; the mouse wheel zooms; double-click puts the camera back. A look round stays and follows the car; double-click goes back to the camera it came from. Gears change with the clutch down. Handbrake: a tap puts it on or off, held it works only while held."
       settings={<TestDriveSettings name={keys.name} />}
     >
       <div className="hud">
@@ -124,6 +132,7 @@ function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typ
       <div className="choices td-buttons" role="group" aria-label="Car and time">
         <button
           aria-pressed={pedals.handbrake > 0.5}
+          title="A tap puts it on or off; held, it works only while held"
           onPointerDown={() => setPointer('handbrake', 1)}
           onPointerUp={() => setPointer('handbrake', 0)}
           onPointerLeave={() => setPointer('handbrake', 0)}
@@ -135,7 +144,7 @@ function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typ
         </button>
         <button aria-pressed={paused} onClick={() => td().togglePause()}>{paused ? 'Resume' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
         <button aria-pressed={replay} onClick={() => td().toggleReplay()}>{replay ? 'Drive on' : 'Replay'} <kbd>{keys.name('replay')}</kbd></button>
-        <button onClick={() => td().recover()}>Back on the road <kbd>{keys.name('recover')}</kbd></button>
+        <button onClick={() => td().recover()} title="Back on its wheels on the nearest road, stopped">↺ Reset <kbd>{keys.name('recover')}</kbd></button>
       </div>
     </Dock>
   )

@@ -116,6 +116,7 @@ test('store: Z replays the drive without running the physics, a moment replays s
   attachGeometry(geometry)
   const store = useTestDrive.getState()
   store.open()
+  store.setAntiStall(true) // the anti-stall's foot (off by default since 2026-12-16)
   const sim = (await whenReady())!
   store.hold('clutch', true)
   for (let i = 0; i < 30; i++) tick(1 / 60)

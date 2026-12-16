@@ -1,7 +1,7 @@
 /**
  * What the car sounds like (TEST_DRIVE 10, phase 5), worked out from a frame with no audio code so it can be
  * tested: the engine's note follows its revs and load, the tyres squeal past their grip on hard ground and crunch
- * on loose ground, the road and the wind grow with speed, and the starter whirrs while the key is turned.
+ * on loose ground, the road and the wind grow with speed (turning over on the starter is the engine's own sound, quieter).
  * `scene/carSound.ts` plays these levels through Web Audio.
  */
 
@@ -27,8 +27,6 @@ export const SOUND = {
   /** Road roar and wind: full at these speeds, m/s. */
   road: { full: 35 },
   wind: { full: 45 },
-  /** The starter motor's whirr, Hz. */
-  starter: 190,
 }
 
 /** The levels (0 to 1) and pitches the sound engine sets each frame. */
@@ -42,8 +40,6 @@ export interface SoundMix {
   engineHz: number
   engine: number
   tone: number
-  /** The starter motor. */
-  starter: number
   /** Tyre squeal level and pitch, Hz. */
   squeal: number
   squealHz: number
@@ -53,7 +49,7 @@ export interface SoundMix {
   wind: number
 }
 
-export const newMix = (): SoundMix => ({ rpm: 0, load: 0, throttle: 0, firing: false, engineHz: 0, engine: 0, tone: SOUND.tone.base, starter: 0, squeal: 0, squealHz: SOUND.squeal.pitch, crunch: 0, road: 0, wind: 0 })
+export const newMix = (): SoundMix => ({ rpm: 0, load: 0, throttle: 0, firing: false, engineHz: 0, engine: 0, tone: SOUND.tone.base, squeal: 0, squealHz: SOUND.squeal.pitch, crunch: 0, road: 0, wind: 0 })
 
 /** The parts of a frame the sound reads (TestDriveFrame has them all). */
 export interface SoundFrame {
@@ -88,7 +84,6 @@ export function soundMix(f: SoundFrame, out: SoundMix = newMix()): SoundMix {
   const revs = clamp01(rpm / 6400)
   out.engine = running ? SOUND.engine.idle + SOUND.engine.load * load + SOUND.engine.rpm * revs : f.engine === 'cranking' ? 0.1 : 0
   out.tone = SOUND.tone.base + SOUND.tone.load * load + SOUND.tone.perRpm * rpm
-  out.starter = f.engine === 'cranking' ? 0.5 : 0
 
   const speed = Math.abs(f.speed)
   let squeal = 0

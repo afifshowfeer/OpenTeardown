@@ -306,6 +306,21 @@
 .td-results .pass { color: #6cc08a; font-weight: 700; }
 .td-results .fail { color: #ff8a6b; font-weight: 700; }
 
+/* Loading after the first screen: a small spinner, no words (ui/TestDriveControls.tsx). */
+.td-busy {
+  position: absolute; z-index: 3; bottom: calc(0.6rem + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0;
+  width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid #ffffff33; border-top-color: #ff8a1f;
+  animation: td-spin 0.9s linear infinite; pointer-events: none;
+}
+@keyframes td-spin { to { rotate: 1turn; } }
+
+/* What the car did, in the Readouts panel (ui/OffCourse.tsx). */
+.td-moments { margin: 0; padding-left: 1.1rem; font-size: 0.82rem; line-height: 1.4; }
+.td-moments li { margin: 0.15rem 0; }
+/* Off the course: one line with Reset (it takes clicks, unlike the other messages). */
+.td-messages p.td-offcourse { pointer-events: auto; border-color: #6b4a1f; color: #ffe2b0; }
+.td-messages p.td-offcourse button { margin-left: 0.5rem; padding: 0.15rem 0.7rem; font-size: 0.85rem; }
+
 /* Controller bindings (ui/PadPanel.tsx) */
 .td-pad { flex-basis: 100%; max-height: 40vh; }
 .td-pad dl { grid-template-columns: 1fr; width: 30rem; }
