@@ -21,7 +21,8 @@
 import type { Ground, Solid, SurfaceGrip } from './ground.ts'
 import { decodeGreyPngAsync } from './terrainPng.ts'
 import {
-  addKerb, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod,
+  addKerb, APRON, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod,
+  VERGE_FALL,
   type RoadModel,
 } from './terrainRoads.ts'
 import type { Feature, HeightHeader, RoadsJson, ScatterJson, SurfaceHeader, TerrainData } from './terrainTypes.ts'
@@ -42,7 +43,7 @@ const CELL = 4 // metres: the shape grid
 const NEAR_CELL = 8
 const NEAR_REACH = 15 // nearestRoad answers within this far beyond a road's edge
 // Town corner kerbs and pavements (wb/zones/town.PROFILE): (offset, height over the carriageway edge).
-const TOWN_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168]
+const TOWN_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168, 2.55 + APRON, 0.168 - VERGE_FALL * APRON]
 const RUNOFF = { inner: 45.05, outer: 56.55, lift: 0.03, tuck: 0.08 } // wb/zones/skid_pad_build.runoff
 
 const T_SEG = 1, T_DISC = 2, T_RECT = 3, T_POLY = 4, T_RAMP = 5, T_BED = 6, T_CKERB = 7, T_FAN = 8, T_ROCK = 9, T_RUNOFF = 10
@@ -412,7 +413,7 @@ export class Terrain implements Ground {
             if (evalSegment(this.roads[this.segRoad[idx]], this.segRow[idx], x, y)) {
               z = RoadHit.z
               s = RoadHit.surface
-              this.qroad = true
+              if (!RoadHit.verge) this.qroad = true
             }
             break
           }

@@ -1,83 +1,117 @@
 import { useState } from 'react'
-import { useTestDrive } from '../sim/testDriveStore.ts'
-import CameraPicker from './CameraPicker.tsx'
+import { CAMERA_LABELS, DRIVING_CAMERAS, SYSTEM_CAMERAS, useTestDrive, type CameraMode } from '../sim/testDriveStore.ts'
+import { PipButton } from './PipControls.tsx'
 import Shifter from './Shifter.tsx'
 import SteeringWheel from './SteeringWheel.tsx'
 import TestDriveSettings from './TestDriveSettings.tsx'
-import TouchPedal from './TouchPedal.tsx'
-import { useTilt } from './tilt.ts'
+import TouchClutch from './TouchClutch.tsx'
+import TouchFoot from './TouchFoot.tsx'
+import { askForTilt, useTilt } from './tilt.ts'
 import { useTouchPrefs } from './touchPrefs.ts'
 
 const td = () => useTestDrive.getState()
 
 /**
- * The test drive on a touch screen (TEST_DRIVE 7), landscape only: the pedals under the left thumb (clutch, brake,
- * accelerator, with the key above), the gear lever over the steering wheel under the right thumb (or tilt to
- * steer), the handbrake beside the wheel. Along the top: speed, revs and gear, the cameras, and the settings,
- * which open as a sheet down the right side. Held upright, the phone is asked to turn sideways.
+ * The test drive on a touch screen (TEST_DRIVE 7), landscape only, held in two hands with the thumbs on the screen
+ * the way a car is driven with two feet and two hands:
+ *
+ * - **Tilt** (the phone is the wheel): the left thumb has the clutch alone, at the left edge, with the handbrake
+ *   beside it; the right thumb has the brake and accelerator side by side at the right edge, and the gear lever
+ *   just inside them. Clutch and accelerator are under different thumbs, so pulling away, slipping the clutch on a
+ *   hill and changing gear all work by hand, as with the feet (no automatic clutch needed).
+ * - **Wheel** (the on-screen 900° wheel): the left thumb steers, with the clutch at the very edge beside the wheel
+ *   to slide across to (the wheel stays turned while stopped); the right thumb has the brake and accelerator, the
+ *   gear lever and the handbrake.
+ *
+ * Along the top: speed, revs and gear, the engine, the camera, the corner window, help and the settings. A card
+ * explains the layout the first time (and from the ? button).
  */
 export default function TouchDrive() {
   const readout = useTestDrive((s) => s.readout)
   const pointer = useTestDrive((s) => s.pointer)
+  const mode = useTestDrive((s) => s.camera.mode)
   const steerMode = useTouchPrefs((s) => s.steer)
   const reverse = useTouchPrefs((s) => s.reverse)
+  const coached = useTouchPrefs((s) => s.coached)
   const [sheet, setSheet] = useState(false)
+  const [help, setHelp] = useState(false)
   useTilt(steerMode === 'tilt', reverse)
   const engine = readout?.engine ?? 'off'
   const gear = readout?.gear ?? 'N'
+  const speed = readout?.speedKmh ?? 0
   const pedals = readout?.pedals ?? { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
   const { setPointer } = td()
+  const tilt = steerMode === 'tilt'
+
+  const clutch = (
+    <TouchClutch value={Math.max(pointer.clutch, pedals.clutch)} onChange={(v) => setPointer('clutch', v)} onRelease={() => td().letGoClutch()} />
+  )
+  const handbrake = (
+    <button
+      className="td-handbrake"
+      aria-pressed={pedals.handbrake > 0.5}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        setPointer('handbrake', 1)
+      }}
+      onLostPointerCapture={() => setPointer('handbrake', 0)}
+    >
+      Hand&shy;brake
+    </button>
+  )
 
   return (
-    <div className="td-touch">
+    <div className={`td-touch ${tilt ? 'tilt' : 'wheel'}`}>
       <div className="td-touch-top">
         <span className="td-touch-hud">
-          <strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h
+          <strong>{Math.round(Math.abs(speed))}</strong> km/h
           <strong>{Math.round((readout?.rpm ?? 0) / 100) * 100}</strong> rpm
           <strong className="gear">{gear}</strong>
         </span>
-        <CameraPicker compact />
-        <button aria-expanded={sheet} onClick={() => setSheet(!sheet)}>⚙ Settings</button>
+        <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
+          {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop'}
+        </button>
+        <select className="td-touch-camera" aria-label="Camera" value={mode} onChange={(e) => td().pickCamera(e.target.value as CameraMode)}>
+          <optgroup label="Driving">
+            {DRIVING_CAMERAS.map((c) => <option key={c} value={c}>{CAMERA_LABELS[c]}</option>)}
+          </optgroup>
+          <optgroup label="Parts (through the body)">
+            {SYSTEM_CAMERAS.map((c) => <option key={c} value={c}>{CAMERA_LABELS[c]}</option>)}
+          </optgroup>
+        </select>
+        <PipButton />
+        <button onClick={() => setHelp(true)} aria-label="How to drive">?</button>
+        <button aria-expanded={sheet} onClick={() => setSheet(!sheet)} aria-label="Settings">⚙</button>
       </div>
 
       <div className="td-touch-left">
-        <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
-          {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'}
-        </button>
-        <div className="td-pedals">
-          <TouchPedal label="Clutch" tone="clutch" value={Math.max(pointer.clutch, pedals.clutch)}
-            onPress={(v) => setPointer('clutch', v)} onRelease={() => td().letGoClutch()} />
-          <TouchPedal label="Brake" tone="brake" value={pedals.brake}
-            onPress={(v) => setPointer('brake', v)} onRelease={() => setPointer('brake', 0)} />
-          <TouchPedal label="Accelerate" tone="throttle" value={pedals.throttle}
-            onPress={(v) => setPointer('throttle', v)} onRelease={() => setPointer('throttle', 0)} />
-        </div>
+        {tilt ? (
+          <>
+            {clutch}
+            {handbrake}
+          </>
+        ) : (
+          <>
+            {clutch}
+            <SteeringWheel value={pedals.steer} onChange={(v) => td().setWheel(v)} speedKmh={speed} />
+          </>
+        )}
       </div>
 
       <div className="td-touch-right">
-        <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={['', '']} />
-        <div className="td-touch-steer">
-          <button
-            className="td-handbrake"
-            aria-pressed={pedals.handbrake > 0.5}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId)
-              setPointer('handbrake', 1)
-            }}
-            onLostPointerCapture={() => setPointer('handbrake', 0)}
-          >
-            Hand&shy;brake
-          </button>
-          {steerMode === 'wheel' ? (
-            <SteeringWheel value={pedals.steer} onChange={(v) => td().setWheel(v)} />
-          ) : (
-            <div className="td-tilt" aria-live="off">
-              <div className="td-tilt-bar"><span style={{ left: `${50 - pedals.steer * 50}%` }} /></div>
-              Tilt to steer
-            </div>
-          )}
+        <div className="td-touch-gears">
+          {!tilt && handbrake}
+          <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={['', '']} />
         </div>
+        <TouchFoot brake={pedals.brake} throttle={pedals.throttle} onChange={(p, v) => setPointer(p, v)} />
       </div>
+
+      {tilt && (
+        <div className="td-tilt" aria-live="off">
+          <div className="td-tilt-bar"><span style={{ left: `${50 - pedals.steer * 50}%` }} /></div>
+          Tilt to steer
+        </div>
+      )}
 
       {sheet && (
         <div className="td-sheet" role="dialog" aria-label="Settings">
@@ -86,9 +120,60 @@ export default function TouchDrive() {
         </div>
       )}
 
+      {(help || !coached) && <Coach onClose={() => {
+        setHelp(false)
+        useTouchPrefs.getState().setCoached(true)
+      }} />}
+
       <div className="td-portrait" role="alert">
         <div className="td-portrait-phone" aria-hidden />
         <p>Turn your phone sideways to drive.</p>
+      </div>
+    </div>
+  )
+}
+
+/** How to drive: the layout for each steering choice, pulling away, and the cameras. Shown once, and from "?". */
+function Coach({ onClose }: { onClose: () => void }) {
+  const steer = useTouchPrefs((s) => s.steer)
+  const [refused, setRefused] = useState(false)
+  const tilt = steer === 'tilt'
+  return (
+    <div className="td-coach" role="dialog" aria-label="How to drive">
+      <div className="td-coach-card">
+        <div className="td-coach-choice choices" role="group" aria-label="Steer with">
+          <span>Steer with</span>
+          <button aria-pressed={!tilt} onClick={() => useTouchPrefs.getState().setSteer('wheel')}>The wheel</button>
+          <button aria-pressed={tilt} onClick={async () => {
+            const ok = await askForTilt()
+            setRefused(!ok)
+            if (ok) useTouchPrefs.getState().setSteer('tilt')
+          }}>Tilting the phone</button>
+        </div>
+        {refused && <p className="warn">This browser did not allow reading the tilt; the wheel it is.</p>}
+        <div className="td-coach-hands">
+          <div>
+            <h3>Left thumb</h3>
+            {tilt ? (
+              <p><b>Clutch</b> at the edge: hold it and it is down; slide your thumb <b>down</b> to let it up. It bites in the blue band.</p>
+            ) : (
+              <p><b>Wheel</b>: turn it round, 450° each way. The <b>clutch</b> is the strip beside it: hold it and it is down, slide down to let it up through the blue band.</p>
+            )}
+          </div>
+          <div>
+            <h3>Right thumb</h3>
+            <p><b>Brake | Accelerate</b> side by side: higher up for more, rock across to change. Drag the <b>gear lever</b> with the clutch down.</p>
+          </div>
+        </div>
+        <p className="td-coach-how">
+          <b>Pulling away:</b> Start engine, clutch down, drag to 1, a touch of accelerator, then slide the clutch down slowly
+          until the car moves. {tilt && 'Hold the phone like a wheel; Settings can centre it.'}
+        </p>
+        <p className="td-coach-how">
+          <b>⧉ Watch parts</b> shows the suspension (or any part) in a corner while you drive. Drag in the view or the
+          corner to look round; double-tap to put it back.
+        </p>
+        <button className="primary" onClick={onClose}>Drive</button>
       </div>
     </div>
   )

@@ -40,7 +40,7 @@ export const ACTIONS: Action[] = [
   { id: 'recover', label: 'Back on the road', keys: ['Backspace'], press: () => td().recover() },
   { id: 'home', label: 'Back to the yard', keys: ['Home'], press: () => td().jumpTo('yard') },
   ...SPOT_IDS.map((id, i) => ({
-    id, label: `Go to ${SPOTS[id].label}`, keys: [`Digit${i + 1}`], press: () => td().jumpTo(id),
+    id, label: `Go to ${SPOTS[id].label}`, keys: i < 9 ? [`Digit${i + 1}`] : i === 9 ? ['Digit0'] : [], press: () => td().jumpTo(id),
   })),
 ]
 

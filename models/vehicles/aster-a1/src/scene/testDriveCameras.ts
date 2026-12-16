@@ -142,7 +142,11 @@ export class TestDriveCameras {
     this.trackside.ready = false
   }
 
-  update(c: CameraState, ctx: CameraContext) {
+  /**
+   * `lift`: how far below a system camera's aim point it looks, per metre of distance. The main view looks a little
+   * low (parts in the upper picture, clear of the controls); the corner window a little high (clear of its bar).
+   */
+  update(c: CameraState, ctx: CameraContext, lift = LIFT) {
     const camera = ctx.camera
     camera.up.copy(Y)
     if (c.mode !== 'trackside') {
@@ -205,7 +209,7 @@ export class TestDriveCameras {
         this.aboveGround(ctx, 0.06)
         // Aimed a little below the parts, so they sit in the upper part of the picture, clear of the controls.
         w.copy(aim.centre)
-        w.y -= LIFT * v.length()
+        w.y -= lift * v.length()
         camera.lookAt(w.applyMatrix4(ctx.body))
       }
     }

@@ -10,7 +10,9 @@ import math
 
 import numpy as np
 
-SKIRT = 0.35  # as roads.SKIRT: the edge skirt drops out of sight under the ground
+from .. import roads
+
+SKIRT = roads.SKIRT  # the edge skirt drops out of sight under the ground
 
 
 # ---------------------------------------------------------------- a road's frame
@@ -85,14 +87,12 @@ class Ribbon:
         cols = [off]
         if sh > 0:
             cols = [-(half + sh)[:, None], off, (half + sh)[:, None]]
-        outer = (half + sh + 0.05)[:, None]
-        self.offsets = np.hstack([-outer] + cols + [outer])
+        lo_cols, hi_cols = roads.verge_offsets((half + sh)[:, None])
+        self.offsets = np.hstack(lo_cols + cols + hi_cols)
         self.n, self.m = self.offsets.shape
-        self.first = 2 if sh > 0 else 1  # column index of the carriageway's right edge
+        self.first = 3 if sh > 0 else 2  # column index of the carriageway's right edge
         self.last = self.m - 1 - self.first  # and its left edge
-        z = frame.z(np.repeat(self.rows[:, None], self.m, 1), self.offsets)
-        z[:, 0] -= SKIRT
-        z[:, -1] -= SKIRT
+        z = roads.verge_z(frame.z(np.repeat(self.rows[:, None], self.m, 1), self.offsets))
         xy = c[:, None, :] + left[:, None, :] * self.offsets[..., None]
         self.verts = np.concatenate([xy, z[..., None]], -1).reshape(-1, 3)
         self.cut = np.zeros((self.n - 1, self.m - 1), bool)

@@ -34,7 +34,7 @@ ZONE_SURFACES = (
     "Forest_TrailDetail", "Town_SpeedBumps", "Town_PavementCorners", "Town_CornerAprons", "Zone_Yard_Slabs",
     "Zone_Yard_Ramp", "Zone_Yard_Apron_Edge", "Zone_SkidPad_Runoff", "Mountain_EscapeLane_Bed",
     "Mountain_EscapeLane_mt_concrete_edge", "Mountain_Lookout_Park", "Mountain_Lookout_mt_concrete_edge",
-    "Mountain_Lookout_mt_paving", "RockGarden_rocks",
+    "Mountain_Lookout_mt_paving", "RockGarden_rocks", "Suspension_Humps",
 )
 
 
@@ -115,6 +115,8 @@ def samples(roads_json, features_json, rng=None):
             add(*rd.at(s, side * (h - 0.05)), "road_edge")
             if rd.sh > 0:
                 add(*rd.at(s, side * (h + rd.sh * 0.85)), "shoulder")
+            # The verge apron past the shoulder (roads.APRON): the higher of it and the land.
+            add(*rd.at(s, side * (h + rd.sh + 0.4)), "verge")
             add(*rd.at(s, side * h * rng.uniform(0, 1, len(s))), "road")
 
     nodes = roads_json["nodes"]

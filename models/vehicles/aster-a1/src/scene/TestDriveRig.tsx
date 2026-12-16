@@ -16,10 +16,13 @@ import { CarSound } from './carSound.ts'
 import { pollGamepad } from '../ui/gamepad.ts'
 import { simFromCompass } from '../sim/testDriveLogic.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
-import PictureInPicture from './PictureInPicture.tsx'
+import PictureInPicture, { PIP, pipBox } from './PictureInPicture.tsx'
 import { ForceArrows } from './forceArrows.ts'
 import { TYRE } from '../sim/tyre.ts'
-import type { CameraMode } from '../sim/testDriveStore.ts'
+import type { CameraMode, CameraState } from '../sim/testDriveStore.ts'
+
+/** How long after the last touch a look round glides back to the driving camera, while the car moves. */
+const LOOK_BACK_MS = 2500
 
 /**
  * The test drive's rig (TEST_DRIVE 8.1): steps the simulation every frame (through the store's `tick`) and moves
@@ -157,35 +160,72 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     if (active) setLens(camera)
   }, [active, camera])
 
-  // Mouse and touch: dragging turns the camera round the car (from a driving camera, into the orbit camera; a
-  // system camera turns a little round its aim); the wheel or a pinch zooms. A finger swiping across turns the
-  // camera the way it swipes (the view follows the finger), the reverse of a mouse dragging the car round.
+  // Mouse and touch: dragging turns the camera, the wheel or a pinch zooms, a double tap puts it back.
+  // - A drag that starts in the corner window (picture in picture) moves the corner's camera instead.
+  // - A system camera turns right round its aim point (and up and down), and zooms in and out.
+  // - From a driving camera a drag looks round the car (the orbit camera); let go while driving and after a moment
+  //   the view glides back to the camera it came from. Picking Orbit from the list keeps it.
+  // A finger swiping across turns the camera the way it swipes (the view follows the finger), the reverse of a mouse
+  // dragging the car round.
   useEffect(() => {
     if (!active) return
     const el = gl.domElement
-    const pointers = new Map<number, { x: number; y: number; touch: boolean }>()
+    type Target = 'main' | 'pip'
+    const pointers = new Map<number, { x: number; y: number; touch: boolean; target: Target; downAt: number; moved: number }>()
     let pinch = 0
-    const turn = (dx: number, dy: number) => {
-      const { camera: c, setCamera } = useTestDrive.getState()
+    // The driving camera a look round started from, and when the camera was last touched.
+    let lookFrom: CameraMode | null = null
+    let touchedAt = 0
+    let lastTap = { at: 0, x: 0, y: 0 }
+    const get = (t: Target) => (t === 'pip' ? useTestDrive.getState().pip.inset : useTestDrive.getState().camera)
+    const put = (t: Target, c: Partial<CameraState>) =>
+      t === 'pip' ? useTestDrive.getState().setPipCamera(c) : useTestDrive.getState().setCamera(c)
+    const inPip = (x: number, y: number) => {
+      if (!useTestDrive.getState().pip.on) return false
+      const box = el.getBoundingClientRect()
+      const at = pipBox()
+      const w = box.width * at.width
+      const h = w / PIP.aspect
+      const left = box.right - at.right - w
+      const top = box.top + at.top
+      return x >= left && x <= left + w && y >= top && y <= top + h
+    }
+    const turn = (t: Target, dx: number, dy: number) => {
+      const c = get(t)
       if (isSystemCamera(c.mode)) {
-        setCamera({ yaw: Math.max(-1.2, Math.min(1.2, c.yaw - dx * 0.005)), pitch: Math.max(-0.9, Math.min(0.9, c.pitch + dy * 0.005)) })
+        put(t, { yaw: c.yaw - dx * 0.006, pitch: Math.max(-1.3, Math.min(1.3, c.pitch + dy * 0.005)) })
       } else {
+        if (t === 'main' && c.mode !== 'orbit') lookFrom = c.mode
         const from = c.mode === 'orbit' ? c : CHASE
-        setCamera({ mode: 'orbit', yaw: from.yaw - dx * 0.006, pitch: Math.max(-0.1, Math.min(1.5, from.pitch + dy * 0.006)), distance: from.distance })
+        put(t, { mode: 'orbit', yaw: from.yaw - dx * 0.006, pitch: Math.max(-0.1, Math.min(1.5, from.pitch + dy * 0.006)), distance: from.distance })
       }
     }
-    const zoom = (factor: number) => {
-      const { camera: c, setCamera } = useTestDrive.getState()
-      if (isSystemCamera(c.mode)) setCamera({ distance: Math.max(0.4, Math.min(2.5, c.distance * factor)) })
-      else setCamera({ mode: 'orbit', distance: Math.max(2.5, Math.min(400, (c.mode === 'orbit' ? c.distance : CHASE.distance) * factor)) })
+    const zoom = (t: Target, factor: number) => {
+      const c = get(t)
+      if (isSystemCamera(c.mode)) put(t, { distance: Math.max(0.35, Math.min(3, c.distance * factor)) })
+      else {
+        if (t === 'main' && c.mode !== 'orbit') lookFrom = c.mode
+        put(t, { mode: 'orbit', distance: Math.max(2.5, Math.min(400, (c.mode === 'orbit' ? c.distance : CHASE.distance) * factor)) })
+      }
+    }
+    const reset = (t: Target) => {
+      const c = get(t)
+      if (isSystemCamera(c.mode)) put(t, { yaw: 0, pitch: 0, distance: 1 })
+      else if (t === 'main' && lookFrom) {
+        useTestDrive.getState().pickCamera(lookFrom)
+        lookFrom = null
+      } else if (c.mode === 'orbit') put(t, { yaw: CHASE.yaw, pitch: CHASE.pitch, distance: CHASE.distance })
     }
     const spread = () => {
       const [a, b] = [...pointers.values()]
       return Math.hypot(a.x - b.x, a.y - b.y)
     }
     const down = (e: PointerEvent) => {
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' })
+      const first = pointers.values().next().value
+      const target: Target = first ? first.target : inPip(e.clientX, e.clientY) ? 'pip' : 'main'
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', target, downAt: performance.now(), moved: 0 })
       if (pointers.size === 2) pinch = spread()
+      touchedAt = performance.now()
     }
     const move = (e: PointerEvent) => {
       const p = pointers.get(e.pointerId)
@@ -194,18 +234,40 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       const dy = e.clientY - p.y
       p.x = e.clientX
       p.y = e.clientY
-      if (pointers.size === 1) turn(p.touch ? -dx : dx, dy)
+      p.moved += Math.abs(dx) + Math.abs(dy)
+      touchedAt = performance.now()
+      if (pointers.size === 1) turn(p.target, p.touch ? -dx : dx, dy)
       else if (pointers.size === 2 && pinch > 0) {
         const now = spread()
-        zoom(pinch / Math.max(1, now))
+        zoom(p.target, pinch / Math.max(1, now))
         pinch = now
       }
     }
     const up = (e: PointerEvent) => {
+      const p = pointers.get(e.pointerId)
       pointers.delete(e.pointerId)
       pinch = 0
+      if (!p) return
+      const now = performance.now()
+      // A tap: a second one soon after, near the first, resets that window's camera.
+      if (p.moved < 12 && now - p.downAt < 300 && pointers.size === 0) {
+        if (now - lastTap.at < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+          reset(p.target)
+          lastTap.at = 0
+        } else lastTap = { at: now, x: e.clientX, y: e.clientY }
+      }
     }
-    const wheel = (e: WheelEvent) => zoom(Math.exp(e.deltaY * 0.001))
+    const wheel = (e: WheelEvent) => zoom(inPip(e.clientX, e.clientY) ? 'pip' : 'main', Math.exp(e.deltaY * 0.001))
+    // The glide back from a look round: once nothing has touched the camera for a while and the car is moving.
+    const back = window.setInterval(() => {
+      const s = useTestDrive.getState()
+      if (s.camera.mode !== 'orbit') lookFrom = null
+      if (!lookFrom || pointers.size > 0 || s.replay || s.paused) return
+      if (performance.now() - touchedAt > LOOK_BACK_MS && Math.abs(s.readout?.speedKmh ?? 0) > 5) {
+        s.pickCamera(lookFrom)
+        lookFrom = null
+      }
+    }, 250)
     el.style.touchAction = 'none'
     el.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
@@ -213,6 +275,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     window.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: true })
     return () => {
+      window.clearInterval(back)
       el.style.touchAction = ''
       el.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)

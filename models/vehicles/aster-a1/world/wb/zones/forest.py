@@ -20,7 +20,7 @@ import math
 
 import numpy as np
 
-from .. import terrain
+from .. import roads, terrain
 from . import town_kit
 
 importlib.reload(town_kit)
@@ -300,18 +300,17 @@ def _sections_mesh(ctx, p, mats, coll):
             unit = np.unique(np.round(np.concatenate([unit, extra[np.abs(extra) < 0.999]]), 6))
         offs = half[:, None] * unit[None, :]
         edge = (half + sh)[:, None]
-        outer = (half + sh + 0.05)[:, None]
-        offs = np.hstack([-outer, -edge, offs, edge, outer])
+        lo_cols, hi_cols = roads.verge_offsets(edge)
+        offs = np.hstack(lo_cols + [-edge, offs, edge] + hi_cols)
         S = np.repeat(s[:, None], offs.shape[1], 1)
         X = xy[:, None, 0] + left[:, None, 0] * offs
         Y = xy[:, None, 1] + left[:, None, 1] * offs
         Z = height(road, S, offs, X, Y, p["puddles"])
-        Z[:, 0] -= SKIRT
-        Z[:, -1] -= SKIRT
+        roads.verge_z(Z)
         verts = np.stack([X, Y, Z], axis=-1)
         cols = offs.shape[1]
         col = np.tile(np.arange(cols - 1), (len(s) - 1, 1))
-        mat = np.where((col >= 2) & (col < cols - 3), 0, 1)
+        mat = np.where((col >= 3) & (col < cols - 4), 0, 1)
         # Mud where a face's middle is inside a mud outline or a puddle's hollow.
         cx = (X[:-1, :-1] + X[1:, 1:]) / 2
         cy = (Y[:-1, :-1] + Y[1:, 1:]) / 2

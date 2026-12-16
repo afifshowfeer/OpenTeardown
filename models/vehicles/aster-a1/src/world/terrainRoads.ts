@@ -12,8 +12,15 @@
 
 import type { Feature, RoadJson } from './terrainTypes.ts'
 
-export const SKIRT = 0.35 // wb/roads.py SKIRT: the ribbon's edge drops this far, 5 cm beyond the shoulder
-export const OUTER = 0.05 // the skirt sits this far beyond the shoulder's edge
+export const SKIRT = 0.35 // wb/roads.py SKIRT: the ribbon's edge drops this far, 5 cm beyond the verge apron
+/**
+ * wb/roads.py APRON, VERGE_FALL: past the shoulder a verge apron slopes down 1 in 3 for 0.8 m before the skirt, so a
+ * car off the road drives back up a ramp instead of meeting a lip (the land beside a road is up to 15 cm lower).
+ */
+export const APRON = 0.8
+export const VERGE_FALL = 0.35
+const SKIRT_W = 0.05
+export const OUTER = APRON + SKIRT_W // the skirt's foot sits this far beyond the shoulder's edge
 /** layout.KINDS widths: the columns across a carriageway are max(4, ceil(width / 0.5)) (wb/roads.carriageway). */
 export const KIND_WIDTH: Record<string, number> = { road: 6.5, mountain: 6.0, street: 7.0, lane: 4.5, track: 4.5, straight: 8.0 }
 /** wb/surfaces.SHOULDER: what a road's shoulder is made of. */
@@ -34,7 +41,7 @@ const SECTIONS: Record<string, [number, number, number][]> = {
 // Kerb cross-sections (offset beyond the carriageway edge, height over it), as wb/roads._kerb_mesh and
 // wb/zones/town.PROFILE draw them; the last point drops to the skirt (a vertical face).
 const HAIRPIN_KERB = [0, 0, 0.12, 0.12, 0.30, 0.12]
-const STREET_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168]
+const STREET_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168, 2.55 + APRON, 0.168 - VERGE_FALL * APRON]
 
 export const ModKind = { Pothole: 0, RutRG: 1, RutForest: 2, Bump: 3, Table: 4, Washboard: 5, Puddle: 6, Mud: 7 } as const
 
@@ -76,7 +83,8 @@ export interface RoadModel {
 }
 
 /** Where a query landed on a road (written by evalSegment / roadFormula). */
-export const RoadHit = { z: 0, surface: 0, s: 0, o: 0, t: 0, inside: false }
+/** evalSegment's answer. `verge`: the point is on the apron or skirt past the shoulder, not on the road itself. */
+export const RoadHit = { z: 0, surface: 0, s: 0, o: 0, t: 0, inside: false, verge: false }
 
 /** invBilinear's answer: t along (rows), w across. */
 export const IBR = { t: 0, w: 0 }
@@ -390,8 +398,8 @@ export function evalSegment(r: RoadModel, i: number, px: number, py: number): bo
     if (sh > 0 && e <= sh) z = zEdge - (fall * e) / sh
     else {
       const zIn = sh > 0 ? zEdge - fall : zEdge
-      const zOut = zEdge - 0.02 - 0.04 * (sh + OUTER) - SKIRT
-      z = zIn + ((zOut - zIn) * (e - sh)) / OUTER
+      const a = e - sh
+      z = a <= APRON ? zIn - VERGE_FALL * a : zIn - VERGE_FALL * APRON - (SKIRT * (a - APRON)) / SKIRT_W
     }
     surf = r.shoulderSurface
     for (let k = 0; k < r.kerbs.length; k++) {
@@ -412,6 +420,7 @@ export function evalSegment(r: RoadModel, i: number, px: number, py: number): bo
   RoadHit.o = o
   RoadHit.t = t
   RoadHit.inside = true
+  RoadHit.verge = side !== 0 && e > r.sh
   if (r.mods.length) applyMods(r, s, o, half, px, py)
   return true
 }

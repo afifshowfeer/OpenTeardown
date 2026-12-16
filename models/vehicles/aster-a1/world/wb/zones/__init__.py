@@ -22,7 +22,7 @@ import importlib
 import types
 
 # Build order. A module missing from wb/zones/ is skipped.
-ORDER = ["yard", "skid_pad", "potholes", "rock_garden", "mountain", "straight", "town", "forest"]
+ORDER = ["yard", "skid_pad", "potholes", "rock_garden", "mountain", "straight", "town", "forest", "suspension"]
 
 
 def modules(only=None):

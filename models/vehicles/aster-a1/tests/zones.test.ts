@@ -337,3 +337,86 @@ test('lane lines: no height steps (over 5 cm in 25 cm) where the world has no fe
   for (const s of steps) t.diagnostic(s)
   assert.equal(steps.length, 0)
 })
+
+test('road edges: a car that has run onto the land beside a road crawls back up onto it at a shallow angle', { skip }, (t) => {
+  // The verge apron (wb/roads.APRON): before it, the shoulder's edge stood up to 15 cm over the land beside it as a
+  // near-vertical lip, and a car crawling back at a shallow angle stuck against it (west link s 120: stopped half a
+  // metre short at 5 km/h). Each run: 15 m along the land past the shoulder, then 30 m easing back across to the
+  // lane (about 7°), at 5 km/h in first.
+  const { terrain, roads } = world()
+  const runs: [string, number, -1 | 1][] = [['west_link', 120, -1], ['west_link', 230, 1], ['long_straight', 300, -1], ['long_straight', 600, 1],
+    ['town_link', 280, 1], ['slalom', 150, 1]]
+  for (const [name, s0, side] of runs) {
+    const r = roads.roads.find((x) => x.name === name)!
+    const half = r.points[s0][3] / 2
+    const out = half + Number(r.shoulder) + 1.2
+    const lane = half / 2
+    const p = r.points[s0], q = r.points[s0 + 1]
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1])
+    const nx = -(q[1] - p[1]) / L, ny = (q[0] - p[0]) / L
+    const edge = half + Number(r.shoulder)
+    const at = (o: number) => terrain.height(p[0] + nx * side * o, p[1] + ny * side * o)
+    const path = roadPath(roads, [name], (s) => side * (s < s0 + 15 ? out : s > s0 + 45 ? lane : out + ((lane - out) * (s - s0 - 15)) / 30))
+    const d = driver(path, 5, 1)
+    d.place(s0)
+    d.startEngine()
+    while (d.td.time < 120 && d.s < s0 + 55) d.step(1 / 60)
+    t.diagnostic(`${name} s ${s0} side ${side}: land 0.3 m out ${((at(edge + 0.3) - at(edge - 0.05)) * 100).toFixed(0)} cm against the shoulder; ` +
+      `reached ${(d.s - s0).toFixed(0)} m in ${d.td.time.toFixed(0)} s, ${d.offPath.toFixed(2)} m off the line`)
+    assert.ok(d.s >= s0 + 55, `${name} s ${s0}: back on the road (${(d.s - s0).toFixed(0)} m of 55)`)
+    assert.ok(Math.abs(d.offPath) < 0.3, `${name} s ${s0}: on its line (${d.offPath.toFixed(2)} m off)`)
+  }
+})
+
+test('zone 11 suspension road: at 30 km/h in either lane it works the suspension hard and visibly, with nothing touching', { skip }, (t) => {
+  // wb/zones/suspension.py: six rollers (4 m, 6 cm), eight one-side humps (1 m, 6 cm) alternating under each lane's
+  // wheel tracks, fifty-one 2 cm ripples. Driven in the right-hand lane each way, the travel, roll and the dampers'
+  // speed in each section, and no bump stop or underbody point on the way.
+  const { roads, features } = world()
+  const humps = features.filter((f) => f.zone === 11)
+  assert.equal(humps.length, 73, 'the course is in features.json (rebuild the world if not)')
+  for (const dir of [1, -1] as const) {
+    const r = roads.roads.find((x) => x.name === 'town_link')!
+    const lane = r.points[150][3] / 4
+    const legs = dir === 1 ? ['town_link'] : ['-town_link']
+    const path = roadPath(roads, legs, -lane)
+    const d = driver(path, 30)
+    const L = path.length
+    const sOf = (s: number) => (dir === 1 ? s : L - s) // road s from path s
+    d.place(dir === 1 ? 30 : L - 245)
+    d.startEngine()
+    const stats: Record<string, { travel: number; roll: number; rate: number; kmh: number[] }> = {}
+    let stops = 0, under = 0
+    const prev = new Float64Array(4)
+    let first = true
+    while (d.td.time < 60 && (dir === 1 ? d.s < 245 : d.s < L - 30)) {
+      d.step(1 / 60)
+      const f = d.td.frame
+      const s = sOf(d.s)
+      const sec = s >= 55 && s < 100 ? 'rollers' : s >= 115 && s < 165 ? 'one side' : s >= 178 && s < 225 ? 'washboard' : null
+      if (!first && sec) {
+        const st = (stats[sec] ??= { travel: 0, roll: 0, rate: 0, kmh: [] })
+        for (let i = 0; i < 4; i++) {
+          st.travel = Math.max(st.travel, Math.abs(f.travel[i]))
+          st.rate = Math.max(st.rate, Math.abs(f.travel[i] - prev[i]) * 60)
+        }
+        st.roll = Math.max(st.roll, Math.abs(f.roll) * 180 / Math.PI)
+        st.kmh.push(f.speedKmh)
+        for (let i = 0; i < 4; i++) if (f.atStop[i]) stops++
+        for (let i = 0; i < f.underbody.length; i++) if (f.underbody[i] > 0) under++
+      }
+      prev.set(f.travel)
+      first = false
+    }
+    for (const [sec, st] of Object.entries(stats)) {
+      t.diagnostic(`${dir === 1 ? 'town to yard' : 'yard to town'}, ${sec}: travel up to ${(st.travel * 1000).toFixed(0)} mm, ` +
+        `roll ${st.roll.toFixed(1)}°, travel speed ${st.rate.toFixed(2)} m/s, ${Math.min(...st.kmh).toFixed(0)}-${Math.max(...st.kmh).toFixed(0)} km/h`)
+    }
+    assert.deepEqual(Object.keys(stats).sort(), ['one side', 'rollers', 'washboard'], 'drove through all three sections')
+    assert.equal(stops, 0, 'no bump stop reached')
+    assert.equal(under, 0, 'nothing under the car touched')
+    assert.ok(stats.rollers.travel > 0.03, 'the rollers move the wheels more than 3 cm')
+    assert.ok(stats['one side'].roll > stats.rollers.roll && stats['one side'].roll > 1, 'the one-side humps roll the body')
+    assert.ok(stats.washboard.rate > 0.15, 'the ripples work the dampers quickly')
+  }
+})
