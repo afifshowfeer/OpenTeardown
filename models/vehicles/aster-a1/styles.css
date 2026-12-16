@@ -317,8 +317,106 @@
 .dock-keys dd button.td-pad-mode, .dock-keys dd button.td-pad-clear { min-width: 0; color: #98a4b5; }
 .dock-keys dd button.td-pad-mode[aria-pressed='true'] { color: #5fd38d; border-color: #2f7a4a; }
 
-/* A phone held upright: the controls take half the screen, so suggest turning it. */
-.td-messages p.td-rotate { display: none; }
-@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
-  .td-messages p.td-rotate { display: block; }
+/* Cameras: two lists (ui/CameraPicker.tsx). */
+.td-cameras { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.td-cameras label { display: flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; color: #98a4b5; }
+.td-cameras select, .td-select select {
+  font: inherit; color: #e6eaf0; background: #1b212a; border: 1px solid #2c3541; border-radius: 6px; padding: 0.25rem 0.35rem; max-width: 12rem;
+}
+.td-cameras button { padding: 0.25rem 0.55rem; font-size: 0.82rem; }
+.td-cameras.compact { flex-wrap: nowrap; }
+.td-cameras.compact label span { display: none; }
+.td-cameras.compact select { max-width: 7rem; font-size: 0.78rem; }
+
+/* Settings in groups (ui/TestDriveSettings.tsx): columns in the desktop drawer, one column in the touch sheet. */
+.dock-drawer:has(.td-settings) { max-width: min(50rem, 94vw); max-height: 62vh; overflow-y: auto; display: block; }
+.td-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.7rem 1.2rem; text-align: left; }
+.td-settings section { display: grid; gap: 0.4rem; align-content: start; }
+.td-settings section.td-wide { grid-column: 1 / -1; }
+.td-settings h4 { margin: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #ff8a1f; }
+.td-settings label { color: #c9d3e0; font-size: 0.85rem; display: flex; align-items: center; gap: 0.4rem; }
+.td-settings select { font: inherit; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 6px; padding: 0.2rem; }
+.td-settings .td-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.td-settings button { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+.td-settings .choices { justify-content: flex-start; }
+.td-settings .warn { margin: 0; color: #ffc46b; font-size: 0.8rem; }
+
+/* The touch layout (ui/TouchDrive.tsx): landscape, pedals left, gear lever over the wheel right. */
+.td-touch { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.td-touch > *, .td-touch button, .td-touch select { pointer-events: auto; }
+.td-touch button { touch-action: manipulation; }
+.td-touch-top {
+  position: absolute; top: calc(0.5rem + env(safe-area-inset-top)); left: 50%; translate: -50% 0;
+  display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+}
+.td-touch-top > button { background: #0b0e12cc; padding: 0.25rem 0.55rem; font-size: 0.78rem; }
+.td-touch-hud {
+  background: #0b0e12cc; border: 1px solid #2c3541; border-radius: 6px; padding: 0.2rem 0.5rem; font-size: 0.75rem;
+  color: #98a4b5; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 0.25rem;
+}
+.td-touch-hud strong { color: #e6eaf0; font-size: 0.95rem; margin-left: 0.25rem; }
+.td-touch-hud strong.gear { color: #ff8a1f; margin-left: 0.5rem; }
+.td-touch-left, .td-touch-right { position: absolute; bottom: calc(0.5rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 0.4rem; }
+.td-touch-left { left: calc(0.6rem + env(safe-area-inset-left)); align-items: flex-start; }
+.td-touch-right { right: calc(0.6rem + env(safe-area-inset-right)); align-items: flex-end; }
+.td-touch .ignition { background: #0b0e12cc; padding: 0.3rem 0.7rem; font-size: 0.8rem; }
+.td-pedals { display: flex; gap: 0.45rem; align-items: flex-end; }
+.td-pedal {
+  position: relative; width: 4.3rem; height: clamp(7.5rem, 44vh, 12rem); border-radius: 12px; overflow: hidden; touch-action: none;
+  background: #151a21d9; border: 1px solid #3a4452; display: flex; align-items: flex-end; justify-content: center;
+}
+.td-pedal.throttle { width: 4.8rem; height: clamp(8.5rem, 50vh, 13.5rem); }
+.td-pedal span { position: relative; padding-bottom: 0.5rem; font-size: 0.75rem; color: #e6eaf0; font-weight: 600; }
+.td-pedal-fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0.45; }
+.td-pedal.clutch .td-pedal-fill { background: #7cc0ff; }
+.td-pedal.brake .td-pedal-fill { background: #ff5a4a; }
+.td-pedal.throttle .td-pedal-fill { background: #5fd38d; }
+.td-touch .shifter { width: clamp(5.2rem, 24vh, 7rem); background: #0b0e12b3; border-radius: 10px; touch-action: none; }
+.td-touch-right > .pedal .pedal-label, .td-touch-right > .pedal .pedal-value { display: none; }
+.td-touch-steer { display: flex; align-items: flex-end; gap: 0.5rem; }
+.td-handbrake {
+  height: 4.5rem; width: 3.6rem; padding: 0.2rem; font-size: 0.72rem; line-height: 1.1; background: #0b0e12cc;
+  border-radius: 10px; touch-action: none; hyphens: manual;
+}
+.td-handbrake[aria-pressed='true'] { border-color: #ff5a4a; color: #ffd0c4; }
+.td-wheel { display: grid; justify-items: center; gap: 0.1rem; }
+.td-wheel svg { width: clamp(8.5rem, 42vh, 11.5rem); touch-action: none; cursor: grab; }
+.td-wheel .rim { fill: none; stroke: #3b4350; stroke-width: 8; }
+.td-wheel .spoke { stroke: #3b4350; stroke-width: 7; stroke-linecap: round; fill: none; }
+.td-wheel .hub { fill: #2a313b; stroke: #56606e; }
+.td-wheel .mark { fill: #ff8a1f; }
+.td-wheel-angle { font-size: 0.7rem; color: #c9d3e0; background: #0b0e12b3; border-radius: 4px; padding: 0 0.35rem; font-variant-numeric: tabular-nums; }
+.td-tilt { display: grid; gap: 0.3rem; justify-items: center; font-size: 0.75rem; color: #c9d3e0; background: #0b0e12cc; border-radius: 10px; padding: 0.5rem 0.7rem; }
+.td-tilt-bar { position: relative; width: 9rem; height: 0.5rem; border-radius: 99px; background: #1b212a; }
+.td-tilt-bar span { position: absolute; top: -0.2rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: #ff8a1f; translate: -50% 0; }
+.td-sheet {
+  position: absolute; z-index: 6; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  top: calc(2.7rem + env(safe-area-inset-top)); bottom: calc(0.4rem + env(safe-area-inset-bottom));
+  right: calc(0.4rem + env(safe-area-inset-right)); width: min(24rem, 64vw);
+  background: #0b0e12f2; border: 1px solid #2c3541; border-radius: 10px; padding: 0.6rem 0.8rem;
+}
+.td-sheet .td-settings { grid-template-columns: 1fr; }
+.td-sheet .dock-keys.td-pad { max-height: none; }
+.td-sheet .td-pad dl { width: 100%; }
+.td-sheet-close { position: sticky; top: 0; float: right; z-index: 1; padding: 0.15rem 0.55rem; background: #1b212a; }
+.td-portrait { display: none; }
+@media (orientation: portrait) {
+  .td-portrait {
+    position: fixed; inset: 0; z-index: 7; display: grid; place-content: center; justify-items: center; gap: 1rem;
+    background: #0b0e12f5; color: #e6eaf0; font-size: 1rem; text-align: center; padding: 2rem;
+  }
+  .td-portrait-phone {
+    width: 3rem; height: 5rem; border: 3px solid #ff8a1f; border-radius: 0.6rem; animation: td-turn 2.4s ease-in-out infinite;
+  }
+}
+@keyframes td-turn { 0%, 25% { rotate: 0deg; } 55%, 100% { rotate: -90deg; } }
+/* On a touch screen the messages sit a little lower, clear of the top row. */
+@media (hover: none) and (pointer: coarse) {
+  .td-messages { top: calc(2.9rem + env(safe-area-inset-top)); }
+}
+/* A narrow landscape phone: the top row goes under the bar, and the messages under it. */
+@media (hover: none) and (pointer: coarse) and (max-width: 780px) {
+  .td-touch-top { top: calc(2.55rem + env(safe-area-inset-top)); }
+  .td-sheet { top: calc(4.6rem + env(safe-area-inset-top)); }
+  .td-messages { top: calc(4.6rem + env(safe-area-inset-top)); }
 }

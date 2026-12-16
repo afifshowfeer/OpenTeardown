@@ -195,7 +195,16 @@ interface TestDriveState {
   setCamera: (camera: Partial<CameraState>) => void
   setWorld: (world: Partial<WorldStatus>) => void
   hold: (control: keyof Held, down: boolean) => void
-  setPointer: (control: keyof PointerControls, value: number | null) => void
+  setPointer: (control: Exclude<keyof PointerControls, 'direct'>, value: number | null) => void
+  /** The on-screen 900° wheel's position (−1 full right to 1 full left, one to one), or null when let go. */
+  setWheel: (value: number | null) => void
+  /**
+   * The on-screen clutch let go: it comes up through the keys' ramp (and the anti-stall) from where it was, as a
+   * foot easing off, rather than snapping up.
+   */
+  letGoClutch: () => void
+  /** Picture in picture showing `mode` in the corner, or off (null). */
+  setPip: (mode: CameraMode | null) => void
   releaseAll: () => void
   ignition: () => void
   selectGear: (gear: Gear) => void
@@ -258,6 +267,8 @@ let simClock = 0
 let messageId = 0
 const keys: KeyControls = newKeys()
 const pad: PadControls = newPad()
+/** Tilt steering's position (−1 to 1), or null when tilt is off (ui/tilt.ts sets it). */
+let tilt: number | null = null
 /** Controller buttons bound on/off, held (kept apart from the keyboard's so letting go of one never lets go of the other). */
 const padHeld: Held = newHeld()
 const anyHeld: Held = newHeld()
@@ -363,15 +374,36 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   },
   setPointer: (control, value) => {
     const p = get().pointer
-    if (control === 'steer') p.steer = value
-    else p[control] = value ?? 0
+    if (control === 'steer') {
+      p.steer = value
+      p.direct = false
+    } else p[control] = value ?? 0
     set({ pointer: { ...p } })
+  },
+  setWheel: (value) => {
+    const p = get().pointer
+    p.steer = value
+    p.direct = value !== null
+    set({ pointer: { ...p } })
+  },
+  letGoClutch: () => {
+    const p = get().pointer
+    keys.clutch = Math.max(keys.clutch, p.clutch)
+    p.clutch = 0
+    set({ pointer: { ...p } })
+  },
+  setPip: (mode) => {
+    const s = get()
+    if (mode === null) return set({ pip: { ...s.pip, on: false } })
+    const inset = isSystemCamera(mode) ? { mode, yaw: 0, pitch: 0, distance: 1 } : mode === 'orbit' ? { ...CHASE, mode } : { ...s.camera, mode }
+    set({ pip: { on: true, inset } })
   },
   releaseAll: () => {
     Object.assign(get().held, newHeld())
     Object.assign(keys, newKeys())
     Object.assign(pad, newPad())
     Object.assign(padHeld, newHeld())
+    tilt = tilt === null ? null : 0
     set({ pointer: newPointer() })
   },
   ignition: () => {
@@ -554,11 +586,16 @@ export function setPad(controls: PadControls, held?: Held) {
   if (held) Object.assign(padHeld, held)
 }
 
+/** Tilt steering's position, or null when it is off. */
+export function setTilt(value: number | null) {
+  tilt = value
+}
+
 /** Where the store's inputs go into the simulation; `speed` (m/s) limits the steering. */
 function applyInputs(speed: number) {
   if (!sim) return
   const { pointer, abs } = useTestDrive.getState()
-  combineInputs(inputs, keys, pointer, speed, pad)
+  combineInputs(inputs, keys, pointer, speed, pad, tilt)
   const i = sim.inputs
   i.throttle = inputs.throttle
   i.brake = inputs.brake

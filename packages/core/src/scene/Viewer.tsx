@@ -1,4 +1,5 @@
 import { Suspense, useRef, useState } from 'react'
+import { enterFullscreen, TOUCH_SCREEN } from '../fullscreen.ts'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, useProgress } from '@react-three/drei'
 import { canExplodeCar, hasChildren, pathTo, type Index } from '../data/hierarchy.ts'
@@ -94,7 +95,11 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
                     onClick={() => {
                       reset()
                       closeAll(pack.views)
-                      if (!open) view.store.getState().open()
+                      if (!open) {
+                        // A view that fills the screen, opened from a tap on a phone: full screen and landscape.
+                        if (view.immersive && window.matchMedia(TOUCH_SCREEN).matches) void enterFullscreen(true)
+                        view.store.getState().open()
+                      }
                     }}
                   >
                     {open ? view.leave : view.label}

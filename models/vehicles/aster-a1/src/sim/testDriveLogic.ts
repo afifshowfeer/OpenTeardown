@@ -66,11 +66,16 @@ export interface PointerControls {
   clutch: number
   handbrake: number
   steer: number | null
+  /**
+   * The steering comes from the on-screen 900° wheel: turned as far as a real wheel would be, so it goes to the car
+   * one to one, without the speed limit the keys, pad and slider need.
+   */
+  direct: boolean
 }
 
 export const newHeld = (): Held => ({ throttle: false, brake: false, clutch: false, handbrake: false, left: false, right: false })
 export const newKeys = (): KeyControls => ({ throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 })
-export const newPointer = (): PointerControls => ({ throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: null })
+export const newPointer = (): PointerControls => ({ throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: null, direct: false })
 
 const toward = (value: number, target: number, step: number) =>
   Math.abs(target - value) <= step ? target : value + Math.sign(target - value) * step
@@ -127,13 +132,40 @@ export const newPad = (): PadControls => ({ throttle: 0, brake: 0, clutch: 0, ha
  * The further of the keys, the pointer and the controller for each pedal. For the steering the pointer wins while
  * it is held, then the stick or wheel while it is off centre, then the keys.
  */
-export function combineInputs(out: Inputs, keys: KeyControls, pointer: PointerControls, speed: number, pad: PadControls = NO_PAD) {
+export function combineInputs(out: Inputs, keys: KeyControls, pointer: PointerControls, speed: number, pad: PadControls = NO_PAD, tilt: number | null = null) {
   out.throttle = Math.max(keys.throttle, pointer.throttle, pad.throttle)
   out.brake = Math.max(keys.brake, pointer.brake, pad.brake)
   out.clutch = Math.max(keys.clutch, pointer.clutch, pad.clutch)
   out.handbrake = Math.max(keys.handbrake, pointer.handbrake, pad.handbrake)
-  out.steer = (pointer.steer ?? pad.steer ?? keys.steer) * steerLimit(speed)
+  out.steer = pointer.steer !== null && pointer.direct ? pointer.steer : (pointer.steer ?? tilt ?? pad.steer ?? keys.steer) * steerLimit(speed)
   return out
+}
+
+/** The on-screen wheel: lock to lock, degrees (a real car's is about this). */
+export const WHEEL_LOCK = 900
+
+/** Tilt steering: full lock at this tilt (rad), nothing inside the dead zone (rad), and the smoothing per second. */
+export const TILT = { full: (40 * Math.PI) / 180, deadzone: (2 * Math.PI) / 180, smooth: 12 }
+
+/**
+ * How far a phone held like a steering wheel is turned, rad, positive anticlockwise (to the left), from the
+ * device's acceleration including gravity (`x`, `y` in its portrait frame, the reaction to gravity, so up when
+ * still) and the screen's orientation angle (deg: 0 portrait, 90 or 270 landscape). The angle is that of "up" in the
+ * screen's plane, so it does not change as the phone is leaned back or forward.
+ */
+export function tiltAngle(x: number, y: number, screenAngle: number) {
+  const a = (screenAngle * Math.PI) / 180
+  const sx = x * Math.cos(a) - y * Math.sin(a)
+  const sy = x * Math.sin(a) + y * Math.cos(a)
+  return Math.atan2(sx, sy)
+}
+
+/** The steering (−1 full right to 1 full left) for a tilt `angle` from where the player centred it. */
+export function tiltSteer(angle: number, centre: number) {
+  const d = wrapAngle(angle - centre)
+  const past = Math.abs(d) - TILT.deadzone
+  if (past <= 0) return 0
+  return Math.sign(d) * Math.min(1, past / (TILT.full - TILT.deadzone))
 }
 
 const NO_PAD: PadControls = newPad()
