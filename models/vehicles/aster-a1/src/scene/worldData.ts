@@ -32,7 +32,7 @@ export interface WorldManifest {
 }
 
 export interface Atmosphere {
-  sun: { direction_gltf: [number, number, number]; colour: [number, number, number]; intensity: number;
+  sun: { direction_gltf: [number, number, number]; direction_build: [number, number, number]; colour: [number, number, number]; intensity: number;
     shadow: { frustum_m: number; map_size: number; bias: number; normal_bias: number } }
   ambient: { sky: [number, number, number]; ground: [number, number, number]; intensity: number }
   sky: { stops: { elevation_deg: number; colour: [number, number, number] }[]; below_horizon: [number, number, number] }
@@ -46,6 +46,9 @@ export interface ScatterKind {
   count: number
   draw: [number, number]
   tall: boolean
+  /** Height and crown radius at scale 1, m. */
+  height?: number
+  crown?: number
   near: { node: string }
   far: { node: string }
   placements: Placement[]

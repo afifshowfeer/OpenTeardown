@@ -14,11 +14,20 @@ import workletUrl from './engineWorklet.ts?worker&url'
  * - **Road roar and wind:** low and wide noise growing with speed.
  * - **Knocks:** a short falling thump for a bump stop or the underbody touching, a heavier one for a solid.
  *
- * A browser only lets sound start after the person has pressed something, so `CarSound` is made on the first
- * key or pointer press after the test drive opens (`useCarSound` in TestDriveRig).
+ * A browser only lets sound start after the person has pressed something. `CarSound` is made as the test drive
+ * opens, suspended, so the engine's worklet has loaded by the time it is heard, and resumed by the first key, touch
+ * or click (TestDriveRig).
+ *
+ * **Latency** (sound late after the action, worst on phones): the frame's levels go in as targets the audio thread
+ * glides to. The glides are short (`SMOOTH`, 15 ms; revs 6 ms), just enough to hide the steps between frames, so the
+ * sound answers a pedal within a frame or two on top of the device's own output delay.
  */
 
-const SMOOTH = 0.04
+/** Time constants of the glides to each frame's levels, s: levels, revs and load, where the listener is, road and wind. */
+const SMOOTH = 0.015
+const SMOOTH_REVS = 0.006
+const SMOOTH_PLACE = 0.03
+const SMOOTH_ROAD = 0.045
 /** The physical model's level into the mix (its full-load output is about 0.15 rms). */
 const VOICE_GAIN = 2.2
 
@@ -44,13 +53,16 @@ export class CarSound {
   /** The physical engine, once its worklet has loaded. */
   private voice: AudioWorkletNode | null = null
   private readonly voiceGain: GainNode
+  /** The worklet's parameters, looked up once (a Map lookup per parameter per frame otherwise). */
+  private params: Record<'rpm' | 'load' | 'throttle' | 'firing' | 'exhaust' | 'intake' | 'block', AudioParam> | null = null
   private readonly mix: SoundMix = newMix()
   private readonly listener: ListenerMix = newListener()
   private volume = 0.6
   private closed = false
 
   constructor() {
-    const ctx = new AudioContext()
+    // 'interactive' asks for the smallest output buffer the device allows (the default, said outright).
+    const ctx = new AudioContext({ latencyHint: 'interactive' })
     this.context = ctx
     this.master = gain(ctx, 0)
     // A gentle limiter: a bump stop on full throttle must not clip.
@@ -140,10 +152,11 @@ export class CarSound {
     listenerMix(cabin, distance, behind, this.listener)
   }
 
-  /** Resumes the context (browsers start it suspended until a press). */
+  /** Resumes the context (browsers start it suspended until a press; iOS also after a call or another app). */
   resume() {
-    if (this.context.state === 'suspended') void this.context.resume()
+    if (this.context.state !== 'running' && !this.closed) void this.context.resume().catch(() => {})
   }
+
 
   setVolume(volume: number) {
     this.volume = volume
@@ -161,22 +174,26 @@ export class CarSound {
     this.master.gain.setTargetAtTime(silent ? 0 : this.volume, t, silent ? 0.08 : SMOOTH)
     if (silent) return
     const l = this.listener
-    this.distance.gain.setTargetAtTime(l.gain, t, SMOOTH * 2)
-    this.air.frequency.setTargetAtTime(l.cutoff, t, SMOOTH * 2)
+    this.distance.gain.setTargetAtTime(l.gain, t, SMOOTH_PLACE)
+    this.air.frequency.setTargetAtTime(l.cutoff, t, SMOOTH_PLACE)
     if (this.voice) {
       const p = this.voice.parameters
-      p.get('rpm')!.setTargetAtTime(m.rpm * pitch, t, SMOOTH / 2)
-      p.get('load')!.setTargetAtTime(m.load, t, SMOOTH / 2)
-      p.get('throttle')!.setTargetAtTime(m.throttle, t, SMOOTH / 2)
-      p.get('firing')!.setValueAtTime(m.firing ? 1 : 0, t)
-      p.get('exhaust')!.setTargetAtTime(l.exhaust, t, SMOOTH * 2)
-      p.get('intake')!.setTargetAtTime(l.intake, t, SMOOTH * 2)
-      p.get('block')!.setTargetAtTime(l.block, t, SMOOTH * 2)
+      const v = this.params ??= {
+        rpm: p.get('rpm')!, load: p.get('load')!, throttle: p.get('throttle')!, firing: p.get('firing')!,
+        exhaust: p.get('exhaust')!, intake: p.get('intake')!, block: p.get('block')!,
+      }
+      v.rpm.setTargetAtTime(m.rpm * pitch, t, SMOOTH_REVS)
+      v.load.setTargetAtTime(m.load, t, SMOOTH_REVS)
+      v.throttle.setTargetAtTime(m.throttle, t, SMOOTH_REVS)
+      v.firing.setValueAtTime(m.firing ? 1 : 0, t)
+      v.exhaust.setTargetAtTime(l.exhaust, t, SMOOTH_PLACE)
+      v.intake.setTargetAtTime(l.intake, t, SMOOTH_PLACE)
+      v.block.setTargetAtTime(l.block, t, SMOOTH_PLACE)
       this.voiceGain.gain.setTargetAtTime(VOICE_GAIN, t, SMOOTH)
     }
     const hz = Math.max(8, m.engineHz * pitch)
-    this.engineSaw.frequency.setTargetAtTime(hz, t, SMOOTH / 2)
-    this.engineSub.frequency.setTargetAtTime(hz / 2, t, SMOOTH / 2)
+    this.engineSaw.frequency.setTargetAtTime(hz, t, SMOOTH_REVS)
+    this.engineSub.frequency.setTargetAtTime(hz / 2, t, SMOOTH_REVS)
     this.engineTone.frequency.setTargetAtTime(m.tone * pitch, t, SMOOTH)
     this.engineGain.gain.setTargetAtTime(m.engine * 0.5, t, SMOOTH)
     this.starterGain.gain.setTargetAtTime(m.starter * 0.25, t, SMOOTH)
@@ -185,8 +202,8 @@ export class CarSound {
     this.squealSine.frequency.setTargetAtTime(m.squealHz * pitch, t, SMOOTH)
     this.squealGain.gain.setTargetAtTime(m.squeal * 0.35, t, SMOOTH)
     this.crunchGain.gain.setTargetAtTime(m.crunch * 0.25, t, SMOOTH)
-    this.roadGain.gain.setTargetAtTime(m.road * 0.5, t, SMOOTH * 3)
-    this.windGain.gain.setTargetAtTime(m.wind * 0.25, t, SMOOTH * 3)
+    this.roadGain.gain.setTargetAtTime(m.road * 0.5, t, SMOOTH_ROAD)
+    this.windGain.gain.setTargetAtTime(m.wind * 0.25, t, SMOOTH_ROAD)
   }
 
   /** A short knock: `strength` 0 to 1 (a bump stop about 0.5, a solid 1). */

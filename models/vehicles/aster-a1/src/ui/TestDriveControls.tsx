@@ -31,10 +31,11 @@ function useMedia(query: string) {
  * pedals, steering, gear lever, ignition and handbrake, the camera lists, and the settings in groups.
  */
 export default function TestDriveControls() {
-  const world = useTestDrive((s) => s.world)
+  // Narrow selectors: the readout changes ten times a second and the world's figures twice, and this draws the
+  // whole layout (TouchDrive and DesktopDock subscribe to the figures they show themselves).
+  const worldMessage = useTestDrive((s) => s.world.message)
   const simState = useTestDrive((s) => s.sim)
-  const pointer = useTestDrive((s) => s.pointer)
-  const readout = useTestDrive((s) => s.readout)
+  const readoutMessage = useTestDrive((s) => s.readout?.message)
   const messages = useTestDrive((s) => s.messages)
   const timeScale = useTestDrive((s) => s.timeScale)
   const paused = useTestDrive((s) => s.paused)
@@ -44,18 +45,14 @@ export default function TestDriveControls() {
   const touch = useMedia(TOUCH)
   useMedia('(max-width: 780px)') // the corner window moves on a narrow phone: redraw its bar
   const box = pipBox()
-  const { setPointer } = td()
-  const engine = readout?.engine ?? 'off'
-  const gear = readout?.gear ?? 'N'
-  const pedals = readout?.pedals ?? { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
-  const status = world.message || (simState.state !== 'ready' ? simState.message : '')
+  const status = worldMessage || (simState.state !== 'ready' ? simState.message : '')
 
   return (
     <>
       <div className="td-messages" aria-live="polite">
         <ChallengeHud />
         {status && <p className="warn">{status}</p>}
-        {readout?.message && <p>{readout.message}</p>}
+        {readoutMessage && <p>{readoutMessage}</p>}
         {!replay && messages.map((m) => (
           <p key={m.id} className={m.replay ? 'moment' : undefined}>
             {m.text}
@@ -86,47 +83,60 @@ export default function TestDriveControls() {
       )}
       <ChallengeCard />
       <PipTip />
-      {touch ? <TouchDrive /> : <Dock
-        keys={keys}
-        note="Drag on the view (or the corner window) to look round; the mouse wheel zooms; double-click puts the camera back. A look round from a driving camera comes back by itself as you drive on. Gears change with the clutch down."
-        settings={<TestDriveSettings name={keys.name} />}
-      >
-        <div className="hud">
-          <span><strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h</span>
-          <span><strong>{Math.round((readout?.rpm ?? 0) / 50) * 50}</strong> rpm</span>
-          <span>gear <strong>{gear}</strong></span>
-        </div>
-        <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
-          {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} <kbd>{keys.name('ignition')}</kbd>
-        </button>
-        <Pedal label="Clutch" hotkey={keys.name('clutch')} tone="clutch" value={Math.max(pointer.clutch, pedals.clutch)}
-          set={(v) => setPointer('clutch', v)} />
-        <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
-          onChange={(v) => {
-            setPointer('throttle', Math.max(0, v))
-            setPointer('brake', Math.max(0, -v))
-          }} />
-        <SteerPad value={pointer.steer ?? 0} onChange={(v) => setPointer('steer', v)} hotkeys={[keys.name('left'), keys.name('right')]} />
-        <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={[keys.name('down'), keys.name('up')]} />
-        <PipButton hotkey={keys.name('pip')} />
-        <CameraPicker keys={{ main: `${keys.name('driving')} ${keys.name('system')}`, corner: keys.name('pip'), swap: keys.name('swap') }} />
-        <div className="choices td-buttons" role="group" aria-label="Car and time">
-          <button
-            aria-pressed={pedals.handbrake > 0.5}
-            onPointerDown={() => setPointer('handbrake', 1)}
-            onPointerUp={() => setPointer('handbrake', 0)}
-            onPointerLeave={() => setPointer('handbrake', 0)}
-          >
-            Handbrake <kbd>{keys.name('handbrake')}</kbd>
-          </button>
-          <button aria-pressed={timeScale !== 1} onClick={() => td().cycleTimeScale()}>
-            {SCALE_NAMES[timeScale] ?? timeScale} <kbd>{keys.name('slow')}</kbd>
-          </button>
-          <button aria-pressed={paused} onClick={() => td().togglePause()}>{paused ? 'Resume' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
-          <button aria-pressed={!!replay} onClick={() => td().toggleReplay()}>{replay ? 'Drive on' : 'Replay'} <kbd>{keys.name('replay')}</kbd></button>
-          <button onClick={() => td().recover()}>Back on the road <kbd>{keys.name('recover')}</kbd></button>
-        </div>
-      </Dock>}
+      {touch ? <TouchDrive /> : <DesktopDock keys={keys} timeScale={timeScale} paused={paused} replay={!!replay} />}
     </>
+  )
+}
+
+/** The desktop dock: pedals, steering, gear lever, ignition, handbrake, cameras, time, and the settings. */
+function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typeof useKeys>; timeScale: number; paused: boolean; replay: boolean }) {
+  const pointer = useTestDrive((s) => s.pointer)
+  const readout = useTestDrive((s) => s.readout)
+  const { setPointer } = td()
+  const engine = readout?.engine ?? 'off'
+  const gear = readout?.gear ?? 'N'
+  const pedals = readout?.pedals ?? { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
+  return (
+    <Dock
+      keys={keys}
+      note="Drag on the view (or the corner window) to look round; the mouse wheel zooms; double-click puts the camera back. A look round from a driving camera comes back by itself as you drive on. Gears change with the clutch down."
+      settings={<TestDriveSettings name={keys.name} />}
+    >
+      <div className="hud">
+        <span><strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h</span>
+        <span><strong>{Math.round((readout?.rpm ?? 0) / 50) * 50}</strong> rpm</span>
+        <span>gear <strong>{gear}</strong></span>
+      </div>
+      <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
+        {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} <kbd>{keys.name('ignition')}</kbd>
+      </button>
+      <Pedal label="Clutch" hotkey={keys.name('clutch')} tone="clutch" value={Math.max(pointer.clutch, pedals.clutch)}
+        set={(v) => setPointer('clutch', v)} />
+      <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
+        onChange={(v) => {
+          setPointer('throttle', Math.max(0, v))
+          setPointer('brake', Math.max(0, -v))
+        }} />
+      <SteerPad value={pointer.steer ?? 0} onChange={(v) => setPointer('steer', v)} hotkeys={[keys.name('left'), keys.name('right')]} />
+      <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={[keys.name('down'), keys.name('up')]} />
+      <PipButton hotkey={keys.name('pip')} />
+      <CameraPicker keys={{ main: `${keys.name('driving')} ${keys.name('system')}`, corner: keys.name('pip'), swap: keys.name('swap') }} />
+      <div className="choices td-buttons" role="group" aria-label="Car and time">
+        <button
+          aria-pressed={pedals.handbrake > 0.5}
+          onPointerDown={() => setPointer('handbrake', 1)}
+          onPointerUp={() => setPointer('handbrake', 0)}
+          onPointerLeave={() => setPointer('handbrake', 0)}
+        >
+          Handbrake <kbd>{keys.name('handbrake')}</kbd>
+        </button>
+        <button aria-pressed={timeScale !== 1} onClick={() => td().cycleTimeScale()}>
+          {SCALE_NAMES[timeScale] ?? timeScale} <kbd>{keys.name('slow')}</kbd>
+        </button>
+        <button aria-pressed={paused} onClick={() => td().togglePause()}>{paused ? 'Resume' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
+        <button aria-pressed={replay} onClick={() => td().toggleReplay()}>{replay ? 'Drive on' : 'Replay'} <kbd>{keys.name('replay')}</kbd></button>
+        <button onClick={() => td().recover()}>Back on the road <kbd>{keys.name('recover')}</kbd></button>
+      </div>
+    </Dock>
   )
 }

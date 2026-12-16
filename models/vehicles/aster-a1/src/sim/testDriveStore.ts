@@ -88,7 +88,7 @@ export interface WorldStatus {
   message: string
   /** Draw calls, triangles and frame time of the last frame, and the terrain's share. */
   stats: { calls: number; triangles: number; terrainTriangles: number; terrainDraws: number; frameMs: number;
-    chunksPerLevel: number[]; pagesLoaded: number } | null
+    chunksPerLevel: number[]; pagesLoaded: number; dpr?: number; level?: string } | null
 }
 
 /** The figures the side panel and the dock show, published about ten times a second. */
@@ -289,7 +289,7 @@ const recordCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
 const beforeReplay = { camera: null as CameraState | null, timeScale: 1, paused: false }
 /** Zone visits, for showing each moment once per visit. */
 const visit = { zone: null as number | null, id: 0 }
-const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera }
+const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera, parked: false }
 const inputs = { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
 
 /** A road's centre line, as terrain.ts keeps it. */
@@ -517,6 +517,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
 function afterReset() {
   follow.ready = false
   live.jumps++
+  live.parked = true
   recording.clear()
   if (useTestDrive.getState().replay) useTestDrive.setState({ replay: null })
   // A car put somewhere new ends any run without a result.
@@ -598,6 +599,9 @@ export function setTilt(value: number | null) {
   tilt = value
 }
 
+/** The clutch pedal (1 = down) below which, with a gear in, the parking brake lets go: as the clutch starts to bite (0.9). */
+const PARK_RELEASE_CLUTCH = 0.85
+
 /** Where the store's inputs go into the simulation; `speed` (m/s) limits the steering. */
 function applyInputs(speed: number) {
   if (!sim) return
@@ -607,7 +611,13 @@ function applyInputs(speed: number) {
   i.throttle = inputs.throttle
   i.brake = inputs.brake
   i.clutch = inputs.clutch
-  i.handbrake = inputs.handbrake
+  // A car put down somewhere (a place, Back on the road) stands on its parking brake until the driver drives off,
+  // as an electric parking brake lets go: the accelerator, a gear in with the clutch coming up (pulling away on the
+  // clutch alone), or the handbrake worked by hand. On a slope it would otherwise roll off before a hand is on the
+  // controls (2026-12-16: 9 km/h within 2.5 s at the forest trail). It never holds a car that is already moving.
+  if (live.parked && (inputs.throttle > 0.05 || inputs.handbrake > 0.05 || speed > 1 ||
+    (sim.frame.gear !== 'N' && inputs.clutch < PARK_RELEASE_CLUTCH))) live.parked = false
+  i.handbrake = live.parked ? 1 : inputs.handbrake
   i.steer = inputs.steer
   i.abs = abs
 }

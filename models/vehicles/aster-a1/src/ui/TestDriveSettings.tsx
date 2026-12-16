@@ -6,8 +6,10 @@ import CameraPicker from './CameraPicker.tsx'
 import PadPanel from './PadPanel.tsx'
 import { askForTilt, centreTilt } from './tilt.ts'
 import { useTouchPrefs } from './touchPrefs.ts'
+import { currentGraphics, useGraphicsPrefs, type GraphicsChoice } from '../scene/graphics.ts'
 
 const td = () => useTestDrive.getState()
+const GRAPHICS_CHOICES: [GraphicsChoice, string][] = [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']]
 export const SCALE_NAMES: Record<number, string> = { 1: 'real speed', 0.25: '¼ speed', 0.1: '1/10 speed' }
 
 /**
@@ -24,6 +26,7 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
   const antiStall = useTestDrive((s) => s.antiStall)
   const sound = useTestDrive((s) => s.sound)
   const xray = useTestDrive((s) => s.xray)
+  const graphics = useGraphicsPrefs((s) => s.graphics)
   const steer = useTouchPrefs((s) => s.steer)
   const reverse = useTouchPrefs((s) => s.reverse)
   const [padOpen, setPadOpen] = useState(false)
@@ -93,6 +96,15 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
         <h4>Sound and display</h4>
         <Toggle label="Sound" checked={sound} onChange={(v) => td().setSound(v)} />
         <Toggle label="See-through body" checked={xray} onChange={(v) => td().setXray(v)} />
+        <div className="choices" role="group" aria-label="Graphics">
+          <span>Graphics</span>
+          {GRAPHICS_CHOICES.map(([value, label]) => (
+            <button key={value} aria-pressed={graphics === value} onClick={() => useGraphicsPrefs.getState().setGraphics(value)}>
+              {value === 'auto' ? `${label} (${currentGraphics('auto').level === 'light' ? 'light' : 'full'} here)` : label}
+            </button>
+          ))}
+        </div>
+        <p className="muted">Light is for phones: sharpness follows the frame rate, softer shadows, fewer far trees.</p>
       </section>
 
       <section className="td-wide">

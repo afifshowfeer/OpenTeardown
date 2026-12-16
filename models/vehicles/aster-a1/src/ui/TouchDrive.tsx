@@ -27,7 +27,16 @@ const td = () => useTestDrive.getState()
  * explains the layout the first time (and from the ? button).
  */
 export default function TouchDrive() {
-  const readout = useTestDrive((s) => s.readout)
+  // Primitives only, so the layout redraws when a figure it shows changes, not on every readout (ten a second).
+  const engine = useTestDrive((s) => s.readout?.engine ?? 'off')
+  const gear = useTestDrive((s) => s.readout?.gear ?? 'N')
+  const speed = useTestDrive((s) => Math.round(s.readout?.speedKmh ?? 0))
+  const rpm = useTestDrive((s) => Math.round((s.readout?.rpm ?? 0) / 100) * 100)
+  const clutchDown = useTestDrive((s) => s.readout?.pedals.clutch ?? 0)
+  const handbrakeOn = useTestDrive((s) => (s.readout?.pedals.handbrake ?? 0) > 0.5)
+  const brake = useTestDrive((s) => s.readout?.pedals.brake ?? 0)
+  const throttle = useTestDrive((s) => s.readout?.pedals.throttle ?? 0)
+  const steer = useTestDrive((s) => s.readout?.pedals.steer ?? 0)
   const pointer = useTestDrive((s) => s.pointer)
   const mode = useTestDrive((s) => s.camera.mode)
   const steerMode = useTouchPrefs((s) => s.steer)
@@ -36,20 +45,16 @@ export default function TouchDrive() {
   const [sheet, setSheet] = useState(false)
   const [help, setHelp] = useState(false)
   useTilt(steerMode === 'tilt', reverse)
-  const engine = readout?.engine ?? 'off'
-  const gear = readout?.gear ?? 'N'
-  const speed = readout?.speedKmh ?? 0
-  const pedals = readout?.pedals ?? { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
   const { setPointer } = td()
   const tilt = steerMode === 'tilt'
 
   const clutch = (
-    <TouchClutch value={Math.max(pointer.clutch, pedals.clutch)} onChange={(v) => setPointer('clutch', v)} onRelease={() => td().letGoClutch()} />
+    <TouchClutch value={Math.max(pointer.clutch, clutchDown)} onChange={(v) => setPointer('clutch', v)} onRelease={() => td().letGoClutch()} />
   )
   const handbrake = (
     <button
       className="td-handbrake"
-      aria-pressed={pedals.handbrake > 0.5}
+      aria-pressed={handbrakeOn}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         setPointer('handbrake', 1)
@@ -64,8 +69,8 @@ export default function TouchDrive() {
     <div className={`td-touch ${tilt ? 'tilt' : 'wheel'}`}>
       <div className="td-touch-top">
         <span className="td-touch-hud">
-          <strong>{Math.round(Math.abs(speed))}</strong> km/h
-          <strong>{Math.round((readout?.rpm ?? 0) / 100) * 100}</strong> rpm
+          <strong>{Math.abs(speed)}</strong> km/h
+          <strong>{rpm}</strong> rpm
           <strong className="gear">{gear}</strong>
         </span>
         <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
@@ -93,7 +98,7 @@ export default function TouchDrive() {
         ) : (
           <>
             {clutch}
-            <SteeringWheel value={pedals.steer} onChange={(v) => td().setWheel(v)} speedKmh={speed} />
+            <SteeringWheel value={steer} onChange={(v) => td().setWheel(v)} speedKmh={speed} />
           </>
         )}
       </div>
@@ -103,12 +108,12 @@ export default function TouchDrive() {
           {!tilt && handbrake}
           <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={['', '']} />
         </div>
-        <TouchFoot brake={pedals.brake} throttle={pedals.throttle} onChange={(p, v) => setPointer(p, v)} />
+        <TouchFoot brake={brake} throttle={throttle} onChange={(p, v) => setPointer(p, v)} />
       </div>
 
       {tilt && (
         <div className="td-tilt" aria-live="off">
-          <div className="td-tilt-bar"><span style={{ left: `${50 - pedals.steer * 50}%` }} /></div>
+          <div className="td-tilt-bar"><span style={{ left: `${50 - steer * 50}%` }} /></div>
           Tilt to steer
         </div>
       )}

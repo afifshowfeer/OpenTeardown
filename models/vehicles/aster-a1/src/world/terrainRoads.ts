@@ -80,6 +80,41 @@ export interface RoadModel {
   to: string
   /** The zone the road belongs to (roads.json), or null for the linking roads. */
   zone: number | null
+  /** Per segment, a box round its whole ribbon (min x, max x, min y, max y), made on first use: see segmentBoxes. */
+  box?: Float64Array
+}
+
+/** How far past a segment's corners its box reaches, m: covers the solver's tolerance on t (1e-7 of a segment). */
+const BOX_MARGIN = 1e-3
+
+/**
+ * A box round each segment's ribbon (carriageway, shoulder, apron and skirt), so evalSegment can turn a point away
+ * with four comparisons before solving the bilinear patch (performance: a wheel samples the ground 21 times a step,
+ * and most segments in a 4 m grid cell are not under the point). Both of the ribbon's patches are bilinear in their
+ * parameters, so they lie within the hull of their corners: the centre line ± the cross vector times the half width
+ * plus the shoulder and the skirt, at both rows. Exact: no point the patch would accept is outside.
+ */
+export function segmentBoxes(r: RoadModel): Float64Array {
+  const box = new Float64Array(Math.max(0, r.n - 1) * 4)
+  const reach = r.sh + OUTER + 1e-9
+  for (let i = 0; i + 1 < r.n; i++) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+    for (let j = i; j <= i + 1; j++) {
+      const w = r.h[j] + reach
+      for (const side of [-1, 1]) {
+        const x = r.x[j] + side * r.lx[j] * w, y = r.y[j] + side * r.ly[j] * w
+        if (x < x0) x0 = x
+        if (x > x1) x1 = x
+        if (y < y0) y0 = y
+        if (y > y1) y1 = y
+      }
+    }
+    box[i * 4] = x0 - BOX_MARGIN
+    box[i * 4 + 1] = x1 + BOX_MARGIN
+    box[i * 4 + 2] = y0 - BOX_MARGIN
+    box[i * 4 + 3] = y1 + BOX_MARGIN
+  }
+  return box
 }
 
 /** Where a query landed on a road (written by evalSegment / roadFormula). */
@@ -361,6 +396,9 @@ function kerbProfile(prof: number[], e: number): number {
  * when the point is not on that segment's ribbon (carriageway, shoulder and skirt).
  */
 export function evalSegment(r: RoadModel, i: number, px: number, py: number): boolean {
+  const box = (r.box ??= segmentBoxes(r))
+  const b = i * 4
+  if (px < box[b] || px > box[b + 1] || py < box[b + 2] || py > box[b + 3]) return false
   const x0 = r.x[i], y0 = r.y[i], x1 = r.x[i + 1], y1 = r.y[i + 1]
   const lx0 = r.lx[i], ly0 = r.ly[i], lx1 = r.lx[i + 1], ly1 = r.ly[i + 1]
   const h0 = r.h[i], h1 = r.h[i + 1]
