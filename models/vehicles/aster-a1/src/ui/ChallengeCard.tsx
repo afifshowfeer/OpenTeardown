@@ -32,8 +32,12 @@ export function ChallengeHud() {
   const finished = useTestDrive((s) => s.challenge.finished)
   if (finished) {
     return (
-      <p className={`td-challenge ${finished.passed ? 'pass' : 'fail'}`} role="status">
+      <p className={`td-challenge done ${finished.passed ? 'pass' : 'fail'}`} role="status">
         <strong>{finished.title}</strong> {finished.passed ? 'passed' : 'failed'} in {time(finished.time)}
+        <button onClick={() => {
+          const s = useTestDrive.getState()
+          s.showCard(s.challenge.results.lastIndexOf(finished))
+        }}>Result</button>
       </p>
     )
   }

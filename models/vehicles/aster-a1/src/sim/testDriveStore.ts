@@ -9,7 +9,7 @@ import type { RoadPlace } from '../world/terrain.ts'
 import {
   combineInputs, compassFromSim, eventMessage, followHeight, nextTimeScale, newHeightFollow, newHeld, newKeys, newPointer,
   rampKeys, simFromCompass, updateMessages, momentCamera, newPad, MOMENT_LEAD, MOMENT_REPLAY_SPEED, STATUS_EVENTS,
-  type Held, type KeyControls, type Message, type PadControls, type PointerControls,
+  type Held, type KeyControls, type Message, type MomentReplay, type PadControls, type PointerControls,
 } from './testDriveLogic.ts'
 import { Replay, copyFrame, type ReplayCar } from './replay.ts'
 
@@ -146,8 +146,11 @@ export interface ChallengeView {
   boards: ChallengeSpec[]
 }
 
-/** Seconds (real time) between a run ending and its card appearing. */
-export const CARD_PAUSE = 1.5
+/**
+ * Seconds a finished run's result stays in the HUD line, with a button that opens its card (2026-12-17: 1.5 s was
+ * too short to see; the card itself still does not cover the road unasked).
+ */
+export const CARD_PAUSE = 8
 
 /** A replay in progress (TEST_DRIVE 4.9): the simulated time shown and the span held, s. */
 export interface ReplayView {
@@ -187,6 +190,8 @@ interface TestDriveState {
   moments: boolean
   /** How many moments this drive has kept (changes when one is added, so the panel redraws). */
   momentCount: number
+  /** The newest moment with a replay (its camera and start), until it has been replayed: the Replay button offers it. */
+  lastMoment: { text: string; replay: MomentReplay } | null
   /**
    * Off the course: `off` far from every road for a while, `stuck` not moving although driven (wedged, beached, on the
    * sills); null while all is well. The HUD then offers Reset.
@@ -248,9 +253,17 @@ interface TestDriveState {
   stopReplay: () => void
   /** `Z`: starts a replay of everything held, or ends the one showing. */
   toggleReplay: () => void
+  /**
+   * The small Replay button: the newest moment, slowly from its camera, if there is one not yet seen and it is still
+   * held; otherwise everything held (the last 12 s). Ends a replay that is showing.
+   */
+  replayRecent: () => void
   /** Moves the replay to simulated time t. */
   scrubReplay: (t: number) => void
-  /** Reset: the car back on its wheels at rest on the nearest road (from anywhere on the island), facing along it. */
+  /**
+   * Reset: the car back on its wheels, at rest. On a road (or on made ground: the yard, the ramp, a gravel area) it
+   * stays where it is, facing along the road; anywhere else it goes to the nearest road (2026-12-17).
+   */
   recover: () => void
   setXray: (xray: boolean) => void
   /** Picks a camera, with its own starting orbit (system cameras: straight on). */
@@ -300,7 +313,9 @@ const beforeReplay = { camera: null as CameraState | null, timeScale: 1, paused:
 /** Zone visits, for showing each moment once per visit. */
 const visit = { zone: null as number | null, id: 0 }
 const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera, parked: false,
-  offRoadFor: 0, stuckFor: 0, braked: 0, handbrakeLatchHint: 0 }
+  offRoadFor: 0, stuckFor: 0, braked: 0, handbrakeLatchHint: 0,
+  /** The last place the simulation's numbers were all sound, for the guard in `tick`. */
+  good: { x: 0, y: 0, heading: 0 } }
 /** The handbrake switch: when it was last pressed, whether it was on then, and whether it is pressed now. */
 const handbrakeSwitch = { pressed: false, at: 0, before: false }
 /** This drive, for the Readouts panel. */
@@ -358,6 +373,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   offCourse: null,
   handbrakeOn: false,
   momentCount: 0,
+  lastMoment: null,
   pip: { on: false, inset: { mode: 'suspension', yaw: 0, pitch: 0, distance: 1 } },
   replay: null,
   abs: true,
@@ -369,7 +385,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
     Object.assign(car, atSpot('yard'))
     follow.ready = false
     Object.assign(session, newSession())
-    set({ active: true, look: 'chase', camera: CHASE, xray: false, messages: [], momentCount: 0, offCourse: null })
+    set({ active: true, look: 'chase', camera: CHASE, xray: false, messages: [], momentCount: 0, lastMoment: null, offCourse: null })
     startSim()
   },
   close: () => {
@@ -504,6 +520,14 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
     if (sim) writeCar(sim.frame, 0)
   },
   toggleReplay: () => (get().replay ? get().stopReplay() : get().startReplay()),
+  replayRecent: () => {
+    const s = get()
+    if (s.replay) return s.stopReplay()
+    const m = s.lastMoment
+    set({ lastMoment: null })
+    if (m && m.replay.at + MOMENT_LEAD >= recording.start) s.startReplay(m.replay.at, m.replay.camera as CameraMode, MOMENT_REPLAY_SPEED)
+    else s.startReplay()
+  },
   scrubReplay: (t) => {
     const r = get().replay
     if (r) set({ replay: { ...r, t: Math.min(Math.max(t, r.start), r.end) } })
@@ -512,7 +536,10 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
     if (!sim) return
     if (get().replay) get().stopReplay()
     const f = sim.frame
-    const place = roadPlace(f.position[0], f.position[1], f.heading, true)
+    const x = Number.isFinite(f.position[0]) ? f.position[0] : live.good.x
+    const y = Number.isFinite(f.position[1]) ? f.position[1] : live.good.y
+    const heading = Number.isFinite(f.heading) ? f.heading : live.good.heading
+    const place = resetHere(x, y, heading) ?? roadPlace(x, y, heading, true)
     sim.reset(place.x, place.y, place.heading)
     afterReset()
   },
@@ -713,6 +740,7 @@ export function tick(dt: number): TestDriveFrame | null {
   sim.paused = state.paused
   const t0 = performance.now()
   sim.update(dt)
+  guardNumbers(sim)
   const ms = performance.now() - t0
   live.physicsMs += (ms - live.physicsMs) * 0.05
   const f = sim.frame
@@ -741,9 +769,14 @@ export function tick(dt: number): TestDriveFrame | null {
     }
     // A moment (TEST_DRIVE 6.3) is not shown while driving (2026-12-16: the pop-ups got in the way); it is kept for
     // the Readouts panel, once per kind and end of the car, with how often it happened.
-    if (state.moments) logMoment(e.kind, e.index < 2 ? 'f' : 'r', text)
+    if (state.moments) {
+      const camera = momentCamera(e)
+      logMoment(e.kind, e.index < 2 ? 'f' : 'r', text, camera ? { at: e.time - MOMENT_LEAD, camera } : null)
+    }
   }
   if (e0Sea(f)) recoverFromSea()
+  // Set upright where the ground is too steep to drive (a cliff, a bank): it would only tumble again. To a road.
+  else if (f.events.some((e) => e.kind === 'righted') && !standable(f.position[0], f.position[1])) state.recover()
   messages = updateMessages(messages, simClock, null, lastShown, () => ++messageId)
   if (messages !== state.messages) useTestDrive.setState({ messages })
 
@@ -916,6 +949,77 @@ export function nearestCentre(x: number, y: number): RoadPlace | null {
   return best
 }
 
+/** Made ground off the roads (the yard, the hill-start ramp, gravel areas): the course as much as a road is. */
+const MADE_GROUND = new Set(['asphalt', 'asphalt_worn', 'concrete', 'broken_asphalt', 'gravel', 'pavement'])
+/** Steeper than this (rise over run, across the car's length) is no place to set a car down: it would slide or tumble. */
+export const RESET_STEEPEST = 0.35
+
+/** On the course: within reach of a road, or on made ground. */
+export function onCourse(x: number, y: number) {
+  if (!ground) return true
+  return !!ground.nearestRoad?.(x, y) || MADE_GROUND.has(ground.surface(x, y).name)
+}
+
+/** The ground's steepest rise over run within 2 m of (x, y). */
+function steepness(x: number, y: number) {
+  if (!ground) return 0
+  const d = 2
+  const gx = (ground.height(x + d, y) - ground.height(x - d, y)) / (2 * d)
+  const gy = (ground.height(x, y + d) - ground.height(x, y - d)) / (2 * d)
+  return Math.hypot(gx, gy)
+}
+
+/** Ground a car can be set down on: dry, with grip, and not too steep. */
+function standable(x: number, y: number) {
+  return !ground || (!ground.inSea(x, y) && ground.surface(x, y).peak > 0 && steepness(x, y) <= RESET_STEEPEST)
+}
+
+/**
+ * Where Reset leaves the car when it is on the course (2026-12-17), or null to send it to the nearest road. On a
+ * road's surface: the same spot across the road (kept 1 m inside its edges, so the car fits), facing along it the way
+ * nearest the car's heading. On made ground (the yard, the ramp): where it is, as it faces. Never on ground too
+ * steep to stand on, nor in water.
+ */
+function resetHere(x: number, y: number, simHeading: number): { x: number; y: number; heading: number } | null {
+  if (!ground || !standable(x, y)) return null
+  const place = ground.nearestRoad?.(x, y)
+  const road = place && ground.road?.(place.road)
+  if (place && road) {
+    let i = 0
+    while (i < road.n - 2 && road.s[i + 1] < place.s) i++
+    const half = road.h ? road.h[i] : 3.5
+    if (Math.abs(place.offset) <= half + 0.5) {
+      const c = roadPlace(x, y, simHeading)
+      const ox = x - c.x, oy = y - c.y
+      const off = Math.hypot(ox, oy)
+      const keep = Math.max(0, half - 1)
+      const k = off > keep ? keep / off : 1
+      const at = { x: c.x + ox * k, y: c.y + oy * k, heading: c.heading }
+      return steepness(at.x, at.y) > RESET_STEEPEST ? null : at
+    }
+  }
+  if (MADE_GROUND.has(ground.surface(x, y).name)) return { x, y, heading: simHeading }
+  return null
+}
+
+/**
+ * The simulation's numbers gone bad (NaN or infinite, as the shore's zero grip once made them): the car is put back
+ * where they were last sound, then onto the course, instead of vanishing with the sound failing.
+ */
+function guardNumbers(s: TestDrive) {
+  const p = s.frame.position
+  if (Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]) && Number.isFinite(s.frame.heading)) {
+    live.good.x = p[0]
+    live.good.y = p[1]
+    live.good.heading = s.frame.heading
+    return
+  }
+  s.reset(live.good.x, live.good.y, live.good.heading)
+  const place = resetHere(live.good.x, live.good.y, live.good.heading) ?? roadPlace(live.good.x, live.good.y, live.good.heading, true)
+  s.reset(place.x, place.y, place.heading)
+  afterReset()
+}
+
 /** After the simulation's own sea rescue (back where it was a few seconds ago, which may be the beach): onto a road. */
 function recoverFromSea() {
   useTestDrive.getState().recover()
@@ -934,7 +1038,7 @@ export const STUCK_SECONDS = 4
 function watchCourse(f: TestDriveFrame, dt: number) {
   const s = useTestDrive.getState()
   const kmh = Math.abs(f.speedKmh)
-  const far = ground?.nearestRoad ? !ground.nearestRoad(f.position[0], f.position[1]) : false
+  const far = ground?.nearestRoad ? !onCourse(f.position[0], f.position[1]) : false
   live.offRoadFor = far ? live.offRoadFor + dt : 0
   const driven = f.engine === 'running' && f.gear !== 'N' && f.pedals.throttle > 0.3 && f.pedals.clutch < 0.7 && f.pedals.brake < 0.1
   if (driven && kmh < 1.5) live.stuckFor += dt
@@ -955,20 +1059,32 @@ function watchCourse(f: TestDriveFrame, dt: number) {
 }
 
 /** One kind of moment in this drive: its first explanation and how often it happened. */
-export interface SessionMoment { key: string; kind: string; text: string; count: number }
+export interface SessionMoment { key: string; kind: string; text: string; count: number; replay: MomentReplay | null }
 export interface SessionLog { seconds: number; distance: number; topKmh: number; moments: SessionMoment[] }
 function newSession(): SessionLog {
   return { seconds: 0, distance: 0, topKmh: 0, moments: [] }
 }
 export type OffCourse = 'off' | 'stuck' | null
 
-function logMoment(kind: string, end: string, text: string) {
+function logMoment(kind: string, end: string, text: string, replay: MomentReplay | null) {
   const key = `${kind}:${end}`
   const m = session.moments.find((x) => x.key === key)
-  if (m) m.count++
-  else session.moments.push({ key, kind, text, count: 1 })
-  useTestDrive.setState((s) => ({ momentCount: s.momentCount + 1 }))
+  if (m) {
+    m.count++
+    if (replay) m.replay = replay
+  } else session.moments.push({ key, kind, text, count: 1, replay })
+  useTestDrive.setState((s) => ({ momentCount: s.momentCount + 1, lastMoment: replay ? { text, replay } : s.lastMoment }))
 }
+
+/** A moment of this drive again, slowly from its camera, if the recording still holds it. */
+export function replaySessionMoment(m: SessionMoment) {
+  if (!m.replay || m.replay.at + MOMENT_LEAD < recording.start) return false
+  useTestDrive.getState().startReplay(m.replay.at, m.replay.camera as CameraMode, MOMENT_REPLAY_SPEED)
+  return true
+}
+
+/** Whether a moment's replay is still in the recording (it holds the last 12 s or so). */
+export const momentReplayable = (m: SessionMoment) => !!m.replay && m.replay.at + MOMENT_LEAD >= recording.start
 
 /** This drive so far: time, distance, top speed and its moments (for the Readouts panel). */
 export const sessionLog = (): Readonly<SessionLog> => session

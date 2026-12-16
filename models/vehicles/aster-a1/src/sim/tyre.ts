@@ -132,7 +132,8 @@ export function tyreForces(
   let fy = 0
   let dfx = 0
   if (rho > 1e-9) {
-    const f = limit * slipCurve(rho, surface.slide / surface.peak)
+    // Shallow water at the shore has no grip at all (peak 0): 0 / 0 here turned the whole car to NaN (2026-12-16).
+    const f = limit * slipCurve(rho, surface.peak > 0 ? surface.slide / surface.peak : 1)
     // Secant slope: the force is (f / ρ) times the normalised slip, so dF/dω ≈ (f / ρ) / κpeak · r / denom.
     const secant = f / rho
     fx = secant * kn

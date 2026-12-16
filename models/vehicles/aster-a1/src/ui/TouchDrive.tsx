@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CAMERA_LABELS, DRIVING_CAMERAS, SYSTEM_CAMERAS, useTestDrive, type CameraMode } from '../sim/testDriveStore.ts'
 import { PipButton } from './PipControls.tsx'
+import { ReplayButton, ResetButton } from './OffCourse.tsx'
 import Shifter from './Shifter.tsx'
 import SteeringWheel from './SteeringWheel.tsx'
 import TestDriveSettings from './TestDriveSettings.tsx'
@@ -77,7 +78,8 @@ export default function TouchDrive() {
         <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
           {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop'}
         </button>
-        <button className="td-reset" onClick={() => td().recover()} aria-label="Reset: back on the road" title="Back on its wheels on the nearest road, stopped">↺ Reset</button>
+        <ResetButton />
+        <ReplayButton />
         <select className="td-touch-camera" aria-label="Camera" value={mode} onChange={(e) => td().pickCamera(e.target.value as CameraMode)}>
           <optgroup label="Driving">
             {DRIVING_CAMERAS.map((c) => <option key={c} value={c}>{CAMERA_LABELS[c]}</option>)}
@@ -179,7 +181,7 @@ function Coach({ onClose }: { onClose: () => void }) {
         <p className="td-coach-how">
           <b>⧉ Watch parts</b> shows the suspension (or any part) in a corner while you drive. Drag in the view or the
           corner to look round (it stays, following the car); double-tap to put it back. <b>Handbrake</b>: tap for on or
-          off, hold for a moment's pull. <b>↺ Reset</b> puts the car back on the road.
+          off, hold for a moment's pull. <b>↺</b> resets the car: on a road, where it is; off it, to the nearest road. <b>⏪</b> replays the newest moment.
         </p>
         <button className="primary" onClick={onClose}>Drive</button>
       </div>

@@ -36,8 +36,8 @@ export const ACTIONS: Action[] = [
   { id: 'pause', label: 'Pause', keys: ['KeyP'], press: () => td().togglePause() },
   { id: 'pip', label: 'Picture in picture (system camera in the corner)', keys: ['KeyB'], press: () => td().togglePip() },
   { id: 'swap', label: 'Swap the picture-in-picture windows', keys: ['Tab'], press: () => td().swapPip() },
-  { id: 'replay', label: 'Replay the last 12 s (again to drive on)', keys: ['KeyZ'], press: () => td().toggleReplay() },
-  { id: 'recover', label: 'Reset (back on the road)', keys: ['Backspace'], press: () => td().recover() },
+  { id: 'replay', label: 'Replay the newest moment, else the last 12 s (again to drive on)', keys: ['KeyZ'], press: () => td().replayRecent() },
+  { id: 'recover', label: 'Reset (on a road: where it is; else to the nearest road)', keys: ['Backspace'], press: () => td().recover() },
   { id: 'home', label: 'Back to the yard', keys: ['Home'], press: () => td().jumpTo('yard') },
   ...SPOT_IDS.map((id, i) => ({
     id, label: `Go to ${SPOTS[id].label}`, keys: i < 9 ? [`Digit${i + 1}`] : i === 9 ? ['Digit0'] : [], press: () => td().jumpTo(id),
