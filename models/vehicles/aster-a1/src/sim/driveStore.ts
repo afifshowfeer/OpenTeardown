@@ -43,6 +43,9 @@ interface DriveState {
   xray: boolean
   /** Parts are drawn this many times slower than they really turn; the physics stays real time. */
   slowMotion: number
+  /** A clutch let up by key or click waits at the biting point rather than stall the engine. */
+  antiStall: boolean
+  setAntiStall: (on: boolean) => void
   /** Pedal positions set by pointer or touch; they stay where they are left. */
   pointer: Pedals
   /** Pedals whose key is held down. */
@@ -87,7 +90,9 @@ const none: Pedals = { throttle: 0, clutch: 0, brake: 0 }
 export const useDrive = create<DriveState>((set) => ({
   active: false,
   xray: true,
-  slowMotion: 20,
+  slowMotion: 5,
+  antiStall: true,
+  setAntiStall: (antiStall) => set({ antiStall }),
   pointer: { ...none },
   held: { throttle: false, clutch: false, brake: false },
   look: 'all',

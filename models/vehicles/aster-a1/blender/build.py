@@ -3346,10 +3346,72 @@ def build_chassis():
         # The wheel cylinder pushes the shoes' upper ends apart, onto the inside of the drum.
         make(f"Drum_ShoeFront{label}", side(brake_shoe(True)), [STEEL, FRICTION], unit, centre, props=clamp((0, -1, 0)))
         make(f"Drum_ShoeRear{label}", side(brake_shoe(False)), [STEEL, FRICTION], unit, centre, props=clamp((0, 1, 0)))
+        # The handbrake's expander: a strut across between the shoes and a lever behind the rear one, which the
+        # cable pulls forward; it spreads the shoes onto the drum like the wheel cylinder does.
+        make(f"Drum_HandbrakeLever{label}", side(drum_expander), [STEEL], unit, centre, bevel=0.0005)
+    build_handbrake(brakes)
     make("ABS_Module", abs_module, [CAST, PLASTIC], brakes, bevel=0.005)
     lines = make("Brake_Lines", brake_lines, [ALLOY], brakes)
     lines["brakePipes"] = pipes_extras()
     make("ABS_Sensors", speed_sensors, [PLASTIC, RUBBER], brakes, bevel=0.002)
+
+
+# --- handbrake -----------------------------------------------------------------
+HANDBRAKE_PIVOT = Vector((0.0, 0.20, 0.445))  # on the console between the front seats, behind the gear lever
+HANDBRAKE_TIP = Vector((0.0, -0.03, 0.478))
+HANDBRAKE_MAX_ANGLE = math.radians(26)  # pulled fully up
+EQUALISER = Vector((0.0, 0.58, 0.195))
+# Where each cable leaves the drum's backing plate (drum frame: x outboard, inboard of the plate, behind and low).
+DRUM_CABLE = (-0.050, 0.080, -0.050)
+
+
+def drum_expander(bm):
+    """Inside the drum: the strut between the shoes and the lever behind the rear one. Steel."""
+    box(bm, (-0.012, -0.078, 0.030), (-0.006, 0.078, 0.042))
+    box(bm, (-0.020, 0.070, -0.060), (-0.012, 0.080, 0.046))
+    rod(bm, (-0.016, 0.075, -0.055), DRUM_CABLE, 0.003, segments=8)
+
+
+def handbrake_lever(bm):
+    """The lever: a pressed steel arm on its pivot, a ratchet quadrant, the grip and its release button.
+    0 plastic, 1 steel."""
+    rod(bm, HANDBRAKE_PIVOT + Vector((0, 0.01, 0)), HANDBRAKE_TIP.lerp(HANDBRAKE_PIVOT, 0.45), 0.011, segments=12,
+        mat_index=1)
+    rod(bm, HANDBRAKE_PIVOT + Vector((-0.02, 0, 0)), HANDBRAKE_PIVOT + Vector((0.02, 0, 0)), 0.016, segments=16,
+        mat_index=1)
+    box(bm, HANDBRAKE_PIVOT + Vector((-0.004, -0.005, -0.045)), HANDBRAKE_PIVOT + Vector((0.004, 0.045, 0.005)), 1)
+    rod(bm, HANDBRAKE_TIP.lerp(HANDBRAKE_PIVOT, 0.55), HANDBRAKE_TIP, 0.018, segments=16)
+    rod(bm, HANDBRAKE_TIP, HANDBRAKE_TIP + (HANDBRAKE_TIP - HANDBRAKE_PIVOT).normalized() * 0.012, 0.008,
+        segments=12, mat_index=1)
+
+
+def cable_path(points, radius=0.0035):
+    def build(bm):
+        for a, b in zip(points, points[1:]):
+            rod(bm, a, b, radius, segments=8)
+    return build
+
+
+def build_handbrake(brakes):
+    """The handbrake (TEST_DRIVE 4.6): pulling the lever up winds the front cable back to an equaliser under the
+    rear seat, which pulls the two rear cables evenly; each turns the expander lever in its drum."""
+    unit = child_group("Handbrake_Assembly", brakes)
+    make("Handbrake_Lever", handbrake_lever, [PLASTIC, STEEL], unit, pivot=HANDBRAKE_PIVOT, bevel=0.0005,
+         props={"brakeMotion": "handbrake", "axis": gl(Vector((-1, 0, 0))), "maxAngle": HANDBRAKE_MAX_ANGLE})
+    front = [HANDBRAKE_PIVOT + Vector((0, 0.03, -0.045)), Vector((0, 0.26, 0.37)), Vector((0, 0.40, 0.30)),
+             Vector((0, 0.52, 0.205)), EQUALISER]
+    parts = [front]
+    for s in (1, -1):
+        cx, dy, dz = DRUM_CABLE
+        end = Vector((s * (0.728 + cx), AXLE_Y + dy, WHEEL_Z + dz))
+        parts.append([EQUALISER + Vector((s * 0.03, 0.01, 0)), Vector((s * 0.33, 0.80, 0.175)),
+                      Vector((s * 0.60, 1.18, 0.21)), end])
+
+    def cables(bm):
+        for path in parts:
+            cable_path(path)(bm)
+        box(bm, EQUALISER + Vector((-0.04, -0.012, -0.010)), EQUALISER + Vector((0.04, 0.012, 0.010)), 1)
+    make("Handbrake_Cables", cables, [STEEL, CAST], unit)
 
 
 def build_pedal_and_master_cylinder(brakes):

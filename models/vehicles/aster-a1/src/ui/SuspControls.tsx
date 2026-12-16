@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { Dock, Looks, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
 import { PICKED, useSusp, type SuspLook, type SuspPick } from '../sim/suspStore.ts'
 import { SUSP_LOOKS } from '../sim/suspView.ts'
 import type { Scenario } from '../sim/suspension.ts'
@@ -26,6 +27,20 @@ const STEP = 0.005
 const BUMP = 0.06
 const REBOUND = 0.075
 
+/** Moves the picked wheel one step up or down. */
+function nudge(by: number) {
+  const { target, pick, setTravel } = useSusp.getState()
+  setTravel(Math.max(-REBOUND, Math.min(BUMP, target[PICKED[pick][0]] + by)))
+}
+
+const ACTIONS: Action[] = [
+  ...[...WHEELS, ...GROUPS].map((w) => ({ id: w.pick, label: w.label, keys: [`Digit${w.key}`], press: () => useSusp.getState().setPick(w.pick) })),
+  { id: 'up', label: 'Push the wheel up', keys: ['KeyW', 'ArrowUp'], repeat: () => nudge(STEP) },
+  { id: 'down', label: 'Pull the wheel down', keys: ['KeyS', 'ArrowDown'], repeat: () => nudge(-STEP) },
+  ...SCENARIOS.map((x) => ({ id: x.kind, label: x.label, keys: [`Key${x.key}`], press: () => useSusp.getState().play(x.kind) })),
+  { id: 'centre', label: 'Centre', keys: ['KeyC'], press: () => useSusp.getState().centre() },
+]
+
 /** Controls for the suspension view: which wheel, how far up or down, and roads to drive over. */
 export default function SuspControls() {
   const s = useSusp()
@@ -34,23 +49,7 @@ export default function SuspControls() {
   // While a road plays, the slider shows where the road has pushed the wheel.
   const travel = s.scenario && s.readout ? s.readout.corners[picked[0]].travel : s.target[picked[0]]
 
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return
-      const state = useSusp.getState()
-      const pick = [...WHEELS, ...GROUPS].find((w) => w.key === e.key)
-      const scenario = SCENARIOS.find((x) => x.key.toLowerCase() === e.key.toLowerCase())
-      const now = state.target[PICKED[state.pick][0]]
-      if (pick) state.setPick(pick.pick)
-      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.preventDefault()
-        state.setTravel(Math.max(-REBOUND, Math.min(BUMP, now + (e.key === 'ArrowUp' ? STEP : -STEP))))
-      } else if (e.key.toLowerCase() === 'c' || e.key === '0') state.centre()
-      else if (scenario && !e.repeat) state.play(scenario.kind)
-    }
-    window.addEventListener('keydown', down)
-    return () => window.removeEventListener('keydown', down)
-  }, [])
+  const keys = useKeys('suspension', ACTIONS)
 
   /** The track runs from full bump at the top to full rebound at the bottom. */
   const fromPointer = (clientY: number) => {
@@ -62,35 +61,23 @@ export default function SuspControls() {
   const at = ((BUMP - travel) / (BUMP + REBOUND)) * 100
 
   return (
-    <div className="drive-controls">
-      <div className="drive-side">
-        <div className="looks" role="group" aria-label="Look at">
-          {(Object.keys(SUSP_LOOKS) as SuspLook[]).map((name) => (
-            <button key={name} aria-pressed={s.look === name} onClick={() => s.setLook(name)}>
-              {SUSP_LOOKS[name].label}
-            </button>
-          ))}
-        </div>
-        <label>
-          Roads{' '}
-          <select value={s.slowMotion} onChange={(e) => s.setSlowMotion(Number(e.target.value))}>
-            <option value={1}>real speed</option>
-            <option value={3}>3× slower</option>
-            <option value={8}>8× slower</option>
-          </select>
-        </label>
-        <label>
-          <input type="checkbox" checked={s.xray} onChange={(e) => s.setXray(e.target.checked)} /> See-through wheel arches
-        </label>
-        <p className="muted small">Drag a wheel up or down in the picture, or use the slider.</p>
-      </div>
-      <div className="pedals suspension">
+    <Dock
+      settings={
+        <>
+          <Looks looks={SUSP_LOOKS} value={s.look} onChange={s.setLook} />
+          <Select label="Roads" value={s.slowMotion} onChange={s.setSlowMotion}
+            options={[[1, 'real speed'], [3, '3× slower'], [8, '8× slower']]} />
+          <Toggle label="See-through wheel arches" checked={s.xray} onChange={s.setXray} />
+        </>
+      }
+      keys={keys}
+    >
         <div className="susp-pick">
           <div className="susp-wheels" role="radiogroup" aria-label="Wheel to move">
             {WHEELS.map((w) => (
               <button key={w.pick} role="radio" aria-checked={s.pick === w.pick} className={picked.includes(w.pick as never) ? 'current' : ''}
                 title={w.label} onClick={() => s.setPick(w.pick)}>
-                {w.pick} <kbd>{w.key}</kbd>
+                {w.pick} <kbd>{keys.name(w.pick)}</kbd>
               </button>
             ))}
           </div>
@@ -98,7 +85,7 @@ export default function SuspControls() {
             {GROUPS.map((g) => (
               <button key={g.pick} role="radio" aria-checked={s.pick === g.pick} className={s.pick === g.pick ? 'current' : ''}
                 onClick={() => s.setPick(g.pick)}>
-                {g.label} <kbd>{g.key}</kbd>
+                {g.label} <kbd>{keys.name(g.pick)}</kbd>
               </button>
             ))}
           </div>
@@ -106,7 +93,7 @@ export default function SuspControls() {
             <span className="muted small">Drive over</span>
             {SCENARIOS.map((x) => (
               <button key={x.kind} className={s.scenario === x.kind ? 'current' : ''} onClick={() => s.play(x.kind)}>
-                {x.label} <kbd>{x.key}</kbd>
+                {x.label} <kbd>{keys.name(x.kind)}</kbd>
               </button>
             ))}
           </div>
@@ -133,14 +120,13 @@ export default function SuspControls() {
             <div className="susp-knob" style={{ top: `${at}%` }} />
           </div>
           <span>
-            <kbd>↑</kbd> <kbd>↓</kbd>
+            <kbd>{keys.name('up')}</kbd> <kbd>{keys.name('down')}</kbd>
           </span>
           <strong>{travel >= 0 ? '+' : ''}{(travel * 1000).toFixed(0)} mm</strong>
           <button onClick={s.centre}>
-            Centre <kbd>C</kbd>
+            Centre <kbd>{keys.name('centre')}</kbd>
           </button>
         </div>
-      </div>
-    </div>
+    </Dock>
   )
 }

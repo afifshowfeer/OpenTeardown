@@ -45,12 +45,80 @@ export interface WorkingView {
   looks: Record<string, Look>
   /** Looks that take in the whole system, so they are framed a little wider. */
   wide?: string[]
-  /** Moves the model each frame while the view is open (and puts it back when it closes). */
-  Rig: ComponentType<{ root: Object3D }>
+  /**
+   * Moves the model each frame while the view is open (and puts it back when it closes). Every view's rig is
+   * mounted all the time, so it must check its store's `active` before moving anything.
+   */
+  Rig: ComponentType<RigProps>
   /** Overlaid on the 3D view, along the bottom. */
   Controls: ComponentType
   /** In the side panel. */
   Readouts: ComponentType
+  /**
+   * Surroundings drawn inside the 3D view, outside the model, only while the view is open (a test track, say).
+   * While a view has one, the explorer's own background, lights and contact shadow are off: the world brings its
+   * own sky, sun and fog. Whatever it sets on the scene (`background`, `fog`, `environment`) and the renderer's
+   * shadow and tone settings are cleared or put back when the view closes.
+   */
+  World?: ComponentType
+  /**
+   * The view moves the camera itself (from its World or Rig, with `useThree` and `useFrame`): the explorer's
+   * framing and orbit controls stand aside (the controls are disabled and their limits lifted). The camera, its
+   * lens and the orbit target are put back as they were when the view closes.
+   */
+  ownsCamera?: boolean
+  /** The camera's far plane while the view is open, in metres (the default is 1000); put back when it closes. */
+  far?: number
+  /**
+   * The view fills the screen (a game, say): the explorer's header, parts list, breadcrumb and toolbar are put
+   * away, the readouts move into a drawer opened from a button, and Esc or the Leave button goes back. Where the
+   * browser allows it, a button also takes the page itself full screen.
+   */
+  immersive?: boolean
+}
+
+/** What a view's rig is given. */
+export interface RigProps {
+  /** The model, in its own frame (glTF axes). Its own transform is never changed by the explorer. */
+  root: Object3D
+  /**
+   * The model's pose in the scene: the group `root` hangs from. The open view's rig may set its position and
+   * rotation (a body's pitch, roll and bounce, or the car's place in a world); the explorer leaves it alone while the
+   * view is open and puts it back to identity when the view closes. Picking and the parts' own movements carry on
+   * in the model's frame underneath it.
+   */
+  pose: Object3D
+}
+
+/** The explorer's orbit limits with no view open, or with a view that leaves the camera to it. */
+export const HOME_ORBIT = { minDistance: 0.2, maxDistance: 14, maxPolarAngle: Math.PI * 0.52 }
+
+/** How the 3D view is set up around the model, given the open working view (or none). */
+export interface Stage {
+  /** The view draws its own surroundings. */
+  world: boolean
+  /** The explorer's background colour, lights and contact shadow. */
+  homeLighting: boolean
+  /** The view moves the camera; the explorer's framing stands aside. */
+  ownsCamera: boolean
+  orbit: { enabled: boolean; minDistance: number; maxDistance: number; maxPolarAngle: number }
+  /** The far plane the view asks for, or null to leave the camera's own. */
+  far: number | null
+}
+
+/** Decides the stage for the open view: plain logic, so it is tested without WebGL. */
+export function stageFor(view: Pick<WorkingView, 'World' | 'ownsCamera' | 'far'> | null): Stage {
+  const world = !!view?.World
+  const ownsCamera = !!view?.ownsCamera
+  return {
+    world,
+    homeLighting: !world,
+    ownsCamera,
+    orbit: ownsCamera
+      ? { enabled: false, minDistance: 0, maxDistance: Infinity, maxPolarAngle: Math.PI }
+      : { enabled: true, ...HOME_ORBIT },
+    far: view?.far ?? null,
+  }
 }
 
 /** Everything the explorer needs to show one model. */

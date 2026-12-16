@@ -1,0 +1,128 @@
+{
+ "cell": 2.0,
+ "origin": [
+  -620.0,
+  -620.0
+ ],
+ "size": [
+  621,
+  621
+ ],
+ "rows": "north to south",
+ "ids": {
+  "asphalt": 1,
+  "asphalt_worn": 2,
+  "concrete": 3,
+  "broken_asphalt": 4,
+  "gravel": 5,
+  "dirt": 6,
+  "mud": 7,
+  "grass": 8,
+  "forest": 9,
+  "rock": 10,
+  "sand": 11,
+  "pavement": 12,
+  "arrester_gravel": 14,
+  "water": 13
+ },
+ "surfaces": {
+  "asphalt": {
+   "id": 1,
+   "peak": 1.0,
+   "slide": 0.75,
+   "rolling": 0.012,
+   "texture": "clean_asphalt"
+  },
+  "asphalt_worn": {
+   "id": 2,
+   "peak": 0.95,
+   "slide": 0.72,
+   "rolling": 0.013,
+   "texture": "asphalt_02"
+  },
+  "concrete": {
+   "id": 3,
+   "peak": 0.95,
+   "slide": 0.7,
+   "rolling": 0.011,
+   "texture": "concrete_floor_01"
+  },
+  "broken_asphalt": {
+   "id": 4,
+   "peak": 0.9,
+   "slide": 0.7,
+   "rolling": 0.016,
+   "texture": "road_damaged_2"
+  },
+  "gravel": {
+   "id": 5,
+   "peak": 0.6,
+   "slide": 0.5,
+   "rolling": 0.03,
+   "texture": "gravel_road"
+  },
+  "dirt": {
+   "id": 6,
+   "peak": 0.7,
+   "slide": 0.55,
+   "rolling": 0.025,
+   "texture": "dirt"
+  },
+  "mud": {
+   "id": 7,
+   "peak": 0.35,
+   "slide": 0.3,
+   "rolling": 0.08,
+   "texture": "brown_mud_03"
+  },
+  "grass": {
+   "id": 8,
+   "peak": 0.5,
+   "slide": 0.4,
+   "rolling": 0.05,
+   "texture": "grass_ground"
+  },
+  "forest": {
+   "id": 9,
+   "peak": 0.5,
+   "slide": 0.4,
+   "rolling": 0.055,
+   "texture": "forrest_ground_01"
+  },
+  "rock": {
+   "id": 10,
+   "peak": 0.8,
+   "slide": 0.6,
+   "rolling": 0.012,
+   "texture": "rock_face_03"
+  },
+  "sand": {
+   "id": 11,
+   "peak": 0.45,
+   "slide": 0.4,
+   "rolling": 0.12,
+   "texture": "sand_03"
+  },
+  "pavement": {
+   "id": 12,
+   "peak": 0.9,
+   "slide": 0.7,
+   "rolling": 0.012,
+   "texture": "concrete_pavement_03"
+  },
+  "arrester_gravel": {
+   "id": 14,
+   "peak": 0.55,
+   "slide": 0.45,
+   "rolling": 0.25,
+   "texture": "gravel_floor"
+  },
+  "water": {
+   "id": 13,
+   "peak": 0.0,
+   "slide": 0.0,
+   "rolling": 1.0,
+   "texture": null
+  }
+ }
+}

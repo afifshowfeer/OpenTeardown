@@ -1,0 +1,450 @@
+"""World step 7: bake and export what the game draws (docs/TEST_DRIVE.md 3.5, 3.6 step 7, 8.4).
+
+Called by export.write after height.bin, surface.png, roads.json, features.json and atmosphere.json are written.
+Adds to the export folder:
+
+  terrain/lod{0,1}_<pi>_<pj>.glb   terrain chunks, finest two levels, in 256 m pages (bake_terrain.py)
+  terrain/lod{2,3,4}.glb           coarser levels, whole island; terrain/lod4_pages.glb: the coarsest by page
+  textures/ground_*.jpg            the terrain's detail textures for the game's shader (1k)
+  objects.glb                      roads, zone objects and the sea, merged by material and 512 m tile
+  scatter.glb, scatter.json        every scatter kind's near and far mesh; the placements per kind
+  world.json                       the manifest: files and sizes, chunk index, axes, LOD bands, draw distances,
+                                   budget (triangles and draw calls from the worst spot), atmosphere reference
+
+Everything is Draco-compressed by bake_compress.mjs (task 1's gltf-transform pipeline) when Node is available.
+"""
+
+import importlib
+import json
+import os
+import shutil
+import subprocess
+import time
+
+import numpy as np
+
+from . import bake_gltf, bake_terrain
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # world/
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+COMPRESS = os.path.join(HERE, "bake_compress.mjs")
+# Draco settings. Terrain: lossless (see bake_terrain). Objects: 20 bits over a tile of about 512 m is 0.5 mm,
+# well under road paint's 4 mm lift and the signs' 1-2 mm layers. Scatter sources are small: 14 bits as task 1.
+OBJECT_BITS = {"POSITION": 20, "NORMAL": 10, "TEXCOORD": 16, "COLOR": 8, "GENERIC": 12}
+SCATTER_BITS = {"POSITION": 14, "NORMAL": 10, "TEXCOORD": 12, "COLOR": 8, "GENERIC": 12}
+SCATTER_RES = 512
+OBJECT_DRAW = 1000.0  # objects are drawn as far as the coarsest terrain
+CAR_PACK_MB = 3.0  # task 1's model.glb after Draco, for the download total (an assumption, not measured here)
+
+
+def _log(msg):
+    print(f"[world]   bake: {msg}", flush=True)
+
+
+# ---------------------------------------------------------------- the forest trail's dips and crests
+
+def road_waves(roads, features):
+    """{road name: dz per centreline point} from the dip and crest features (forest.WAVES: raised-cosine bumps,
+    20 m, +-0.4 m), which move the forest trail's surface: the rebuilt trail mesh carries them, so roads.json must
+    too. The features are marked as already in roads.json (they were to be added by the game before step 7).
+    Nothing changes when the forest zone was not built (no such features)."""
+    by = {r.name: r for r in roads}
+    out = {}
+    for f in features:
+        if f.get("kind") not in ("dip", "crest") or f.get("road") not in by or f.get("profile") != "raised_cosine":
+            continue
+        r = by[f["road"]]
+        t = np.clip(np.abs(r.s - f["s_centre"]) / (f["length"] / 2), 0, 1)
+        out[r.name] = out.get(r.name, 0.0) + f["dz"] * (0.5 + 0.5 * np.cos(np.pi * t))
+        f["in_roads_json"] = True
+        f["formula"] = ("dz(s) = dz * (1 + cos(2*pi*(s - s_centre)/length))/2 for |s - s_centre| <= length/2; "
+                        "ALREADY INCLUDED in roads.json's heights (step 7): do not add it again")
+    return out
+
+
+# ---------------------------------------------------------------- objects and scatter (Blender)
+
+def _default_material():
+    return {"name": "WB_default", "base": np.array([0.8, 0.8, 0.8]), "rough": 0.5, "metal": 0.0, "images": {},
+            "coord": "UV", "scale": 1.0, "box": False, "attr": None, "alpha": None, "emissive": None,
+            "double": False, "surface": None}
+
+
+def _objects(out_dir):
+    """objects.glb: every mesh of WB_Roads_*, WB_Zone_* and WB_Sea, merged by glTF material and 512 m tile.
+    Plain-colour Blender materials (no texture, no emission) share one glTF material per roughness and metalness
+    step, their colours carried by COLOR_0: dozens of sign and paint colours cost one draw per tile."""
+    import bpy
+    from . import bake_objects as bo
+    try:
+        storey = importlib.import_module("wb.zones.town").STOREY
+    except (ModuleNotFoundError, AttributeError):
+        storey = None
+    glb = bake_gltf.Glb()
+    groups, seen, read = {}, set(), {}
+    colls = [c for c in bpy.data.collections
+             if (c.name.startswith("WB_Roads") or c.name.startswith("WB_Zone_") or c.name == "WB_Sea")
+             and not c.hide_render]
+
+    def describe(mat):
+        name = mat.name if mat else "WB_default"
+        if name not in read:
+            d = bo.read_material(mat) if mat else _default_material()
+            facade = bool(storey) and name.startswith("WB_town_facade")
+            plain = not d["images"] and d["alpha"] is None and d["attr"] is None and d["emissive"] is None \
+                and not facade
+            key = f"WB_plain_r{d['rough']:.1f}_m{d['metal']:.1f}" if plain else name
+            read[name] = (d, key, plain)
+        return read[name]
+
+    for coll in sorted(colls, key=lambda c: c.name):
+        for obj in coll.objects:
+            if obj.type != "MESH" or obj.hide_render or obj.name in seen:
+                continue
+            seen.add(obj.name)
+            c = bo.mesh_corners(obj)
+            if c is None:
+                continue
+            cen = c["pos"].reshape(-1, 3, 3).mean(1)
+            tx = np.floor((cen[:, 0] + bake_terrain.HALF) / bo.TILE).astype(int)
+            ty = np.floor((cen[:, 1] + bake_terrain.HALF) / bo.TILE).astype(int)
+            sea = coll.name == "WB_Sea"
+            if sea:  # the sea is one node of its own, whatever its size
+                tx[:], ty[:] = -99, -99
+            for mi in np.unique(c["mat"]):
+                mat = c["slots"][mi] if mi < len(c["slots"]) else None
+                d, key, plain = describe(mat)
+                if sea:
+                    key, plain = d["name"], False
+                for t in set(zip(tx[c["mat"] == mi].tolist(), ty[c["mat"] == mi].tolist())):
+                    sel = (c["mat"] == mi) & (tx == t[0]) & (ty == t[1])
+                    corner = np.repeat(sel, 3)
+                    n = int(corner.sum())
+                    cols = {k: v[corner] for k, v in c["cols"].items()}
+                    if plain:
+                        cols["__base"] = np.tile(np.r_[np.clip(d["base"], 0, 1), 1.0], (n, 1))
+                    part = {"pos": c["pos"][corner], "nrm": c["nrm"][corner], "local": c["local"][corner],
+                            "uv": None if c["uv"] is None else c["uv"][corner], "cols": cols}
+                    g = groups.setdefault((key, t), {"parts": [], "objects": set(), "collections": set(),
+                                                     "materials": set(), "d": d, "plain": plain})
+                    g["parts"].append(part)
+                    g["objects"].add(obj.name)
+                    g["collections"].add(coll.name)
+                    g["materials"].add(d["name"])
+    made = {}
+    nodes = []
+    tris = 0
+    for (key, t), g in sorted(groups.items()):
+        if key not in made:
+            if g["plain"]:
+                d = dict(g["d"], name=key, base=np.ones(3), attr="__base", surface=None)
+                idx = glb.material(key, {"pbrMetallicRoughness": {
+                    "baseColorFactor": [1, 1, 1, 1], "metallicFactor": float(d["metal"]),
+                    "roughnessFactor": float(np.clip(d["rough"], 0, 1))},
+                    "extras": {"vertex_colour": "COLOR_0 is the colour of each merged Blender material"}})
+                made[key] = (idx, (1.0, 1.0), "UV", False, "__base", False)
+            else:
+                d = g["d"]
+                idx, uvscale, coord, box = bo.gltf_material(glb, d, storey)
+                textured = bool(d["images"]) or (bool(storey) and key.startswith("WB_town_facade"))
+                made[key] = (idx, uvscale, coord, box, d["attr"], textured)
+        idx, uvscale, coord, box, attr, textured = made[key]
+        attrs, ind = bo.build_primitive(g["parts"], uvscale, coord, box, attr, textured)
+        name = f"{key}|{t[0]}_{t[1]}" if t != (-99, -99) else "Sea"
+        mesh = glb.mesh(name, [{"attributes": attrs, "indices": ind, "material": idx}])
+        lo, hi = attrs["POSITION"].min(0), attrs["POSITION"].max(0)
+        glb.node(name, mesh, extras={"tile": list(t), "collections": sorted(g["collections"]),
+                                     "materials": sorted(g["materials"]), "objects": sorted(g["objects"])})
+        nodes.append({"name": name, "material": key, "tris": int(len(ind)),
+                      "bounds_gltf": [[round(float(x), 2) for x in lo], [round(float(x), 2) for x in hi]]})
+        tris += len(ind)
+    path = os.path.join(out_dir, "objects.glb")
+    glb.write(path)
+    return path, {"nodes": nodes, "triangles": int(tris), "materials": len(made), "draws": len(nodes),
+                  "blender_materials": len(read), "objects": len(seen)}
+
+
+def _scatter(out_dir, placements):
+    import bpy
+    from . import bake_objects as bo
+    scatter = importlib.import_module("wb.scatter")
+    glb = bake_gltf.Glb()
+    kinds = {}
+    for k, rows in placements.items():
+        recipe = scatter.KINDS[k]
+        entry = {"count": len(rows), "solid": recipe["solid"], "draw": list(recipe["draw"]),
+                 "height": recipe["height"], "tall": recipe["tall"], "crown": recipe["crown"]}
+        for lod, oname in (("near", f"Scatter_{k}"), ("far", f"Scatter_{k}_far")):
+            obj = bpy.data.objects.get(oname)
+            if obj is None:
+                continue
+            c = bo.mesh_corners(obj, world=False)
+            prims, t = [], 0
+            for mi in np.unique(c["mat"]):
+                mat = c["slots"][mi]
+                d = bo.read_material(mat)
+                # Scatter textures: foliage cards' colour and alpha at 1k, every other map at 512 (a tree is a
+                # few hundred pixels tall on screen within its 60 m near distance; a rock much less).
+                d["res_base"] = 1024 if d["alpha"] is not None else SCATTER_RES
+                d["res_maps"] = SCATTER_RES
+                idx, uvscale, coord, box = bo.gltf_material(glb, d)
+                corner = np.repeat(c["mat"] == mi, 3)
+                part = {"pos": c["pos"][corner], "nrm": c["nrm"][corner], "local": c["local"][corner],
+                        "uv": None if c["uv"] is None else c["uv"][corner], "cols": {}}
+                attrs, ind = bo.build_primitive([part], uvscale, coord, box, None, bool(d["images"]))
+                prims.append({"attributes": attrs, "indices": ind, "material": idx})
+                t += len(ind)
+            mesh = glb.mesh(oname, prims)
+            glb.node(oname, mesh, extras={"kind": k, "lod": lod, "triangles": t})
+            entry[lod] = {"node": oname, "triangles": t, "materials": len(prims)}
+        entry["placements"] = [[round(float(r[0]), 3), round(float(r[1]), 3), round(float(r[2]), 3),
+                                round(float(r[3]), 4), round(float(r[4]), 3)] for r in rows]
+        kinds[k] = entry
+    path = os.path.join(out_dir, "scatter.glb")
+    glb.write(path)
+    data = {
+        "axes": "X east, Y north, Z up (Blender); metres",
+        "placement": "[x, y, z, yaw, scale]: build axes; yaw in radians about +Z (in glTF axes: about +Y by the same "
+                     "angle); uniform scale. The mesh's origin goes at (x, y, z).",
+        "meshes": "scatter.glb: node Scatter_<kind> (near) and Scatter_<kind>_far, each at the origin, glTF axes",
+        "draw": "[near, far]: draw the near mesh within draw[0] m of the camera, the far mesh out to draw[1] m",
+        "solid": "collision shape at scale 1 (multiply by the placement's scale), build axes, rotated by yaw; None: "
+                 "drive through it (docs/TEST_DRIVE.md 4.7)",
+        "materials": "foliage is alpha-tested (alphaMode MASK, cutoff 0.5, double-sided); far bush and broadleaf_b "
+                     "are flat colours",
+        "kinds": kinds,
+    }
+    with open(os.path.join(out_dir, "scatter.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, separators=(",", ":"))
+    return path, kinds
+
+
+def _trail_mesh_check(roads, features):
+    """The rebuilt forest trail mesh against roads.json's new heights: its middle column, row by row, over the
+    dips and crests (the carriageway's crown is a constant offset there, taken out)."""
+    import bpy
+    waves = road_waves(roads, [dict(f) for f in features])
+    if not waves:
+        return None
+    name = next(iter(waves))
+    road = next(r for r in roads if r.name == name)
+    obj = bpy.data.objects.get(f"Road_{name}")
+    if obj is None or len(obj.data.vertices) % len(road.xy):
+        return None
+    n = len(road.xy)
+    cols = len(obj.data.vertices) // n
+    co = np.empty(len(obj.data.vertices) * 3, np.float32)
+    obj.data.vertices.foreach_get("co", co)
+    co = co.reshape(n, cols, 3) @ np.array(obj.matrix_world)[:3, :3].T + np.array(obj.matrix_world)[:3, 3]
+    mid = co[:, cols // 2]
+    sel = np.flatnonzero(np.abs(waves[name]) > 1e-6)
+    want = road.z[sel] + waves[name][sel]
+    off = mid[sel, 2] - want
+    across = np.hypot(*(mid[sel, :2] - road.xy[sel]).T).max()
+    return {"road": name, "rows": int(len(sel)), "crown_m": round(float(np.median(off)), 4),
+            "max_dev_m": round(float(np.abs(off - np.median(off)).max()), 4), "centre_offset_m": round(float(across), 3),
+            "dz_range_m": [round(float(waves[name].min()), 3), round(float(waves[name].max()), 3)]}
+
+
+# ---------------------------------------------------------------- compression
+
+def _compress(out_dir, jobs):
+    node = shutil.which("node")
+    if node is None or not os.path.exists(COMPRESS):
+        _log("node not found: glb files left uncompressed")
+        return None
+    tmp = os.path.join(out_dir, "_bake_jobs.json")
+    rep = os.path.join(out_dir, "_bake_report.json")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"jobs": jobs}, f)
+    try:
+        r = subprocess.run([node, COMPRESS, tmp, rep], cwd=REPO, capture_output=True, text=True, timeout=1800)
+        if r.returncode != 0:
+            _log("compression failed: " + (r.stderr or r.stdout)[-2000:])
+            return None
+        _log(r.stdout.strip())
+        with open(rep, encoding="utf-8") as f:
+            return json.load(f)
+    finally:
+        for p in (tmp, rep):
+            if os.path.exists(p):
+                os.remove(p)
+
+
+# ---------------------------------------------------------------- budget
+
+def budget(index, tris, objects, kinds, spots):
+    """Triangles and draw calls from each spot: terrain (per chunk, LOD4 pages merged where a whole page is past
+    BANDS[-2]), objects within OBJECT_DRAW, scatter (one instanced draw per kind, version and material)."""
+    out = {}
+    pages = index["pages"]
+    for name, (x, y) in spots.items():
+        t, c, per = bake_terrain.drawn([x], [y], tris)
+        # Pages: a page wholly past BANDS[-2] and within the last band is one draw instead of 16.
+        page_draws, chunk_draws = 0, int(c[0])
+        for p in pages:
+            x0, y0, x1, y1 = p["bounds"]
+            d = np.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1))
+            if bake_terrain.BANDS[-2] < d <= bake_terrain.BANDS[-1]:
+                page_draws += 1
+                chunk_draws -= len(p["chunks"])
+        obj_draws = 0
+        for n in objects["nodes"]:
+            (ax, _, az), (bx, _, bz) = n["bounds_gltf"]
+            d = np.hypot(max(ax - x, 0, x - bx), max(-bz - y, 0, y + az))  # glTF z = -y
+            obj_draws += d <= OBJECT_DRAW
+        sc_draws = sum(v[lod]["materials"] for v in kinds.values() for lod in ("near", "far") if lod in v)
+        out[name] = {"terrain_triangles": int(t[0]), "terrain_chunks": int(c[0]),
+                     "terrain_chunks_per_lod": [int(v) for v in per[0]],
+                     "terrain_draws": chunk_draws + page_draws, "terrain_draws_unmerged": int(c[0]),
+                     "object_draws": int(obj_draws), "scatter_draws": int(sc_draws),
+                     "draw_calls": int(chunk_draws + page_draws + obj_draws + sc_draws)}
+    return out
+
+
+# ---------------------------------------------------------------- the whole step
+
+def run(out_dir, ground, roads, nodes, features, scatter):
+    t0 = time.time()
+    from . import atmosphere, bake_objects
+    importlib.reload(bake_gltf)
+    importlib.reload(bake_terrain)
+    importlib.reload(bake_objects)
+    for sub in ("terrain", "textures"):
+        shutil.rmtree(os.path.join(out_dir, sub), ignore_errors=True)
+
+    # Terrain.
+    ground_tex, albedo = bake_objects.ground_textures(os.path.join(out_dir, "textures"), bake_terrain.GROUND)
+    q, head = bake_terrain.load_heights(out_dir)
+    masks = np.stack([ground.masks[k] for k in bake_terrain.MASKS], axis=-1)
+    ao = atmosphere._STATE.get("ao")
+    if ao is None or ao.shape != q.shape:
+        ao = np.ones(q.shape)
+    index, jobs, tris = bake_terrain.write(out_dir, q, head, masks, ao, albedo, bake_terrain.near_roads(ground))
+    _log(f"terrain: {len(index['chunks'])} chunks, {len(jobs)} files ({time.time() - t0:.1f} s)")
+
+    # Roads and zones, then scatter.
+    obj_path, objects = _objects(out_dir)
+    jobs.append({"path": obj_path, "bits": OBJECT_BITS, "volume": "mesh", "exact": False})
+    _log(f"objects: {objects['draws']} nodes, {objects['triangles']} triangles ({time.time() - t0:.1f} s)")
+    kinds = {}
+    if scatter:
+        sc_path, kinds = _scatter(out_dir, scatter)
+        jobs.append({"path": sc_path, "bits": SCATTER_BITS, "volume": "mesh", "exact": False})
+    elif os.path.exists(os.path.join(out_dir, "scatter.json")):
+        for n in ("scatter.json", "scatter.glb"):
+            os.remove(os.path.join(out_dir, n))
+
+    trail = _trail_mesh_check(roads, features)
+    raw = {j["path"]: os.path.getsize(j["path"]) for j in jobs}
+    report = _compress(out_dir, jobs)
+    bake_terrain.finish_files([j["path"] for j in jobs if j["exact"]])
+    exact = None
+    if report:
+        exact = {"files": sum(1 for r in report if "exact" in r),
+                 "mismatched_positions": sum(r["exact"]["extra"] + r["exact"]["missing"] for r in report if "exact" in r)}
+    _log(f"compressed ({time.time() - t0:.1f} s)")
+
+    # The budget, from the worst spot on land and the named spots.
+    lo = head["min"]
+    hp = lo + q * head["step"]
+
+    def land(x, y):
+        r = np.clip(np.rint(y - head["origin"][1]).astype(int), 0, q.shape[0] - 1)
+        c = np.clip(np.rint(x - head["origin"][0]).astype(int), 0, q.shape[1] - 1)
+        return hp[r, c] > 0
+
+    worst_t, worst_xy, _ = bake_terrain.worst_spot(tris, land)
+    spots = {"worst": worst_xy, "island centre": (0.0, 0.0), "summit lookout": tuple(nodes["summit"][:2]),
+             "yard": (0.0, -60.0)}
+    views = budget(index, tris, objects, kinds, spots)
+    worst_draw = max(views, key=lambda n: views[n]["draw_calls"])
+
+    atm = atmosphere.web_settings()
+    files = {}
+    for dirpath, _, names in os.walk(out_dir):
+        for n in names:
+            rel = os.path.relpath(os.path.join(dirpath, n), out_dir).replace("\\", "/")
+            if rel not in ("world.json", "probes.json") and not rel.startswith("_"):  # probes.json: test data only
+                files[rel] = os.path.getsize(os.path.join(dirpath, n))
+    total = sum(files.values())
+    first = sum(v for k, v in files.items() if not (k.startswith("terrain/lod0_") or k.startswith("terrain/lod1_")))
+    levels = [{"lod": k, "step_m": s, "band_m": bake_terrain.BANDS[k], "triangles_per_chunk": bake_terrain.triangles(s),
+               "triangles_all_chunks": int(tris[..., k].sum()),
+               "files": f"terrain/lod{k}_<pi>_<pj>.glb (pi, pj = i // 4, j // 4)" if k < 2 else f"terrain/lod{k}.glb",
+               "node": f"T_<i>_<j>_L{k}"}
+              for k, s in enumerate(bake_terrain.STEPS)]
+    world = {
+        "note": "World step 7 manifest (wb/bake.py). Rebuilt by world/build.py; do not edit.",
+        "axes": {"build": "X east, Y north, Z up, metres (height.bin, roads.json, features.json, scatter.json)",
+                 "gltf": "X east, Y up, Z south: (x, y, z)build -> (x, z, -y)gltf; every .glb is in glTF axes"},
+        "files": dict(sorted(files.items())),
+        "terrain": {
+            "chunk_m": bake_terrain.CHUNK, "extent_m": [-bake_terrain.HALF, bake_terrain.HALF],
+            "grid": [bake_terrain.N, bake_terrain.N], "page_chunks": bake_terrain.PAGE,
+            "levels": levels,
+            "lod_rule": "draw a chunk at the first level whose band_m is >= the horizontal distance from the camera "
+                        "to the chunk's nearest point; past the last band, not at all. A LOD4 page (pages[]) whose "
+                        "nearest point is past levels[3].band_m (and within levels[4].band_m) may be drawn as one "
+                        "mesh instead of its 16 chunks. Keep a few metres of hysteresis when switching.",
+            "positions": "chunk nodes carry translation and scale (0.0025): the mesh holds whole 2.5 mm units, so "
+                         "Draco (16 bits, fixed volume 0..65535) is lossless and LOD0 vertices equal height.bin. "
+                         "Coarser levels sample height.bin at their vertices, except within "
+                         f"{bake_terrain.ROAD_NEAR:.0f} m of a road, where they take the lowest sample within one "
+                         "cell, so they never cut through a road's shoulder",
+            "draco_lossless_check": exact,
+            "seams": f"vertical skirts on every chunk edge, {index['skirt_m'][0]}-{index['skirt_m'][1]} m deep: deeper "
+                     f"than the largest gap between any two levels on that edge (smallest spare "
+                     f"{index['seam_margin_m']} m)",
+            "beyond_grid": "height.bin covers +-620 m; past it the chunks repeat its edge (the sea floor), as a "
+                           "clamped height lookup does",
+            "shading": {
+                "attributes": "COLOR_0 (RGBA8): rgb = the ground's mean albedo blended by the masks, times the baked "
+                              "AO (what a plain glTF viewer shows, and enough far away); a = baked AO. _MASKS (RGBA8, "
+                              "three.js attribute '_masks'): rock, sand, forest, dirt weights; grass is what is left.",
+                "game": "near the car, blend the ground textures below like materials.terrain_material: start with "
+                        "grass, then mix in forest, dirt, sand, rock by their _masks weights in that order; multiply "
+                        "by COLOR_0.a (AO); UV = world x, y in metres / size_m (rock: triplanar). Blend to COLOR_0.rgb "
+                        "with distance (from about 150 m).",
+                "textures": ground_tex, "albedo_linear": albedo,
+            },
+            "chunks": index["chunks"], "pages": index["pages"],
+        },
+        "objects": {"file": "objects.glb", "draw_m": OBJECT_DRAW, **{k: v for k, v in objects.items() if k != "nodes"},
+                    "nodes": objects["nodes"],
+                    "note": "node <material>|<tile x>_<tile y> (512 m tiles from -768 m; the sea is one node, Sea); extras lists the Blender "
+                            "objects, collections and materials merged into it (TEST_DRIVE 3.6 names). Materials carry "
+                            "extras.surface; WB_plain_* materials take their colour from COLOR_0."},
+        "scatter": {"file": "scatter.json", "meshes": "scatter.glb",
+                    "draw_m": {k: v["draw"] for k, v in kinds.items()},
+                    "counts": {k: v["count"] for k, v in kinds.items()},
+                    "triangles": {k: [v.get("near", {}).get("triangles"), v.get("far", {}).get("triangles")]
+                                  for k, v in kinds.items()}},
+        "atmosphere": {"file": "atmosphere.json", "fog": atm.get("fog"), "ao": "ao.png and the chunks' COLOR_0.a"},
+        "roads": {"file": "roads.json", "forest_trail": "heights include the dips and crests (forest.WAVES)",
+                  "forest_trail_mesh_check": trail},
+        "budget": {
+            "terrain_triangles_max": bake_terrain.TRI_BUDGET,
+            "worst_spot": {"xy": [round(c, 1) for c in worst_xy], "terrain_triangles": worst_t},
+            "views": views, "worst_draw_calls": {"spot": worst_draw, **views[worst_draw]},
+            "triangles_per_lod_all_chunks": [int(tris[..., k].sum()) for k in range(len(bake_terrain.STEPS))],
+        },
+        "totals": {"bytes": total, "mb": round(total / 1e6, 2),
+                   "first_load_mb": round(first / 1e6, 2),
+                   "streamed_mb": round((total - first) / 1e6, 2),
+                   "car_pack_mb_assumed": CAR_PACK_MB,
+                   "note": "first load: everything but the terrain's LOD0/LOD1 pages, which are fetched as the car "
+                           "nears them (about 0.5 MB a page)",
+                   "raw_glb_mb": round(sum(raw.values()) / 1e6, 2),
+                   "compressed": report is not None},
+    }
+    with open(os.path.join(out_dir, "world.json"), "w", encoding="utf-8") as f:
+        json.dump(world, f, separators=(",", ":"))
+    _log(f"terrain from the worst spot {worst_xy}: {worst_t} triangles (< {bake_terrain.TRI_BUDGET}); "
+         f"summit {views['summit lookout']['terrain_triangles']}, centre {views['island centre']['terrain_triangles']}")
+    _log(f"draw calls, worst view ({worst_draw}): {views[worst_draw]['draw_calls']} = terrain "
+         f"{views[worst_draw]['terrain_draws']} + objects {views[worst_draw]['object_draws']} + scatter "
+         f"{views[worst_draw]['scatter_draws']}")
+    _log(f"export total {total / 1e6:.1f} MB (first load {first / 1e6:.1f} MB, plus the car ~{CAR_PACK_MB} MB); "
+         f"done in {time.time() - t0:.1f} s")
+    return world

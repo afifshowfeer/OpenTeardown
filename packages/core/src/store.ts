@@ -36,7 +36,7 @@ export const useStore = create<State>((set) => ({
   resetCount: 0,
   drawing: false,
   toggleDrawing: () => set((state) => ({ drawing: !state.drawing })),
-  partsHidden: false,
+  partsHidden: true,
   toggleParts: () => set((state) => ({ partsHidden: !state.partsHidden })),
   select: (index, id) =>
     set((state) => {

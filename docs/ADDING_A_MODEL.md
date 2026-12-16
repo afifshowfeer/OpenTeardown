@@ -82,6 +82,57 @@ Shared building blocks: `@openteardown/core/kit.css` (control panels, sliders, r
 
 Look at `models/vehicles/aster-a1/src/` for eight worked examples, from simple (wipers) to involved (drive).
 
+### A view with its own world and camera
+
+Three optional fields let a view leave the showroom, for a test drive say:
+
+| Field | What it does |
+|---|---|
+| `World` | A component drawn in the 3D view, outside the model, only while the view is open. While it is there the explorer's background, lights and contact shadow are off, so the world brings its own sky, sun and fog. When the view closes, `scene.background`, `scene.fog`, `scene.environment` and the renderer's shadow and tone-mapping settings are cleared or put back |
+| `ownsCamera` | The view moves the camera itself (with `useThree` and `useFrame`, from its `World` or `Rig`). The explorer's framing stops and its orbit controls are disabled, with their limits lifted. The camera, its lens and the orbit target go back to how they were when the view closes |
+| `far` | The camera's far plane while the view is open, in metres (the default is 1000). Put back when the view closes |
+
+Every rig is also given `pose`, the group the model hangs from. The open view's rig may set its position and
+rotation (pitch, roll and bounce, or where the model is in the world). The explorer leaves it alone while the view is
+open and puts it back to identity when the view closes. `root` itself is never moved, so the model's own frame (the
+rig's maths, picking and the parts' movements) is the same as ever. Rigs are mounted all the time, so check the
+view's `active` before touching `pose` or the camera:
+
+```tsx
+function TrackWorld() {
+  return (
+    <>
+      <color attach="background" args={['#9cc3e6']} />
+      <fog attach="fog" args={['#9cc3e6', 50, 900]} />
+      <hemisphereLight args={['#cfe2ff', '#5a5040', 0.8]} />
+      <directionalLight position={[80, 120, 40]} intensity={2.5} />
+      <mesh rotation-x={-Math.PI / 2}><planeGeometry args={[2000, 2000]} /><meshStandardMaterial color="#6b7b4a" /></mesh>
+    </>
+  )
+}
+
+function TrackRig({ pose }: RigProps) {
+  const camera = useThree((s) => s.camera)
+  useFrame(() => {
+    const { active, x, z, heading, pitch, roll } = useTrack.getState()
+    if (!active) return
+    pose.position.set(x, 0, z)
+    pose.rotation.set(pitch, heading, roll, 'YXZ')
+    // A chase camera 6 m behind and 1.6 m up.
+    camera.position.set(x - 6 * Math.sin(heading), 1.6, z - 6 * Math.cos(heading))
+    camera.lookAt(x, 0.8, z)
+  })
+  return null
+}
+
+const track: WorkingView = { /* ...the usual fields... */ Rig: TrackRig, World: TrackWorld, ownsCamera: true, far: 2500 }
+```
+
+A rig (or world) that needs to draw the scene more than once a frame, such as a second viewport, can do it from a
+`useFrame` callback with priority 1: while that callback is mounted, React Three Fiber stops drawing by itself, so it
+draws the main camera first and then its own (see `models/vehicles/aster-a1/src/scene/PictureInPicture.tsx`). Mount it
+only while it is needed.
+
 ## 5. Tests
 
 Put tests in `tests/*.test.ts`; `npm test` runs them. At least check that every `meshName` exists in the model (copy

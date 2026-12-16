@@ -31,6 +31,11 @@ export default function CameraRig({ index, views }: { index: Index; views: Worki
   }, [controls])
 
   useEffect(() => {
+    // The view moves the camera itself; the camera is given back by Stage when it closes.
+    if (working?.ownsCamera) {
+      goal.current = null
+      return
+    }
     if (working) {
       const box = new Box3()
       const { frame, from } = working.looks[look] ?? Object.values(working.looks)[0]

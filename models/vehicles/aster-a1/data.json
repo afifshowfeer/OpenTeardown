@@ -6,8 +6,7 @@
     "kind": "vehicle",
     "maker": "Aster",
     "year": 2026,
-    "fictional": true,
-    "notice": "Fictional car. All specifications are illustrative and not for repair use."
+    "fictional": true
   },
   "sources": {
     "design": {
@@ -4528,6 +4527,41 @@
       "related": [
         "rear_drums",
         "wheel_rr"
+      ]
+    },
+    {
+      "id": "handbrake",
+      "parentId": "braking",
+      "name": "Handbrake",
+      "category": "brakes",
+      "meshName": "Handbrake_Assembly",
+      "description": "A lever between the front seats. Pulling it up winds a cable back through the tunnel to an equaliser under the rear seat, which pulls the two rear cables evenly; in each drum the cable turns a lever that spreads the shoes onto the drum, as the wheel cylinder does. A ratchet holds it up until the button is pressed.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.2
+      },
+      "specs": [
+        {
+          "label": "Lever travel",
+          "value": 26,
+          "unit": "°",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Works on",
+          "value": "rear drums",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "rear_drums",
+        "brake_pedal"
       ]
     },
     {

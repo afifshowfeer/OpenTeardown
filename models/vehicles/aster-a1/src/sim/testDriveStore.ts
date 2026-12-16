@@ -1,0 +1,829 @@
+import { create } from 'zustand'
+import { releaseClutch, GEARS, type Gear } from './drivetrain.ts'
+import type { TestDrive, TestDriveFrame } from './testDrive.ts'
+import { Challenges, challengeSpecs, type ChallengeResult, type ChallengeSpec, type ChallengeStatus } from './challenges.ts'
+import type { Feature } from '../world/terrainTypes.ts'
+import type { VehicleGeometry } from './vehicle.ts'
+import type { Ground } from '../world/ground.ts'
+import type { RoadPlace } from '../world/terrain.ts'
+import {
+  combineInputs, compassFromSim, eventMessage, followHeight, nextTimeScale, newHeightFollow, newHeld, newKeys, newPointer,
+  rampKeys, simFromCompass, updateMessages, momentCamera, newPad, MOMENT_LEAD, MOMENT_REPLAY_SPEED, STATUS_EVENTS,
+  type Held, type KeyControls, type Message, type PadControls, type PointerControls,
+} from './testDriveLogic.ts'
+import { Replay, copyFrame, type ReplayCar } from './replay.ts'
+
+/**
+ * The test drive view's store (docs/TEST_DRIVE.md 8.1): opens the view, loads the island's ground for the physics,
+ * runs the vehicle simulation (`TestDrive`) a frame at a time, and holds what the controls, cameras and readouts
+ * share. The simulation itself lives outside React state (`testDrive()`); the 3D rig steps it from `useFrame` with
+ * `tick(dt)`, which moves `car` in place every frame (the world drawing reads it with `getState()`), and publishes
+ * the readouts about ten times a second.
+ *
+ * Axes: the world export's build axes, X east, Y north, Z up, metres. `heading` is the compass heading in radians:
+ * 0 faces north (+Y), PI/2 faces east (+X), as `heading_deg` in world/export/features.json. The simulation measures
+ * its heading from +X towards +Y; `compassFromSim` and `simFromCompass` (testDriveLogic.ts) turn one into the other.
+ */
+
+/** A place the car can be put down, for looking round and for screenshots. */
+export interface Spot {
+  label: string
+  x: number
+  y: number
+  /** Height of the car's origin (its wheels' contact plane), m; the simulation puts it on the ground itself. */
+  z: number
+  heading: number
+}
+
+const deg = (d: number) => (d * Math.PI) / 180
+
+/** Named spots (`?testdrive=<id>` opens the view there; the keys 1 to 8 jump between them). */
+export const SPOTS: Record<string, Spot> = {
+  // features.json kind 'start': the yard, facing out of its north gate.
+  yard: { label: 'Yard', x: 0, y: -60, z: 10.004, heading: 0 },
+  // The top of the hill climb, looking back down over the island (south-east).
+  summit: { label: 'Summit lookout', x: -330, y: 400, z: 140, heading: deg(140) },
+  forest: { label: 'Forest trail', x: 411.923, y: 328.744, z: 43.908, heading: deg(146) },
+  town: { label: 'Town', x: -380, y: -270, z: 6, heading: deg(90) },
+  // On the sand below the long straight, facing the sea.
+  beach: { label: 'Beach', x: 0, y: -535, z: 1.1, heading: deg(200) },
+  centre: { label: 'Island centre', x: 1.186, y: -0.044, z: 13.199, heading: deg(1.5) },
+  // On the centre line 12 m into the pothole lane (the first pothole is at 37 m) and 8 m into the rock garden.
+  potholes: { label: 'Pothole lane', x: -381.829, y: -56.563, z: 21.9, heading: deg(162.8) },
+  rocks: { label: 'Rock garden', x: -492.269, y: -17.017, z: 28.55, heading: deg(104.6) },
+  straight: { label: 'Long straight', x: -401, y: -480, z: 4, heading: deg(90) },
+}
+
+/** Driving cameras (`V` cycles) and the cameras fixed to the car that look at one system (`C` cycles). */
+export const DRIVING_CAMERAS = ['chase', 'bonnet', 'orbit', 'trackside'] as const
+export const SYSTEM_CAMERAS = ['suspension', 'frontLeft', 'frontRight', 'rear', 'antiRollBar', 'steering', 'engine', 'gearbox', 'differential', 'brakes', 'cooling'] as const
+export type DrivingCamera = (typeof DRIVING_CAMERAS)[number]
+export type SystemCamera = (typeof SYSTEM_CAMERAS)[number]
+export type CameraMode = DrivingCamera | SystemCamera
+export const isSystemCamera = (mode: CameraMode): mode is SystemCamera => (SYSTEM_CAMERAS as readonly string[]).includes(mode)
+
+export const CAMERA_LABELS: Record<CameraMode, string> = {
+  chase: 'Chase', bonnet: 'Bonnet', orbit: 'Orbit', trackside: 'Trackside',
+  suspension: 'Suspension, all four', frontLeft: 'Suspension, front left', frontRight: 'Suspension, front right',
+  rear: 'Suspension, rear', antiRollBar: 'Anti-roll bar', steering: 'Steering', engine: 'Engine', gearbox: 'Clutch and gearbox',
+  differential: 'Differential', brakes: 'Brakes', cooling: 'Cooling',
+}
+
+/** The camera: which one, and the mouse's orbit round its aim point (the orbit camera's, or a system camera's nudge). */
+export interface CameraState {
+  mode: CameraMode
+  /** Angle round the aim from the camera's own direction, radians (positive to the car's left). */
+  yaw: number
+  /** Angle above the camera's own direction (orbit: above level), radians. */
+  pitch: number
+  /** Orbit: distance from the car's middle, m. System cameras: a scale on their own distance. */
+  distance: number
+}
+
+/** What the world drawing reports back: whether it loaded, and what it costs (for the debug readout). */
+export interface WorldStatus {
+  state: 'idle' | 'loading' | 'ready' | 'missing' | 'error'
+  message: string
+  /** Draw calls, triangles and frame time of the last frame, and the terrain's share. */
+  stats: { calls: number; triangles: number; terrainTriangles: number; terrainDraws: number; frameMs: number;
+    chunksPerLevel: number[]; pagesLoaded: number } | null
+}
+
+/** The figures the side panel and the dock show, published about ten times a second. */
+export interface TestDriveReadout {
+  speedKmh: number
+  rpm: number
+  gear: Gear
+  engine: TestDriveFrame['engine']
+  clutch: TestDriveFrame['clutch']
+  pedals: { throttle: number; brake: number; clutch: number; handbrake: number; steer: number }
+  /** Steering wheel angle, degrees (+ left), and the road wheels', degrees. */
+  steeringWheel: number
+  roadWheels: [number, number]
+  slope: number
+  pitch: number
+  roll: number
+  coolant: number
+  radiator: number
+  thermostat: number
+  fan: boolean
+  brakeTemp: [number, number, number, number]
+  clutchHeat: number
+  fuelUsed: number
+  travel: [number, number, number, number]
+  load: [number, number, number, number]
+  atStop: [number, number, number, number]
+  surface: [string, string, string, string]
+  abs: { front: string; rear: string }
+  message: string
+  /** Physics time per frame, ms (smoothed), and the share of the simulated time actually run. */
+  physicsMs: number
+  /** Where the car is, for the panel. */
+  x: number
+  y: number
+  z: number
+  heading: number
+  road: string | null
+}
+
+/**
+ * The zone challenges as the view shows them (TEST_DRIVE 6.4): the run in progress for the HUD line, the result just
+ * finished (shown briefly before its card), the card itself, the session's results, and the boards to draw.
+ */
+export interface ChallengeView {
+  run: ChallengeStatus | null
+  /** The newest result while the pause before its card runs. */
+  finished: ChallengeResult | null
+  /** The result card on screen, or null. */
+  card: ChallengeResult | null
+  /** Every result this session, newest last. */
+  results: ChallengeResult[]
+  /** The challenge features (their boards are drawn with the island); empty until the ground has loaded. */
+  boards: ChallengeSpec[]
+}
+
+/** Seconds (real time) between a run ending and its card appearing. */
+export const CARD_PAUSE = 1.5
+
+/** A replay in progress (TEST_DRIVE 4.9): the simulated time shown and the span held, s. */
+export interface ReplayView {
+  t: number
+  start: number
+  end: number
+}
+
+export interface SimStatus {
+  state: 'idle' | 'loading' | 'ready' | 'error'
+  message: string
+}
+
+interface TestDriveState {
+  active: boolean
+  look: string
+  xray: boolean
+  /** Where the car is drawn: moved in place every frame by `tick` (no re-render); read it with `getState()`. */
+  car: { x: number; y: number; z: number; heading: number }
+  camera: CameraState
+  world: WorldStatus
+  sim: SimStatus
+  readout: TestDriveReadout | null
+  challenge: ChallengeView
+  messages: Message[]
+  /** Keys held, and positions set on screen. Mutated in place; `hold` and `setPointer` keep them current. */
+  held: Held
+  pointer: PointerControls
+  timeScale: number
+  paused: boolean
+  /**
+   * Picture in picture (TEST_DRIVE 5.3): with `on`, `inset` is drawn in a corner window over the main camera (the
+   * driving camera, unless swapped with `Tab`).
+   */
+  pip: { on: boolean; inset: CameraState }
+  /** Moments (TEST_DRIVE 6.3) on: messages that explain an event, with a Replay button. */
+  moments: boolean
+  /** The replay being shown, or null while driving. During a replay `paused` and `timeScale` work its playback. */
+  replay: ReplayView | null
+  abs: boolean
+  antiStall: boolean
+  /** The car's sound (engine, tyres, road and wind) on or off. */
+  sound: boolean
+  open: () => void
+  close: () => void
+  /** Puts the car down at a named spot (and the simulation with it). */
+  jumpTo: (spot: string) => void
+  setCar: (car: Partial<TestDriveState['car']>) => void
+  setCamera: (camera: Partial<CameraState>) => void
+  setWorld: (world: Partial<WorldStatus>) => void
+  hold: (control: keyof Held, down: boolean) => void
+  setPointer: (control: keyof PointerControls, value: number | null) => void
+  releaseAll: () => void
+  ignition: () => void
+  selectGear: (gear: Gear) => void
+  /** One place up (+1) or down (−1) the lever's order: R, N, 1 to 5. */
+  shift: (by: number) => void
+  setAbs: (on: boolean) => void
+  setAntiStall: (on: boolean) => void
+  setSound: (on: boolean) => void
+  /** A short status message (a gamepad connected, say), as the events' own. */
+  notify: (kind: string, text: string) => void
+  setTimeScale: (scale: number) => void
+  cycleTimeScale: () => void
+  togglePause: () => void
+  setMoments: (on: boolean) => void
+  /** `B`: picture in picture on or off (on: the driving camera fills the screen, the system camera goes in the corner). */
+  togglePip: () => void
+  /** `Tab`: the main and the corner camera change places. */
+  swapPip: () => void
+  /**
+   * Plays back the recording (the physics stands still meanwhile): from simulated time `at` (default: the oldest held),
+   * through `camera` (default: the one in use), at `speed` (default 1). Nothing happens when nothing is recorded.
+   */
+  startReplay: (at?: number, camera?: CameraMode, speed?: number) => void
+  /** Back to driving, where the replay was started. */
+  stopReplay: () => void
+  /** `Z`: starts a replay of everything held, or ends the one showing. */
+  toggleReplay: () => void
+  /** Moves the replay to simulated time t. */
+  scrubReplay: (t: number) => void
+  /** Sets the car back on its wheels at rest on the nearest road, facing along it. */
+  recover: () => void
+  setXray: (xray: boolean) => void
+  /** Picks a camera, with its own starting orbit (system cameras: straight on). */
+  pickCamera: (mode: CameraMode) => void
+  /** `V`: the next driving camera (from a system camera, back to the last driving one). */
+  cycleDriving: () => void
+  /** `C`: the next system camera. */
+  cycleSystem: () => void
+  /** Closes the result card (it stays in the session's results). */
+  dismissCard: () => void
+  /** Shows a result of this session again. */
+  showCard: (index: number) => void
+}
+
+export const CHASE: CameraState = { mode: 'chase', yaw: 0, pitch: 0.2, distance: 6.2 }
+
+const atSpot = (id: string) => {
+  const s = SPOTS[id] ?? SPOTS.yard
+  return { x: s.x, y: s.y, z: s.z, heading: s.heading }
+}
+
+// The simulation and what it needs, outside React state.
+let geometry: VehicleGeometry | null = null
+let ground: (Ground & { nearestRoad?: (x: number, y: number) => RoadPlace | null; road?: (name: string) => RoadLike | undefined;
+  startPosition?: [number, number, number] | null }) | null = null
+let sim: TestDrive | null = null
+let challenges: Challenges | null = null
+let loading: Promise<void> | null = null
+let simClock = 0
+let messageId = 0
+const keys: KeyControls = newKeys()
+const pad: PadControls = newPad()
+/** Controller buttons bound on/off, held (kept apart from the keyboard's so letting go of one never lets go of the other). */
+const padHeld: Held = newHeld()
+const anyHeld: Held = newHeld()
+const HELD_KEYS = Object.keys(anyHeld) as (keyof Held)[]
+const follow = newHeightFollow()
+const lastShown = new Map<string, number>()
+const recording = new Replay()
+let replayFrame: TestDriveFrame | null = null
+const replayCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
+const recordCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
+/** Where a replay was started from, to go back to. */
+const beforeReplay = { camera: null as CameraState | null, timeScale: 1, paused: false }
+/** Zone visits, for showing each moment once per visit. */
+const visit = { zone: null as number | null, id: 0 }
+const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera }
+const inputs = { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
+
+/** A road's centre line, as terrain.ts keeps it. */
+interface RoadLike { name: string; n: number; x: Float64Array; y: Float64Array; s: Float64Array; h?: Float64Array }
+
+/** How the ground is loaded: the island's terrain in the browser; tests put a flat ground here. */
+type GroundLoader = () => Promise<NonNullable<typeof ground>>
+let loadGround: GroundLoader = async () => {
+  const [{ loadTerrain }, { WORLD_URL }, { worldFetch }] = await Promise.all([
+    import('../world/terrain.ts'), import('../scene/worldData.ts'), import('../scene/worldFetch.ts'),
+  ])
+  return loadTerrain(WORLD_URL, worldFetch)
+}
+/** The simulation class, loaded with the ground (it is only needed once the view opens). */
+let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading: number) => Promise<TestDrive> = async (g, gr, x, y, heading) => {
+  const { TestDrive } = await import('./testDrive.ts')
+  return new TestDrive(g, gr, { x, y, heading })
+}
+
+/** The running simulation, once the ground and the model's geometry are in (the rig reads its frame). */
+export const testDrive = () => sim
+
+/** For tests: replaces the ground loader (and drops any loaded ground and simulation). */
+export function setGroundLoader(loader: GroundLoader) {
+  loadGround = loader
+  ground = null
+  sim = null
+  challenges = null
+  loading = null
+}
+
+/** The zone challenges, once the ground (and its features) has loaded. */
+export const challengeWatcher = () => challenges
+
+export const useTestDrive = create<TestDriveState>((set, get) => ({
+  active: false,
+  look: 'chase',
+  xray: false,
+  car: atSpot('yard'),
+  camera: CHASE,
+  world: { state: 'idle', message: '', stats: null },
+  sim: { state: 'idle', message: '' },
+  readout: null,
+  challenge: { run: null, finished: null, card: null, results: [], boards: [] },
+  messages: [],
+  held: newHeld(),
+  pointer: newPointer(),
+  timeScale: 1,
+  paused: false,
+  moments: true,
+  pip: { on: false, inset: { mode: 'suspension', yaw: 0, pitch: 0, distance: 1 } },
+  replay: null,
+  abs: true,
+  antiStall: true,
+  sound: true,
+  open: () => {
+    const car = get().car
+    Object.assign(car, atSpot('yard'))
+    follow.ready = false
+    set({ active: true, look: 'chase', camera: CHASE, xray: false, messages: [] })
+    startSim()
+  },
+  close: () => {
+    get().releaseAll()
+    set({ active: false })
+  },
+  jumpTo: (spot) => {
+    const s = SPOTS[spot] ?? SPOTS.yard
+    const car = get().car
+    Object.assign(car, atSpot(spot))
+    follow.ready = false
+    if (sim) {
+      sim.reset(s.x, s.y, simFromCompass(s.heading))
+      afterReset()
+    } else live.jumps++
+    // A new object, so anything watching the car (the side panel) hears of the move.
+    set({ car: { ...car } })
+  },
+  setCar: (car) => set((s) => ({ car: { ...s.car, ...car } })),
+  // A system camera looks through the body (TEST_DRIVE 5.2); the driving cameras show it solid.
+  setCamera: (camera) => set((s) => {
+    const next = { ...s.camera, ...camera }
+    return { camera: next, xray: isSystemCamera(next.mode) }
+  }),
+  setWorld: (world) => set((s) => ({ world: { ...s.world, ...world } })),
+  hold: (control, down) => {
+    get().held[control] = down
+  },
+  setPointer: (control, value) => {
+    const p = get().pointer
+    if (control === 'steer') p.steer = value
+    else p[control] = value ?? 0
+    set({ pointer: { ...p } })
+  },
+  releaseAll: () => {
+    Object.assign(get().held, newHeld())
+    Object.assign(keys, newKeys())
+    Object.assign(pad, newPad())
+    Object.assign(padHeld, newHeld())
+    set({ pointer: newPointer() })
+  },
+  ignition: () => {
+    if (!sim) return
+    applyInputs(0)
+    sim.ignition()
+  },
+  selectGear: (gear) => {
+    if (!sim) return
+    applyInputs(0)
+    sim.selectGear(gear)
+  },
+  shift: (by) => {
+    if (!sim) return
+    const gear = GEARS[GEARS.indexOf(sim.drivetrain.gear) + by]
+    if (gear !== undefined) get().selectGear(gear)
+  },
+  setAbs: (abs) => set({ abs }),
+  setAntiStall: (antiStall) => set({ antiStall }),
+  setSound: (sound) => set({ sound }),
+  notify: (kind, text) =>
+    set((s) => ({ messages: updateMessages(s.messages, simClock, { kind, text }, lastShown, () => ++messageId) })),
+  setTimeScale: (timeScale) => set({ timeScale }),
+  cycleTimeScale: () => set((s) => ({ timeScale: nextTimeScale(s.timeScale) })),
+  togglePause: () => set((s) => ({ paused: !s.paused })),
+  setMoments: (moments) => set({ moments }),
+  togglePip: () => {
+    const s = get()
+    if (s.pip.on) {
+      set({ pip: { ...s.pip, on: false } })
+      return
+    }
+    // The system camera in use (or the last one) goes in the corner; the driving camera fills the screen.
+    const inset = isSystemCamera(s.camera.mode) ? s.camera : isSystemCamera(s.pip.inset.mode) ? s.pip.inset
+      : { mode: 'suspension' as CameraMode, yaw: 0, pitch: 0, distance: 1 }
+    set({ pip: { on: true, inset } })
+    if (isSystemCamera(s.camera.mode)) get().pickCamera(live.driving)
+  },
+  swapPip: () => {
+    const s = get()
+    if (!s.pip.on) return
+    const main = s.camera
+    set({ pip: { on: true, inset: main } })
+    get().setCamera(s.pip.inset)
+  },
+  startReplay: (at, camera, speed) => {
+    if (!sim || !recording.count) return
+    const s = get()
+    if (!s.replay) {
+      beforeReplay.camera = s.camera
+      beforeReplay.timeScale = s.timeScale
+      beforeReplay.paused = s.paused
+      get().releaseAll()
+    }
+    replayFrame ??= copyFrame(sim.frame)
+    const t = Math.min(Math.max(at ?? recording.start, recording.start), recording.end)
+    set({ replay: { t, start: recording.start, end: recording.end }, paused: false, timeScale: speed ?? 1 })
+    if (camera) get().pickCamera(camera)
+    live.jumps++
+  },
+  stopReplay: () => {
+    if (!get().replay) return
+    set({ replay: null, timeScale: beforeReplay.timeScale, paused: beforeReplay.paused })
+    if (beforeReplay.camera) get().setCamera(beforeReplay.camera)
+    follow.ready = false
+    live.jumps++
+    if (sim) writeCar(sim.frame, 0)
+  },
+  toggleReplay: () => (get().replay ? get().stopReplay() : get().startReplay()),
+  scrubReplay: (t) => {
+    const r = get().replay
+    if (r) set({ replay: { ...r, t: Math.min(Math.max(t, r.start), r.end) } })
+  },
+  recover: () => {
+    if (!sim) return
+    const f = sim.frame
+    const place = roadPlace(f.position[0], f.position[1], f.heading)
+    sim.reset(place.x, place.y, place.heading)
+    afterReset()
+  },
+  setXray: (xray) => set({ xray }),
+  pickCamera: (mode) => {
+    if (!isSystemCamera(mode)) live.driving = mode
+    get().setCamera(isSystemCamera(mode) ? { mode, yaw: 0, pitch: 0, distance: 1 } : mode === 'orbit' ? { ...CHASE, mode } : { mode })
+  },
+  cycleDriving: () => {
+    const mode = get().camera.mode
+    const next = isSystemCamera(mode) ? live.driving : DRIVING_CAMERAS[(DRIVING_CAMERAS.indexOf(mode) + 1) % DRIVING_CAMERAS.length]
+    get().pickCamera(next)
+  },
+  cycleSystem: () => {
+    const mode = get().camera.mode
+    const at = isSystemCamera(mode) ? SYSTEM_CAMERAS.indexOf(mode) + 1 : 0
+    get().pickCamera(SYSTEM_CAMERAS[at % SYSTEM_CAMERAS.length])
+  },
+  dismissCard: () => {
+    live.cardAt = Infinity
+    set((s) => ({ challenge: { ...s.challenge, card: null, finished: null } }))
+  },
+  showCard: (index) => set((s) => ({ challenge: { ...s.challenge, card: s.challenge.results[index] ?? null } })),
+}))
+
+/** After the simulation was put somewhere new: the floating origin and the chase camera jump with it. */
+function afterReset() {
+  follow.ready = false
+  live.jumps++
+  recording.clear()
+  if (useTestDrive.getState().replay) useTestDrive.setState({ replay: null })
+  // A car put somewhere new ends any run without a result.
+  challenges?.abort()
+  if (useTestDrive.getState().challenge.run) setChallenge({ run: null })
+  live.runKey = ''
+  if (!sim) return
+  writeCar(sim.frame, 0)
+}
+
+/** Loads the ground (once) and builds the simulation at the yard, when the model's geometry is in too. */
+function startSim() {
+  if (sim) {
+    const s = SPOTS.yard
+    sim.reset(s.x, s.y, simFromCompass(s.heading))
+    afterReset()
+    return
+  }
+  if (!loading) {
+    useTestDrive.setState({ sim: { state: 'loading', message: 'Loading the ground for the physics…' } })
+    loading = loadGround().then((g) => {
+      ground = g
+      // The challenges read the same features.json the physics loaded (one download).
+      const features = (g as { features?: Feature[] }).features
+      if (features) {
+        challenges = new Challenges(features)
+        setChallenge({ boards: challengeSpecs(features) })
+      }
+      if (g.startPosition) Object.assign(SPOTS.yard, { x: g.startPosition[0], y: g.startPosition[1], z: g.startPosition[2] })
+      return build()
+    }).catch((e: unknown) => {
+      console.error(e)
+      loading = null
+      useTestDrive.setState({ sim: { state: 'error', message: `No physics: ${(e as Error).message}` } })
+    })
+  } else if (ground) void build()
+}
+
+async function build() {
+  if (sim || !geometry || !ground) return
+  const { car } = useTestDrive.getState()
+  const made = await makeSim(geometry, ground, car.x, car.y, simFromCompass(car.heading))
+  if (sim) return
+  sim = made
+  afterReset()
+  useTestDrive.setState({ sim: { state: 'ready', message: '' } })
+}
+
+/** The rig hands over the model's geometry (from its node extras) when it mounts. */
+export function attachGeometry(g: VehicleGeometry) {
+  geometry = g
+  if (ground && !sim) void build()
+}
+
+/** Lets the clutch key up as the Drive view does (its anti-stall holds the pedal while the revs are low). */
+const letClutchUp = (value: number, rate: number, h: number) =>
+  sim
+    ? releaseClutch(sim.drivetrain, value, rate, h, useTestDrive.getState().antiStall, stopping())
+    : Math.max(0, value - rate * h)
+
+/** Brake or handbrake on with the accelerator off: a driver coming to a stop (for the anti-stall). */
+function stopping() {
+  const { pointer } = useTestDrive.getState()
+  return Math.max(keys.brake, keys.handbrake, pointer.brake, pointer.handbrake, pad.brake, pad.handbrake) > 0.05 &&
+    Math.max(keys.throttle, pointer.throttle, pad.throttle) < 0.05
+}
+
+/**
+ * The controller's analogue controls and its on/off ones held (ui/gamepad.ts reads them each frame through the
+ * bindings; its other buttons run the store's actions).
+ */
+export function setPad(controls: PadControls, held?: Held) {
+  Object.assign(pad, controls)
+  if (held) Object.assign(padHeld, held)
+}
+
+/** Where the store's inputs go into the simulation; `speed` (m/s) limits the steering. */
+function applyInputs(speed: number) {
+  if (!sim) return
+  const { pointer, abs } = useTestDrive.getState()
+  combineInputs(inputs, keys, pointer, speed, pad)
+  const i = sim.inputs
+  i.throttle = inputs.throttle
+  i.brake = inputs.brake
+  i.clutch = inputs.clutch
+  i.handbrake = inputs.handbrake
+  i.steer = inputs.steer
+  i.abs = abs
+}
+
+/** Copies the simulated car into the store's `car` (in place) for the world drawing and cameras. */
+function writeCar(f: TestDriveFrame, dt: number) {
+  const car = useTestDrive.getState().car
+  car.x = f.position[0]
+  car.y = f.position[1]
+  car.z = followHeight(follow, f.position[2], f.velocity[2], dt)
+  car.heading = compassFromSim(f.heading)
+}
+
+/** Counts the times the car was put somewhere new (the chase camera then starts again behind it). */
+export const jumps = () => live.jumps
+
+/** How much higher the car's origin is than the height the world follows, m: drawn on the model as bounce. */
+export function bodyLift() {
+  if (useTestDrive.getState().replay) return replayCar.lift
+  return sim ? sim.frame.position[2] - useTestDrive.getState().car.z : 0
+}
+
+/** The recording replays play from (for tests and the timeline). */
+export const replayRecording = () => recording
+
+/**
+ * One frame: held keys move the controls, the inputs go in, the simulation runs `dt` seconds of real time (scaled
+ * and paused as set), the car is copied out, events become messages and the readouts are published now and then.
+ * Returns the frame, or null while the simulation is not ready. Allocates nothing unless something is published.
+ */
+export function tick(dt: number): TestDriveFrame | null {
+  const state = useTestDrive.getState()
+  if (!sim || !state.active) return null
+  if (state.replay) return replayTick(dt, state)
+  for (const k of HELD_KEYS) anyHeld[k] = state.held[k] || padHeld[k]
+  rampKeys(keys, anyHeld, dt, letClutchUp)
+  applyInputs(Math.abs(sim.frame.speed))
+  sim.timeScale = state.timeScale
+  sim.paused = state.paused
+  const t0 = performance.now()
+  sim.update(dt)
+  const ms = performance.now() - t0
+  live.physicsMs += (ms - live.physicsMs) * 0.05
+  const f = sim.frame
+  writeCar(f, state.paused ? 0 : dt * state.timeScale)
+  simClock += dt
+  const car = state.car
+  recordCar.x = car.x
+  recordCar.y = car.y
+  recordCar.z = car.z
+  recordCar.heading = car.heading
+  recordCar.lift = f.position[2] - car.z
+  recording.record(f, recordCar)
+
+  let messages = state.messages
+  for (const e of f.events) {
+    const text = eventMessage(e)
+    if (!text) continue
+    if (STATUS_EVENTS.has(e.kind)) {
+      messages = updateMessages(messages, simClock, { kind: e.kind, text }, lastShown, () => ++messageId)
+      continue
+    }
+    if (!state.moments) continue
+    // A moment: once per zone visit (TEST_DRIVE 6.3), with a slow replay from the camera that shows it.
+    const camera = momentCamera(e)
+    const replay = camera ? { at: e.time - MOMENT_LEAD, camera } : undefined
+    messages = updateMessages(messages, simClock, { kind: e.kind, text, key: `${e.kind}:${e.index < 2 ? 'f' : 'r'}:${visit.id}`, replay },
+      lastShown, () => ++messageId, 3, Infinity)
+  }
+  messages = updateMessages(messages, simClock, null, lastShown, () => ++messageId)
+  if (messages !== state.messages) useTestDrive.setState({ messages })
+
+  if (challenges) watchChallenges(challenges, f, sim)
+
+  if (simClock - live.published > 0.1) {
+    live.published = simClock
+    useTestDrive.setState({ readout: readout(f, state) })
+    publishRun()
+  }
+  return f
+}
+
+/** A replay frame: no physics, the recording sampled at the replay's time, which runs at `timeScale` unless paused. */
+function replayTick(dt: number, state: TestDriveState): TestDriveFrame | null {
+  const r = state.replay!
+  if (!replayFrame) return null
+  let t = r.t
+  if (!state.paused) t = Math.min(r.end, t + dt * state.timeScale)
+  if (!recording.sample(t, replayFrame, replayCar)) return null
+  const car = state.car
+  car.x = replayCar.x
+  car.y = replayCar.y
+  car.z = replayCar.z
+  car.heading = replayCar.heading
+  simClock += dt
+  if (t !== r.t) {
+    r.t = t
+    if (t >= r.end) useTestDrive.setState({ paused: true })
+  }
+  if (simClock - live.published > 0.1) {
+    live.published = simClock
+    useTestDrive.setState({ replay: { ...r }, readout: readout(replayFrame, state) })
+  }
+  return replayFrame
+}
+
+function setChallenge(part: Partial<ChallengeView>) {
+  useTestDrive.setState((s) => ({ challenge: { ...s.challenge, ...part } }))
+}
+
+/** Feeds the frame to the challenges; a result shows at once in the HUD and as a card after `CARD_PAUSE`. */
+function watchChallenges(c: Challenges, f: TestDriveFrame, s: TestDrive) {
+  const done = c.update(f, s.vehicle.contactPoint)
+  if (done.length) {
+    const last = done[done.length - 1]
+    const ch = useTestDrive.getState().challenge
+    setChallenge({ finished: last, run: c.status(), results: [...ch.results, ...done] })
+    live.runKey = ''
+    live.cardAt = simClock + CARD_PAUSE
+  }
+  if (simClock >= live.cardAt) {
+    live.cardAt = Infinity
+    const ch = useTestDrive.getState().challenge
+    setChallenge({ card: ch.finished, finished: null })
+  }
+}
+
+/** The run in progress for the HUD, published with the readouts (only when its tenth of a second or note changed). */
+function publishRun() {
+  const run = challenges?.status() ?? null
+  const key = run ? `${run.zone} ${Math.floor(run.elapsed * 10)} ${run.note}` : ''
+  if (key === live.runKey) return
+  live.runKey = key
+  setChallenge({ run })
+}
+
+/** Height of the ground at (x, y) in build axes, or NaN before it has loaded (the cameras keep above it). */
+export const groundHeight = (x: number, y: number) => (ground ? ground.height(x, y) : NaN)
+
+/** The physics' share of the frame, ms (smoothed), for the debug readout and timing scripts. */
+export const physicsMs = () => live.physicsMs
+
+/** The rig reports how long posing the car took, ms; smoothed here for timing scripts. */
+export function reportPoseMs(ms: number) {
+  live.poseMs += (ms - live.poseMs) * 0.05
+}
+export const poseMs = () => live.poseMs
+
+function readout(f: TestDriveFrame, state: TestDriveState): TestDriveReadout {
+  const DEG = 180 / Math.PI
+  const four = <T,>(a: ArrayLike<T>) => [a[0], a[1], a[2], a[3]] as [T, T, T, T]
+  const surf = (id: number) => (ground && 'grips' in ground ? (ground as { grips: { name: string }[] }).grips[id]?.name : undefined) ?? String(id)
+  const place = ground?.nearestRoad?.(f.position[0], f.position[1])
+  if (place) live.lastRoad = place.road
+  const zone = place ? (ground?.road?.(place.road) as { zone?: number | null } | undefined)?.zone ?? null : null
+  if (zone !== visit.zone) {
+    visit.zone = zone
+    visit.id++
+  }
+  return {
+    speedKmh: f.speedKmh,
+    rpm: f.rpm,
+    gear: f.gear,
+    engine: f.engine,
+    clutch: f.clutch,
+    pedals: { ...f.pedals, steer: inputs.steer },
+    steeringWheel: f.steering.wheelAngle * DEG,
+    roadWheels: [f.wheelSteer[0] * DEG, f.wheelSteer[1] * DEG],
+    slope: f.slope,
+    pitch: f.pitch * DEG,
+    roll: f.roll * DEG,
+    coolant: f.coolant,
+    radiator: f.radiator,
+    thermostat: f.thermostat,
+    fan: f.fan,
+    brakeTemp: four(f.brakeTemp),
+    clutchHeat: f.clutchHeat,
+    fuelUsed: f.fuelUsed,
+    travel: four(f.travel),
+    load: four(f.load),
+    atStop: four(f.atStop),
+    surface: [surf(f.surface[0]), surf(f.surface[1]), surf(f.surface[2]), surf(f.surface[3])],
+    abs: { front: f.abs.front, rear: f.abs.rear },
+    message: f.messageTime > 0 ? f.message : '',
+    physicsMs: Math.round(live.physicsMs * 100) / 100,
+    x: state.car.x,
+    y: state.car.y,
+    z: f.position[2],
+    heading: state.car.heading,
+    road: place ? place.road : null,
+  }
+}
+
+/** The nearest road's centre line near (x, y), facing along it the way nearest `simHeading`; else (x, y) itself. */
+function roadPlace(x: number, y: number, simHeading: number) {
+  const place = ground?.nearestRoad?.(x, y)
+  const road = place && ground?.road?.(place.road)
+  if (!place || !road) return { x, y, heading: simHeading }
+  let i = 0
+  while (i < road.n - 2 && road.s[i + 1] < place.s) i++
+  const ds = road.s[i + 1] - road.s[i] || 1
+  const t = Math.max(0, Math.min(1, (place.s - road.s[i]) / ds))
+  const dx = road.x[i + 1] - road.x[i]
+  const dy = road.y[i + 1] - road.y[i]
+  let heading = Math.atan2(dy, dx)
+  if (Math.cos(heading - simHeading) < 0) heading += Math.PI
+  return { x: road.x[i] + dx * t, y: road.y[i] + dy * t, heading }
+}
+
+/**
+ * The road at (x, y), if there is one within reach: the nearest point of its centre line, its direction (simulation
+ * heading, the way nearest `simHeading`) and its half width, m. For the trackside camera, which stands on the verge.
+ */
+export function roadAt(x: number, y: number, simHeading: number) {
+  const place = ground?.nearestRoad?.(x, y)
+  const road = place && ground?.road?.(place.road)
+  if (!place || !road) return null
+  const p = roadPlace(x, y, simHeading)
+  let i = 0
+  while (i < road.n - 2 && road.s[i + 1] < place.s) i++
+  return { x: p.x, y: p.y, heading: p.heading, half: road.h ? road.h[i] : 3.5 }
+}
+
+/** For tests: replaces how the simulation is made (the real one is imported when the view opens). */
+export function setSimFactory(factory: typeof makeSim) {
+  makeSim = factory
+}
+
+/** Resolves when the simulation is ready (or failed to load): for tests and scripts. */
+export async function whenReady() {
+  await loading
+  if (!sim) await build()
+  return sim
+}
+
+/**
+ * `?testdrive=<spot>[&cam=<yaw>,<pitch>,<distance>][&nocar]` (degrees, metres): opens the view at a spot, for
+ * screenshots (`nocar` hides the car, to count the island's own draws). Read once by the rig after the model has
+ * loaded; the store is then also on `globalThis.__testDrive` for scripts.
+ */
+/** The moment's Replay button: slow, from the moment's camera. */
+export function replayMoment(m: Message) {
+  if (!m.replay) return
+  useTestDrive.getState().startReplay(m.replay.at, m.replay.camera as CameraMode, MOMENT_REPLAY_SPEED)
+}
+
+export function openFromUrl(search: string) {
+  const params = new URLSearchParams(search)
+  const spot = params.get('testdrive')
+  if (spot === null) return
+  // For scripted screenshots and timing runs.
+  ;(globalThis as { __testDrive?: unknown }).__testDrive = Object.assign(useTestDrive, { sim: testDrive, physicsMs, poseMs, ground: () => ground })
+  const state = useTestDrive.getState()
+  state.open()
+  state.jumpTo(spot || 'yard')
+  const cam = params.get('cam')?.split(',').map(Number)
+  if (cam && cam.length >= 3 && cam.every(Number.isFinite)) {
+    state.setCamera({ mode: 'orbit', yaw: deg(cam[0]), pitch: deg(cam[1]), distance: cam[2] })
+  }
+  return { hideCar: params.has('nocar') }
+}
+
+export type { Held, PointerControls, Message }

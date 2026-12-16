@@ -76,7 +76,7 @@ export default function SteerReadouts() {
       <h2>Steering</h2>
       <p className="muted">
         Steering wheel to road wheels: column, universal joints, rack and pinion, tie rods and knuckles. Drag the wheel,
-        use the slider, or hold <kbd>←</kbd> <kbd>→</kbd>; <kbd>C</kbd> centres it.
+        or hold the steering keys; a double click centres it.
       </p>
       <PlanView r={r} />
       <p className="explain">{explain(r)}</p>

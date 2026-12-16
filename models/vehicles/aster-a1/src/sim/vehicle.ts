@@ -1,0 +1,1040 @@
+/**
+ * The car as a body on four corners, meeting the world (TEST_DRIVE 4.1-4.3 and 4.7). No 3D code: it runs under node.
+ *
+ * - The body (sprung mass) moves in all six directions. Its frame is the model's glTF frame (X to the car's left,
+ *   Y up, Z forward), its origin at the centre of mass; the world is the export's build axes (X east, Y north, Z up).
+ * - Each corner (unsprung mass) moves only along the body's up axis, by its suspension travel (0 at the static ride
+ *   height, positive in bump), along the path the real geometry gives (`cornerPose`, read once into tables).
+ * - Each tyre is a circle in its wheel plane, sampled at 7 angles × 3 points across the tread; the deepest sample
+ *   sets the deflection and the contact normal, so a pothole's far wall pushes the wheel back as well as up.
+ * - Spring (with the geometry's motion ratio), damper (`damperForce` through the damper's own ratio), bump and
+ *   rebound stops, anti-roll bar and twist beam (rates from `loads`) act between corner and body.
+ * - Solids (walls, trees, boxes) push the body back with a stiff, heavily damped spring: it stops without bouncing.
+ *   Six underbody points slide on the ground with high friction when they touch. The sea is a hard edge, and a car
+ *   tipped past 60° for a second is set back on its wheels.
+ *
+ * Tyre forces are the caller's (testDrive.ts): it sets `fx`, `fy` per corner after `contact()` and before
+ * `integrate()`, and owns the front wheel speeds through the driveline. Hot paths do not allocate.
+ */
+
+import { CORNERS, cornerPose, damperForce, loads, barAngle, RATES, type CornerId, type CornerPose, type StrutCorner, type SuspRigData } from './suspension.ts'
+import { geometryFrom, type SteeringGeometry } from './steering.ts'
+import { TYRE } from './tyre.ts'
+import type { Ground, Solid, SurfaceGrip } from '../world/ground.ts'
+import { ASPHALT } from '../world/ground.ts'
+
+const G = 9.81
+
+/** Illustrative figures for this fictional car (TEST_DRIVE 4.1). */
+export const VEHICLE = {
+  mass: 1150,
+  /** Wheel, tyre, hub, brake, knuckle and part of the arm, per corner, kg. */
+  unsprung: { front: 38, rear: 32 },
+  /** Whole car's centre of mass above the ground at rest, m, and share of its weight on the front axle. */
+  cgHeight: 0.55,
+  frontShare: 0.62,
+  /** Body moments of inertia, kg·m²: roll (about the car's Z), pitch (X), yaw (Y). */
+  inertia: { roll: 380, pitch: 1500, yaw: 1650 },
+  /** Bump and rebound stops: stiffness 0 at contact, 40 kN/m after 5 mm, 400 kN/m after 15 mm. */
+  stop: { k1: 40_000, d1: 0.005, k2: 400_000, d2: 0.015 },
+  /** Solids: a soft spring with a lot of damping (TEST_DRIVE 4.7), N/m and N·s/m per touching point. */
+  solid: { stiffness: 400_000, damping: 150_000, friction: 0.4 },
+  /** Underbody points on the ground: N/m, N·s/m, and the sliding friction. */
+  underbody: { stiffness: 300_000, damping: 15_000, friction: 0.6 },
+  /** Tipped past this (radians) for `rightAfter` seconds, the car is set back on its wheels over `rightTime`. */
+  rightAngle: (60 * Math.PI) / 180,
+  rightAfter: 1,
+  rightTime: 1,
+  /** Air drag: ½·ρ·CdA·v², the same 0.66 m² (Cd 0.36 × 1.83 m²) as the Drive view's road load, kg/m³ and m². */
+  air: { density: 1.2, cda: 0.66 },
+}
+
+export interface UnderbodyPoint {
+  name: string
+  /** Car frame (glTF axes, metres, model origin on the ground between the axles). */
+  point: [number, number, number]
+}
+
+/**
+ * Underbody contact points (TEST_DRIVE 4.7). model.glb has no empties for them yet (TEST_DRIVE 8.3), so they are
+ * taken from the bounding boxes of its nodes: the sump and gearbox points at the underside of `Body_Undertray`
+ * (y 0.165) beneath the centres of `Eng_OilPan` and `Trans_GearCase`, the twist beam's points at the underside of
+ * `Susp_RearCrossBeam` (y 0.256) 0.55 m either side, the sills' at the underside of `Body_Sills` (y 0.215) at the
+ * middle of their length, 0.70 m out. tests/vehicleSim.test.ts checks them against model.glb.
+ */
+export const UNDERBODY: UnderbodyPoint[] = [
+  { name: 'sump', point: [0.002, 0.165, 1.36] },
+  { name: 'gearbox', point: [0.362, 0.165, 1.251] },
+  { name: 'rear beam left', point: [0.55, 0.256, -1.1] },
+  { name: 'rear beam right', point: [-0.55, 0.256, -1.1] },
+  { name: 'left sill', point: [0.7, 0.215, -0.005] },
+  { name: 'right sill', point: [-0.7, 0.215, -0.005] },
+]
+
+/** Points round the body's outline, car frame, checked against solids: bumper corners, bumper middles, doors. */
+const HULL: [number, number, number][] = [
+  [0.8, 0.5, 2.0], [-0.8, 0.5, 2.0], [0, 0.5, 2.05],
+  [0.8, 0.5, -1.98], [-0.8, 0.5, -1.98], [0, 0.5, -2.02],
+  [0.86, 0.55, 0.9], [-0.86, 0.55, 0.9], [0.86, 0.55, -0.9], [-0.86, 0.55, -0.9],
+]
+
+export interface Gearbox {
+  gearRatios: number[]
+  finalDrive: number
+  reverseRatio: number
+}
+
+/** Everything the vehicle takes from the model: suspension rig, steering geometry, gearbox, underbody points. */
+export interface VehicleGeometry {
+  susp: SuspRigData
+  steering: SteeringGeometry
+  gearbox: Gearbox | null
+  underbody: UnderbodyPoint[]
+}
+
+/**
+ * Reads the vehicle's geometry from the model's node extras, by node name: `extrasOf` is
+ * `(n) => root.getObjectByName(n)?.userData` in a rig, or a lookup in model.glb's node list in a test.
+ * Underbody points come from empties named `Underbody_<Name>` when the model has them, else from `UNDERBODY`.
+ */
+export function vehicleGeometry(extrasOf: (name: string) => Record<string, unknown> | undefined): VehicleGeometry {
+  const susp = extrasOf('Suspension_Assembly')?.suspRig
+  const steer = extrasOf('Steering_Assembly')
+  if (typeof susp !== 'string' || !steer) throw new Error('The model has no suspension or steering rig data')
+  const trans = extrasOf('Trans_Assembly')
+  const underbody = UNDERBODY.map((u) => {
+    const point = extrasOf(`Underbody_${u.name.replace(/ (.)/g, (_, c: string) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase())}`)?.point
+    return Array.isArray(point) ? { name: u.name, point: point as [number, number, number] } : u
+  })
+  return {
+    susp: JSON.parse(susp) as SuspRigData,
+    steering: geometryFrom(steer),
+    gearbox: trans && Array.isArray(trans.gearRatios)
+      ? { gearRatios: trans.gearRatios as number[], finalDrive: trans.finalDrive as number, reverseRatio: trans.reverseRatio as number }
+      : null,
+    underbody,
+  }
+}
+
+/** Corner tables, 1 mm apart over the travel and a margin past the stops. */
+const TABLE_MIN = -0.11
+const TABLE_STEP = 0.001
+const TABLE_N = 221
+
+interface CornerTable {
+  /** Spring force at the wheel above its static preload, N (positive pushes the wheel down). */
+  spring: Float64Array
+  /** Damper closing speed per unit of wheel travel speed. */
+  damperRatio: Float64Array
+  /** Wheel centre's sideways and fore-aft shift from rest, car frame, m. */
+  dx: Float64Array
+  dz: Float64Array
+}
+
+function lookup(table: Float64Array, s: number) {
+  let f = (s - TABLE_MIN) / TABLE_STEP
+  if (f < 0) f = 0
+  else if (f > TABLE_N - 1.000001) f = TABLE_N - 1.000001
+  const i = Math.floor(f)
+  const t = f - i
+  return table[i] + (table[i + 1] - table[i]) * t
+}
+
+/** Force of a rubber stop pressed by p metres (zero at contact, stiffening fast). */
+export function stopForce(p: number) {
+  if (p <= 0) return 0
+  const { k1, d1, k2, d2 } = VEHICLE.stop
+  if (p < d1) return (k1 / d1) * p * p * 0.5
+  const f1 = k1 * d1 * 0.5
+  if (p < d2) {
+    const q = p - d1
+    return f1 + k1 * q + ((k2 - k1) / (d2 - d1)) * q * q * 0.5
+  }
+  const f2 = f1 + k1 * (d2 - d1) + (k2 - k1) * (d2 - d1) * 0.5
+  return f2 + k2 * (p - d2)
+}
+
+export interface VehicleOptions {
+  /** Scales the dampers (1 = the real ones; 0 for measuring the undamped ride frequency). */
+  damping?: number
+}
+
+/** A body-to-world rotation from heading (radians from +X towards +Y, the way the car faces), pitch (nose up) and roll (left side up). */
+export function poseQuaternion(out: Float64Array, heading: number, pitch = 0, roll = 0) {
+  // Base: car Z (forward) to (cos h, sin h, 0), car Y (up) to world Z, car X (left) to (−sin h, cos h, 0).
+  const c = Math.cos(heading)
+  const s = Math.sin(heading)
+  matToQuat(out, -s, 0, c, c, 0, s, 0, 1, 0)
+  // Then pitch about the car's X (nose up is −angle), then roll about its Z.
+  mulAxisAngle(out, 1, 0, 0, -pitch)
+  mulAxisAngle(out, 0, 0, 1, roll)
+  return out
+}
+
+/** q from a rotation matrix given by rows. */
+function matToQuat(q: Float64Array, m00: number, m01: number, m02: number, m10: number, m11: number, m12: number, m20: number, m21: number, m22: number) {
+  const tr = m00 + m11 + m22
+  if (tr > 0) {
+    const s = Math.sqrt(tr + 1) * 2
+    q[0] = 0.25 * s
+    q[1] = (m21 - m12) / s
+    q[2] = (m02 - m20) / s
+    q[3] = (m10 - m01) / s
+  } else if (m00 > m11 && m00 > m22) {
+    const s = Math.sqrt(1 + m00 - m11 - m22) * 2
+    q[0] = (m21 - m12) / s
+    q[1] = 0.25 * s
+    q[2] = (m01 + m10) / s
+    q[3] = (m02 + m20) / s
+  } else if (m11 > m22) {
+    const s = Math.sqrt(1 + m11 - m00 - m22) * 2
+    q[0] = (m02 - m20) / s
+    q[1] = (m01 + m10) / s
+    q[2] = 0.25 * s
+    q[3] = (m12 + m21) / s
+  } else {
+    const s = Math.sqrt(1 + m22 - m00 - m11) * 2
+    q[0] = (m10 - m01) / s
+    q[1] = (m02 + m20) / s
+    q[2] = (m12 + m21) / s
+    q[3] = 0.25 * s
+  }
+}
+
+/** q = q ⊗ rotation(axis, angle), the axis in the body frame. */
+function mulAxisAngle(q: Float64Array, ax: number, ay: number, az: number, angle: number) {
+  const s = Math.sin(angle / 2)
+  const bw = Math.cos(angle / 2)
+  const bx = ax * s
+  const by = ay * s
+  const bz = az * s
+  const w = q[0], x = q[1], y = q[2], z = q[3]
+  q[0] = w * bw - x * bx - y * by - z * bz
+  q[1] = w * bx + x * bw + y * bz - z * by
+  q[2] = w * by - x * bz + y * bw + z * bx
+  q[3] = w * bz + x * by - y * bx + z * bw
+}
+
+/** Row-major rotation matrix of a unit quaternion (w, x, y, z). */
+function quatToMat(m: Float64Array, q: Float64Array) {
+  const w = q[0], x = q[1], y = q[2], z = q[3]
+  m[0] = 1 - 2 * (y * y + z * z); m[1] = 2 * (x * y - z * w); m[2] = 2 * (x * z + y * w)
+  m[3] = 2 * (x * y + z * w); m[4] = 1 - 2 * (x * x + z * z); m[5] = 2 * (y * z - x * w)
+  m[6] = 2 * (x * z - y * w); m[7] = 2 * (y * z + x * w); m[8] = 1 - 2 * (x * x + y * y)
+}
+
+/** Seven angles across the bottom of the tyre, −35° to +35° from the lowest point. */
+const ANGLES = 7
+const ANGLE_STEP = ((70 / (ANGLES - 1)) * Math.PI) / 180
+const SIN = new Float64Array(ANGLES)
+const COS = new Float64Array(ANGLES)
+for (let j = 0; j < ANGLES; j++) {
+  const a = (j - (ANGLES - 1) / 2) * ANGLE_STEP
+  SIN[j] = Math.sin(a)
+  COS[j] = Math.cos(a)
+}
+const SIN_STEP = Math.sin(ANGLE_STEP)
+const COS_STEP = Math.cos(ANGLE_STEP)
+/** Three points across the tread. */
+const ACROSS = [-0.075, 0, 0.075]
+
+export type VehicleEventKind = 'bumpStop' | 'reboundStop' | 'underbody' | 'solid' | 'sea' | 'righted'
+
+export class Vehicle {
+  readonly geometry: VehicleGeometry
+  readonly damping: number
+  /** Sprung mass, kg; its centre in the car frame (relative to the model's origin). */
+  readonly sprung: number
+  readonly cg: Float64Array
+  /** Static load on each tyre and the spring preload at each corner, N. */
+  readonly staticLoad = new Float64Array(4)
+  readonly preload = new Float64Array(4)
+  readonly unsprung = new Float64Array(4)
+  /** Anti-roll bar and twist beam: wheel force per metre of travel difference, N/m. */
+  readonly barRate = { front: 0, rear: 0 }
+  private readonly tables: CornerTable[]
+  /** Wheel centres at rest, car frame, relative to the centre of mass. */
+  private readonly rest = new Float64Array(12)
+
+  // ---- Body state (world: build axes) ----
+  /** Centre of mass, m, and its velocity, m/s. */
+  readonly pos = new Float64Array(3)
+  readonly vel = new Float64Array(3)
+  /** Body to world rotation (w, x, y, z), and as a row-major matrix. */
+  readonly q = new Float64Array([1, 0, 0, 0])
+  readonly R = new Float64Array(9)
+  /** Angular velocity in the body frame, rad/s. */
+  readonly omega = new Float64Array(3)
+
+  // ---- Corners, in the order FL, FR, RL, RR ----
+  readonly travel = new Float64Array(4)
+  /** Travel speed, m/s (positive in bump). */
+  readonly travelRate = new Float64Array(4)
+  private readonly cornerForce = new Float64Array(4)
+  private readonly attach = new Float64Array(12)
+  /** Road wheel angle about the kingpin, radians, positive pointing left. */
+  readonly steer = new Float64Array(4)
+  /** Wheel spin, rad/s (positive rolling forwards), and its angle. */
+  readonly wheelSpeed = new Float64Array(4)
+  readonly spin = new Float64Array(4)
+  /** Tyre load (along the contact normal), N; its deflection, m. */
+  readonly load = new Float64Array(4)
+  readonly deflection = new Float64Array(4)
+  /** Tyre forces along and across the wheel in the contact plane, N: set by the caller each step. */
+  readonly fx = new Float64Array(4)
+  readonly fy = new Float64Array(4)
+  /** Contact patch velocity along and across the wheel, m/s. */
+  readonly vx = new Float64Array(4)
+  readonly vy = new Float64Array(4)
+  /** Contact point, normal, and the along / across directions (world), 3 per corner. */
+  readonly contactPoint = new Float64Array(12)
+  readonly normal = new Float64Array(12)
+  readonly along = new Float64Array(12)
+  readonly across = new Float64Array(12)
+  readonly surface: SurfaceGrip[] = [ASPHALT, ASPHALT, ASPHALT, ASPHALT]
+  /** Spring + damper + stop + bar force on each corner, N; and whether a stop is touched (1 bump, −1 rebound). */
+  readonly suspForce = new Float64Array(4)
+  readonly atStop = new Int8Array(4)
+  /** Underbody points touching, and the force, N. */
+  readonly underbodyLoad: Float64Array
+  /** Force from solids on the body this step, N. */
+  solidForce = 0
+  /** Seconds tipped past 60°, and the righting in progress (seconds left), if any. */
+  private tipped = 0
+  private righting = 0
+  private readonly rightFrom = new Float64Array(7)
+  private readonly rightTo = new Float64Array(7)
+  /** Last place on solid ground, kept a few seconds back, for the sea. */
+  private readonly safe = new Float64Array(8)
+  private readonly safeNext = new Float64Array(8)
+  private safeClock = 0
+  private solids: Solid[] = []
+  private solidsClock = 0
+  private seaClock = 0
+  /** Counts every `reset`, including the sea's and the righting's: the driveline's wheels must stop too. */
+  resets = 0
+  /** Events since the caller last cleared them: kind, corner or point index. */
+  readonly events: { kind: VehicleEventKind; index: number }[] = []
+  private readonly underbodyTouch: Uint8Array
+
+  constructor(geometry: VehicleGeometry, options: VehicleOptions = {}) {
+    this.geometry = geometry
+    this.damping = options.damping ?? 1
+    const { susp } = geometry
+    const fl = susp.corners.FL
+    const rl = susp.corners.RL
+    const L = fl.wheel[2] - rl.wheel[2]
+    const zr = rl.wheel[2]
+    const M = VEHICLE.mass
+    const mf = VEHICLE.unsprung.front
+    const mr = VEHICLE.unsprung.rear
+    this.sprung = M - 2 * (mf + mr)
+    // The whole car's centre of mass is 62 % of the wheelbase forward of the rear axle, 0.55 m up; take the corners out.
+    const zCar = zr + VEHICLE.frontShare * L
+    const zs = (M * zCar - 2 * mf * fl.wheel[2] - 2 * mr * rl.wheel[2]) / this.sprung
+    const ys = (M * VEHICLE.cgHeight - 2 * (mf + mr) * fl.wheel[1]) / this.sprung
+    this.cg = new Float64Array([0, ys, zs])
+    const sprungFront = (this.sprung * G * (zs - zr)) / L / 2
+    const sprungRear = (this.sprung * G) / 2 - sprungFront
+    this.tables = CORNERS.map((id, i) => {
+      const c = susp.corners[id]
+      const front = id[0] === 'F'
+      this.unsprung[i] = front ? mf : mr
+      this.preload[i] = front ? sprungFront : sprungRear
+      this.staticLoad[i] = this.preload[i] + this.unsprung[i] * G
+      this.rest[3 * i] = c.wheel[0]
+      this.rest[3 * i + 1] = c.wheel[1] - ys
+      this.rest[3 * i + 2] = c.wheel[2] - zs
+      return cornerTable(c, front ? RATES.spring.front : RATES.spring.rear)
+    })
+    // Anti-roll bar and twist beam rates at the wheels, from the suspension model's own load sums.
+    const d = 0.02
+    const poses = {} as Record<CornerId, CornerPose>
+    for (const id of CORNERS) poses[id] = cornerPose(susp.corners[id], id === 'FL' || id === 'RL' ? d : 0)
+    const arb = (id: 'FL' | 'FR') => barAngle(susp.antiRollBar, susp.corners[id] as StrutCorner, poses[id])
+    const l = loads(susp, poses, { arbL: arb('FL'), arbR: arb('FR') })
+    this.barRate.front = l.bar.FL / d
+    this.barRate.rear = l.bar.RL / d
+    this.underbodyLoad = new Float64Array(geometry.underbody.length)
+    this.underbodyTouch = new Uint8Array(geometry.underbody.length)
+    quatToMat(this.R, this.q)
+  }
+
+  /** Wheel centre at rest in the car frame (model origin), for corner i. */
+  wheelRest(i: number, out: Float64Array | number[]) {
+    out[0] = this.rest[3 * i]
+    out[1] = this.rest[3 * i + 1] + this.cg[1]
+    out[2] = this.rest[3 * i + 2] + this.cg[2]
+    return out
+  }
+
+  /** Speed along the body's heading, m/s. */
+  get forwardSpeed() {
+    const R = this.R
+    return this.vel[0] * R[2] + this.vel[1] * R[5] + this.vel[2] * R[8]
+  }
+
+  /** Angle between the body's up axis and the world's, radians. */
+  get tilt() {
+    return Math.acos(Math.max(-1, Math.min(1, this.R[7])))
+  }
+
+  /** The car-frame origin (on the ground between the axles at rest) in the world. */
+  origin(out: Float64Array | number[]) {
+    const R = this.R
+    const x = -this.cg[0], y = -this.cg[1], z = -this.cg[2] // plain numbers: called every frame, allocates nothing
+    out[0] = this.pos[0] + R[0] * x + R[1] * y + R[2] * z
+    out[1] = this.pos[1] + R[3] * x + R[4] * y + R[5] * z
+    out[2] = this.pos[2] + R[6] * x + R[7] * y + R[8] * z
+    return out
+  }
+
+  /**
+   * Puts the car at rest at (x, y) facing `heading` (radians from +X towards +Y), each wheel on the ground with its
+   * static deflection, the body pitched and rolled to the ground under it.
+   */
+  reset(ground: Ground, x: number, y: number, heading: number) {
+    this.resets++
+    this.vel.fill(0)
+    this.omega.fill(0)
+    this.travel.fill(0)
+    this.travelRate.fill(0)
+    this.wheelSpeed.fill(0)
+    this.righting = 0
+    this.tipped = 0
+    const c = Math.cos(heading)
+    const s = Math.sin(heading)
+    // Ground under each wheel, with the car level; then fit pitch and roll and settle the height.
+    const z = new Float64Array(4)
+    for (let i = 0; i < 4; i++) {
+      const lx = this.rest[3 * i]
+      const lz = this.rest[3 * i + 2] + this.cg[2]
+      const wx = x + c * lz - s * lx
+      const wy = y + s * lz + c * lx
+      z[i] = ground.height(wx, wy) + TYRE.radius - this.staticLoad[i] / TYRE.stiffness
+    }
+    const L = this.rest[2] - this.rest[8]
+    const track = this.rest[0] - this.rest[3]
+    const pitch = Math.atan2((z[0] + z[1]) / 2 - (z[2] + z[3]) / 2, L)
+    const roll = Math.atan2((z[0] + z[2]) / 2 - (z[1] + z[3]) / 2, track)
+    poseQuaternion(this.q, heading, pitch, roll)
+    quatToMat(this.R, this.q)
+    const R = this.R
+    let px = 0
+    let py = 0
+    let pz = 0
+    for (let i = 0; i < 4; i++) {
+      const bx = this.rest[3 * i], by = this.rest[3 * i + 1], bz = this.rest[3 * i + 2]
+      const lz = this.rest[3 * i + 2] + this.cg[2]
+      px += x + c * lz - s * bx - (R[0] * bx + R[1] * by + R[2] * bz)
+      py += y + s * lz + c * bx - (R[3] * bx + R[4] * by + R[5] * bz)
+      pz += z[i] - (R[6] * bx + R[7] * by + R[8] * bz)
+    }
+    this.pos[0] = px / 4
+    this.pos[1] = py / 4
+    this.pos[2] = pz / 4
+    // Where the four wheels are not on one plane, lift the body until none sits deeper than its static deflection.
+    let lift = 0
+    for (let i = 0; i < 4; i++) {
+      const bx = this.rest[3 * i], by = this.rest[3 * i + 1], bz = this.rest[3 * i + 2]
+      lift = Math.max(lift, z[i] - (this.pos[2] + R[6] * bx + R[7] * by + R[8] * bz))
+    }
+    this.pos[2] += lift
+    this.saveSafe(this.safe)
+    this.saveSafe(this.safeNext)
+    this.solidsClock = 0
+  }
+
+  private saveSafe(out: Float64Array) {
+    out[0] = this.pos[0]
+    out[1] = this.pos[1]
+    out[2] = this.pos[2]
+    out[3] = this.q[0]
+    out[4] = this.q[1]
+    out[5] = this.q[2]
+    out[6] = this.q[3]
+  }
+
+  /** Heading of the body, radians from +X towards +Y. */
+  get heading() {
+    return Math.atan2(this.R[5], this.R[2])
+  }
+
+  /**
+   * Finds where each tyre touches the ground: deflection, load, the contact frame and the patch's velocity in it.
+   * Call once per body step, before the tyre forces.
+   */
+  contact(ground: Ground) {
+    const R = this.R
+    const r = TYRE.radius
+    // Body up, and the angular velocity in the world.
+    const ux = R[1], uy = R[4], uz = R[7]
+    const o0 = this.omega[0], o1 = this.omega[1], o2 = this.omega[2]
+    const wx = R[0] * o0 + R[1] * o1 + R[2] * o2
+    const wy = R[3] * o0 + R[4] * o1 + R[5] * o2
+    const wz = R[6] * o0 + R[7] * o1 + R[8] * o2
+    for (let i = 0; i < 4; i++) {
+      const t = this.tables[i]
+      const s = this.travel[i]
+      // Wheel centre, body frame from the centre of mass, then world.
+      const bx = this.rest[3 * i] + lookup(t.dx, s)
+      const by = this.rest[3 * i + 1] + s
+      const bz = this.rest[3 * i + 2] + lookup(t.dz, s)
+      const rx = R[0] * bx + R[1] * by + R[2] * bz
+      const ry = R[3] * bx + R[4] * by + R[5] * bz
+      const rz = R[6] * bx + R[7] * by + R[8] * bz
+      const cx = this.pos[0] + rx
+      const cy = this.pos[1] + ry
+      const cz = this.pos[2] + rz
+      // Wheel heading and axle, turned by the steering about the body's up axis.
+      const sd = Math.sin(this.steer[i])
+      const cd = Math.cos(this.steer[i])
+      const fx = R[0] * sd + R[2] * cd, fy = R[3] * sd + R[5] * cd, fz = R[6] * sd + R[8] * cd
+      const ax = R[0] * cd - R[2] * sd, ay = R[3] * cd - R[5] * sd, az = R[6] * cd - R[8] * sd
+
+      // Sample the ground: for each angle, the deepest of the three points across the tread.
+      let best = -1
+      let bestDepth = -Infinity
+      let d0 = 0, dm = 0, dp = 0
+      let prev = -Infinity
+      let slope = 0
+      for (let j = 0; j < ANGLES; j++) {
+        const dx = SIN[j] * fx - COS[j] * ux
+        const dy = SIN[j] * fy - COS[j] * uy
+        const dz = SIN[j] * fz - COS[j] * uz
+        const down = -dz
+        let depth = -Infinity
+        // Depth under the left and right edges of the tread: how the ground leans across the wheel.
+        let hl = 0, hr = 0
+        if (down > 0.1) {
+          for (let k = 0; k < 3; k++) {
+            const w = ACROSS[k]
+            const h = ground.height(cx + r * dx + w * ax, cy + r * dy + w * ay)
+            const tt = (cz + w * az - h) / down
+            const dep = r - tt
+            if (dep > depth) depth = dep
+            if (k === 0) hr = dep
+            else if (k === 2) hl = dep
+          }
+        }
+        if (depth > bestDepth) {
+          bestDepth = depth
+          best = j
+          dm = prev
+          d0 = depth
+          slope = (hl - hr) / (ACROSS[2] - ACROSS[0])
+        }
+        if (j === best + 1) dp = depth
+        prev = depth
+      }
+      // Refine the deepest angle from its neighbours. Against a plane, the ray to the ground from the wheel centre is
+      // h(θ) = D / cos(θ − θ0), so 1/h is a sinusoid of θ and two neighbours give θ0 and D exactly. (A parabola
+      // through the depths misses θ0 by about 2 %: on the flat, with the nose down by the front tyres' larger
+      // deflection, that tilted every normal back by 0.05 mrad and rolled a car in neutral backwards, 1 mm/s.)
+      // Off a plane (a pothole's rim) the parabola is kept.
+      let angle = (best - (ANGLES - 1) / 2) * ANGLE_STEP
+      let depth = d0
+      if (best > 0 && best < ANGLES - 1 && Number.isFinite(dm) && Number.isFinite(dp)) {
+        const den = dm - 2 * d0 + dp
+        const hm = r - dm, hp = r - dp
+        const sc = hm > 1e-6 && hp > 1e-6 ? (1 / hm + 1 / hp) / (2 * COS_STEP) : 0
+        const ss = hm > 1e-6 && hp > 1e-6 ? (1 / hp - 1 / hm) / (2 * SIN_STEP) : 0
+        const off = sc > 0 ? Math.atan2(ss, sc) : Infinity
+        // Near enough a plane when the middle sample lies on its neighbours' sinusoid to 0.1 mm.
+        const plane = Math.abs(off) <= 0.5 * ANGLE_STEP && r - d0 > 1e-6 && Math.abs(1 / (r - d0) - sc) < 1e-4 * sc * sc
+        if (plane) {
+          angle += off
+          depth = Math.max(d0, r - 1 / Math.hypot(sc, ss))
+        } else if (den < -1e-12) {
+          const off = Math.max(-0.5, Math.min(0.5, (0.5 * (dm - dp)) / den))
+          angle += off * ANGLE_STEP
+          depth = d0 - 0.25 * (dm - dp) * off
+        }
+      }
+      const o = 3 * i
+      if (!(depth > 0)) {
+        this.deflection[i] = 0
+        this.load[i] = 0
+        this.contactPoint[o] = cx
+        this.contactPoint[o + 1] = cy
+        this.contactPoint[o + 2] = cz - r
+        this.normal[o] = 0
+        this.normal[o + 1] = 0
+        this.normal[o + 2] = 1
+        this.vx[i] = 0
+        this.vy[i] = 0
+        continue
+      }
+      // Normal: from the contact towards the wheel centre, tipped by the ground's slope across the tread.
+      const sa = Math.sin(angle)
+      const ca = Math.cos(angle)
+      slope = Math.max(-0.3, Math.min(0.3, slope))
+      let nx = ca * ux - sa * fx - slope * ax
+      let ny = ca * uy - sa * fy - slope * ay
+      let nz = ca * uz - sa * fz - slope * az
+      const nl = Math.hypot(nx, ny, nz)
+      nx /= nl
+      ny /= nl
+      nz /= nl
+      const px = cx - (r - depth) * nx
+      const py = cy - (r - depth) * ny
+      const pz = cz - (r - depth) * nz
+      // Velocity of the contact patch: the body's point there, plus the corner's own travel.
+      const qx = px - this.pos[0], qy = py - this.pos[1], qz = pz - this.pos[2]
+      const tr = this.travelRate[i]
+      const vpx = this.vel[0] + wy * qz - wz * qy + tr * ux
+      const vpy = this.vel[1] + wz * qx - wx * qz + tr * uy
+      const vpz = this.vel[2] + wx * qy - wy * qx + tr * uz
+      // Along: the wheel's heading in the contact plane; across: normal × along (to the wheel's left).
+      const fn = fx * nx + fy * ny + fz * nz
+      let ex = fx - fn * nx, ey = fy - fn * ny, ez = fz - fn * nz
+      const el = Math.hypot(ex, ey, ez)
+      ex /= el
+      ey /= el
+      ez /= el
+      const lx = ny * ez - nz * ey, ly = nz * ex - nx * ez, lz = nx * ey - ny * ex
+      const closing = -(vpx * nx + vpy * ny + vpz * nz)
+      this.deflection[i] = depth
+      this.load[i] = Math.max(0, TYRE.stiffness * depth + TYRE.damping * closing)
+      this.contactPoint[o] = px
+      this.contactPoint[o + 1] = py
+      this.contactPoint[o + 2] = pz
+      this.normal[o] = nx
+      this.normal[o + 1] = ny
+      this.normal[o + 2] = nz
+      this.along[o] = ex
+      this.along[o + 1] = ey
+      this.along[o + 2] = ez
+      this.across[o] = lx
+      this.across[o + 1] = ly
+      this.across[o + 2] = lz
+      this.vx[i] = vpx * ex + vpy * ey + vpz * ez
+      this.vy[i] = vpx * lx + vpy * ly + vpz * lz
+      this.surface[i] = ground.surface(px, py)
+    }
+  }
+
+  /** Advances the body and corners by h seconds with the tyre forces in `fx`, `fy`. */
+  integrate(h: number, ground: Ground) {
+    if (this.righting > 0) {
+      this.stepRighting(h, ground)
+      return
+    }
+    const R = this.R
+    const M = VEHICLE.mass
+    const Ms = this.sprung
+    const ux = R[1], uy = R[4], uz = R[7]
+    const o0 = this.omega[0], o1 = this.omega[1], o2 = this.omega[2]
+    const wx = R[0] * o0 + R[1] * o1 + R[2] * o2
+    const wy = R[3] * o0 + R[4] * o1 + R[5] * o2
+    const wz = R[6] * o0 + R[7] * o1 + R[8] * o2
+    // Gravity along the body's up axis (per kg).
+    const gu = -G * uz
+    let Fx = 0, Fy = 0, Fz = -Ms * G
+    let Tx = 0, Ty = 0, Tz = 0
+    const travel = this.travel
+    const front = this.barRate.front * (travel[0] - travel[1])
+    const rear = this.barRate.rear * (travel[2] - travel[3])
+    for (let i = 0; i < 4; i++) {
+      const t = this.tables[i]
+      const s = travel[i]
+      const bump = this.geometry.susp.travel.bump
+      const rebound = this.geometry.susp.travel.rebound
+      const ratio = lookup(t.damperRatio, s)
+      let f = this.preload[i] + lookup(t.spring, s) + this.damping * damperForce(ratio * this.travelRate[i]) * ratio
+      f += stopForce(s - bump) - stopForce(-rebound - s)
+      f += i === 0 ? front : i === 1 ? -front : i === 2 ? rear : -rear
+      this.suspForce[i] = f
+      this.atStop[i] = s > bump - 0.003 ? 1 : s < -rebound + 0.003 ? -1 : 0
+      // Attachment: the wheel centre's place on the body.
+      const bx = this.rest[3 * i], by = this.rest[3 * i + 1] + s, bz = this.rest[3 * i + 2]
+      const ax = R[0] * bx + R[1] * by + R[2] * bz
+      const ay = R[3] * bx + R[4] * by + R[5] * bz
+      const az = R[6] * bx + R[7] * by + R[8] * bz
+      this.attach[3 * i] = ax
+      this.attach[3 * i + 1] = ay
+      this.attach[3 * i + 2] = az
+      // Tyre force: load along the normal, fx and fy in the contact plane.
+      const o = 3 * i
+      const n = this.load[i]
+      const tfx = n * this.normal[o] + this.fx[i] * this.along[o] + this.fy[i] * this.across[o]
+      const tfy = n * this.normal[o + 1] + this.fx[i] * this.along[o + 1] + this.fy[i] * this.across[o + 1]
+      const tfz = n * this.normal[o + 2] + this.fx[i] * this.along[o + 2] + this.fy[i] * this.across[o + 2]
+      const tup = tfx * ux + tfy * uy + tfz * uz
+      // The corner along the body's up axis: tyre, suspension and its own weight (applied below).
+      const m = this.unsprung[i]
+      this.cornerForce[i] = tup - f + m * gu
+      // Body: the suspension force at the attachment, the tyre's in-plane force at the contact point, and the
+      // corner's weight across the body's up axis (the arms carry it).
+      const ix = tfx - tup * ux - m * gu * ux
+      const iy = tfy - tup * uy - m * gu * uy
+      const iz = tfz - tup * uz - m * G - m * gu * uz
+      const sx = f * ux, sy = f * uy, sz = f * uz
+      Fx += sx + ix
+      Fy += sy + iy
+      Fz += sz + iz
+      Tx += ay * sz - az * sy
+      Ty += az * sx - ax * sz
+      Tz += ax * sy - ay * sx
+      const cx = this.contactPoint[o] - this.pos[0], cy = this.contactPoint[o + 1] - this.pos[1], cz = this.contactPoint[o + 2] - this.pos[2]
+      Tx += cy * iz - cz * iy
+      Ty += cz * ix - cx * iz
+      Tz += cx * iy - cy * ix
+    }
+    // Air drag, at the centre of mass: what makes top speed in each gear (zone 10).
+    const drag = 0.5 * VEHICLE.air.density * VEHICLE.air.cda * Math.hypot(this.vel[0], this.vel[1], this.vel[2])
+    Fx -= drag * this.vel[0]
+    Fy -= drag * this.vel[1]
+    Fz -= drag * this.vel[2]
+    // Underbody points on the ground, then solids.
+    const ub = this.geometry.underbody
+    for (let k = 0; k < ub.length; k++) {
+      const [x0, y0, z0] = ub[k].point
+      const bx = x0 - this.cg[0], by = y0 - this.cg[1], bz = z0 - this.cg[2]
+      const ax = R[0] * bx + R[1] * by + R[2] * bz
+      const ay = R[3] * bx + R[4] * by + R[5] * bz
+      const az = R[6] * bx + R[7] * by + R[8] * bz
+      const px = this.pos[0] + ax, py = this.pos[1] + ay
+      const pen = ground.height(px, py) - (this.pos[2] + az)
+      let fn = 0
+      let gx = 0, gy = 0, gz = 0
+      if (pen > 0) {
+        const vx = this.vel[0] + wy * az - wz * ay
+        const vy = this.vel[1] + wz * ax - wx * az
+        const vz = this.vel[2] + wx * ay - wy * ax
+        const { stiffness, damping, friction } = VEHICLE.underbody
+        fn = Math.max(0, stiffness * pen - damping * vz)
+        const vh = Math.hypot(vx, vy)
+        const slide = (friction * fn * Math.tanh(vh / 0.05)) / Math.max(vh, 1e-6)
+        gx = -slide * vx
+        gy = -slide * vy
+        gz = fn
+        if (!this.underbodyTouch[k]) this.events.push({ kind: 'underbody', index: k })
+      }
+      this.underbodyTouch[k] = pen > 0 ? 1 : 0
+      this.underbodyLoad[k] = fn
+      if (fn > 0) {
+        Fx += gx
+        Fy += gy
+        Fz += gz
+        Tx += ay * gz - az * gy
+        Ty += az * gx - ax * gz
+        Tz += ax * gy - ay * gx
+      }
+    }
+    this.solidForce = 0
+    if (--this.solidsClock <= 0) {
+      this.solids = ground.solidsNear(this.pos[0], this.pos[1], 8)
+      this.solidsClock = 50
+    }
+    if (this.solids.length) {
+      for (let k = 0; k < HULL.length; k++) {
+        const [x0, y0, z0] = HULL[k]
+        const bx = x0 - this.cg[0], by = y0 - this.cg[1], bz = z0 - this.cg[2]
+        const ax = R[0] * bx + R[1] * by + R[2] * bz
+        const ay = R[3] * bx + R[4] * by + R[5] * bz
+        const az = R[6] * bx + R[7] * by + R[8] * bz
+        const px = this.pos[0] + ax, py = this.pos[1] + ay, pz = this.pos[2] + az
+        for (const solid of this.solids) {
+          if (!solidPush(solid, px, py, pz, this.pos[0], this.pos[1])) continue
+          const vx = this.vel[0] + wy * az - wz * ay
+          const vy = this.vel[1] + wz * ax - wx * az
+          const vz = this.vel[2] + wx * ay - wy * ax
+          const { stiffness, damping, friction } = VEHICLE.solid
+          const vn = vx * push[0] + vy * push[1]
+          const fn = Math.max(0, stiffness * push[2] - damping * vn)
+          if (fn <= 0) continue
+          // Friction along the face takes speed away too.
+          const tx = vx - vn * push[0], ty = vy - vn * push[1]
+          const tl = Math.hypot(tx, ty, vz)
+          const slide = (friction * fn * Math.tanh(tl / 0.1)) / Math.max(tl, 1e-6)
+          const gx = fn * push[0] - slide * tx
+          const gy = fn * push[1] - slide * ty
+          const gz = -slide * vz
+          if (this.solidForce === 0 && fn > 2000 && !this.wasOnSolid) this.events.push({ kind: 'solid', index: k })
+          this.solidForce += fn
+          Fx += gx
+          Fy += gy
+          Fz += gz
+          Tx += ay * gz - az * gy
+          Ty += az * gx - ax * gz
+          Tz += ax * gy - ay * gx
+        }
+      }
+    }
+    this.wasOnSolid = this.solidForce > 0
+
+    // Accelerations: across the body's up axis the whole car's mass moves (the corners go with it); along it, the sprung.
+    const fb0 = R[0] * Fx + R[3] * Fy + R[6] * Fz
+    const fb1 = R[1] * Fx + R[4] * Fy + R[7] * Fz
+    const fb2 = R[2] * Fx + R[5] * Fy + R[8] * Fz
+    const ab0 = fb0 / M, ab1 = fb1 / Ms, ab2 = fb2 / M
+    this.vel[0] += h * (R[0] * ab0 + R[1] * ab1 + R[2] * ab2)
+    this.vel[1] += h * (R[3] * ab0 + R[4] * ab1 + R[5] * ab2)
+    this.vel[2] += h * (R[6] * ab0 + R[7] * ab1 + R[8] * ab2)
+    this.pos[0] += h * this.vel[0]
+    this.pos[1] += h * this.vel[1]
+    this.pos[2] += h * this.vel[2]
+    // Rotation, in the body frame: I ω' = τ − ω × Iω.
+    const tb0 = R[0] * Tx + R[3] * Ty + R[6] * Tz
+    const tb1 = R[1] * Tx + R[4] * Ty + R[7] * Tz
+    const tb2 = R[2] * Tx + R[5] * Ty + R[8] * Tz
+    const Ix = VEHICLE.inertia.pitch, Iy = VEHICLE.inertia.yaw, Iz = VEHICLE.inertia.roll
+    this.omega[0] += (h * (tb0 - (o1 * Iz * o2 - o2 * Iy * o1))) / Ix
+    this.omega[1] += (h * (tb1 - (o2 * Ix * o0 - o0 * Iz * o2))) / Iy
+    this.omega[2] += (h * (tb2 - (o0 * Iy * o1 - o1 * Ix * o0))) / Iz
+    mulAxisAngleSmall(this.q, this.omega[0] * h, this.omega[1] * h, this.omega[2] * h)
+    quatToMat(this.R, this.q)
+    // Each corner relative to the body: its own force less the acceleration of the point it hangs from, along up.
+    const al0 = (this.omega[0] - o0) / h, al1 = (this.omega[1] - o1) / h, al2 = (this.omega[2] - o2) / h
+    const alx = R[0] * al0 + R[1] * al1 + R[2] * al2
+    const aly = R[3] * al0 + R[4] * al1 + R[5] * al2
+    const alz = R[6] * al0 + R[7] * al1 + R[8] * al2
+    const aUp = ab1 // the body's own acceleration along up (its forces include gravity)
+    for (let i = 0; i < 4; i++) {
+      const ax = this.attach[3 * i], ay = this.attach[3 * i + 1], az = this.attach[3 * i + 2]
+      // α × r and ω × (ω × r), along up.
+      const tx = aly * az - alz * ay, ty = alz * ax - alx * az, tz = alx * ay - aly * ax
+      const cx = wy * az - wz * ay, cy = wz * ax - wx * az, cz = wx * ay - wy * ax
+      const kx = wy * cz - wz * cy, ky = wz * cx - wx * cz, kz = wx * cy - wy * cx
+      const attachAccel = aUp + (tx + kx) * ux + (ty + ky) * uy + (tz + kz) * uz
+      this.travelRate[i] += h * (this.cornerForce[i] / this.unsprung[i] - attachAccel)
+      travel[i] += h * this.travelRate[i]
+    }
+    for (let i = 0; i < 4; i++) {
+      if (this.atStop[i] === 1 && this.prevStop[i] !== 1) this.events.push({ kind: 'bumpStop', index: i })
+      if (this.atStop[i] === -1 && this.prevStop[i] !== -1 && this.load[i] > 0) this.events.push({ kind: 'reboundStop', index: i })
+      this.prevStop[i] = this.atStop[i]
+    }
+    this.watch(h, ground)
+  }
+
+  private wasOnSolid = false
+  private readonly prevStop = new Int8Array(4)
+
+  /** Rolled over, or in the sea: put the car back. */
+  private watch(h: number, ground: Ground) {
+    if (this.tilt > VEHICLE.rightAngle) this.tipped += h
+    else this.tipped = 0
+    if (this.tipped >= VEHICLE.rightAfter) {
+      this.startRighting(ground)
+      return
+    }
+    this.seaClock -= h
+    if (this.seaClock <= 0) {
+      this.seaClock = 0.05
+      if (ground.inSea(this.pos[0], this.pos[1])) {
+        // Back to where the car was a few seconds ago, at rest.
+        const s = this.safe
+        this.q.set(s.subarray(3, 7))
+        quatToMat(this.R, this.q)
+        this.reset(ground, s[0], s[1], this.heading)
+        this.events.push({ kind: 'sea', index: -1 })
+        return
+      }
+    }
+    this.safeClock -= h
+    if (this.safeClock <= 0 && this.load[0] + this.load[1] + this.load[2] + this.load[3] > 0) {
+      this.safeClock = 2
+      this.safe.set(this.safeNext)
+      this.saveSafe(this.safeNext)
+    }
+  }
+
+  private startRighting(ground: Ground) {
+    this.tipped = 0
+    this.righting = VEHICLE.rightTime
+    this.saveSafe(this.rightFrom)
+    // Where it will stand: on its wheels at the same place and heading.
+    const R = this.R
+    const heading = Math.atan2(R[5], R[2])
+    const save = new Float64Array(this.q)
+    const pos = new Float64Array(this.pos)
+    this.reset(ground, pos[0], pos[1], Number.isFinite(heading) ? heading : 0)
+    this.saveSafe(this.rightTo)
+    this.q.set(save)
+    this.pos.set(pos)
+    quatToMat(this.R, this.q)
+    this.righting = VEHICLE.rightTime
+  }
+
+  /** Turns the car gently back upright, with no physics, then lets it go at rest. */
+  private stepRighting(h: number, ground: Ground) {
+    this.righting = Math.max(0, this.righting - h)
+    const t = 1 - this.righting / VEHICLE.rightTime
+    const e = t * t * (3 - 2 * t)
+    const a = this.rightFrom
+    const b = this.rightTo
+    for (let k = 0; k < 3; k++) this.pos[k] = a[k] + (b[k] - a[k]) * e
+    // Lift it clear of the ground on the way.
+    this.pos[2] += 0.6 * Math.sin(Math.PI * e)
+    slerp(this.q, a, b, e)
+    quatToMat(this.R, this.q)
+    this.vel.fill(0)
+    this.omega.fill(0)
+    if (this.righting === 0) {
+      this.reset(ground, b[0], b[1], this.heading)
+      this.events.push({ kind: 'righted', index: -1 })
+    }
+  }
+
+  /** True while the car is being set back upright. */
+  get isRighting() {
+    return this.righting > 0
+  }
+}
+
+/** Shared result of `solidPush`: outward direction (x, y) and penetration depth. */
+const push = new Float64Array(3)
+
+/**
+ * How far the point (px, py, pz) is inside a solid, and which way out (horizontally, towards the side the car's
+ * centre (cx, cy) is on, so a fast car cannot be pushed through a thin wall). Fills `push`; false if outside.
+ */
+function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy: number): boolean {
+  if (s.shape === 'cylinder') {
+    if (pz < s.z0 || pz > s.z1) return false
+    let dx = px - s.x
+    let dy = py - s.y
+    const d = Math.hypot(dx, dy)
+    if (d >= s.radius) return false
+    // Push out on the car's side of the trunk.
+    const ox = cx - s.x, oy = cy - s.y
+    const ol = Math.hypot(ox, oy) || 1
+    if (d < 1e-6 || dx * ox + dy * oy < 0) {
+      dx = ox / ol
+      dy = oy / ol
+      push[2] = s.radius + Math.max(0, -( (px - s.x) * dx + (py - s.y) * dy))
+    } else {
+      dx /= d
+      dy /= d
+      push[2] = s.radius - d
+    }
+    push[0] = dx
+    push[1] = dy
+    return true
+  }
+  if (s.shape === 'box') {
+    const [bx, by, bz] = s.centre
+    const [sx, sy, sz] = s.size
+    if (pz < bz - sz / 2 || pz > bz + sz / 2) return false
+    const c = Math.cos(s.yaw), sn = Math.sin(s.yaw)
+    const lx = c * (px - bx) + sn * (py - by)
+    const ly = -sn * (px - bx) + c * (py - by)
+    const hx = sx / 2, hy = sy / 2
+    if (Math.abs(lx) >= hx || Math.abs(ly) >= hy) return false
+    // The face towards the car's centre.
+    const ox = c * (cx - bx) + sn * (cy - by)
+    const oy = -sn * (cx - bx) + c * (cy - by)
+    const useX = Math.abs(ox) / hx > Math.abs(oy) / hy
+    let nx = 0, ny = 0
+    if (useX) {
+      const side = ox >= 0 ? 1 : -1
+      push[2] = hx - side * lx
+      nx = side
+    } else {
+      const side = oy >= 0 ? 1 : -1
+      push[2] = hy - side * ly
+      ny = side
+    }
+    push[0] = c * nx - sn * ny
+    push[1] = sn * nx + c * ny
+    return true
+  }
+  // Wall: a polyline with a thickness.
+  const pts = s.points
+  const half = s.thickness / 2
+  let found = false
+  let bestDepth = 0
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x0, y0, z0] = pts[i]
+    const [x1, y1, z1] = pts[i + 1]
+    const ex = x1 - x0, ey = y1 - y0
+    const len2 = ex * ex + ey * ey
+    if (len2 < 1e-9) continue
+    const t = Math.max(0, Math.min(1, ((px - x0) * ex + (py - y0) * ey) / len2))
+    const base = z0 + (z1 - z0) * t
+    if (pz < base || pz > base + s.height) continue
+    const len = Math.sqrt(len2)
+    // Normal to the segment, on the car's side.
+    let nx = -ey / len, ny = ex / len
+    if ((cx - x0) * nx + (cy - y0) * ny < 0) {
+      nx = -nx
+      ny = -ny
+    }
+    const along = t * len
+    if (along <= 0 && (px - x0) * ex + (py - y0) * ey < -half * len) continue
+    if (along >= len && (px - x1) * ex + (py - y1) * ey > half * len) continue
+    const signed = (px - x0) * nx + (py - y0) * ny
+    const depth = half - signed
+    if (depth <= 0 || depth > s.thickness + 1.5) continue
+    if (!found || depth > bestDepth) {
+      found = true
+      bestDepth = depth
+      push[0] = nx
+      push[1] = ny
+      push[2] = depth
+    }
+  }
+  return found
+}
+
+/** q = q ⊗ (small rotation by the body-frame vector (x, y, z)), normalised. */
+function mulAxisAngleSmall(q: Float64Array, x: number, y: number, z: number) {
+  const angle = Math.hypot(x, y, z)
+  if (angle < 1e-15) return
+  mulAxisAngle(q, x / angle, y / angle, z / angle, angle)
+  const l = Math.hypot(q[0], q[1], q[2], q[3])
+  q[0] /= l
+  q[1] /= l
+  q[2] /= l
+  q[3] /= l
+}
+
+/** Spherical interpolation of the quaternions stored at a[3..6] and b[3..6] into q. */
+function slerp(q: Float64Array, a: Float64Array, b: Float64Array, t: number) {
+  let dot = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]
+  let s = 1
+  if (dot < 0) {
+    dot = -dot
+    s = -1
+  }
+  let ka = 1 - t
+  let kb = t * s
+  if (dot < 0.9995) {
+    const th = Math.acos(dot)
+    const sn = Math.sin(th)
+    ka = Math.sin((1 - t) * th) / sn
+    kb = (Math.sin(t * th) / sn) * s
+  }
+  for (let k = 0; k < 4; k++) q[k] = ka * a[3 + k] + kb * b[3 + k]
+  const l = Math.hypot(q[0], q[1], q[2], q[3])
+  for (let k = 0; k < 4; k++) q[k] /= l
+}
+
+/** Reads one corner's geometry into tables over its travel: spring force, damper ratio, wheel path. */
+function cornerTable(c: SuspRigData['corners'][CornerId], rate: number): CornerTable {
+  const spring = new Float64Array(TABLE_N)
+  const damperRatio = new Float64Array(TABLE_N)
+  const dx = new Float64Array(TABLE_N)
+  const dz = new Float64Array(TABLE_N)
+  const len = new Float64Array(TABLE_N + 2)
+  const dmp = new Float64Array(TABLE_N + 2)
+  const poses: CornerPose[] = []
+  for (let k = -1; k <= TABLE_N; k++) {
+    const pose = cornerPose(c, TABLE_MIN + k * TABLE_STEP)
+    len[k + 1] = pose.spring
+    dmp[k + 1] = pose.damper
+    if (k >= 0 && k < TABLE_N) poses.push(pose)
+  }
+  const rest = cornerPose(c, 0)
+  for (let k = 0; k < TABLE_N; k++) {
+    // Motion ratio from the spring's length either side; spring force at the wheel = rate × compression × ratio.
+    const ratio = (len[k] - len[k + 2]) / (2 * TABLE_STEP)
+    spring[k] = rate * (rest.springRest - len[k + 1]) * ratio
+    damperRatio[k] = (dmp[k] - dmp[k + 2]) / (2 * TABLE_STEP)
+    dx[k] = poses[k].wheel.x - c.wheel[0]
+    dz[k] = poses[k].wheel.z - c.wheel[2]
+  }
+  return { spring, damperRatio, dx, dz }
+}

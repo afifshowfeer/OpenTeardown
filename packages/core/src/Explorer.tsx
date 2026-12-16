@@ -16,6 +16,9 @@ function hasWebGL() {
   }
 }
 
+/** A phone, either way up: the lists become drawers over the 3D view. Matches the query in styles.css. */
+const COMPACT = '(max-width: 800px), (max-height: 520px)'
+
 class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -41,6 +44,14 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
   const reset = useStore((s) => s.reset)
   const partsHidden = useStore((s) => s.partsHidden)
   const toggleParts = useStore((s) => s.toggleParts)
+  const selectedId = useStore((s) => s.selectedId)
+  const [infoOpen, setInfoOpen] = useState(false)
+
+  // On a phone the parts list covers the car, so picking from it puts it away.
+  useEffect(() => {
+    const { partsHidden, toggleParts } = useStore.getState()
+    if (selectedId && !partsHidden && window.matchMedia(COMPACT).matches) toggleParts()
+  }, [selectedId])
   const { view: working } = useActiveView(pack.views)
 
   useEffect(() => {
@@ -72,13 +83,20 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
     return () => window.removeEventListener('keydown', onKey)
   }, [reset, pack])
 
+  // Leaving a full-screen view leaves the browser's full screen too, and the readouts drawer starts closed.
+  const immersive = !!working?.immersive
+  useEffect(() => {
+    setInfoOpen(false)
+    if (!immersive && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+  }, [immersive])
+
   if (error) return <p className="message">Could not load {pack.name}: {error}</p>
   if (!data || !index) return <p className="message">Loading {pack.name}…</p>
   const { model } = data
 
   return (
-    <div className={partsHidden ? 'app no-parts' : 'app'}>
-      <header>
+    <div className={immersive ? 'app immersive' : partsHidden ? 'app no-parts' : 'app'}>
+      {!immersive && <header>
         {onHome && (
           <button className="parts-toggle" onClick={onHome} title="Choose another model">
             ← All models
@@ -88,20 +106,39 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
           title={partsHidden ? 'Show the parts list' : 'Hide the parts list'}>
           ☰ Parts
         </button>
+        <button className={selectedId || working ? 'info-toggle has-info' : 'info-toggle'} aria-expanded={infoOpen}
+          onClick={() => setInfoOpen(!infoOpen)}>
+          ⓘ Info
+        </button>
         <h1>{model.name}</h1>
         <p>
           {model.maker}
           {model.year ? ` · ${model.year}` : ''}
         </p>
         {model.notice && <p className="notice">{model.notice}</p>}
-      </header>
-      {!partsHidden && (
+      </header>}
+      {!partsHidden && !immersive && (
         <nav id="parts-list" aria-label="Parts">
           <ComponentTree index={index} />
         </nav>
       )}
       <main>
-        <Breadcrumb index={index} modelName={model.name} />
+        {!immersive && <Breadcrumb index={index} modelName={model.name} />}
+        {immersive && working && (
+          <div className="immersive-bar">
+            <button onClick={() => {
+              closeAll(pack.views)
+              reset()
+            }}>
+              ✕ {working.leave} <kbd>Esc</kbd>
+            </button>
+            <span className="immersive-spacer" />
+            {FULLSCREEN && <FullscreenButton />}
+            <button aria-expanded={infoOpen} aria-controls="readouts" onClick={() => setInfoOpen(!infoOpen)}>
+              {infoOpen ? 'Hide readouts' : 'Readouts'}
+            </button>
+          </div>
+        )}
         {webgl ? (
           <ViewerBoundary>
             <Viewer index={index} pack={pack} />
@@ -110,9 +147,38 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
           <p className="message">3D is not available on this device. Use the parts list.</p>
         )}
       </main>
-      <aside aria-label="Specifications">
+      <aside id="readouts" aria-label={immersive ? 'Readouts' : 'Specifications'} className={infoOpen ? 'open' : undefined}>
+        {model.notice && <p className="notice only-compact">{model.notice}</p>}
         {working ? <working.Readouts /> : <SpecPanel index={index} sources={data.sources} />}
       </aside>
     </div>
   )
+}
+
+/** Whether this browser can take the page full screen (phones' Safari cannot, except for video). */
+const FULLSCREEN = typeof document !== 'undefined' && !!document.fullscreenEnabled
+
+/** Takes the page itself full screen (and, on a phone, asks for landscape), or back. */
+function FullscreenButton() {
+  const [on, setOn] = useState(() => !!document.fullscreenElement)
+  useEffect(() => {
+    const onChange = () => setOn(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+  const toggle = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+        if (window.matchMedia(COMPACT).matches) {
+          const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }
+          await o.lock?.('landscape').catch(() => {})
+        }
+      }
+    } catch {
+      // Refused (no gesture, or not allowed here): the view still fills the window.
+    }
+  }
+  return <button aria-pressed={on} onClick={() => void toggle()}>{on ? 'Exit full screen' : '⛶ Full screen'}</button>
 }

@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Color, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
+import type { Object3D } from 'three'
 import { BAR, BrakeSystem, contact, displaced, frontBrake, pedalForces, rearBrake, type Axle } from '../sim/braking.ts'
 import { BRAKE_KEY_RATE, useBrake } from '../sim/brakeStore.ts'
 import { FLUID_REST, pressureColour } from '../sim/brakeView.ts'
 import { FluidPipes } from '@openteardown/core/fluid-pipes'
-
-interface Rest {
-  object: Object3D
-  position: Vector3
-  quaternion: Quaternion
-  scale: Vector3
-  /** Road wheels, discs and drums: which axle's speed turns them. */
-  axle?: Axle
-}
+import { BrakePoser } from './pose/brakes.ts'
 
 interface PipeData {
   /** 'mc' pipes carry the master cylinder's pressure; 'abs' pipes the pressure ABS lets through. */
@@ -21,22 +13,11 @@ interface PipeData {
   wheels: string[]
 }
 
-const X = new Vector3(1, 0, 0)
-const turn = new Quaternion()
-const axis = new Vector3()
-const v = new Vector3()
-const w = new Vector3()
-const c = new Vector3()
-const t = new Vector3()
-const HOT = new Color('#ff3a0a')
-const ABS_ON = new Color('#3aa0ff')
 const RPM = 60 / (2 * Math.PI)
 /** Spacing of the tracers that show the fluid moving, metres. */
 const SPACING = 0.035
 /** How far the fluid in a pipe is drawn moving when one wheel's brake takes its full volume. */
 const STROKE = 0.3
-const wheelAxle = (name: string): Axle | undefined =>
-  /^(RL_|RR_|Drum_)/.test(name) ? 'rear' : /^(FL_|FR_)/.test(name) ? 'front' : undefined
 
 /**
  * Works the brakes while the brake view is open. The pedal turns about its pivot and drives the
@@ -44,29 +25,7 @@ const wheelAxle = (name: string): Axle | undefined =>
  * its colour showing the pressure; pads and shoes close onto the disc and drum; and the wheels slow.
  */
 export default function BrakeRig({ root }: { root: Object3D }) {
-  const rig = useMemo(() => {
-    const parts: Rest[] = []
-    root.traverse((object) => {
-      const data = object.userData
-      const axle = data.motion === 'rotate' && data.shaft === 'wheel' ? wheelAxle(object.name) : undefined
-      if (!data.brakeMotion && !axle) return
-      parts.push({ object, position: object.position.clone(), quaternion: object.quaternion.clone(), scale: object.scale.clone(), axle })
-    })
-    const glow = (names: string[]) => names.flatMap((name) => {
-      const found: MeshStandardMaterial[] = []
-      root.getObjectByName(name)?.traverse((o) => o instanceof Mesh && found.push(o.material as MeshStandardMaterial))
-      return found
-    })
-    const chambers = parts.filter((p) => p.object.userData.brakeMotion === 'chamber').flatMap((p) => glow([p.object.name]))
-    return {
-      parts,
-      chambers,
-      discs: { front: glow(['FL_BrakeDisc', 'FR_Disc']), rear: glow(['Drum_L', 'Drum_R']) } as Record<Axle, MeshStandardMaterial[]>,
-      abs: glow(['ABS_Module']),
-      pipesJson: root.getObjectByName('Brake_Lines')?.userData.brakePipes as string | undefined,
-      pedalAngle: (root.getObjectByName('Brake_PedalArm')?.userData.maxAngle as number | undefined) ?? 0,
-    }
-  }, [root])
+  const rig = useMemo(() => new BrakePoser(root), [root])
 
   // The fluid: a core inside each pipe, coloured by pressure, and beads that move with the flow.
   const fluid = useMemo(() => {
@@ -89,14 +48,7 @@ export default function BrakeRig({ root }: { root: Object3D }) {
   const running = useRef(false)
   const group = useRef<Object3D>(null)
 
-  const restore = () => {
-    for (const part of rig.parts) {
-      part.object.position.copy(part.position)
-      part.object.quaternion.copy(part.quaternion)
-      part.object.scale.copy(part.scale)
-    }
-    for (const material of [...rig.discs.front, ...rig.discs.rear, ...rig.abs]) material.emissive.setRGB(0, 0, 0)
-  }
+  const restore = () => rig.restore()
 
   useFrame((state, delta) => {
     const brake = useBrake.getState()
@@ -133,45 +85,7 @@ export default function BrakeRig({ root }: { root: Object3D }) {
     const front = car.axles.front
     const rear = car.axles.rear
     const closed: Record<Axle, number> = { front: contact(front.pressure), rear: contact(rear.pressure) }
-    let travel = 0 // pushrod travel, metres
-
-    for (const part of rig.parts) {
-      const { object, quaternion } = part
-      const data = object.userData
-      if (part.axle) {
-        object.quaternion.multiplyQuaternions(turn.setFromAxisAngle(axis.fromArray(data.axis), a[part.axle] * data.ratio), quaternion)
-        continue
-      }
-      switch (data.brakeMotion) {
-        case 'pedal':
-          object.quaternion.multiplyQuaternions(turn.setFromAxisAngle(axis.fromArray(data.axis), pedal * data.maxAngle), quaternion)
-          break
-        case 'pushrod': {
-          // The clevis swings round with the pedal; the rod's front end stays on the servo's axis.
-          turn.setFromAxisAngle(axis.fromArray(data.axis), pedal * rig.pedalAngle)
-          const rest = v.fromArray(data.clevis)
-          const clevis = c.copy(rest).sub(w.fromArray(data.pivot)).applyQuaternion(turn).add(w)
-          const towards = t.fromArray(data.towards)
-          travel = w.copy(towards).sub(rest).normalize().dot(rest.sub(clevis).negate())
-          object.position.copy(clevis)
-          object.quaternion.setFromUnitVectors(X, towards.sub(clevis).normalize())
-          break
-        }
-      }
-    }
-    // Pistons follow the pushrod (after the loop, so the travel is this frame's).
-    for (const { object, position, scale } of rig.parts) {
-      const data = object.userData
-      if (data.brakeMotion === 'piston') {
-        object.position.copy(position).addScaledVector(axis.fromArray(data.axis), travel * data.ratio)
-      } else if (data.brakeMotion === 'chamber') {
-        object.position.copy(position).addScaledVector(axis.fromArray(data.axis), travel * data.front)
-        object.scale.set(scale.x, scale.y, scale.z * Math.max(0.05, (data.length - travel * (data.rear - data.front)) / data.length))
-      } else if (data.brakeMotion === 'clamp') {
-        const axle: Axle = wheelAxle(object.name) ?? 'front'
-        object.position.copy(position).addScaledVector(axis.fromArray(data.axis), data.travel * closed[axle])
-      }
-    }
+    rig.pose({ pedal, closed, wheels: a })
 
     // Fluid colour and flow. Pipes from the master cylinder carry its pressure; ABS can lower each wheel's.
     const wheelBar = (wheel: string) => (wheel.startsWith('F') ? front.pressure : rear.pressure) / BAR
@@ -195,18 +109,8 @@ export default function BrakeRig({ root }: { root: Object3D }) {
 
     // Brakes glow as they heat up; the ABS module lights while it is working.
     const absActive = front.absQuiet < 0.15 || rear.absQuiet < 0.15
-    for (const name of ['front', 'rear'] as Axle[]) {
-      const glow = Math.max(0, (car.axles[name].heat - 250) / 350)
-      for (const material of rig.discs[name]) {
-        material.emissive.copy(HOT).multiplyScalar(Math.min(1, glow) * 1.6)
-        material.emissiveIntensity = 1
-      }
-    }
     const pulse = absActive ? 0.45 + 0.35 * Math.sin(state.clock.elapsedTime * 30) : 0
-    for (const material of rig.abs) {
-      material.emissive.copy(ABS_ON).multiplyScalar(pulse)
-      material.emissiveIntensity = 1
-    }
+    rig.glow({ front: front.heat, rear: rear.heat }, pulse)
 
     if (state.clock.elapsedTime - published.current > 0.05) {
       published.current = state.clock.elapsedTime

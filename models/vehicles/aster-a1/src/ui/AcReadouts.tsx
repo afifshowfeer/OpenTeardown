@@ -130,8 +130,7 @@ export default function AcReadouts() {
     <div className="drive-readouts">
       <h2>AC &amp; heater</h2>
       <p className="muted">
-        The car has stood outside with the engine cold. Turn the temperature knob (<kbd>[</kbd> <kbd>]</kbd>), press{' '}
-        <kbd>C</kbd> for A/C, <kbd>0</kbd>–<kbd>4</kbd> for the fan, <kbd>R</kbd> to recirculate. Colours show temperature:
+        The car has stood outside with the engine cold. Turn the temperature knob, switch the A/C on, and set the fan and recirculation. Colours show temperature:
         blue cold, red hot.
       </p>
       <Loop r={r} />

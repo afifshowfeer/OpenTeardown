@@ -123,66 +123,122 @@ export function solve(f: (x: number) => number, lo: number, hi: number) {
   return (lo + hi) / 2
 }
 
-/** The strut corner when its arm has turned by `angle`. */
-function strutAt(c: StrutCorner, angle: number) {
-  const armRotation = about(c.armAxis, angle)
-  const b0 = v(c.ballJoint)
-  const ball = b0.clone().sub(v(c.armPoint)).applyQuaternion(armRotation).add(v(c.armPoint))
-  const top = v(c.strutTop)
-  const rotation = new Quaternion().setFromUnitVectors(top.clone().sub(b0).normalize(), top.clone().sub(ball).normalize())
-  const carried: Rigid = { from: b0, to: ball, rotation }
-  return { armRotation, carried, wheel: apply(carried, v(c.wheel)) }
+// Scratch for `cornerPose` and `barAngle`, so with an `out` they allocate nothing (the test drive poses every frame).
+const sa = new Vector3()
+const sb = new Vector3()
+const sc = new Vector3()
+const sd = new Vector3()
+const ba = new Vector3()
+const bb = new Vector3()
+const bc = new Vector3()
+const bd = new Vector3()
+const bq = new Quaternion()
+const set = (out: Vector3, p: V3) => out.set(p[0], p[1], p[2])
+/** `apply(rigid, p)` into `out` (which may be `p`). */
+const applyInto = (rigid: Rigid, p: Vector3, out: Vector3) => out.copy(p).sub(rigid.from).applyQuaternion(rigid.rotation).add(rigid.to)
+
+/**
+ * The corner with its arm turned by `angle`, into `out`'s arm rotation, carried move and wheel centre. Strut: the
+ * knuckle and strut body are held at the bottom by the control arm's ball joint and kept pointing at the top mount;
+ * trailing arm: the arm, wheel and brake swing about the arm's front bush.
+ */
+function placeCorner(c: StrutCorner | TrailingCorner, angle: number, out: CornerPose) {
+  const carried = out.carried
+  if (c.type === 'strut') {
+    out.armRotation.setFromAxisAngle(set(sa, c.armAxis).normalize(), angle)
+    const b0 = set(carried.from, c.ballJoint)
+    set(sa, c.armPoint)
+    const ball = carried.to.copy(b0).sub(sa).applyQuaternion(out.armRotation).add(sa)
+    set(sb, c.strutTop)
+    carried.rotation.setFromUnitVectors(sc.copy(sb).sub(b0).normalize(), sd.copy(sb).sub(ball).normalize())
+  } else {
+    carried.rotation.setFromAxisAngle(set(sa, c.axis).normalize(), angle)
+    out.armRotation.copy(carried.rotation)
+    set(carried.from, c.pivot)
+    carried.to.copy(carried.from)
+  }
+  return applyInto(carried, set(out.wheel, c.wheel), out.wheel)
 }
 
-function trailingAt(c: TrailingCorner, angle: number) {
-  const rotation = about(c.axis, angle)
-  const pivot = v(c.pivot)
-  const carried: Rigid = { from: pivot, to: pivot, rotation }
-  return { armRotation: rotation, carried, wheel: apply(carried, v(c.wheel)) }
+/** A pose to fill with `cornerPose(c, travel, out)`. */
+export function newCornerPose(): CornerPose {
+  return {
+    travel: 0,
+    carried: { from: new Vector3(), to: new Vector3(), rotation: new Quaternion() },
+    armAngle: 0,
+    armRotation: new Quaternion(),
+    spring: 0,
+    springRest: 0,
+    damper: 0,
+    damperRest: 0,
+    camber: 0,
+    scrub: 0,
+    wheel: new Vector3(),
+  }
 }
 
-/** Where everything at one corner sits with the wheel `travel` metres up (negative: down). */
-export function cornerPose(c: StrutCorner | TrailingCorner, travel: number): CornerPose {
-  const at = (angle: number) => (c.type === 'strut' ? strutAt(c, angle) : trailingAt(c, angle))
+/**
+ * Where everything at one corner sits with the wheel `travel` metres up (negative: down). Given `out`, the pose is
+ * written there and nothing is allocated; without it a new pose is returned.
+ */
+export function cornerPose(c: StrutCorner | TrailingCorner, travel: number, out: CornerPose = newCornerPose()): CornerPose {
   const restY = c.wheel[1]
-  const armAngle = solve((angle) => at(angle).wheel.y - restY - travel, -0.8, 0.8)
-  const { armRotation, carried, wheel } = at(armAngle)
+  // The arm angle that puts the wheel `travel` up (as `solve`, written out so no closure is made).
+  let lo = -0.8
+  let hi = 0.8
+  let flo = placeCorner(c, lo, out).y - restY - travel
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2
+    const fm = placeCorner(c, mid, out).y - restY - travel
+    if ((fm < 0) === (flo < 0)) {
+      lo = mid
+      flo = fm
+    } else hi = mid
+  }
+  const armAngle = (lo + hi) / 2
+  const wheel = placeCorner(c, armAngle, out)
+  const carried = out.carried
   const outward = Math.sign(c.wheel[0])
   // The wheel's own vertical axis, turned with the knuckle.
-  const up = new Vector3(0, 1, 0).applyQuaternion(carried.rotation)
-  const camber = (Math.atan2(outward * up.x, up.y) * 180) / Math.PI
-  const seatRest = v(c.spring.seat)
-  const springTop = v(c.spring.top)
-  const seat = apply(carried, seatRest)
-  let damper: number
-  let damperRest: number
-  if (c.type === 'strut') {
-    damperRest = v(c.rod.end).distanceTo(v(c.rod.top))
-    damper = apply(carried, v(c.rod.end)).distanceTo(v(c.rod.top))
-  } else {
-    damperRest = v(c.shock.eye).distanceTo(v(c.shock.top))
-    damper = apply(carried, v(c.shock.eye)).distanceTo(v(c.shock.top))
-  }
-  return {
-    travel,
-    carried,
-    armAngle,
-    armRotation,
-    spring: seat.distanceTo(springTop),
-    springRest: seatRest.distanceTo(springTop),
-    damper,
-    damperRest,
-    camber,
-    scrub: outward * (wheel.x - c.wheel[0]),
-    wheel,
-  }
+  const up = sa.set(0, 1, 0).applyQuaternion(carried.rotation)
+  out.camber = (Math.atan2(outward * up.x, up.y) * 180) / Math.PI
+  const seatRest = set(sb, c.spring.seat)
+  const springTop = set(sc, c.spring.top)
+  out.springRest = seatRest.distanceTo(springTop)
+  out.spring = applyInto(carried, seatRest, sd).distanceTo(springTop)
+  const end = set(sa, c.type === 'strut' ? c.rod.end : c.shock.eye)
+  const top = set(sb, c.type === 'strut' ? c.rod.top : c.shock.top)
+  out.damperRest = end.distanceTo(top)
+  out.damper = applyInto(carried, end, sd).distanceTo(top)
+  out.travel = travel
+  out.armAngle = armAngle
+  out.scrub = outward * (wheel.x - c.wheel[0])
+  return out
 }
 
-/** The angle the anti-roll bar's end turns through to follow its drop link down to the control arm. */
+/** Height of the drop link's top when the bar's end has turned by `angle` about the unit `axis` through `point`. */
+const linkY = (link: V3, point: Vector3, axis: Vector3, angle: number) =>
+  set(bd, link).sub(point).applyQuaternion(bq.setFromAxisAngle(axis, angle)).add(point).y
+
+/** The angle the anti-roll bar's end turns through to follow its drop link down to the control arm. Allocates nothing. */
 export function barAngle(bar: Bar, c: StrutCorner, pose: CornerPose) {
-  const link = v(c.link)
-  const target = link.clone().sub(v(c.armPoint)).applyQuaternion(pose.armRotation).add(v(c.armPoint)).y
-  return solve((angle) => turnAbout(link, bar.point, bar.axis, angle).y - target, -0.8, 0.8)
+  const arm = set(ba, c.armPoint)
+  const target = set(bb, c.link).sub(arm).applyQuaternion(pose.armRotation).add(arm).y
+  const axis = set(bc, bar.axis).normalize()
+  const point = set(ba, bar.point)
+  // `turnAbout(link, bar.point, bar.axis, angle).y − target`, solved as `solve` does (no closure).
+  let lo = -0.8
+  let hi = 0.8
+  let flo = linkY(c.link, point, axis, lo) - target
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2
+    const fm = linkY(c.link, point, axis, mid) - target
+    if ((fm < 0) === (flo < 0)) {
+      lo = mid
+      flo = fm
+    } else hi = mid
+  }
+  return (lo + hi) / 2
 }
 
 /** How far a point on a twisting bar turns: each end with its own side, the straight middle in between. */

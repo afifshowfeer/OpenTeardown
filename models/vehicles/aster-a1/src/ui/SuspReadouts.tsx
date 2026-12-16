@@ -193,8 +193,8 @@ export default function SuspReadouts() {
     <div className="drive-readouts">
       <h2>Suspension</h2>
       <p className="muted">
-        The body is held still and the road pushes the wheels: drag a wheel, use the slider or <kbd>↑</kbd> <kbd>↓</kbd>, pick
-        wheels with <kbd>1</kbd>–<kbd>7</kbd>, or drive over something.
+        The body is held still and the road pushes the wheels: drag a wheel, use the slider, pick
+        wheels below, or drive over something.
       </p>
       <Corners r={r} picked={picked} />
       {id[0] === 'F' || picked.length > 2 ? <FrontView r={r} /> : null}
