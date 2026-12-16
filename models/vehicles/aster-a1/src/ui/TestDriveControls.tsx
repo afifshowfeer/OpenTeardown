@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { Dock, Pedal, Stick, useKeys } from '@openteardown/core/controls'
 import { replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
 import { PipBar, PipButton, PipTip } from './PipControls.tsx'
-import { OffCourse } from './OffCourse.tsx'
+import { OffCourse, ReplayButton, ResetButton } from './OffCourse.tsx'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import SteerPad from './SteerPad.tsx'
@@ -143,8 +143,8 @@ function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typ
           {SCALE_NAMES[timeScale] ?? timeScale} <kbd>{keys.name('slow')}</kbd>
         </button>
         <button aria-pressed={paused} onClick={() => td().togglePause()}>{paused ? 'Resume' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
-        <button aria-pressed={replay} onClick={() => td().toggleReplay()}>{replay ? 'Drive on' : 'Replay'} <kbd>{keys.name('replay')}</kbd></button>
-        <button onClick={() => td().recover()} title="Back on its wheels on the nearest road, stopped">↺ Reset <kbd>{keys.name('recover')}</kbd></button>
+        <ReplayButton hotkey={keys.name('replay')} />
+        <ResetButton hotkey={keys.name('recover')} />
       </div>
     </Dock>
   )

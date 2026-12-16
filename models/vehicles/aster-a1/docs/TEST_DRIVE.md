@@ -781,6 +781,21 @@ Each phase ends with something to drive.
    - The starter's square-wave whirr (heard as a beep) is gone; the engine's own model turning over is the sound.
    - Anti-stall off by default: the clutch is the driver's own; Settings turns its foot on.
    - No loading words after the first screen: a small spinner instead; only failures are written out.
+7. **Third round (2026-12-17).**
+   - Reset is a small `↺` button, always on screen (touch bar and dock; Backspace). On a road it puts the car back
+     on its wheels where it is (the same spot across the road, kept 1 m inside its edges, facing along it); on made
+     ground off the roads (the yard, the hill-start ramp, gravel areas) it stays where it is too. Anywhere else, or
+     on ground steeper than 35 %, it goes to the nearest road. Off the course the button glows and one line points
+     at it; the yard and the ramp no longer count as off the course.
+   - A car set upright by the righting on ground too steep to stand on (a cliff, a bank: it only tumbled down again)
+     goes to the nearest road instead.
+   - The shore's shallow water has no grip at all; the tyre's slide-to-peak ratio was then 0 / 0 and the whole car
+     turned to NaN (it vanished and the sound failed). Fixed in `tyre.ts`, and the store now puts the car back where
+     its numbers were last sound if anything else ever does it.
+   - Replay is back as a small `⏪` button (and `Z`): it plays the newest moment slowly from its camera (a dot shows
+     there is one), else the last 12 s. Each moment in the Readouts list has its own Replay while the recording holds it.
+   - A finished challenge's line (the hill start's, say) stays 8 s with a Result button that opens its card (1.5 s
+     was too short to see).
 
 ## 11. Open questions
 

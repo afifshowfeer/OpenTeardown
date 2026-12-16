@@ -317,9 +317,21 @@
 /* What the car did, in the Readouts panel (ui/OffCourse.tsx). */
 .td-moments { margin: 0; padding-left: 1.1rem; font-size: 0.82rem; line-height: 1.4; }
 .td-moments li { margin: 0.15rem 0; }
-/* Off the course: one line with Reset (it takes clicks, unlike the other messages). */
-.td-messages p.td-offcourse { pointer-events: auto; border-color: #6b4a1f; color: #ffe2b0; }
-.td-messages p.td-offcourse button { margin-left: 0.5rem; padding: 0.15rem 0.7rem; font-size: 0.85rem; }
+/* Off the course: one line pointing at the small Reset button, which glows meanwhile. */
+.td-messages p.td-offcourse { border-color: #6b4a1f; color: #ffe2b0; }
+/* A finished run: its Result button opens the card (the line takes clicks, unlike the other messages). */
+.td-messages p.td-challenge.done { pointer-events: auto; }
+.td-messages p.td-challenge.done button { margin-left: 0.5rem; padding: 0.1rem 0.6rem; font-size: 0.82rem; }
+.td-moment-replay { margin-left: 0.4rem; padding: 0 0.45rem; font-size: 0.75rem; }
+/* The small, always-there Reset and Replay buttons (2026-12-17). */
+button.td-reset, button.td-replay-button { position: relative; min-width: 2rem; padding-inline: 0.45rem; font-size: 1rem; line-height: 1; }
+button.td-reset kbd, button.td-replay-button kbd { margin-left: 0.35rem; }
+button.td-reset.attention { border-color: #ff8a1f; color: #ffcf9c; box-shadow: 0 0 0 2px rgb(255 138 31 / 0.35); animation: td-glow 1.6s ease-in-out infinite; }
+@keyframes td-glow { 50% { box-shadow: 0 0 0 5px rgb(255 138 31 / 0.15); } }
+button.td-replay-button.fresh::after {
+  content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff8a1f;
+}
+@media (prefers-reduced-motion: reduce) { button.td-reset.attention { animation: none; } }
 
 /* Controller bindings (ui/PadPanel.tsx) */
 .td-pad { flex-basis: 100%; max-height: 40vh; }

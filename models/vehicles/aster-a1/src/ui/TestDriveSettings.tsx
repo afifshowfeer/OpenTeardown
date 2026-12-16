@@ -82,7 +82,7 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
               {Object.entries(SPOTS).map(([id, s], i) => <option key={id} value={id}>{s.label}{name ? ` (${i + 1})` : ''}</option>)}
             </select>
           </label>
-          <button onClick={() => td().recover()}>↺ Reset to the road {kbd('recover')}</button>
+          <button onClick={() => td().recover()} title="On a road: back on its wheels where it is; off the course: to the nearest road">↺ Reset {kbd('recover')}</button>
         </div>
       </section>
 
