@@ -29,7 +29,7 @@ export interface DrivetrainSpec {
 export const DEFAULT_SPEC: DrivetrainSpec = {
   gearRatios: [3.42, 1.95, 1.28, 0.95, 0.76],
   reverseRatio: 3.111,
-  finalDrive: 3.462,
+  finalDrive: 4.06,
   wheelRadius: 0.31,
   mass: 1150,
 }

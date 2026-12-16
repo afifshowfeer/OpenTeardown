@@ -56,6 +56,7 @@ test('store: the touch clutch eases up from where it was let go; the wheel and t
   attachGeometry(vehicleGeometry((name) => nodes.find((n) => n.name === name)?.extras))
   const store = () => useTestDrive.getState()
   store().open()
+  store().setAntiStall(true) // the anti-stall's foot (off by default since 2026-12-16)
   const sim = (await whenReady())!
   const run = (s: number) => { for (let i = 0; i < s * 60; i++) tick(1 / 60) }
   store().ignition()

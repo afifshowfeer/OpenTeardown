@@ -60,13 +60,20 @@ test('store: a run starts and ends through tick, the HUD shows it, the card foll
   for (let t = 0; t < CARD_PAUSE - 0.2; t += 1 / 60) tick(1 / 60)
   assert.equal(useTestDrive.getState().challenge.card, null)
   for (let t = 0; t < 0.4; t += 1 / 60) tick(1 / 60)
-  assert.equal(useTestDrive.getState().challenge.card, result, 'the card after the pause')
-  useTestDrive.getState().dismissCard()
-  assert.equal(useTestDrive.getState().challenge.card, null)
+  // No card over the road while driving (2026-12-16): the HUD line goes, the result waits for the end of the drive.
+  assert.equal(useTestDrive.getState().challenge.card, null, 'no card while driving')
+  assert.equal(useTestDrive.getState().challenge.finished, null, 'the HUD line has gone')
   assert.equal(useTestDrive.getState().challenge.results.length, 1, 'the session keeps it')
+  // Leave: the summary first (the view stays open), and its result opens the card.
+  assert.equal(useTestDrive.getState().beforeLeave(), false, 'Leave shows the summary first')
+  assert.equal(useTestDrive.getState().summary, true)
+  assert.equal(useTestDrive.getState().paused, true, 'the drive waits behind the summary')
   useTestDrive.getState().showCard(0)
   assert.equal(useTestDrive.getState().challenge.card, result)
   useTestDrive.getState().dismissCard()
+  assert.equal(useTestDrive.getState().beforeLeave(), true, 'Leave again leaves')
+  useTestDrive.getState().dismissSummary()
+  assert.equal(useTestDrive.getState().paused, false, 'keep driving')
 
   // A second run, cut short by a jump: no result, and the HUD clears.
   store.jumpTo('yard')

@@ -183,8 +183,24 @@ interface TestDriveState {
    * driving camera, unless swapped with `Tab`).
    */
   pip: { on: boolean; inset: CameraState }
-  /** Moments (TEST_DRIVE 6.3) on: messages that explain an event, with a Replay button. */
+  /** Moments (TEST_DRIVE 6.3) on: events worth explaining, collected quietly for the summary at the end of the drive. */
   moments: boolean
+  /**
+   * Off the course: `off` far from every road for a while, `stuck` not moving although driven (wedged, beached, on the
+   * sills); null while all is well. The HUD then offers Reset.
+   */
+  offCourse: OffCourse
+  /** The handbrake switched on: a tap puts it on or off; a long press works it only while held. */
+  handbrakeOn: boolean
+  /** The end-of-drive summary showing (asked for by Leave). */
+  summary: boolean
+  /**
+   * Asked before the view closes: with anything in this drive's summary (results, moments) it shows the summary once
+   * and answers false; otherwise true.
+   */
+  beforeLeave: () => boolean
+  /** Closes the summary and goes on driving. */
+  dismissSummary: () => void
   /** The replay being shown, or null while driving. During a replay `paused` and `timeScale` work its playback. */
   replay: ReplayView | null
   abs: boolean
@@ -240,7 +256,7 @@ interface TestDriveState {
   toggleReplay: () => void
   /** Moves the replay to simulated time t. */
   scrubReplay: (t: number) => void
-  /** Sets the car back on its wheels at rest on the nearest road, facing along it. */
+  /** Reset: the car back on its wheels at rest on the nearest road (from anywhere on the island), facing along it. */
   recover: () => void
   setXray: (xray: boolean) => void
   /** Picks a camera, with its own starting orbit (system cameras: straight on). */
@@ -289,7 +305,12 @@ const recordCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
 const beforeReplay = { camera: null as CameraState | null, timeScale: 1, paused: false }
 /** Zone visits, for showing each moment once per visit. */
 const visit = { zone: null as number | null, id: 0 }
-const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera, parked: false }
+const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera, parked: false,
+  offRoadFor: 0, stuckFor: 0, braked: 0, handbrakeLatchHint: 0 }
+/** The handbrake switch: when it was last pressed, whether it was on then, and whether it is pressed now. */
+const handbrakeSwitch = { pressed: false, at: 0, before: false }
+/** This drive, for the summary at the end. */
+const session: SessionLog = newSession()
 const inputs = { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
 
 /** A road's centre line, as terrain.ts keeps it. */
@@ -340,22 +361,36 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   timeScale: 1,
   paused: false,
   moments: true,
+  offCourse: null,
+  handbrakeOn: false,
+  summary: false,
   pip: { on: false, inset: { mode: 'suspension', yaw: 0, pitch: 0, distance: 1 } },
   replay: null,
   abs: true,
-  antiStall: true,
+  // Off by default: the clutch is the driver's own (2026-12-16); Settings turns the anti-stall's foot on.
+  antiStall: false,
   sound: true,
   open: () => {
     const car = get().car
     Object.assign(car, atSpot('yard'))
     follow.ready = false
-    set({ active: true, look: 'chase', camera: CHASE, xray: false, messages: [] })
+    Object.assign(session, newSession())
+    set({ active: true, look: 'chase', camera: CHASE, xray: false, messages: [], summary: false, offCourse: null })
     startSim()
   },
   close: () => {
     get().releaseAll()
-    set({ active: false })
+    set({ active: false, summary: false })
   },
+  beforeLeave: () => {
+    const s = get()
+    if (s.summary || !s.active) return true
+    if (!s.challenge.results.length && !session.moments.length) return true
+    get().releaseAll()
+    set({ summary: true, paused: true, challenge: { ...s.challenge, card: null, finished: null } })
+    return false
+  },
+  dismissSummary: () => set({ summary: false, paused: false }),
   jumpTo: (spot) => {
     const s = SPOTS[spot] ?? SPOTS.yard
     const car = get().car
@@ -377,6 +412,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   setWorld: (world) => set((s) => ({ world: { ...s.world, ...world } })),
   hold: (control, down) => {
     get().held[control] = down
+    if (control === 'handbrake') handbrakeButton(simClock)
   },
   setPointer: (control, value) => {
     const p = get().pointer
@@ -384,6 +420,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
       p.steer = value
       p.direct = false
     } else p[control] = value ?? 0
+    if (control === 'handbrake') handbrakeButton(simClock)
     set({ pointer: { ...p } })
   },
   setWheel: (value) => {
@@ -411,6 +448,8 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
     Object.assign(pad, newPad())
     Object.assign(padHeld, newHeld())
     tilt = tilt === null ? null : 0
+    // Let go without a press counted: the switch stays as it is.
+    handbrakeSwitch.pressed = false
     set({ pointer: newPointer() })
   },
   ignition: () => {
@@ -486,8 +525,9 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   },
   recover: () => {
     if (!sim) return
+    if (get().replay) get().stopReplay()
     const f = sim.frame
-    const place = roadPlace(f.position[0], f.position[1], f.heading)
+    const place = roadPlace(f.position[0], f.position[1], f.heading, true)
     sim.reset(place.x, place.y, place.heading)
     afterReset()
   },
@@ -518,6 +558,10 @@ function afterReset() {
   follow.ready = false
   live.jumps++
   live.parked = true
+  live.offRoadFor = 0
+  live.stuckFor = 0
+  // The parking hold stands in for the handbrake switch (a tap then lets both go).
+  if (useTestDrive.getState().offCourse || useTestDrive.getState().handbrakeOn) useTestDrive.setState({ offCourse: null, handbrakeOn: false })
   recording.clear()
   if (useTestDrive.getState().replay) useTestDrive.setState({ replay: null })
   // A car put somewhere new ends any run without a result.
@@ -602,6 +646,31 @@ export function setTilt(value: number | null) {
 /** The clutch pedal (1 = down) below which, with a gear in, the parking brake lets go: as the clutch starts to bite (0.9). */
 const PARK_RELEASE_CLUTCH = 0.85
 
+/** A press of the handbrake shorter than this switches it on or off; a longer one works it only while held, s. */
+export const HANDBRAKE_TAP = 0.35
+
+/**
+ * The handbrake as a switch (2026-12-16): the key or the on-screen button pressed briefly turns it on, or off when it
+ * was on (also the parking hold a new place puts on); held longer it works only while held, as a lever pulled for a
+ * turn and let go, and afterwards it is as it was. A controller's handbrake stays a plain lever (analogue).
+ */
+function handbrakeButton(now: number) {
+  // Called as the key or button goes down and up (not once a frame): a quick tap can begin and end between frames.
+  const s = useTestDrive.getState()
+  const pressed = s.held.handbrake || s.pointer.handbrake > 0.5
+  const hb = handbrakeSwitch
+  if (pressed === hb.pressed) return
+  hb.pressed = pressed
+  if (pressed) {
+    hb.at = now
+    hb.before = s.handbrakeOn || live.parked
+    live.parked = false
+    return
+  }
+  const on = now - hb.at < HANDBRAKE_TAP ? !hb.before : hb.before
+  if (on !== s.handbrakeOn) useTestDrive.setState({ handbrakeOn: on })
+}
+
 /** Where the store's inputs go into the simulation; `speed` (m/s) limits the steering. */
 function applyInputs(speed: number) {
   if (!sim) return
@@ -615,9 +684,9 @@ function applyInputs(speed: number) {
   // as an electric parking brake lets go: the accelerator, a gear in with the clutch coming up (pulling away on the
   // clutch alone), or the handbrake worked by hand. On a slope it would otherwise roll off before a hand is on the
   // controls (2026-12-16: 9 km/h within 2.5 s at the forest trail). It never holds a car that is already moving.
-  if (live.parked && (inputs.throttle > 0.05 || inputs.handbrake > 0.05 || speed > 1 ||
+  if (live.parked && (inputs.throttle > 0.05 || speed > 1 ||
     (sim.frame.gear !== 'N' && inputs.clutch < PARK_RELEASE_CLUTCH))) live.parked = false
-  i.handbrake = live.parked ? 1 : inputs.handbrake
+  i.handbrake = live.parked || useTestDrive.getState().handbrakeOn ? 1 : inputs.handbrake
   i.steer = inputs.steer
   i.abs = abs
 }
@@ -663,6 +732,11 @@ export function tick(dt: number): TestDriveFrame | null {
   live.physicsMs += (ms - live.physicsMs) * 0.05
   const f = sim.frame
   writeCar(f, state.paused ? 0 : dt * state.timeScale)
+  if (!state.paused) {
+    session.distance += Math.abs(f.speed) * dt * state.timeScale
+    session.seconds += dt * state.timeScale
+    session.topKmh = Math.max(session.topKmh, Math.abs(f.speedKmh))
+  }
   simClock += dt
   const car = state.car
   recordCar.x = car.x
@@ -680,17 +754,16 @@ export function tick(dt: number): TestDriveFrame | null {
       messages = updateMessages(messages, simClock, { kind: e.kind, text }, lastShown, () => ++messageId)
       continue
     }
-    if (!state.moments) continue
-    // A moment: once per zone visit (TEST_DRIVE 6.3), with a slow replay from the camera that shows it.
-    const camera = momentCamera(e)
-    const replay = camera ? { at: e.time - MOMENT_LEAD, camera } : undefined
-    messages = updateMessages(messages, simClock, { kind: e.kind, text, key: `${e.kind}:${e.index < 2 ? 'f' : 'r'}:${visit.id}`, replay },
-      lastShown, () => ++messageId, 3, Infinity)
+    // A moment (TEST_DRIVE 6.3) is not shown while driving (2026-12-16: the pop-ups got in the way); it is kept for
+    // the summary at the end of the drive, once per kind and end of the car, with how often it happened.
+    if (state.moments) logMoment(e.kind, e.index < 2 ? 'f' : 'r', text)
   }
+  if (e0Sea(f)) recoverFromSea()
   messages = updateMessages(messages, simClock, null, lastShown, () => ++messageId)
   if (messages !== state.messages) useTestDrive.setState({ messages })
 
   if (challenges) watchChallenges(challenges, f, sim)
+  if (!state.paused) watchCourse(f, dt)
 
   if (simClock - live.published > 0.1) {
     live.published = simClock
@@ -728,7 +801,7 @@ function setChallenge(part: Partial<ChallengeView>) {
   useTestDrive.setState((s) => ({ challenge: { ...s.challenge, ...part } }))
 }
 
-/** Feeds the frame to the challenges; a result shows at once in the HUD and as a card after `CARD_PAUSE`. */
+/** Feeds the frame to the challenges; a result shows in the HUD for `CARD_PAUSE`, its card at the end of the drive. */
 function watchChallenges(c: Challenges, f: TestDriveFrame, s: TestDrive) {
   const done = c.update(f, s.vehicle.contactPoint)
   if (done.length) {
@@ -736,12 +809,13 @@ function watchChallenges(c: Challenges, f: TestDriveFrame, s: TestDrive) {
     const ch = useTestDrive.getState().challenge
     setChallenge({ finished: last, run: c.status(), results: [...ch.results, ...done] })
     live.runKey = ''
+    // The result shows in the HUD's line for a moment; its card waits for the summary at the end of the drive (or the
+    // side panel's results), rather than covering the road (2026-12-16).
     live.cardAt = simClock + CARD_PAUSE
   }
   if (simClock >= live.cardAt) {
     live.cardAt = Infinity
-    const ch = useTestDrive.getState().challenge
-    setChallenge({ card: ch.finished, finished: null })
+    setChallenge({ finished: null })
   }
 }
 
@@ -812,9 +886,13 @@ function readout(f: TestDriveFrame, state: TestDriveState): TestDriveReadout {
   }
 }
 
-/** The nearest road's centre line near (x, y), facing along it the way nearest `simHeading`; else (x, y) itself. */
-function roadPlace(x: number, y: number, simHeading: number) {
-  const place = ground?.nearestRoad?.(x, y)
+/**
+ * The nearest road's centre line near (x, y), facing along it the way nearest `simHeading`; else (x, y) itself.
+ * `anywhere`: past the lookup's reach (15 m beyond a road's edge) search every road's centre line instead, so Reset
+ * works from the middle of a field or a beach (it used to set the car down where it was).
+ */
+function roadPlace(x: number, y: number, simHeading: number, anywhere = false) {
+  const place = ground?.nearestRoad?.(x, y) ?? (anywhere ? nearestCentre(x, y) : null)
   const road = place && ground?.road?.(place.road)
   if (!place || !road) return { x, y, heading: simHeading }
   let i = 0
@@ -827,6 +905,87 @@ function roadPlace(x: number, y: number, simHeading: number) {
   if (Math.cos(heading - simHeading) < 0) heading += Math.PI
   return { x: road.x[i] + dx * t, y: road.y[i] + dy * t, heading }
 }
+
+/** Roads a car is not put back on: an escape lane's arrester bed, the rock garden's rocks. */
+const NOT_FOR_RESET = /escape|rock_garden/
+
+/** The nearest point of any road's centre line (all roads searched): its road and distance along it. */
+export function nearestCentre(x: number, y: number): RoadPlace | null {
+  const roads = (ground as { roads?: RoadLike[] } | null)?.roads
+  if (!roads) return null
+  let best: RoadPlace | null = null
+  let bestD = Infinity
+  for (const r of roads) {
+    if (NOT_FOR_RESET.test(r.name)) continue
+    for (let i = 0; i < r.n - 1; i++) {
+      const bx = r.x[i + 1] - r.x[i], by = r.y[i + 1] - r.y[i]
+      const len = bx * bx + by * by || 1
+      const t = Math.max(0, Math.min(1, ((x - r.x[i]) * bx + (y - r.y[i]) * by) / len))
+      const d = Math.hypot(x - r.x[i] - t * bx, y - r.y[i] - t * by)
+      if (d < bestD) {
+        bestD = d
+        best = { road: r.name, s: r.s[i] + t * (r.s[i + 1] - r.s[i]), offset: 0 }
+      }
+    }
+  }
+  return best
+}
+
+/** After the simulation's own sea rescue (back where it was a few seconds ago, which may be the beach): onto a road. */
+function recoverFromSea() {
+  useTestDrive.getState().recover()
+}
+const e0Sea = (f: TestDriveFrame) => f.events.some((e) => e.kind === 'sea')
+
+/** Seconds far from every road before the HUD offers Reset, and seconds driven without moving. */
+export const OFF_ROAD_SECONDS = 4
+export const STUCK_SECONDS = 4
+
+/**
+ * Off the course (2026-12-16): far from every road (past the road lookup's reach) for `OFF_ROAD_SECONDS`, or driven
+ * (engine running, a gear in, the clutch at or past its bite, accelerator down) without moving for `STUCK_SECONDS`: wedged against a tree,
+ * beached, on its sills in a rut. The HUD then offers Reset; the state clears once the car is back on course.
+ */
+function watchCourse(f: TestDriveFrame, dt: number) {
+  const s = useTestDrive.getState()
+  const kmh = Math.abs(f.speedKmh)
+  const far = ground?.nearestRoad ? !ground.nearestRoad(f.position[0], f.position[1]) : false
+  live.offRoadFor = far ? live.offRoadFor + dt : 0
+  const driven = f.engine === 'running' && f.gear !== 'N' && f.pedals.throttle > 0.3 && f.pedals.clutch < 0.7 && f.pedals.brake < 0.1
+  if (driven && kmh < 1.5) live.stuckFor += dt
+  else if (kmh > 5 || !driven) live.stuckFor = 0
+  const next: OffCourse = live.stuckFor >= STUCK_SECONDS ? 'stuck' : live.offRoadFor >= OFF_ROAD_SECONDS ? 'off' : null
+  // Stuck stays until the car moves off; off until it is back near a road.
+  const keep = s.offCourse === 'stuck' && kmh < 5 ? 'stuck' : null
+  const now = keep ?? next
+  if (now !== s.offCourse) useTestDrive.setState({ offCourse: now })
+  // The handbrake switched on while the driver tries to pull away: say so (once in a while).
+  if (s.handbrakeOn && driven && kmh < 2) {
+    live.handbrakeLatchHint += dt
+    if (live.handbrakeLatchHint > 1.5) {
+      live.handbrakeLatchHint = -8
+      s.notify('handbrakeOn', 'Handbrake on: tap Handbrake to release it.')
+    }
+  } else if (live.handbrakeLatchHint > 0) live.handbrakeLatchHint = 0
+}
+
+/** One kind of moment in this drive: its first explanation and how often it happened. */
+export interface SessionMoment { key: string; kind: string; text: string; count: number }
+export interface SessionLog { seconds: number; distance: number; topKmh: number; moments: SessionMoment[] }
+function newSession(): SessionLog {
+  return { seconds: 0, distance: 0, topKmh: 0, moments: [] }
+}
+export type OffCourse = 'off' | 'stuck' | null
+
+function logMoment(kind: string, end: string, text: string) {
+  const key = `${kind}:${end}`
+  const m = session.moments.find((x) => x.key === key)
+  if (m) m.count++
+  else session.moments.push({ key, kind, text, count: 1 })
+}
+
+/** This drive so far: time, distance, top speed and its moments (for the summary). */
+export const sessionLog = (): Readonly<SessionLog> => session
 
 /**
  * The road at (x, y), if there is one within reach: the nearest point of its centre line, its direction (simulation

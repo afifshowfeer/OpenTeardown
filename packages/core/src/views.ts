@@ -21,6 +21,11 @@ export interface ViewState {
   xray: boolean
   open: () => void
   close: () => void
+  /**
+   * Asked before the person leaves the view (its Leave button, Esc): false keeps it open, the view having something
+   * to show first (the test drive's end-of-drive summary). Leaving it out leaves at once.
+   */
+  beforeLeave?: () => boolean
 }
 
 /** A store the explorer can read and watch: a zustand store fits. */
@@ -162,3 +167,10 @@ export function useActiveView(views: WorkingView[]) {
 
 /** Closes every working view. */
 export const closeAll = (views: WorkingView[]) => views.forEach((view) => view.store.getState().close())
+
+/** The person asks to leave: false when an open view wants to show something first (it stays open). */
+export const mayLeave = (views: WorkingView[]) =>
+  views.every((view) => {
+    const s = view.store.getState()
+    return !s.active || !s.beforeLeave || s.beforeLeave()
+  })

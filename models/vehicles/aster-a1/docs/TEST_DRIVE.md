@@ -93,10 +93,12 @@ The car is a front-wheel-drive road hatchback, so it is *meant* to struggle in z
 
 Why these numbers (worked out from the car's own data):
 
-- Tractive force in first at peak torque: 112 N·m × 3.42 × 3.462 / 0.31 m ≈ **4280 N**. Holding the car on a 22 % grade
+- Tractive force in first at peak torque: 112 N·m × 3.42 × 4.06 / 0.31 m ≈ **5020 N**. Holding the car on a 22 % grade
   takes about 1150 × 9.81 × sin(12.4°) ≈ 2420 N plus rolling resistance. So first gear climbs the steepest part
-  easily, second (≈ 2440 N) only just fails there, and third (≈ 1600 N) fails at about 13 %. Each change down on the
-  hill climb becomes necessary at a predictable place.
+  easily; second (≈ 2860 N at peak torque, less the engine's friction and pumping at climbing revs) is marginal
+  there, and third (≈ 1880 N) fails at about 15 %. Each change down on the hill climb becomes necessary at a
+  predictable place. (Final drive 4.06 since 2026-12-16; it was 3.46, which let first run to 63 km/h and second to
+  111, about a third taller than a small hatchback's. Now first runs out at 54 km/h, second at 94, third at 144.)
 - On gravel (grip 0.6) the front tyres can push with about 0.6 × 62 % × 11 280 N ≈ 4200 N on the flat, less uphill as
   weight moves back. First gear at full throttle on a gravel climb spins the wheels: a front-wheel-drive lesson.
 - Suspension travel is 6 cm in bump. A 10 cm pothole reaches the bump stop at 15 km/h and at 40 km/h, in two
@@ -508,7 +510,11 @@ the action `Replay` (slow, from the right camera):
 
 Each message is shown once per zone visit, so it does not nag. All of them can be switched off.
 
-*Built (phase 4):* every row above except a separate lock-up message (ABS covers it). A moment's message has a
+*Changed 2026-12-16:* moments no longer pop up while driving (they got in the way of the road). Each kind is kept,
+with how often it happened, for the end-of-drive summary that Leave shows first (with the drive's time, distance,
+top speed and its challenge results); challenge result cards likewise wait for the summary, after a brief HUD line.
+
+*Built (phase 4):* every row above except a separate lock-up message (ABS covers it). A moment's message had a
 `Replay` button: from 2.5 s before the event, at ¼ speed, through the camera that shows it (bump stop: that
 corner's suspension camera; wheel in the air or wheelspin: differential; stall: clutch and gearbox; lugging and
 the limiter: engine; ABS and fade: brakes; thermostat and fans: cooling; grounding: suspension; understeer:
@@ -749,7 +755,7 @@ Each phase ends with something to drive.
    the tyre diagram of 6.1.
 5. **Polish.** Engine and tyre sound (the engine note following rpm and load is itself a lesson), gamepad, trackside
    cameras, performance pass. *Done 2026-12-16.*
-   - Sound (`sim/sound.ts`, `scene/carSound.ts`) is Web Audio with no sound files: a starter whirr, tyre squeal past
+   - Sound (`sim/sound.ts`, `scene/carSound.ts`) is Web Audio with no sound files: tyre squeal past
      grip on hard ground, crunch on loose ground, road roar and wind, and a knock for bump stops and solids. The
      engine is a physical model of this engine (see 11, *Sound*). It starts on the first press, pitches down in
      slow motion, and is quiet when paused. `M` or Settings turns it off.
@@ -761,6 +767,21 @@ Each phase ends with something to drive.
      a high gear. The stall message blamed the clutch in every case. See 4.5, 7 and 9.
    - Left: the bonnet camera's near-plane strip (8.4), spring force arrows, part labels, and the readout graphs
      and tyre diagram of 6.1.
+6. **Second round of feel (2026-12-16).**
+   - Off the course: Reset (`↺ Reset`, Backspace, Settings) puts the car on its wheels, stopped, on the nearest road
+     from anywhere on the island (it used to set it down in place past 15 m from a road), never on the escape lane's
+     bed or the rock garden. Into the sea comes back on a road too, not the beach it rolled off. Far from every road
+     for 4 s, or driven without moving for 4 s (wedged, beached, on the sills, against the handbrake), the HUD offers
+     Reset.
+   - Handbrake as a switch: a tap puts it on or off (also the parking hold a new place starts with); held longer it
+     works only while held, for a handbrake turn. With it on and the driver pulling away, the HUD says so. A
+     controller's handbrake stays a plain lever.
+   - Orbit stays: a look round no longer glides back to the chase camera as the car drives on; it follows the
+     car's heading with the chase camera's lag. Double tap goes back.
+   - The starter's square-wave whirr (heard as a beep) is gone; the engine's own model turning over is the sound.
+   - Anti-stall off by default: the clutch is the driver's own; Settings turns its foot on.
+   - No loading words after the first screen: a small spinner instead; only failures are written out.
+   - The "Show in a corner" tip is gone (the Watch parts button stays).
 
 ## 11. Open questions
 

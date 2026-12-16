@@ -2352,7 +2352,10 @@ def release_fork(bm):
 OUTPUT = (-1.255, CRANK_Z)  # (y, z) of the output shaft
 DIFF = (OUTPUT[0] + 0.116 * math.cos(math.radians(-25)), OUTPUT[1] + 0.116 * math.sin(math.radians(-25)))
 STARTER = (CRANK_Y + 0.128 * math.cos(math.radians(30)), CRANK_Z + 0.128 * math.sin(math.radians(30)))
-PINION_R, RING_R = 0.026, 0.090  # final drive 3.46
+# Final drive 4.06 (was 3.46, 2026-12-16): with these gear ratios and 0.31 m tyres 3.46 let first run to 63 km/h and
+# second to 111, about a third taller than a small hatchback's (first near 50 to 55, second 90 to 95), so third was
+# hardly needed. Same 116 mm between the shafts, so the pair still meshes.
+PINION_R, RING_R = 0.022925, 0.093075
 CENTRES = OUTPUT[0] - CRANK_Y
 GEAR_SUM = CENTRES - 0.0045  # pitch radii of each pair add up to this
 RATIOS = (3.42, 1.95, 1.28, 0.95, 0.76)

@@ -105,6 +105,7 @@ test('anti-stall: braking to a stop in gear, braking out of reverse and pulling 
   attachGeometry(geometry)
   const store = () => useTestDrive.getState()
   store().open()
+  store().setAntiStall(true) // the anti-stall's foot (off by default since 2026-12-16)
   const sim = (await whenReady())!
   const run = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) tick(DT) }
   const select = (gear: Gear) => {

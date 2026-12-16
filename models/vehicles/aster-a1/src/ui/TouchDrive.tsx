@@ -55,6 +55,7 @@ export default function TouchDrive() {
     <button
       className="td-handbrake"
       aria-pressed={handbrakeOn}
+      title="Tap: on or off. Hold: on only while held"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         setPointer('handbrake', 1)
@@ -76,6 +77,7 @@ export default function TouchDrive() {
         <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
           {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop'}
         </button>
+        <button className="td-reset" onClick={() => td().recover()} aria-label="Reset: back on the road" title="Back on its wheels on the nearest road, stopped">↺ Reset</button>
         <select className="td-touch-camera" aria-label="Camera" value={mode} onChange={(e) => td().pickCamera(e.target.value as CameraMode)}>
           <optgroup label="Driving">
             {DRIVING_CAMERAS.map((c) => <option key={c} value={c}>{CAMERA_LABELS[c]}</option>)}
@@ -176,7 +178,8 @@ function Coach({ onClose }: { onClose: () => void }) {
         </p>
         <p className="td-coach-how">
           <b>⧉ Watch parts</b> shows the suspension (or any part) in a corner while you drive. Drag in the view or the
-          corner to look round; double-tap to put it back.
+          corner to look round (it stays, following the car); double-tap to put it back. <b>Handbrake</b>: tap for on or
+          off, hold for a moment's pull. <b>↺ Reset</b> puts the car back on the road.
         </p>
         <button className="primary" onClick={onClose}>Drive</button>
       </div>

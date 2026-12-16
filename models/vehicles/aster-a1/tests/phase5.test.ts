@@ -120,7 +120,7 @@ test('sound: the engine note follows the revs and grows with load; tyres squeal 
   const coasting = soundMix(frame({ rpm: 3000, engineTorque: -20 }))
   assert.ok(coasting.engine < m.engine && coasting.tone < m.tone)
   assert.equal(soundMix(frame({ engine: 'off', rpm: 0 })).engine, 0)
-  assert.ok(soundMix(frame({ engine: 'cranking', rpm: 200 })).starter > 0)
+  assert.ok(soundMix(frame({ engine: 'cranking', rpm: 200 })).engine > 0, 'turning over on the starter is heard (no separate beep)')
 
   assert.equal(soundMix(frame({ speed: 20, slipAngle: [0.03, 0.03, 0.02, 0.02] })).squeal, 0, 'cornering within grip is quiet')
   const sliding = soundMix(frame({ speed: 20, slipAngle: [0.2, 0.2, 0.1, 0.1] }))

@@ -288,9 +288,9 @@ test('long straight: top speed per gear with the gear chart, either way; one gea
     const s = new Script(x0, -480, x1 > x0 ? 0 : Math.PI)
     s.hook = (fr) => {
       const kmh = Math.abs(fr.speedKmh)
-      const g = gears.find((g) => kmh < [0, 60, 105, 160, 999][g]) ?? gears.at(-1)!
+      const g = gears.find((g) => kmh < [0, 50, 90, 140, 999][g]) ?? gears.at(-1)!
       fr.gear = g as Gear
-      fr.rpm = (kmh / 3.6 / 0.31) * [0, 3.42, 1.95, 1.28, 0.95][g] * 3.462 * 9.549
+      fr.rpm = (kmh / 3.6 / 0.31) * [0, 3.42, 1.95, 1.28, 0.95][g] * 4.06 * 9.549
     }
     let v = 30
     return s.go(x1, -480, 30, () => (v = Math.min(170, v + 0.12))).only()
@@ -298,7 +298,7 @@ test('long straight: top speed per gear with the gear chart, either way; one gea
   const east = run(-450, 450, [1, 2, 3, 4])
   assert.ok(east.passed, east.reason)
   assert.equal(east.link, 'drive')
-  assert.match(String(figure(east, 'Gear 1')), /^60 km\/h at 60\d\d rpm$/)
+  assert.match(String(figure(east, 'Gear 1')), /^(49\.\d|50) km\/h at 59\d\d rpm$/)
   assert.ok(east.series.some((s) => s.name.startsWith('Gear 5 (') && s.kind === 'line'))
   assert.ok(east.series.find((s) => s.name === 'Gear 3, measured')!.points.length > 10)
   const west = run(450, -450, [1, 2, 3, 4])
@@ -315,13 +315,13 @@ test('long straight: speeds are recorded from the road\'s start, so first gear u
       const kmh = Math.abs(fr.speedKmh)
       const g = gearAt(fr.position[0], kmh, fr.position[1])
       fr.gear = g as Gear
-      fr.rpm = (kmh / 3.6 / 0.31) * [0, 3.42, 1.95, 1.28, 0.95][g] * 3.462 * 9.549
+      fr.rpm = (kmh / 3.6 / 0.31) * [0, 3.42, 1.95, 1.28, 0.95][g] * 4.06 * 9.549
     }
     let v = 10
     if (y0 !== -480) s.go(-402, -476, 30)
     return s.go(450, -480, 30, () => (v = Math.min(170, v + 0.15))).only()
   }
-  const lead = (x: number, kmh: number) => (x < -400 ? 1 : kmh < 105 ? 2 : 3)
+  const lead = (x: number, kmh: number) => (x < -400 ? 1 : kmh < 90 ? 2 : 3)
   const r = run(-495, lead)
   assert.ok(r.passed, r.reason)
   assert.ok(figure(r, 'Gear 1'), 'first gear, used only before the gantry, is on the card')
@@ -329,7 +329,7 @@ test('long straight: speeds are recorded from the road\'s start, so first gear u
   // Timing still runs from the gantry: about 800 m.
   assert.ok(Number(figure(r, 'Time between the gantries')) < 30)
   // First gear used only off the road (20 m north of the lead-in, then in to the gantry) is not recorded.
-  const off = run(-495, (x, kmh, y) => (y > -472 ? 1 : kmh < 105 ? 2 : 3), -460)
+  const off = run(-495, (x, kmh, y) => (y > -472 ? 1 : kmh < 90 ? 2 : 3), -460)
   assert.ok(!off.passed && /Only 2 gears/.test(off.reason), off.reason)
   assert.equal(figure(off, 'Gear 1'), undefined)
 })

@@ -252,8 +252,10 @@ test('engine braking: the extended driveline takes about 25 N·m of pumping loss
   assert.equal(car.pumpingTorque, 0)
 })
 
-test('the summit climb from cold opens the thermostat, and the fans come on near the top', () => {
-  // 1 km rising from 8 % to 22 %, then on at 22 %; held at 20 km/h in first (full throttle, labouring).
+test('the summit climb from cold opens the thermostat, and the fans come on on the steep stretch', () => {
+  // 1 km rising from 8 % to 22 %, then on at 22 %; held at 20 km/h in first. (With the 3.46 final drive the clutch
+  // slipped all the way up, about 2 kW of extra heat, and the fans came on at the top; with 4.06 (2026-12-16) it
+  // grips, and they come on about 500 m along the 22 %.)
   const height = (_x: number, y: number) => (y < 0 ? 0 : y > 1000 ? 150 + 0.22 * (y - 1000) : 0.08 * y + (0.07 * y * y) / 1000)
   const car = new TestDrive(geometry, ground(height), { heading: NORTH, y: -20 })
   started(car, 1)
@@ -274,7 +276,7 @@ test('the summit climb from cold opens the thermostat, and the fans come on near
     if (y < 1000) atTop = car.frame.coolant
   }
   assert.ok(opened > 0 && opened < 1000, `thermostat opened ${opened.toFixed(0)} m up`)
-  assert.ok(fans > 0 && fans < 1150, `fans on ${fans.toFixed(0)} m up (coolant ${atTop.toFixed(1)} °C at 1 km)`)
+  assert.ok(fans > 1000 && fans < 1600, `fans on ${fans.toFixed(0)} m up (coolant ${atTop.toFixed(1)} °C at 1 km)`)
   assert.ok(car.frame.fan && car.frame.coolant > FAN_ON - 1)
 })
 

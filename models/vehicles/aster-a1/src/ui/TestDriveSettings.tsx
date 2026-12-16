@@ -69,7 +69,7 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
           <Select label="Speed" value={timeScale} onChange={(v) => td().setTimeScale(v)}
             options={TIME_SCALES.map((s) => [s, SCALE_NAMES[s] ?? `${s}×`] as [number, string])} />
         </div>
-        <Toggle label="Moments (explain events, with a replay)" checked={moments} onChange={(v) => td().setMoments(v)} />
+        <Toggle label="Moments (explained at the end of the drive)" checked={moments} onChange={(v) => td().setMoments(v)} />
       </section>
 
       <section>
@@ -82,14 +82,14 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
               {Object.entries(SPOTS).map(([id, s], i) => <option key={id} value={id}>{s.label}{name ? ` (${i + 1})` : ''}</option>)}
             </select>
           </label>
-          <button onClick={() => td().recover()}>Back on the road {kbd('recover')}</button>
+          <button onClick={() => td().recover()}>↺ Reset to the road {kbd('recover')}</button>
         </div>
       </section>
 
       <section>
         <h4>Driving aids</h4>
         <Toggle label="ABS" checked={abs} onChange={(v) => td().setAbs(v)} />
-        <Toggle label="Clutch anti-stall" checked={antiStall} onChange={(v) => td().setAntiStall(v)} />
+        <Toggle label="Clutch anti-stall (helps the clutch up; off: all yours)" checked={antiStall} onChange={(v) => td().setAntiStall(v)} />
       </section>
 
       <section>

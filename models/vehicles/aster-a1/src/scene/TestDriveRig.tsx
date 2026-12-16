@@ -21,9 +21,6 @@ import { ForceArrows } from './forceArrows.ts'
 import { TYRE } from '../sim/tyre.ts'
 import type { CameraMode, CameraState } from '../sim/testDriveStore.ts'
 
-/** How long after the last touch a look round glides back to the driving camera, while the car moves. */
-const LOOK_BACK_MS = 2500
-
 /**
  * The test drive's rig (TEST_DRIVE 8.1): steps the simulation every frame (through the store's `tick`) and moves
  * the car from its frame. The world is moved under the car (World.tsx, from the store's `car`); here the model's
@@ -189,8 +186,9 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   // Mouse and touch: dragging turns the camera, the wheel or a pinch zooms, a double tap puts it back.
   // - A drag that starts in the corner window (picture in picture) moves the corner's camera instead.
   // - A system camera turns right round its aim point (and up and down), and zooms in and out.
-  // - From a driving camera a drag looks round the car (the orbit camera); let go while driving and after a moment
-  //   the view glides back to the camera it came from. Picking Orbit from the list keeps it.
+  // - From a driving camera a drag looks round the car (the orbit camera), and it stays there while driving on,
+  //   following the car round bends (2026-12-16: gliding back to the chase camera by itself was uncomfortable); a
+  //   double tap goes back to the camera it came from.
   // A finger swiping across turns the camera the way it swipes (the view follows the finger), the reverse of a mouse
   // dragging the car round.
   useEffect(() => {
@@ -201,7 +199,6 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     let pinch = 0
     // The driving camera a look round started from, and when the camera was last touched.
     let lookFrom: CameraMode | null = null
-    let touchedAt = 0
     let lastTap = { at: 0, x: 0, y: 0 }
     const get = (t: Target) => (t === 'pip' ? useTestDrive.getState().pip.inset : useTestDrive.getState().camera)
     const put = (t: Target, c: Partial<CameraState>) =>
@@ -251,7 +248,6 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       const target: Target = first ? first.target : inPip(e.clientX, e.clientY) ? 'pip' : 'main'
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', target, downAt: performance.now(), moved: 0 })
       if (pointers.size === 2) pinch = spread()
-      touchedAt = performance.now()
     }
     const move = (e: PointerEvent) => {
       const p = pointers.get(e.pointerId)
@@ -261,7 +257,6 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       p.x = e.clientX
       p.y = e.clientY
       p.moved += Math.abs(dx) + Math.abs(dy)
-      touchedAt = performance.now()
       if (pointers.size === 1) turn(p.target, p.touch ? -dx : dx, dy)
       else if (pointers.size === 2 && pinch > 0) {
         const now = spread()
@@ -284,16 +279,10 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       }
     }
     const wheel = (e: WheelEvent) => zoom(inPip(e.clientX, e.clientY) ? 'pip' : 'main', Math.exp(e.deltaY * 0.001))
-    // The glide back from a look round: once nothing has touched the camera for a while and the car is moving.
-    const back = window.setInterval(() => {
-      const s = useTestDrive.getState()
+    // A camera picked from the list (or a key) ends the look round: a double tap then has nothing to go back to.
+    const stopWatching = useTestDrive.subscribe((s) => {
       if (s.camera.mode !== 'orbit') lookFrom = null
-      if (!lookFrom || pointers.size > 0 || s.replay || s.paused) return
-      if (performance.now() - touchedAt > LOOK_BACK_MS && Math.abs(s.readout?.speedKmh ?? 0) > 5) {
-        s.pickCamera(lookFrom)
-        lookFrom = null
-      }
-    }, 250)
+    })
     el.style.touchAction = 'none'
     el.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
@@ -301,7 +290,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     window.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: true })
     return () => {
-      window.clearInterval(back)
+      stopWatching()
       el.style.touchAction = ''
       el.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
@@ -349,8 +338,8 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     // Kept all the time: iOS suspends audio again after a call or another app, and only a press resumes it.
     const start = () => made.resume()
     presses.forEach((p) => window.addEventListener(p, start, true))
-    // A view opened by a tap may already be allowed to play.
-    made.resume()
+    // A view opened by a tap may already be allowed to play (asking before any press only makes the browser warn).
+    if ((navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true) made.resume()
     return () => {
       presses.forEach((p) => window.removeEventListener(p, start, true))
       made.close()

@@ -14,7 +14,8 @@ import { COOL_LOOKS } from '../sim/coolView.ts'
  * - **Chase:** behind and above, level with the horizon, following the car's heading with a lag and drawing back
  *   with speed (`chaseStep`); never below the ground under it.
  * - **Bonnet:** low over the bonnet, fixed to the body, looking ahead.
- * - **Orbit:** round the moving car with the mouse or a finger (drag to turn, wheel or pinch to zoom).
+ * - **Orbit:** round the moving car with the mouse or a finger (drag to turn, wheel or pinch to zoom). It follows the
+ *   car's heading with the chase camera's lag, so a bend swings the view round smoothly rather than locked to the body.
  * - **Trackside:** a fixed point beside the road ahead that turns to follow the car past it, then hops on
  *   (`tracksideStep`); the lens narrows with distance, so the car keeps about the same size.
  * - **System cameras:** fixed to the body, each framing one system's parts (the bench views' own `LOOKS` where one
@@ -128,6 +129,8 @@ const TRACKSIDE_FOV = { min: 14, max: LENS.fov, size: 16 }
 /** Moves the camera for the current mode. Allocates nothing. */
 export class TestDriveCameras {
   private readonly chase = newChase()
+  /** The orbit camera's own heading follower (the chase's lag; its distance is the orbit's own). */
+  private readonly orbitFollow = newChase()
   private readonly trackside = newTrackside()
   private readonly point = { x: 0, y: 0, z: 0 }
   private readonly aims: Record<SystemCamera, Aim>
@@ -139,6 +142,7 @@ export class TestDriveCameras {
   /** The chase camera starts again behind the car (after a jump). */
   snap() {
     this.chase.ready = false
+    this.orbitFollow.ready = false
     this.trackside.ready = false
   }
 
@@ -153,6 +157,7 @@ export class TestDriveCameras {
       this.trackside.ready = false
       this.lens(camera, LENS.fov)
     }
+    if (c.mode !== 'orbit') this.orbitFollow.ready = false
     switch (c.mode) {
       case 'trackside': {
         this.chase.ready = false
@@ -184,8 +189,12 @@ export class TestDriveCameras {
       }
       case 'orbit': {
         this.chase.ready = false
-        // Yaw 0 is straight behind the car (−Z), positive round to its left (+X).
-        const { yaw, pitch, distance } = c
+        // Yaw 0 is straight behind the car (−Z), positive round to its left (+X); the lagging heading turns it back
+        // by however far the car has turned ahead of it.
+        const { pitch, distance } = c
+        const f = chaseStep(this.orbitFollow, ctx.heading, ctx.speed, ctx.dt)
+        sceneDirection(f.heading, ctx.heading, dir)
+        const yaw = c.yaw - Math.atan2(dir.x, dir.z)
         camera.position.set(
           AIM.x + distance * Math.cos(pitch) * Math.sin(yaw),
           AIM.y + distance * Math.sin(pitch),

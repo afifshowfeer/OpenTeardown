@@ -8,7 +8,8 @@ import workletUrl from './engineWorklet.ts?worker&url'
  *   1-3-2, their pulses through the exhaust's pipes and silencers, the intake and the block, mixed for where the
  *   camera is (`listenerMix`). Where AudioWorklet is missing, a sawtooth at the firing frequency (rpm / 40 Hz) with
  *   a square an octave down, through a lowpass that opens with load, stands in.
- * - **Starter:** a buzzing square while the key is turned.
+ * - **Starting:** the engine's own model turning over on the starter (compression pulses, no firing); the buzzing
+ *   square that stood in for the starter motor sounded like a beep and was taken out (2026-12-16).
  * - **Tyres:** squeal (noise through a narrow band, with a sine at its centre) past the grip on hard ground;
  *   crunch (noise, mid band) on loose ground.
  * - **Road roar and wind:** low and wide noise growing with speed.
@@ -38,8 +39,6 @@ export class CarSound {
   private readonly engineSub: OscillatorNode
   private readonly engineTone: BiquadFilterNode
   private readonly engineGain: GainNode
-  private readonly starter: OscillatorNode
-  private readonly starterGain: GainNode
   private readonly squealBand: BiquadFilterNode
   private readonly squealSine: OscillatorNode
   private readonly squealGain: GainNode
@@ -91,14 +90,6 @@ export class CarSound {
     this.engineSaw.connect(this.engineTone)
     this.engineSub = osc(ctx, 'square', 15)
     this.engineSub.connect(gain(ctx, 0.35)).connect(this.engineTone)
-
-    // Starter.
-    this.starterGain = gain(ctx, 0)
-    this.starter = osc(ctx, 'square', 190)
-    const starterBand = ctx.createBiquadFilter()
-    starterBand.type = 'bandpass'
-    starterBand.frequency.value = 600
-    this.starter.connect(starterBand).connect(this.starterGain).connect(this.carBus)
 
     // Noise for the tyres, road and wind.
     const noise = ctx.createBufferSource()
@@ -196,8 +187,6 @@ export class CarSound {
     this.engineSub.frequency.setTargetAtTime(hz / 2, t, SMOOTH_REVS)
     this.engineTone.frequency.setTargetAtTime(m.tone * pitch, t, SMOOTH)
     this.engineGain.gain.setTargetAtTime(m.engine * 0.5, t, SMOOTH)
-    this.starterGain.gain.setTargetAtTime(m.starter * 0.25, t, SMOOTH)
-    this.starter.frequency.setTargetAtTime(190 * pitch, t, SMOOTH)
     this.squealBand.frequency.setTargetAtTime(m.squealHz * pitch, t, SMOOTH)
     this.squealSine.frequency.setTargetAtTime(m.squealHz * pitch, t, SMOOTH)
     this.squealGain.gain.setTargetAtTime(m.squeal * 0.35, t, SMOOTH)
