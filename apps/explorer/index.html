@@ -3,9 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>OpenTeardown</title>
-    <meta name="description" content="Interactive 3D teardowns: take machines apart and watch them work." />
+    <title>OpenTeardown: take a car apart in 3D and see how it works</title>
+    <meta name="description" content="Free interactive 3D car teardown in your browser. Explode a whole car, open the engine, gearbox and clutch, then run the brakes, steering, suspension, cooling and AC, and take it for a test drive. Open source." />
+    <link rel="canonical" href="https://open-teardown.vercel.app/" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#10141a" />
+
+    <!-- Link previews (WhatsApp, Discord, Reddit, LinkedIn, X, Slack) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OpenTeardown" />
+    <meta property="og:url" content="https://open-teardown.vercel.app/" />
+    <meta property="og:title" content="OpenTeardown: take a car apart in 3D" />
+    <meta property="og:description" content="Explode a whole car, open the engine and gearbox, run the brakes, steering and suspension, then take it for a test drive. Free and open source, in your browser." />
+    <meta property="og:image" content="https://open-teardown.vercel.app/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="An exploded 3D car: body panels, doors and bumpers pulled apart round the engine bay and seats." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="OpenTeardown: take a car apart in 3D" />
+    <meta name="twitter:description" content="Explode a whole car, run its brakes, steering and suspension, and take it for a test drive. Free and open source." />
+    <meta name="twitter:image" content="https://open-teardown.vercel.app/og-image.jpg" />
+
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="./icons/icon-192.png" type="image/png" sizes="192x192" />
@@ -14,9 +32,83 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="OpenTeardown" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://open-teardown.vercel.app/#site",
+            "name": "OpenTeardown",
+            "url": "https://open-teardown.vercel.app/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "OpenTeardown",
+            "url": "https://open-teardown.vercel.app/",
+            "description": "Interactive 3D teardowns: take machines apart and watch them work. The first model is a hatchback with working engine, gearbox, brakes, steering, suspension, wipers, AC and cooling views and a drivable test drive.",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Any (web browser)",
+            "browserRequirements": "Requires WebGL",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "image": "https://open-teardown.vercel.app/og-image.jpg",
+            "screenshot": "https://open-teardown.vercel.app/og-image.jpg",
+            "license": "https://opensource.org/licenses/MIT",
+            "sameAs": ["https://github.com/afifshowfeer/OpenTeardown"],
+            "isPartOf": { "@id": "https://open-teardown.vercel.app/#site" }
+          }
+        ]
+      }
+    </script>
+    <style>
+      /* Shown only until the app starts (React replaces #root), and to search engines and readers without JavaScript. */
+      .ot-static { box-sizing: border-box; min-height: 100vh; margin: 0; padding: 48px 24px; background: #10141a; color: #c8d2de;
+        font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .ot-static > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+      .ot-static h1 { color: #f0f4f8; font-size: 2rem; line-height: 1.2; margin-bottom: .5rem; }
+      .ot-static h2 { color: #f0f4f8; font-size: 1.2rem; margin-top: 2rem; }
+      .ot-static a { color: #78aadc; }
+      .ot-static img { display: block; width: 100%; height: auto; border-radius: 8px; margin: 1.5rem auto; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="ot-static">
+        <h1>OpenTeardown: take a car apart in 3D and see how it works</h1>
+        <p>
+          OpenTeardown is a free, open-source 3D teardown that runs in your browser. Click any part of the car to see
+          what it is and what it does, explode the whole car into its parts, then switch to a working view and run it.
+        </p>
+        <img src="./og-image.jpg" width="1200" height="630" alt="An exploded 3D car: body panels, doors and bumpers pulled apart round the engine bay and seats." />
+
+        <h2>Working views</h2>
+        <ul>
+          <li><strong>Engine and gearbox:</strong> drive the car through its gears and watch the clutch, gearbox and differential turn.</li>
+          <li><strong>Steering:</strong> turn the wheel and follow the rack and pinion out to the wheels.</li>
+          <li><strong>Suspension:</strong> push a wheel up into its arch and watch the spring and damper work.</li>
+          <li><strong>Brakes:</strong> press the pedal and watch the fluid move to the disc brakes at the front and the drums at the rear.</li>
+          <li><strong>Wipers, AC and heater, engine cooling:</strong> the linkages, the refrigerant loop and the coolant flow.</li>
+          <li><strong>Test drive:</strong> drive the car round an island with hills, a town and challenge zones, and watch the parts react.</li>
+        </ul>
+
+        <h2>Inside the car</h2>
+        <p>
+          Open the hood to see the engine bay, then take apart the three-cylinder engine, the clutch and the transaxle.
+          Pull any wheel apart into tyre, rim, bolts, hub and brake. Open the body structure to see the steel unibody
+          coloured by steel grade: crash rails, pillars, sills and floor.
+        </p>
+
+        <h2>Free, open source, works on phones</h2>
+        <p>
+          It works on desktop and phone browsers, installs as an app and runs offline. The code and models are
+          <a href="https://github.com/afifshowfeer/OpenTeardown">open source on GitHub</a> under the MIT licence; anyone
+          can add a machine.
+        </p>
+        <noscript><p><strong>OpenTeardown needs JavaScript and WebGL to show the 3D model.</strong></p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
