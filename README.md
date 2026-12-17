@@ -32,6 +32,15 @@ Screen). When a new version has downloaded, an **Update** button reloads into it
 Browsers only allow this over HTTPS (or on `localhost`): try it with `npm run build` then `npm run preview`. The dev
 server does not register the worker.
 
+### Search engines and link previews
+
+`apps/explorer/index.html` holds the page title, description, canonical address, link-preview tags (Open Graph and
+X) and structured data (schema.org `WebApplication`). Inside `#root` it also holds a plain-text description of the
+site. Search engines and readers without JavaScript see that text, and React replaces it when the app starts. The
+preview image is `public/og-image.jpg` (1200×630, made from `blender/previews/car_exploded.png`).
+`public/robots.txt` and `public/sitemap.xml` point crawlers at the site. If the site moves to another address,
+update the address in all of these files.
+
 ## How it is organised
 
 One repository, in three parts: the explorer everything shares, the models, and the website.
