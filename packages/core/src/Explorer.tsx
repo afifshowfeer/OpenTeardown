@@ -35,9 +35,10 @@ class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolea
 
 /**
  * The explorer for one model: parts list, 3D view, specifications, and the model's working views.
- * `onHome`, when given, adds a link back to the model picker.
+ * `onHome`, when given, adds a link back to the model picker; `headerExtra` goes at the end of the header (the site's
+ * Install button).
  */
-export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: () => void }) {
+export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPack; onHome?: () => void; headerExtra?: ReactNode }) {
   const [data, setData] = useState<ModelFile | null>(null)
   const [error, setError] = useState<string | null>(null)
   const webgl = useMemo(hasWebGL, [])
@@ -117,6 +118,7 @@ export default function Explorer({ pack, onHome }: { pack: ModelPack; onHome?: (
           {model.year ? ` · ${model.year}` : ''}
         </p>
         {model.notice && <p className="notice">{model.notice}</p>}
+        {headerExtra}
       </header>}
       {!partsHidden && !immersive && (
         <nav id="parts-list" aria-label="Parts">

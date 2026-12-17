@@ -20,6 +20,18 @@ npm test           # every package's and model's tests
 npm run build      # the static website, in apps/explorer/dist
 ```
 
+### Install as an app
+
+The built site is a Progressive Web App: a manifest (`apps/explorer/public/manifest.webmanifest`, icons in
+`public/icons/`) and a service worker (`apps/explorer/serviceWorker.js`, written into `dist/sw.js` by `pwa.ts` with
+the build's file list). It pre-caches the app (about 6 MB), caches the test drive's island (about 40 MB) the first
+time it opens, and then works offline. An **Install app** button appears in the header where the browser offers
+installing (Chrome, Edge, Android). On iPhone and iPad it shows how to do it from Safari's Share menu (Add to Home
+Screen). When a new version has downloaded, an **Update** button reloads into it.
+
+Browsers only allow this over HTTPS (or on `localhost`): try it with `npm run build` then `npm run preview`. The dev
+server does not register the worker.
+
 ## How it is organised
 
 One repository, in three parts: the explorer everything shares, the models, and the website.
