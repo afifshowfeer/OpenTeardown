@@ -1,15 +1,17 @@
+import type { ReactNode } from 'react'
 import type { ModelPack } from '@openteardown/core'
 
 const KINDS: Record<string, string> = { vehicle: 'Vehicles', bike: 'Bikes', electronics: 'Electronics', machine: 'Machines' }
 
 /** The home page: every model, grouped by kind. */
-export default function ModelPicker({ models, onOpen }: { models: ModelPack[]; onOpen: (id: string) => void }) {
+export default function ModelPicker({ models, onOpen, extra }: { models: ModelPack[]; onOpen: (id: string) => void; extra?: ReactNode }) {
   const kinds = [...new Set(models.map((m) => m.kind))]
   return (
     <div className="picker">
       <header>
         <h1>OpenTeardown</h1>
         <p>Take machines apart in 3D, and watch them work.</p>
+        {extra && <div className="picker-extra">{extra}</div>}
       </header>
       {kinds.map((kind) => (
         <section key={kind}>

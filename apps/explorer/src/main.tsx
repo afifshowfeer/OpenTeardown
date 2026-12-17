@@ -5,6 +5,10 @@ import '@openteardown/core/styles.css'
 import { MODELS } from './models.ts'
 import ModelPicker from './ModelPicker.tsx'
 import './site.css'
+import InstallButton from './InstallButton.tsx'
+import { registerServiceWorker } from './install.ts'
+
+registerServiceWorker()
 
 /** `?model=<id>` opens a model; without it, the picker (or the only model, if there is just one). */
 function modelFromUrl() {
@@ -23,8 +27,8 @@ function Site() {
     history.pushState(null, '', id ? `?model=${id}` : location.pathname)
     setModel(id ? MODELS.find((m) => m.id === id) ?? null : null)
   }
-  if (!model) return <ModelPicker models={MODELS} onOpen={go} />
-  return <Explorer key={model.id} pack={model} onHome={MODELS.length > 1 ? () => go(null) : undefined} />
+  if (!model) return <ModelPicker models={MODELS} onOpen={go} extra={<InstallButton />} />
+  return <Explorer key={model.id} pack={model} onHome={MODELS.length > 1 ? () => go(null) : undefined} headerExtra={<InstallButton />} />
 }
 
 createRoot(document.getElementById('root')!).render(
