@@ -205,6 +205,9 @@ def cast_concrete(name, colour=(0.40, 0.40, 0.385)):
 
 def tinted(base, name, attribute):
     """A copy of a texture material whose colour is multiplied by a per-vertex colour attribute (slab tones)."""
+    old = bpy.data.materials.get(name)
+    if old:  # from the last build in a live Blender: the copy would be called name.001, in the export too
+        bpy.data.materials.remove(old)
     mat = base.copy()
     mat.name = name
     nt = mat.node_tree

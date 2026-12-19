@@ -31,7 +31,7 @@ import {
 } from './worldData.ts'
 import { Terrain } from './worldTerrain.ts'
 import { WorldTextures } from './worldTextures.ts'
-import { terrainMaterial, type TerrainLook } from './worldTerrainMaterial.ts'
+import { groundMaterials } from './worldGround.ts'
 import { impostorMaterials, Scatter, SHADOW_LAYER, shadowBox, type ShadowBox } from './worldScatter.ts'
 import { setUpObjects, showSky, skyDome, skyEnvironment, skyPicture, useLook } from './worldSky.ts'
 import { Air, useAir } from './worldAir.ts'
@@ -50,31 +50,10 @@ import { currentGraphics, DynamicResolution, useGraphicsPrefs } from './graphics
  * 60 m shadow box live in the scene (round the car); only their direction turns with the island.
  */
 
-/**
- * Ground texture tints (1 = as exported), multiplied into each layer's colour near and far. The textures' own means
- * (linear, = world.json albedo_linear) read wrong at car height under AgX: sand_03 is a damp grey-brown
- * (0.15, 0.12, 0.08) -> a dry beach sand (0.44, 0.32, 0.17); grass_ground is a dry meadow (0.16, 0.12, 0.05) ->
- * greener (0.10, 0.13, 0.035); forrest_ground_01 is pale leaf litter that reads as grey-white (0.29, 0.25, 0.12) ->
- * (0.21, 0.17, 0.07). The same factors belong in Blender's materials.terrain_material (a multiply on each layer's
- * colour) so the renders and the baked COLOR_0 agree.
- */
-export const TERRAIN_LOOK: TerrainLook = {
-  // The colour correction now lives in Blender (world/wb/surfaces.py TINT) and is baked into the export.
-  tint: {
-    grass: [1, 1, 1],
-    forest: [1, 1, 1],
-    dirt: [1, 1, 1],
-    sand: [1, 1, 1],
-    rock: [1, 1, 1],
-  },
-  fade: [110, 170],
-  bump: 1,
-}
-
 const Y = new Vector3(0, 1, 0)
 
-/** Materials of objects.glb too small to make out from afar: the Light level leaves them out past `details` m. */
-const DETAIL = /^WB_(plain_metal|rock_garden|potholes_(stone|floor|edge|wall|lump)|line_|stud|kerb|yk_paint|town_yellow|mt_)/
+/** Meshes of objects.glb (named by material) too small to make out from afar: the Light level leaves them out past `details` m. */
+const DETAIL = /^WB_(plain_metal|ground_standing|line_|stud|kerb|yk_paint|town_yellow|mt_)/
 
 /** Everything the world draws, made once the export has loaded. */
 interface Loaded {
@@ -212,11 +191,14 @@ export default function World() {
         made.push(picture, seaSky, landSky)
         const turn = new Euler()
         const islandMap = IslandMap.load(manifest.island_map, half)
-        const [map, seaNormals, terrain, objects, scatterGltf, { scatterFile, impostors }] = await Promise.all([
+        const ground = islandMap.then((m) => groundMaterials(manifest, atmo, textures, m, !half))
+        const [map, seaNormals, { pieces }, terrain, objects, scatterGltf, { scatterFile, impostors }] = await Promise.all([
           islandMap,
           textures.load(manifest.sea.normal, false),
-          islandMap.then((m) => terrainMaterial(manifest, TERRAIN_LOOK, textures, m)).then(async ({ material }) => {
-            const t = new Terrain(manifest, material)
+          ground,
+          ground.then(async (g) => {
+            made.push(g)
+            const t = new Terrain(manifest, g.land)
             await t.load()
             return t
           }),
@@ -232,7 +214,7 @@ export default function World() {
         }
         const sea = seaMaterial(seaNormals, map, seaSky, turn, !half)
         made.push(map, sea.material)
-        setUpObjects(objects.scene, landSky, turn, map, sea.material)
+        setUpObjects(objects.scene, landSky, turn, map, sea.material, pieces)
         undress = mirrorSky(scene, island, landSky, turn)
         const objectNodes: Loaded['objectNodes'] = []
         objects.scene.traverse((o) => {
@@ -240,7 +222,7 @@ export default function World() {
           if (!mesh.isMesh) return
           mesh.geometry.computeBoundingSphere()
           const s = mesh.geometry.boundingSphere!
-          objectNodes.push({ mesh, centre: s.center.clone(), radius: s.radius, detail: DETAIL.test((mesh.material as Material).name) })
+          objectNodes.push({ mesh, centre: s.center.clone(), radius: s.radius, detail: DETAIL.test(mesh.name) })
         })
         const scatter = new Scatter(scatterFile, scatterGltf, impostors, map)
         scatter.setGraphics(currentGraphics())

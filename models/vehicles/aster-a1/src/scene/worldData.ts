@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { worldFetch } from './worldFetch.ts'
 import type { ImpostorSpec } from './worldImpostor.ts'
+import type { GroundLayer } from './worldGround.ts'
 
 /**
  * The world export as the game reads it: where it is served, its manifest's shape (world/export/world.json,
@@ -18,18 +19,17 @@ const DRACO_DECODER = 'draco/'
 export interface TerrainLevel { lod: number; step_m: number; band_m: number; triangles_per_chunk: number }
 export interface ChunkLod { file: string; node: string; tris: number }
 export interface Chunk { id: string; i: number; j: number; bounds: [number, number, number, number]; flat: boolean; lods: ChunkLod[] }
-export interface TextureSpec { size_m: number; diff: string; nor: string; orm: string }
-export type Layer = 'grass' | 'forest' | 'dirt' | 'sand' | 'rock'
 
 export interface WorldManifest {
   /** The map of the whole island (worldIsland.ts): where its points are, build axes. */
-  island_map: { file: string; half: string; origin: [number, number]; size: [number, number] }
+  island_map: { file: string; half: string; ground: string; ground_half: string; origin: [number, number]; size: [number, number] }
   sea: { normal: string }
+  /** The layers of the ground's texture arrays (worldGround.ts), in order. */
+  ground: { layers: GroundLayer[] }
   terrain: {
     chunk_m: number
     levels: TerrainLevel[]
     chunks: Chunk[]
-    shading: { textures: Record<Layer, TextureSpec>; albedo_linear: Record<Layer, [number, number, number]> }
   }
   objects: { file: string; draw_m: number; nodes: { name: string; material: string; tris: number; bounds_gltf: [number[], number[]] }[] }
   budget: { terrain_triangles_max: number }

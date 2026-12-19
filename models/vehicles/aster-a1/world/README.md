@@ -90,6 +90,7 @@ step 6, in parallel; wave 2 = step 5 (scatter, needs the zones' keep-clear areas
 | feel 2 | Second round of the user's notes (task 4, branch `feature/test-drive-drive`) | done (2026-12-16): Reset button (`↺ Reset`) on the touch bar and the dock; Reset works from anywhere (whole-island search past the road lookup's 15 m; it used to set the car down in place), never onto the escape bed or rock garden; into the sea comes back on a road, not the beach; HUD offers Reset when 4 s far from every road or 4 s driven without moving (stuck); handbrake is a switch (tap on/off, long press only while held; event-driven so quick taps count), with a hint when pulling away against it; orbit look-round stays while driving and follows the heading with the chase lag; moments and challenge cards no longer pop up over the road: kept in the Readouts panel ("What the car did", challenge results); the "Show in a corner" tip stays (an end-of-drive summary was tried and dropped at the user's word); starter beep removed; anti-stall off by default; loading words replaced by a small spinner (failures still written); final drive 3.46 to 4.06 (`blender/build.py` ring/pinion, model rebuilt in Blender 5.3: only the gear ratios changed): first 54, second 94, third 144 km/h at the limiter (was 63/111/169). `npm test` 194 pass (new `offCourse.test.ts`), build passes, phone and desktop checked in a browser. |
 | feel 3 | Third round of the user's notes (task 4, branch `feature/test-drive-reset`) | done (2026-12-17): small always-on `↺` Reset: on a road or made ground (yard, ramp) it stays where it is, elsewhere or on ground over 35 % to the nearest road; the yard and ramp no longer count as off the course; righting on a cliff goes to a road; shore water (grip 0) no longer turns the car to NaN (`tyre.ts`), plus a store guard; small `⏪` Replay of the newest moment (else last 12 s) and Replay per moment in Readouts; finished challenge line stays 8 s with a Result button. `npm test` 198 pass. |
 | revamp 1 | World revamp, phase 1 (task 7, branch `feature/world-revamp`; brief in `../docs/WORLD_REVAMP.md`) | done (2026-12-19): KTX2 textures shared between land and objects, plain colours merged, 256 m tiles, the car as a few draws (`src/scene/carProxy.ts`), performance readout |
+| revamp 3 | World revamp, phase 3: the ground | done (2026-12-19): one ground shader from texture arrays for the land and the roads (`src/scene/worldGround.ts`, `wb/bake_ground.py`), `ground.png` beside `island.png`, junctions without joints. Map, heights, roads, features, surfaces and plants unchanged (files identical). Built in the live Blender and saved; `check.py` all 395 pass; `npm test` 214 pass, typecheck and build pass. Costs and pictures in section 7 of the brief |
 | revamp 2 | World revamp, phase 2 | done (2026-12-19): trees and bushes with a middle version and pictures past it, a photographed sky, sunlight, haze, sea, far shadows. Map, heights, roads and features unchanged (files identical). Built in the live Blender and saved; `check.py` all 395 pass; `npm test` 200 pass, typecheck and build pass. What is left over budget is in section 7 of the brief |
 
 What was built, and decisions made:
@@ -152,8 +153,9 @@ What was built, and decisions made:
   stay uncompressed and the check fails). Terrain: 64 m chunks over ±768 m (576), five levels at 1/2/4/8/16 m, drawn
   out to 24/96/240/480/1000 m; LOD0 is lossless (2.5 mm units, Draco 16 bits over a pinned volume; decoded and
   compared with height.bin); skirts deeper than any level gap; coarse levels take the lowest sample within 12 m of a
-  road so they never cut a shoulder. Shading: `COLOR_0` = albedo x AO, `_MASKS` = rock/sand/forest/dirt for the 15
-  ground textures (`world.json` `terrain.shading`). Roads and zones: `objects.glb`, merged by material and 512 m tile
+  road so they never cut a shoulder. Shading since revamp 3: chunks carry only positions and normals; what the ground is
+  made of is in `island.png` and `ground.png`, its textures in `world.json` `ground.layers`. What lies on the ground is
+  `WB_ground` in `objects.glb` (128 m tiles; attributes in `wb/bake_ground.py`). Roads and zones: `objects.glb`, merged by material and tile
   (154 nodes, 716k tris, Draco 20 bits); the sea is node `Sea`. **Budget:** worst spot (island centre) 142,592
   terrain tris (< 150k); worst draw calls about 500 (yard: 304 terrain + 154 objects + 43 scatter); one BatchedMesh
   per level in the game brings terrain to 5 (done in 8e). **Size:** 37.0 MB in all, 26.4 MB on first load (LOD0/LOD1
@@ -297,6 +299,12 @@ Merge to-do (shared files):
 - Lighting that does not overexpose: sky `sun_disc` off at strength 0.12, sun lamp 3.0, AgX view transform.
 - Blender run with `--python` ends with exit code 0 even when the script stops on an error, so `check.py` can look as if it
   passed. Add `--python-exit-code 3`, and look for `all checks passed`.
+- A shader that does not compile stops nothing: its meshes are simply missing, and the sea shows where the land was. `capture.mjs` prints the
+  page's errors after each view. WebGL's shader language has no `? :` on structs.
+- A disc or ribbon with a skirt needs a sharp edge at its rim, or the skirt bends the normals of the last ring and a dark crescent shows.
+- Distances along a road lose their precision in Draco (14 bits over the tile's range): keep them short by whole multiples (`bake_ground.FOLD`).
+- `sin()` as a random number differs between graphics chips. Use `fract` arithmetic.
+- A material made with `copy()` must first remove the one of the same name, or a second live build exports `name.001`.
 - Two versions of a tree fading into each other must never both be half there: alpha to coverage fills the same samples for both, and
   the sky shows through. One fades in before the other fades out (`worldScatter.ts`).
 - A leaf card needs a whole spray in its texture. Models whose texture holds single leaves come out with metre-long leaves; give them another

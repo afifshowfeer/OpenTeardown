@@ -487,50 +487,13 @@ def _mats(ctx):
 
 
 def _gravel_bed_material(ctx):
-    """Loose, rounded gravel for the arrester bed (Poly Haven `gravel_floor`, CC0); its surface is gravel."""
+    """Loose, pale gravel for the arrester bed: the roads' gravel, lighter (surfaces.PIECES)."""
     key = "mt_arrester_gravel"
-    if key in ctx.mats:
-        return key
-    import bpy
-    from .. import materials
-    res = ctx.opts.get("res", "2k") if ctx.opts else "2k"
-    res = res if res in ("1k", "2k") else "2k"
-    try:
-        maps, size = materials.fetch("gravel_floor", res)
-        group = materials.texture_group("mt_arrester_gravel", maps, size)
-    except Exception as e:  # offline: the shoulders' gravel will do
-        print(f"[world]   mountain: gravel_floor not available ({e}); using the road gravel")
-        ctx.mats[key] = ctx.mats["gravel"]
-        return key
-    mat = bpy.data.materials.get("WB_mt_arrester_gravel") or bpy.data.materials.new("WB_mt_arrester_gravel")
-    mat.use_nodes = True
-    nt = mat.node_tree
-    for node in list(nt.nodes):
-        nt.nodes.remove(node)
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    nt.links.new(bsdf.outputs[0], out.inputs["Surface"])
-    node = nt.nodes.new("ShaderNodeGroup")
-    node.node_tree = group
-    coord = nt.nodes.new("ShaderNodeTexCoord")
-    nt.links.new(coord.outputs["UV"], node.inputs["Vector"])
-    tone = nt.nodes.new("ShaderNodeMix")  # Poly Haven's sample is lighter than a wet-weather bed of grey gravel
-    tone.data_type = "RGBA"
-    tone.blend_type = "MULTIPLY"
-    tone.inputs["Factor"].default_value = 1.0
-    tone.inputs[7].default_value = (0.7, 0.68, 0.65, 1.0)
-    nt.links.new(node.outputs["Color"], tone.inputs[6])
-    nt.links.new(tone.outputs[2], bsdf.inputs["Base Color"])
-    nt.links.new(node.outputs["Roughness"], bsdf.inputs["Roughness"])
-    nmap = nt.nodes.new("ShaderNodeNormalMap")
-    nmap.inputs["Strength"].default_value = 1.5
-    nt.links.new(node.outputs["Normal"], nmap.inputs["Color"])
-    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-    mat["surface"] = "gravel"
-    mat["surface_id"] = 5
-    mat["surface_wanted"] = "arrester_gravel"
-    mat["source"] = "https://polyhaven.com/a/gravel_floor"
-    ctx.mats[key] = mat
+    if key not in ctx.mats:
+        from . import potholes_surface
+        mat = potholes_surface.tinted(ctx.mats, "gravel", "WB_mt_arrester_gravel", 1.3)
+        mat["surface_wanted"] = "arrester_gravel"
+        ctx.mats[key] = mat
     return key
 
 

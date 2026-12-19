@@ -504,14 +504,14 @@ def build(ctx):
     mats = ctx.mats
     rng = np.random.default_rng(SEED + 1)
 
-    # The lane: Poly Haven's road_damaged_2 is a rusty brown; greyed here so the lane reads as old asphalt.
-    lane = ps.tinted(mats, "broken_asphalt", "WB_potholes_lane", (0.85, 0.85, 0.88), 0.0, saturation=0.35)
+    # The lane: worn, cracked grey asphalt (the game takes these materials' layer and brightness from surfaces.PIECES).
+    lane = ps.tinted(mats, "asphalt_worn", "WB_potholes_lane", 1.0)
     shoulder = ps.tinted(mats, "dirt", "WB_potholes_shoulder", 1.0)
-    edge = ps.tinted(mats, "broken_asphalt", "WB_potholes_edge", 0.45, 0.1, saturation=0.3)
+    edge = ps.tinted(mats, "asphalt_worn", "WB_potholes_edge", 0.5, 0.1)
     wall = ps.tinted(mats, "dirt", "WB_potholes_wall", (0.42, 0.4, 0.38), 0.1)
     floor = ps.tinted(mats, "gravel", "WB_potholes_floor", (0.5, 0.48, 0.45), 0.05)
     patch = ps.tinted(mats, "asphalt", "WB_potholes_patch", 0.75, 0.05)
-    lump = ps.tinted(mats, "broken_asphalt", "WB_potholes_lump", 0.6, saturation=0.35)
+    lump = ps.tinted(mats, "asphalt_worn", "WB_potholes_lump", 0.6)
     stone = ps.tinted(mats, "gravel", "WB_potholes_stone", 0.8)
     crack = materials.flat("WB_potholes_crack", (0.025, 0.023, 0.021), 0.85)
     tar = materials.flat("WB_potholes_tar", (0.02, 0.02, 0.021), 0.75)

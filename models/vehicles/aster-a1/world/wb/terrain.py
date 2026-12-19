@@ -357,4 +357,53 @@ def _masks(ground, roads):
     off = ground.road_dist - ground.road_edge
     dirt = np.maximum(dirt, verge * smoothstep((1.6 - off) / 1.2) * (off > -0.5))
     masks = {"rock": rock, "sand": sand, "forest": forest * (1 - rock), "dirt": dirt * (1 - rock)}
-    return {k: np.clip(_blur(v, 2), 0, 1) for k, v in masks.items()}
+    masks = {k: np.clip(_blur(v, 2), 0, 1) for k, v in masks.items()}
+    masks.update(_looks(ground, masks, s, off))
+    return masks
+
+
+WEAR_REACH = 6.0  # metres from a road's edge over which the ground is worn
+
+
+def _looks(ground, masks, s, off):
+    """What only the eye needs (the tyres' surfaces come from the masks above): `scree`, broken stone on steep
+    ground and gathered under rock faces; `damp`, from 0 on dry crests to 1 in green hollows; `bare`, worn ground:
+    1 at a road's edge and on packed dirt, 0 from WEAR_REACH on."""
+    g = ground.grid
+    h, x, y = g.height, g.x, g.y
+    inland = np.clip(h / 4.0, 0, 1)
+
+    # Scree: rock's broken edge, carried down the fall of the land from the faces above it.
+    gy, gx = np.gradient(_blur(h, 4), g.cell)
+    steep = np.maximum(np.hypot(gx, gy), 1e-6)
+    row, col = np.mgrid[0:g.n, 0:g.n].astype(float)
+    up_r, up_c = row + gy / steep * 1.5, col + gx / steep * 1.5
+    r0, c0 = np.clip(up_r.astype(int), 0, g.n - 2), np.clip(up_c.astype(int), 0, g.n - 2)
+    fr, fc = np.clip(up_r - r0, 0, 1), np.clip(up_c - c0, 0, 1)
+    fallen = masks["rock"].copy()
+    for _ in range(9):
+        above = ((fallen[r0, c0] * (1 - fc) + fallen[r0, c0 + 1] * fc) * (1 - fr)
+                 + (fallen[r0 + 1, c0] * (1 - fc) + fallen[r0 + 1, c0 + 1] * fc) * fr)
+        fallen = np.maximum(fallen, above * 0.9 * smoothstep((s - 0.12) / 0.2))
+    patches = 0.5 + 0.9 * fbm(x / 23.0, y / 23.0, 811, octaves=3)
+    high = smoothstep((h - 70.0) / 60.0) * smoothstep((s - 0.15) / 0.3)
+    scree = np.clip(fallen * (0.6 + 0.6 * patches) + 0.6 * high * patches + 0.5 * smoothstep((s - 0.45) / 0.3), 0, 1)
+
+    # Damp: hollows gather water, crests shed it; high ground and slopes facing the sun (north-east here) are drier.
+    wide = h.copy()
+    for k in (2, 4, 7):
+        for _ in range(2):
+            p = np.pad(wide, k, mode="edge")
+            wide = (p[k:-k, k:-k] * 2 + p[:-2 * k, k:-k] + p[2 * k:, k:-k] + p[k:-k, :-2 * k] + p[k:-k, 2 * k:]) / 6.0
+    hollow = (wide - h) / 0.6
+    sunny = -(gx + gy) / math.sqrt(2)
+    damp = (0.55 + 0.28 * np.tanh(hollow) + 0.55 * fbm(x / 47.0, y / 47.0, 907, octaves=4)
+            - 0.25 * smoothstep((h - 40.0) / 90.0) - 0.5 * np.clip(sunny, -0.3, 0.5) + 0.2 * masks["forest"])
+
+    known = np.isfinite(ground.road_dist) & (ground.road_index != -1)
+    worn = np.where(known, np.clip(1.0 - np.maximum(np.where(known, off, 99.0), 0) / WEAR_REACH, 0, 1), 0.0)
+    packed = np.zeros_like(h)  # the rock garden's dirt, wider than any verge
+    far = np.where(known, off, 99.0) > 2.0
+    packed[far] = masks["dirt"][far]
+    return {"scree": _blur(scree * inland, 2), "damp": np.clip(_blur(damp, 2), 0, 1),
+            "bare": np.maximum(worn, _blur(packed, 3)) * (h > 0)}

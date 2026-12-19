@@ -33,7 +33,10 @@ COMPRESS = os.path.join(HERE, "bake_compress.mjs")
 TEXTURES = os.path.join(HERE, "bake_textures.mjs")
 # Draco settings. Terrain: lossless (see bake_terrain). Objects: 20 bits over a tile of about 256 m is 0.25 mm,
 # well under road paint's 4 mm lift and the signs' 1-2 mm layers. Scatter sources are small: 14 bits as task 1.
-OBJECT_BITS = {"POSITION": 20, "NORMAL": 10, "TEXCOORD": 16, "COLOR": 8, "GENERIC": 12}
+# The pieces on the ground are one material, so a tile of them holds everything from a street to a bed of stones: smaller
+# tiles, so that less is drawn that is out of sight.
+GROUND_TILE = 128.0
+OBJECT_BITS = {"POSITION": 20, "NORMAL": 10, "TEXCOORD": 16, "COLOR": 8, "GENERIC": 14}
 SCATTER_BITS = {"POSITION": 14, "NORMAL": 10, "TEXCOORD": 12, "COLOR": 8, "GENERIC": 12}
 SCATTER_RES = 512
 OBJECT_DRAW = 1000.0  # objects are drawn as far as the coarsest terrain
@@ -73,13 +76,15 @@ def _default_material():
             "double": False, "surface": None}
 
 
-def _objects(out_dir):
+def _objects(out_dir, pieces):
     """objects.glb: every mesh of WB_Roads_*, WB_Zone_* and WB_Sea, merged by glTF material and 256 m tile.
+    What lies on the ground (surfaces.PIECES: roads, shoulders, junctions) is one material, WB_ground, drawn by the
+    game's ground shader from its own attributes (bake_ground.py), in tiles of GROUND_TILE; loose stones and rocks of it are WB_ground_standing.
     Plain-colour Blender materials (no texture, no emission) share one glTF material, or one for metal (the game
     gives metal another sky map), their colours carried by COLOR_0 and their roughness and metalness by _SURF:
     dozens of sign and paint colours cost one draw per tile."""
     import bpy
-    from . import bake_objects as bo
+    from . import bake_ground, bake_objects as bo, surfaces
     try:
         storey = importlib.import_module("wb.zones.town").STOREY
     except (ModuleNotFoundError, AttributeError):
@@ -113,6 +118,9 @@ def _objects(out_dir):
             tx = np.floor((cen[:, 0] + bake_terrain.HALF) / bo.TILE).astype(int)
             ty = np.floor((cen[:, 1] + bake_terrain.HALF) / bo.TILE).astype(int)
             sea = coll.name == "WB_Sea"
+            on_ground = None
+            if any(m is not None and m.name in surfaces.PIECES for m in c["slots"]):
+                on_ground = pieces.attributes(obj, c)
             if sea:  # the sea is one node of its own, whatever its size
                 tx[:], ty[:] = -99, -99
             for mi in np.unique(c["mat"]):
@@ -120,8 +128,12 @@ def _objects(out_dir):
                 d, key, plain = describe(mat)
                 if sea:
                     key, plain = d["name"], False
-                for t in set(zip(tx[c["mat"] == mi].tolist(), ty[c["mat"] == mi].tolist())):
-                    sel = (c["mat"] == mi) & (tx == t[0]) & (ty == t[1])
+                lies = d["name"] in surfaces.PIECES
+                if lies:
+                    key, plain = "WB_ground_standing" if d["name"] in surfaces.STANDING else "WB_ground", False
+                px, py = (np.floor((cen[:, :2] + bake_terrain.HALF) / GROUND_TILE).astype(int).T if lies else (tx, ty))
+                for t in set(zip(px[c["mat"] == mi].tolist(), py[c["mat"] == mi].tolist())):
+                    sel = (c["mat"] == mi) & (px == t[0]) & (py == t[1])
                     corner = np.repeat(sel, 3)
                     n = int(corner.sum())
                     cols = {k: v[corner] for k, v in c["cols"].items()}
@@ -130,8 +142,10 @@ def _objects(out_dir):
                         cols["__surf"] = np.tile([float(np.clip(d["rough"], 0, 1)), float(d["metal"])], (n, 1))
                     part = {"pos": c["pos"][corner], "nrm": c["nrm"][corner], "local": c["local"][corner],
                             "uv": None if c["uv"] is None else c["uv"][corner], "cols": cols}
+                    if lies:
+                        part.update(zip(("road", "along", "kind"), (a[corner] for a in on_ground)))
                     g = groups.setdefault((key, t), {"parts": [], "objects": set(), "collections": set(),
-                                                     "materials": set(), "d": d, "plain": plain})
+                                                     "materials": set(), "d": d, "plain": plain, "ground": lies})
                     g["parts"].append(part)
                     g["objects"].add(obj.name)
                     g["collections"].add(coll.name)
@@ -141,7 +155,12 @@ def _objects(out_dir):
     tris = 0
     for (key, t), g in sorted(groups.items()):
         if key not in made:
-            if g["plain"]:
+            if g["ground"]:
+                idx = glb.material(key, {"pbrMetallicRoughness": {"baseColorFactor": [0.15, 0.14, 0.12, 1],
+                                                                  "metallicFactor": 0.0, "roughnessFactor": 0.95},
+                                         "extras": {"ground": "drawn by the game's ground shader: see world.json ground"}})
+                made[key] = (idx, None, None, None, None, None)
+            elif g["plain"]:
                 d = dict(g["d"], name=key, base=np.ones(3), attr="__base", surface=None)
                 idx = glb.material(key, {"pbrMetallicRoughness": {
                     "baseColorFactor": [1, 1, 1, 1], "metallicFactor": float(d["metal"]),
@@ -155,12 +174,15 @@ def _objects(out_dir):
                 textured = bool(d["images"]) or (bool(storey) and key.startswith("WB_town_facade"))
                 made[key] = (idx, uvscale, coord, box, d["attr"], textured)
         idx, uvscale, coord, box, attr, textured = made[key]
-        attrs, ind = bo.build_primitive(g["parts"], uvscale, coord, box, attr, textured,
-                                        "__surf" if g["plain"] else None)
+        if g["ground"]:
+            attrs, ind = bake_ground.primitive(g["parts"])
+        else:
+            attrs, ind = bo.build_primitive(g["parts"], uvscale, coord, box, attr, textured,
+                                            "__surf" if g["plain"] else None)
         name = f"{key}|{t[0]}_{t[1]}" if t != (-99, -99) else "Sea"
         mesh = glb.mesh(name, [{"attributes": attrs, "indices": ind, "material": idx}])
         lo, hi = attrs["POSITION"].min(0), attrs["POSITION"].max(0)
-        glb.node(name, mesh, extras={"tile": list(t), "collections": sorted(g["collections"]),
+        glb.node(name, mesh, extras={"tile": list(t), "tile_m": GROUND_TILE if g["ground"] else bo.TILE, "collections": sorted(g["collections"]),
                                      "materials": sorted(g["materials"]), "objects": sorted(g["objects"])})
         nodes.append({"name": name, "material": key, "tris": int(len(ind)),
                       "bounds_gltf": [[round(float(x), 2) for x in lo], [round(float(x), 2) for x in hi]]})
@@ -336,26 +358,26 @@ def heights(q, head):
 
 def run(out_dir, ground, roads, nodes, features, scatter):
     t0 = time.time()
-    from . import atmosphere, bake_objects, island_map
+    from . import atmosphere, bake_ground, bake_objects, island_map
     importlib.reload(bake_gltf)
     importlib.reload(bake_terrain)
     importlib.reload(bake_objects)
+    importlib.reload(bake_ground)
     importlib.reload(island_map)
     for sub in ("terrain", "textures"):
         shutil.rmtree(os.path.join(out_dir, sub), ignore_errors=True)
 
     # Terrain.
-    ground_tex, albedo = bake_objects.ground_textures(bake_terrain.GROUND)
+    layers = bake_ground.layers()
     q, head = bake_terrain.load_heights(out_dir)
-    masks = np.stack([ground.masks[k] for k in bake_terrain.MASKS], axis=-1)
     ao = atmosphere._STATE.get("ao")
     if ao is None or ao.shape != q.shape:
         ao = np.ones(q.shape)
-    index, jobs, tris = bake_terrain.write(out_dir, q, head, masks, ao, albedo, bake_terrain.near_roads(ground))
+    index, jobs, tris = bake_terrain.write(out_dir, q, head, bake_terrain.near_roads(ground))
     _log(f"terrain: {len(index['chunks'])} chunks, {len(jobs)} files ({time.time() - t0:.1f} s)")
 
     # Roads and zones, then scatter.
-    obj_path, objects = _objects(out_dir)
+    obj_path, objects = _objects(out_dir, bake_ground.Pieces(roads, nodes))
     jobs.append({"path": obj_path, "bits": OBJECT_BITS, "volume": "mesh", "exact": False})
     _log(f"objects: {objects['draws']} nodes, {objects['triangles']} triangles ({time.time() - t0:.1f} s)")
     kinds = {}
@@ -413,9 +435,9 @@ def run(out_dir, ground, roads, nodes, features, scatter):
                 files[rel] = os.path.getsize(os.path.join(dirpath, n))
     total = sum(files.values())
     paged = ("terrain/lod0_", "terrain/lod1_")
-    small = ("textures/half/", "sky_half", "island_half")  # phones load these instead of the whole ones
+    small = ("textures/half/", "sky_half", "island_half", "ground_half")  # phones load these instead of the whole ones
     half = sum(v for k, v in files.items() if k.startswith(small))
-    whole = sum(v for k, v in files.items() if k.startswith(("textures/", "sky", "island"))) - half
+    whole = sum(v for k, v in files.items() if k.startswith(("textures/", "sky", "island", "ground"))) - half
     first = sum(v for k, v in files.items() if not k.startswith(paged)) - half
     levels = [{"lod": k, "step_m": s, "band_m": bake_terrain.BANDS[k], "triangles_per_chunk": bake_terrain.triangles(s),
                "triangles_all_chunks": int(tris[..., k].sum()),
@@ -446,23 +468,13 @@ def run(out_dir, ground, roads, nodes, features, scatter):
                      f"{index['seam_margin_m']} m)",
             "beyond_grid": "height.bin covers +-620 m; past it the chunks repeat its edge (the sea floor), as a "
                            "clamped height lookup does",
-            "shading": {
-                "attributes": "COLOR_0 (RGBA8): rgb = the ground's mean albedo blended by the masks, times the baked "
-                              "AO (what a plain glTF viewer shows, and enough far away); a = baked AO. _MASKS (RGBA8, "
-                              "three.js attribute '_masks'): rock, sand, forest, dirt weights; grass is what is left.",
-                "game": "near the car, blend the ground textures below like materials.terrain_material: start with "
-                        "grass, then mix in forest, dirt, sand, rock by their _masks weights in that order; multiply "
-                        "by COLOR_0.a (AO); UV = world x, y in metres / size_m (rock: triplanar). Blend to COLOR_0.rgb "
-                        "with distance (from about 150 m).",
-                "textures": ground_tex, "albedo_linear": albedo,
-            },
             "chunks": index["chunks"], "pages": index["pages"],
         },
         "objects": {"file": "objects.glb", "draw_m": OBJECT_DRAW, **{k: v for k, v in objects.items() if k != "nodes"},
                     "nodes": objects["nodes"],
-                    "note": "node <material>|<tile x>_<tile y> (256 m tiles from -768 m; the sea is one node, Sea); extras lists the Blender "
+                    "note": "node <material>|<tile x>_<tile y> (256 m tiles from -768 m, WB_ground 128 m; the sea is one node, Sea); extras lists the Blender "
                             "objects, collections and materials merged into it (TEST_DRIVE 3.6 names). Materials carry "
-                            "extras.surface and extras.maps (their textures); WB_plain and WB_plain_metal take their "
+                            "extras.surface and extras.maps (their textures); WB_ground's are in \"ground\"; WB_plain and WB_plain_metal take their "
                             "colour from COLOR_0, roughness and metalness from _SURF."},
         "textures": {"half": "textures/half/ holds every texture again at half size, for phones", **textures},
         "scatter": {"file": "scatter.json", "meshes": "scatter.glb",
@@ -472,6 +484,12 @@ def run(out_dir, ground, roads, nodes, features, scatter):
                                   for k, v in kinds.items()}},
         "atmosphere": {"file": "atmosphere.json", "fog": atm.get("fog")},
         "island_map": island,
+        "ground": {"layers": layers,
+                   "note": "The land (terrain) and what lies on it (WB_ground in objects.glb) are drawn by one shader "
+                           "(src/scene/worldGround.ts) from these layers, stacked in two texture arrays: colour with the "
+                           "bumps' height in alpha, normal with the roughness in alpha. What the land is made of is in "
+                           "ground.png (island_map.py); a piece's own attributes are in wb/bake_ground.py. mean: the "
+                           "colour's linear mean, for far away; size_m: metres a texture covers"},
         "sea": {"normal": water, "node": "Sea in objects.glb"},
         "roads": {"file": "roads.json", "forest_trail": "heights include the dips and crests (forest.WAVES)",
                   "forest_trail_mesh_check": trail},

@@ -4,9 +4,11 @@
 //   node models/vehicles/aster-a1/world/bake_textures.mjs jobs.json report.json
 //
 // jobs.json: {"jobs": {"out": export folder, "cache": folder,
-//   "textures": [{"name", "source": raw file, "kind": "colour" | "cutout" | "normal" | "data", "file": "textures/x.ktx2"}]}}
+//   "textures": [{"name", "source": raw file, "kind", "file": "textures/x.ktx2"}]}}
 // A raw file is the width and height (uint32), then RGBA8 rows from the top. Each texture is written whole and, under
 // textures/half/, at half size (small ones, 256 or less, the same). Encoded files are kept in the cache by content.
+// kind: "colour", "cutout" (colour, its alpha a cut-out), "normal", "data", or a layer of the ground, its alpha a map
+// of its own: "layer_colour" (height), "layer_normal" (roughness).
 //
 // ETC1S at its highest quality for every kind. Measured on the ground textures (2026-12-19): colour 36 dB at 230 KB;
 // normals 28 dB at 275 KB against UASTC's 37 dB at 1330 KB, with no difference to be seen on rough ground; x and y
@@ -20,6 +22,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 /** Change when the settings below change, so cached files are made again. */
 const RECIPE = 'etc1s-255-2-v1'
 const SMALL = 256
+const COLOUR = new Set(['colour', 'cutout', 'layer_colour'])
 
 function readRaw(path) {
   const b = readFileSync(path)
@@ -30,7 +33,7 @@ function readRaw(path) {
 function halve({ width, height, data }, kind) {
   const w = width >> 1, h = height >> 1
   const out = new Uint8Array(w * h * 4)
-  const colour = kind === 'colour' || kind === 'cutout'
+  const colour = COLOUR.has(kind)
   const toLinear = Float64Array.from({ length: 256 }, (_, i) => (colour ? (i / 255) ** 2.2 : i / 255))
   const back = (v) => Math.round((colour ? v ** (1 / 2.2) : v) * 255)
   for (let y = 0; y < h; y++) {
@@ -48,10 +51,10 @@ function halve({ width, height, data }, kind) {
 
 async function encode(image, kind) {
   const { encodeToKTX2 } = await import('ktx2-encoder')
-  const colour = kind === 'colour' || kind === 'cutout'
+  const colour = COLOUR.has(kind)
   return encodeToKTX2(image.data, {
     isUASTC: false, qualityLevel: 255, compressionLevel: 2, isKTX2File: true, generateMipmap: true,
-    isPerceptual: colour, isSetKTX2SRGBTransferFunc: colour, isNormalMap: kind === 'normal',
+    isPerceptual: colour, isSetKTX2SRGBTransferFunc: colour, isNormalMap: kind === 'normal' || kind === 'layer_normal',
     imageDecoder: async () => image,
   })
 }

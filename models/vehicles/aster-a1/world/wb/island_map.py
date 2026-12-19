@@ -4,9 +4,12 @@ read by position (src/scene/worldIsland.ts). The sun never moves, so its shadows
   island.png   RGBA, rows from the north, its pixels centred on height.bin's points
     R  the sun seen from the ground: 0 in shadow (of the land, trees, rocks, buildings), 1 in the open
     G  on land, how much grass grows there (0 on roads, rock and sand); under the sea, sqrt(depth / SEA_DEPTH)
-    B  wear: how close to a road's edge, 1 at the edge to 0 at WEAR_REACH; 0 under the sea
+    B  bare: worn ground, 1 at a road's edge and on packed dirt to 0 at terrain.WEAR_REACH; 0 under the sea
     A  ambient occlusion (atmosphere.horizon_ao)
   island_half.png   the same at 2 m, for phones
+  ground.png, ground_half.png   what the land is made of (terrain._masks, _looks), read the same way:
+    R  rock        G  scree: loose broken stone
+    B  sand (0) to neither (0.5) to forest floor (1)        A  damp: dry crests 0, green hollows 1
 """
 
 import math
@@ -17,7 +20,6 @@ import zlib
 import numpy as np
 
 SEA_DEPTH = 10.0
-WEAR_REACH = 6.0
 CASTERS = ("fir", "fir_young", "broadleaf", "broadleaf_b", "bush", "rock_l", "rock_m", "beach_rock", "stump")
 TURNS = 12  # a tree's shadow is drawn for this many turns
 SHADOW_PX = 72
@@ -168,7 +170,7 @@ def building_shadow(h, origin, sun):
 
 
 def write(out_dir, h, origin, masks, road_edge, ao, sun, placements, kinds):
-    """h, ao, road_edge: the 1 m grids (rows from the south); masks: {"rock", "sand", "forest", "dirt"} grids;
+    """h, ao, road_edge: the 1 m grids (rows from the south); masks: terrain._masks' grids;
     road_edge: metres beyond the nearest road's edge (negative on it)."""
     h = h.astype(np.float32)
     origin = np.asarray(origin, float)
@@ -180,20 +182,26 @@ def write(out_dir, h, origin, masks, road_edge, ao, sun, placements, kinds):
     grass = np.clip(1 - masks["rock"] - masks["sand"] - masks["dirt"] - 0.6 * masks["forest"], 0, 1)
     grass = grass * np.clip((road_edge - 0.4) / 1.2, 0, 1)
     second = np.where(sea, np.sqrt(np.clip(-h / SEA_DEPTH, 0, 1)), grass)
-    wear = np.where(sea, 0, np.clip(1 - np.maximum(road_edge, 0) / WEAR_REACH, 0, 1))
     # In steps finer than anyone sees, but coarse enough to pack to half the size.
     steps = lambda v, n: np.rint(v * n) / n
     second = np.where(sea, steps(second, 85), steps(second, 17))
-    px = np.stack([steps(light, 17), second, steps(wear, 17), steps(ao, 51)], -1)[::-1]
+    px = np.stack([steps(light, 17), second, steps(masks["bare"], 51), steps(ao, 51)], -1)[::-1]
+    kind = 0.5 + 0.5 * np.clip(masks["forest"] - masks["sand"], -1, 1)
+    # Nobody sees the sea's bed past the shallows: all sand there, which packs to nothing.
+    deep = h < -3
+    land_px = np.stack([steps(np.where(deep, bed, v), n) for v, bed, n in (
+        (masks["rock"], 0, 17), (masks["scree"], 0, 17), (kind, 0, 20), (masks["damp"], 0.5, 16))], -1)[::-1]
     n = px.shape[0] // 2 * 2
-    half = px[:n, :n].reshape(n // 2, 2, n // 2, 2, 4).mean((1, 3))
+    half = lambda img: img[:n, :n].reshape(n // 2, 2, n // 2, 2, 4).mean((1, 3))
     size = {}
-    for name, img in (("island.png", px), ("island_half.png", half)):
+    for name, img in (("island.png", px), ("island_half.png", half(px)),
+                      ("ground.png", land_px), ("ground_half.png", half(land_px))):
         size[name] = _png(os.path.join(out_dir, name), np.clip(np.rint(img * 255), 0, 255).astype(np.uint8))
-    return {"file": "island.png", "half": "island_half.png", "origin": [float(v) for v in origin], "cell": 1.0,
-            "size": [int(h.shape[1]), int(h.shape[0])], "sea_depth_m": SEA_DEPTH, "wear_reach_m": WEAR_REACH,
-            "note": "RGBA, rows from the north: R sun seen, G grass (under the sea: sqrt(depth / sea_depth_m)), B wear by "
-                    "a road, A ambient occlusion. Pixel centres lie on height.bin's points; the half-size file's "
+    return {"file": "island.png", "half": "island_half.png", "ground": "ground.png", "ground_half": "ground_half.png",
+            "origin": [float(v) for v in origin], "cell": 1.0,
+            "size": [int(h.shape[1]), int(h.shape[0])], "sea_depth_m": SEA_DEPTH, 
+            "note": "RGBA, rows from the north: R sun seen, G grass (under the sea: sqrt(depth / sea_depth_m)), B bare "
+                    "ground, A ambient occlusion; ground.png: R rock, G scree, B sand 0 to forest floor 1, A damp. Pixel centres lie on height.bin's points; the half-size file's "
                     "pixel k covers points 2k and 2k + 1 (rows from the north, columns from the west)",
             "shaded_share": round(float((light[~sea] < 0.5).mean()), 4), "rays": rays}, size
 

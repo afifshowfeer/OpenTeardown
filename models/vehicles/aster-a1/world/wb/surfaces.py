@@ -5,11 +5,11 @@
 
 SURFACES = {
     # name:            id  peak  slide  rolling  Poly Haven texture
-    "asphalt":        {"id": 1, "peak": 1.00, "slide": 0.75, "rolling": 0.012, "texture": "clean_asphalt"},
+    "asphalt":        {"id": 1, "peak": 1.00, "slide": 0.75, "rolling": 0.012, "texture": "asphalt_pit_lane"},
     "asphalt_worn":   {"id": 2, "peak": 0.95, "slide": 0.72, "rolling": 0.013, "texture": "asphalt_02"},
     "concrete":       {"id": 3, "peak": 0.95, "slide": 0.70, "rolling": 0.011, "texture": "concrete_floor_01"},
     "broken_asphalt": {"id": 4, "peak": 0.90, "slide": 0.70, "rolling": 0.016, "texture": "road_damaged_2"},
-    "gravel":         {"id": 5, "peak": 0.60, "slide": 0.50, "rolling": 0.030, "texture": "gravel_road"},
+    "gravel":         {"id": 5, "peak": 0.60, "slide": 0.50, "rolling": 0.030, "texture": "rock_ground_02"},
     "dirt":           {"id": 6, "peak": 0.70, "slide": 0.55, "rolling": 0.025, "texture": "dirt"},
     "mud":            {"id": 7, "peak": 0.35, "slide": 0.30, "rolling": 0.080, "texture": "brown_mud_03"},
     "grass":          {"id": 8, "peak": 0.50, "slide": 0.40, "rolling": 0.050, "texture": "grass_ground"},
@@ -25,18 +25,43 @@ SURFACES = {
 BY_ID = {v["id"]: k for k, v in SURFACES.items()}
 
 # How each texture is adjusted to look like the real surface: colour scale and roughness added. Poly Haven's
-# asphalt samples are lighter and glossier than a road's worn binder (albedo about 0.1).
-TONE = {
-    "asphalt": (0.42, 0.18), "asphalt_worn": (0.55, 0.12), "broken_asphalt": (0.75, 0.0), "concrete": (0.8, 0.1),
-    "pavement": (0.7, 0.0), "gravel": (0.9, 0.0), "dirt": (0.9, 0.0),
-}
+# asphalt samples are glossier than a road's worn binder. The ground's own layers get their colour from GROUND.
+TONE = {"asphalt": (1.0, 0.18), "asphalt_worn": (1.0, 0.12), "broken_asphalt": (0.75, 0.0), "concrete": (0.8, 0.1),
+        "pavement": (0.7, 0.0)}
 
-# The terrain layers' colour correction (linear multiply, per channel). Poly Haven's sand_03 reads grey-brown,
-# grass_ground dry and brown, forrest_ground_01 grey-white on this island. Measured in the game (step 8e): mean
-# linear albedo sand (0.15, 0.12, 0.08) -> (0.44, 0.32, 0.17), grass (0.16, 0.12, 0.05) -> (0.10, 0.13, 0.035),
-# forest floor (0.29, 0.25, 0.12) -> (0.21, 0.17, 0.07). Applied in Blender's terrain material, in the exported
-# ground textures and in the albedo the chunks' far colours blend, so the game needs no tint of its own.
-TINT = {"sand": (2.9, 2.75, 2.2), "grass": (0.63, 1.09, 0.71), "forest": (0.7, 0.68, 0.6)}
+# What the ground is made of: the layers of the game's two texture arrays, in this order (src/scene/worldGround.ts), and
+# of Blender's terrain material. Each Poly Haven texture is graded: `saturation` towards its own brightness, then scaled so
+# its mean colour is `mean` (linear). The samples read wrong on this island otherwise (sand damp and grey, grass
+# brown, rock and gravel orange). `relief` is the depth of the texture's bumps in metres, `rough` is added to its roughness.
+GROUND = {
+    "grass":    {"texture": "grass_ground", "saturation": 1.0, "mean": (0.100, 0.130, 0.035), "relief": 0.030, "rough": 0.0},
+    "forest":   {"texture": "forrest_ground_01", "saturation": 0.8, "mean": (0.140, 0.108, 0.060), "relief": 0.030, "rough": 0.0},
+    "soil":     {"texture": "dirt", "saturation": 0.9, "mean": (0.128, 0.092, 0.057), "relief": 0.020, "rough": 0.0},
+    "pebbles":  {"texture": "forest_ground_04", "saturation": 0.9, "mean": (0.158, 0.120, 0.078), "relief": 0.040, "rough": 0.0},
+    "scree":    {"texture": "rocks_ground_01", "saturation": 0.75, "mean": (0.215, 0.187, 0.150), "relief": 0.080, "rough": 0.0},
+    "rock":     {"texture": "rock_face_03", "saturation": 0.6, "mean": (0.212, 0.167, 0.124), "relief": 0.100, "rough": 0.0},
+    "sand":     {"texture": "sand_03", "saturation": 1.0, "mean": (0.440, 0.320, 0.170), "relief": 0.012, "rough": 0.0},
+    "asphalt":  {"texture": "asphalt_pit_lane", "saturation": 0.5, "mean": (0.066, 0.065, 0.063), "relief": 0.004, "rough": 0.18},
+    "worn":     {"texture": "asphalt_02", "saturation": 0.8, "mean": (0.094, 0.091, 0.085), "relief": 0.010, "rough": 0.12},
+    "gravel":   {"texture": "rock_ground_02", "saturation": 0.6, "mean": (0.190, 0.156, 0.114), "relief": 0.035, "rough": 0.0},
+    "mud":      {"texture": "brown_mud_03", "saturation": 1.0, "mean": (0.048, 0.034, 0.021), "relief": 0.030, "rough": -0.12},
+}
+# The layer a surface shows.
+LAYER = {"grass": "grass", "forest": "forest", "dirt": "soil", "sand": "sand", "rock": "rock", "gravel": "gravel",
+         "asphalt": "asphalt", "asphalt_worn": "worn", "mud": "mud"}
+
+# Blender materials drawn by the game's ground shader (bake.py `_ground`): (layer, brightness).
+PIECES = {
+    "WB_asphalt": ("asphalt", 1.0), "WB_asphalt_worn": ("worn", 1.0), "WB_gravel": ("gravel", 1.0), "WB_dirt": ("soil", 1.0),
+    "WB_mud": ("mud", 1.0), "WB_forest_mud": ("mud", 1.0), "WB_mt_arrester_gravel": ("gravel", 1.3),
+    "WB_rock_garden_dirt": ("soil", 1.0), "WB_rock_garden_rut": ("soil", 0.75), "WB_rock_garden_shoulder": ("soil", 1.0),
+    "WB_potholes_lane": ("worn", 1.0), "WB_potholes_shoulder": ("soil", 1.0), "WB_potholes_edge": ("worn", 0.5),
+    "WB_potholes_wall": ("soil", 0.45), "WB_potholes_floor": ("gravel", 0.5), "WB_potholes_patch": ("asphalt", 0.75),
+    "WB_potholes_lump": ("worn", 0.6), "WB_potholes_stone": ("gravel", 0.85),
+    "WB_rock_garden_rock": ("rock", 0.85),
+}
+# Of those, what stands up off the ground keeps a mesh of its own: it casts a shadow.
+STANDING = ("WB_rock_garden_rock", "WB_potholes_stone", "WB_potholes_lump")
 
 # What a road's shoulder is made of, by the road's surface.
 SHOULDER = {"asphalt": "gravel", "asphalt_worn": "gravel", "broken_asphalt": "dirt", "gravel": "dirt", "dirt": "dirt"}

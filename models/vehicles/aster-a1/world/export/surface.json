@@ -31,7 +31,7 @@
    "peak": 1.0,
    "slide": 0.75,
    "rolling": 0.012,
-   "texture": "clean_asphalt"
+   "texture": "asphalt_pit_lane"
   },
   "asphalt_worn": {
    "id": 2,
@@ -59,7 +59,7 @@
    "peak": 0.6,
    "slide": 0.5,
    "rolling": 0.03,
-   "texture": "gravel_road"
+   "texture": "rock_ground_02"
   },
   "dirt": {
    "id": 6,

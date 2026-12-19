@@ -328,26 +328,9 @@ def _sections_mesh(ctx, p, mats, coll):
 
 
 def _mud_material():
-    """Poly Haven's brown mud, darker and browner than the dry sample, so a patch reads from the car."""
+    """Wet mud (surfaces.GROUND grades Poly Haven's dry sample dark, so a patch reads from the car)."""
     from .. import materials
     mat = materials.pbr("mud", name="WB_forest_mud", variation=0.15)
-    nt = mat.node_tree
-    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    colour = next(l.from_socket for l in nt.links if l.to_socket == bsdf.inputs["Base Color"])
-    tint = nt.nodes.new("ShaderNodeMix")
-    tint.data_type = "RGBA"
-    tint.blend_type = "MULTIPLY"
-    tint.inputs[0].default_value = 1.0
-    nt.links.new(colour, tint.inputs[6])
-    tint.inputs[7].default_value = (0.42, 0.3, 0.2, 1.0)
-    nt.links.new(tint.outputs[2], bsdf.inputs["Base Color"])
-    rough = next((l.from_socket for l in nt.links if l.to_socket == bsdf.inputs["Roughness"]), None)
-    if rough is not None:
-        mul = nt.nodes.new("ShaderNodeMath")
-        mul.operation = "MULTIPLY"
-        nt.links.new(rough, mul.inputs[0])
-        mul.inputs[1].default_value = 0.9  # a little wetter than the dry sample; lower reads as water
-        nt.links.new(mul.outputs[0], bsdf.inputs["Roughness"])
     return mat
 
 
