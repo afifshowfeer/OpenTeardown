@@ -3,12 +3,14 @@ occlusion baked onto the terrain. Called from land.sun_and_sky(), after the terr
 
 The same numbers drive the Blender renders and the browser: web_settings() is what the game reads (written to
 export/atmosphere.json by write()), and the Blender scene is set up to show what the browser will show (a
-compositor fog with the browser's formula, the same sun, a sky clamped at the horizon to the fog colour).
+compositor fog close to the browser's, the same sun, the same sky picture).
 
-Sun: late morning, 34° up, from the north-east (045°): a southern-hemisphere morning sun, chosen for the island's
+The sky is a photograph (sky.py), and the ambient light and the fog's colours are measured from it, so they agree.
+
+Sun: late morning, 40° up, from the north-east (045°): a southern-hemisphere morning sun, chosen for the island's
 shape. Looking from the yard up at the hill (north-west) it lights from the side, so the hill and the climb's
 cuttings are modelled rather than flat; the switchbacks' legs run north-south down an east-facing slope, so their
-banks catch it on one side and shade on the other. Shadows fall south-west, about 1.5 times an object's height.
+banks catch it on one side and shade on the other. Shadows fall south-west, about 1.2 times an object's height.
 """
 
 import math
@@ -18,32 +20,30 @@ import time
 import bpy
 import numpy as np
 
+from . import sky as sky_picture
+
 # --- the numbers -------------------------------------------------------------------------------------------------
 
 SUN = {
     "azimuth": 45.0,       # degrees clockwise from north that the light comes FROM
-    "elevation": 34.0,     # degrees above the horizon
-    "strength": 3.0,       # W/m² (Blender sun strength; same scale as three.js DirectionalLight intensity)
-    "colour": (1.0, 0.95, 0.88),  # linear; a slightly warm late-morning sun (about 5200 K)
+    "elevation": 40.0,     # degrees above the horizon (the sky picture's own sun, at 48, is brought down to it)
+    "strength": 4.2,       # W/m² (Blender sun strength; same scale as three.js DirectionalLight intensity)
+    "colour": (1.0, 0.93, 0.82),  # linear; a warm late-morning sun (about 4900 K)
     "angle": 0.6,          # degrees: the sun's disc, sets how soft shadow edges are
 }
-SKY = {
-    "strength": 0.08,      # the sky texture is far too bright for a 3.0 sun; at 0.08 the shade gets about 40 % of the
-                           # light a sunlit flat gets (a clear day), so slopes read; 0.12 left the hill flat
-    "air_density": 1.0,
-    "aerosol_density": 1.0,
-    "horizon_blend": 5.0,  # degrees above the horizon over which the sky fades into the fog colour
-}
 FOG = {
-    # Browser fog: THREE.FogExp2(colour, density): fogged = 1 - exp(-(density * depth)^2), depth along the view.
-    # 0.0016 gives 21 % at 300 m, 60 % at 600 m (the draw distance), 81 % at 800 m, 92 % at 1 km.
-    "density": 0.0016,
-    # The same curve as linear THREE.Fog (TEST_DRIVE.md 3.5's "300 m to 800 m"): equal at 600 m.
-    "near": 300.0,
-    "far": 800.0,
+    # Air that thins with height, clear close by: hidden = 1 - exp(-(density * metres * thinning) ^ power), where
+    # thinning is the mean over the line of sight of exp(-height / falloff). At sea level 14 % at 300 m, 31 % at
+    # 600 m, 50 % at 1 km, 89 % at 2.5 km; from the summit the whole island stays readable.
+    "density": 0.00078,
+    "falloff": 70.0,
+    "power": 1.25,
 }
-# Base AgX (no look): three.js AgXToneMapping is the base curve, so the renders and the browser agree.
-VIEW = {"transform": "AgX", "look": "None", "exposure": 0.0, "gamma": 1.0}
+# AgX with one of Blender's own looks: plain AgX is flat and grey for a sunny day. Three.js has only the base curve, so
+# the browser gets the look's numbers (from Blender's config.ocio) and adds them (worldSky.ts useLook): contrast round
+# `pivot` in AgX's log space. Keep the two in step.
+VIEW = {"transform": "AgX", "look": "AgX - Medium High Contrast", "exposure": 0.0, "gamma": 1.0}
+LOOK = {"contrast": 1.2, "pivot": 0.4}
 AO = {
     "enabled": True,       # numpy on the 1 m grid; about 2 s for the whole island
     "directions": 16,
@@ -52,14 +52,6 @@ AO = {
     "floor": 0.35,         # darkest allowed
 }
 
-# Measured by measure_sky() (a Cycles panorama of the sky texture with SUN and SKY above, times SKY strength);
-# linear Rec.709 radiance. Re-run it after changing the sun or sky:
-#   blender -b --factory-startup --python-expr "import sys; sys.path.insert(0, r'<world>'); from wb import atmosphere; atmosphere.measure_sky()"
-SKY_MEASURED = {
-    "zenith": (0.081, 0.163, 0.333),
-    "horizon": (0.968, 1.174, 1.216),
-    "ambient": (0.183, 0.314, 0.547),   # cosine-weighted mean over the upper hemisphere (what lights the ground)
-}
 GROUND_ALBEDO = (0.14, 0.15, 0.08)  # the terrain's mean colour (grass, dirt, rock), for the ground bounce
 
 _STATE = {}  # the baked AO grid, kept for write()
@@ -76,10 +68,14 @@ def to_gltf(v):
     return (v[0], v[2], -v[1])
 
 
+def light():
+    """The sky's light, measured from its picture (sky.measured)."""
+    return sky_picture.measured(SUN["azimuth"], SUN["elevation"])
+
+
 def fog_colour():
-    """The fog is the horizon sky, a little darker and bluer than its mean (which the sun's side brightens), so
-    distant hills turn pale blue-grey rather than white. The sky is blended into it at the horizon (_sky())."""
-    return tuple(round(c * k, 4) for c, k in zip(SKY_MEASURED["horizon"], (0.72, 0.76, 0.80)))
+    """The haze low in the sky, away from the sun."""
+    return tuple(light()["haze"])
 
 
 # --- Blender -----------------------------------------------------------------------------------------------------
@@ -112,7 +108,8 @@ def _sun(coll):
     return sun
 
 
-def _sky(blend=True):
+def _sky():
+    """The sky picture all round, the haze below the horizon (sky.py)."""
     world = bpy.context.scene.world or bpy.data.worlds.new("World")
     bpy.context.scene.world = world
     world.use_nodes = True
@@ -122,48 +119,9 @@ def _sky(blend=True):
             nt.nodes.remove(n)
     out = next(n for n in nt.nodes if n.type == "OUTPUT_WORLD")
     bg = nt.nodes.new("ShaderNodeBackground")
-    sky = nt.nodes.new("ShaderNodeTexSky")
-    # Sky models are named differently between Blender versions: take whichever this one has.
-    kinds = [i.identifier for i in sky.bl_rna.properties["sky_type"].enum_items]
-    for want in ("MULTIPLE_SCATTERING", "NISHITA", "HOSEK_WILKIE", "PREETHAM"):
-        if want in kinds:
-            sky.sky_type = want
-            break
-    # The sun lamp lights the scene; the sky gives only its colour and soft light, without a second sun.
-    if hasattr(sky, "sun_disc"):
-        sky.sun_disc = False
-    # sun_rotation is a compass bearing (0 = north, 90° = east), checked with a panorama render.
-    for attr, value in (("sun_elevation", math.radians(SUN["elevation"])), ("sun_rotation", math.radians(SUN["azimuth"])),
-                        ("air_density", SKY["air_density"]), ("aerosol_density", SKY["aerosol_density"])):
-        if hasattr(sky, attr):
-            setattr(sky, attr, value)
-    # Below the horizon the sky model turns dark; the browser shows fog there, so look along the horizon instead.
-    coord = nt.nodes.new("ShaderNodeTexCoord")
-    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    clamp = nt.nodes.new("ShaderNodeMath")
-    clamp.operation = "MAXIMUM"
-    clamp.inputs[1].default_value = 0.002
-    comb = nt.nodes.new("ShaderNodeCombineXYZ")
-    nt.links.new(coord.outputs["Generated"], sep.inputs[0])
-    nt.links.new(sep.outputs[0], comb.inputs[0])
-    nt.links.new(sep.outputs[1], comb.inputs[1])
-    nt.links.new(sep.outputs[2], clamp.inputs[0])
-    nt.links.new(clamp.outputs[0], comb.inputs[2])
-    nt.links.new(comb.outputs[0], sky.inputs["Vector"])
-    # Near the horizon the sky turns into the fog colour, all the way round: the browser's fog has one colour,
-    # and this is what lets fogged land and sea meet the sky without a seam.
-    near = nt.nodes.new("ShaderNodeMapRange")
-    near.inputs["From Min"].default_value = 0.0
-    near.inputs["From Max"].default_value = math.sin(math.radians(SKY["horizon_blend"]))
-    near.interpolation_type = "SMOOTHSTEP"
-    nt.links.new(sep.outputs[2], near.inputs["Value"])
-    fog = nt.nodes.new("ShaderNodeMix")
-    fog.data_type = "RGBA"
-    nt.links.new(near.outputs["Result"], fog.inputs[0])
-    fog.inputs[6].default_value = (*[c / SKY["strength"] for c in fog_colour()], 1.0)
-    nt.links.new(sky.outputs["Color"], fog.inputs[7])
-    nt.links.new(fog.outputs[2] if blend else sky.outputs["Color"], bg.inputs["Color"])
-    bg.inputs["Strength"].default_value = SKY["strength"]
+    env = nt.nodes.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(sky_picture.make(SUN["azimuth"], SUN["elevation"])["panorama"], check_existing=True)
+    nt.links.new(env.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
 
@@ -179,8 +137,8 @@ def _view():
 
 
 def _fog():
-    """The browser's FogExp2 as a compositor pass on the depth, so renders show what the game will. The sky
-    (infinite depth) is left alone, as the browser's sky dome is drawn without fog."""
+    """The browser's fog as a compositor pass on the depth, as if seen from 30 m up everywhere (a compositor has no
+    heights) and in one colour. The sky (infinite depth) is left alone."""
     sc = bpy.context.scene
     for vl in sc.view_layers:
         vl.use_pass_z = True
@@ -205,8 +163,8 @@ def _fog():
         return n.outputs[0]
 
     depth = rl.outputs["Depth"]
-    x = math_node("MULTIPLY", depth, FOG["density"])
-    x = math_node("MULTIPLY", x, x)
+    x = math_node("MULTIPLY", depth, FOG["density"] * math.exp(-30.0 / FOG["falloff"]))
+    x = math_node("POWER", x, FOG["power"])
     keep = math_node("EXPONENT", math_node("MULTIPLY", x, -1.0))
     fogged = math_node("SUBTRACT", 1.0, keep)
     solid = math_node("LESS_THAN", depth, 1.0e5)  # the background has a huge depth: not fogged
@@ -363,7 +321,9 @@ def web_settings():
     from the ground TOWARDS the sun, in both axis systems."""
     sun_b = sun_vector()
     sun_col, _ = _norm(SUN["colour"])
-    zen, horizon, amb = SKY_MEASURED["zenith"], SKY_MEASURED["horizon"], SKY_MEASURED["ambient"]
+    sky = light()
+    zen, horizon = sky["zenith"], sky["horizon"]
+    amb = [e / math.pi for e in sky["irradiance"]]
     sky_col, sky_l = _norm(amb)
     # Light bounced up from the ground: albedo times what falls on it (sun on the flat plus the sky), over pi.
     e = SUN["strength"] * sun_vector()[2]
@@ -394,86 +354,49 @@ def web_settings():
             "sky_radiance": [round(x, 4) for x in amb],
         },
         "sky": {
-            # A gradient dome drawn without fog (fog: false), unlit, tone mapped like everything else. Stops by
-            # elevation in degrees, radiance values; at and below the horizon it is the fog colour, which is what
-            # lets fogged land and sea meet the sky without a seam (the Blender sky does the same).
+            # The picture (sky.py): the upper half of the sky, bearing (0 = north, clockwise) across, height 90 to 0
+            # degrees down; radiance = range * value ^ gamma. The game draws the sun's disc itself.
+            "file": "sky.webp", "half": "sky_half.webp", "range": sky_picture.RANGE, "gamma": sky_picture.GAMMA,
+            "source": sky["source"],
+            # What shows until it has loaded: a gradient by elevation in degrees, radiance values.
             "stops": [
                 {"elevation_deg": 0.0, "colour": [round(x, 4) for x in fog_colour()]},
-                {"elevation_deg": SKY["horizon_blend"], "colour": [round(x, 4) for x in horizon]},
+                {"elevation_deg": sky_picture.HAZE_TOP, "colour": [round(x, 4) for x in horizon]},
                 {"elevation_deg": 90.0, "colour": [round(x, 4) for x in zen]},
             ],
             "below_horizon": [round(x, 4) for x in fog_colour()],
             "curve": "smoothstep between the first two stops; between the last two, by sin(elevation) ^ 0.5",
         },
         "fog": {
-            "type": "exp2", "density": FOG["density"], "three": "new THREE.FogExp2(colour, density)",
-            "colour": [round(x, 4) for x in fog_colour()], "colour_hex": _srgb_hex(fog_colour()),
-            "fogged_at_m": {str(d): round(1 - math.exp(-(FOG["density"] * d) ** 2), 3) for d in (100, 300, 600, 800, 1000)},
-            "linear_alternative": {"near": FOG["near"], "far": FOG["far"], "three": "new THREE.Fog(colour, near, far)"},
-            "note": "depth along the view, as three.js does it; the Blender renders apply the exp2 curve",
+            "density": FOG["density"], "falloff_m": FOG["falloff"], "power": FOG["power"],
+            "colour": [round(x, 4) for x in fog_colour()], "colour_sunward": sky["haze_sunward"],
+            "sunward_power": sky_picture.HAZE_POWER,
+            "note": "hidden = 1 - exp(-(density * metres * mean of exp(-height / falloff_m) along the sight line) ^ "
+                    "power); colour mixed towards colour_sunward by ((1 + cos(bearing - the sun's)) / 2) ^ "
+                    "sunward_power, as the sky's lowest degrees are. Radiance: before tone mapping",
         },
         "tone_mapping": {"operator": "AgX", "three": "THREE.AgXToneMapping", "exposure": 2 ** VIEW["exposure"],
-                         "blender_look": VIEW["look"], "output": "sRGB"},
+                         "blender_look": VIEW["look"], "look": LOOK, "output": "sRGB"},
         "ambient_occlusion": {
-            "file": "ao.png", "rows": "north to south", "cell": _STATE.get("cell", 1.0),
-            "origin": [_STATE.get("origin", -620.0)] * 2, "encoding": "8-bit grey, value / 255 = AO (1 open sky)",
-            "use": "terrain only: multiply into its base colour (as the Blender material does), sampled by world "
-                   "X, Y bilinearly; or read the terrain chunks' vertex colour wb_ao once step 7 exports them",
+            "file": "island.png, channel A (island_map.py)",
+            "use": "terrain only: multiply into its base colour (as the Blender material does)",
             "strength": AO["strength"], "floor": AO["floor"],
         },
     }
 
 
 def write(out_dir):
-    """export/atmosphere.json (web_settings()) and export/ao.png (the baked terrain AO, 1 m, rows north to
-    south like surface.png). Returns {file name: bytes}."""
+    """export/atmosphere.json (web_settings()) and the sky's two pictures. Returns {file name: bytes}."""
     import json
-    from .export import _png_grey
+    import shutil
     os.makedirs(out_dir, exist_ok=True)
     names = ["atmosphere.json"]
-    with open(os.path.join(out_dir, "atmosphere.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out_dir, "atmosphere.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(web_settings(), f, indent=1)
-    ao = _STATE.get("ao")
-    if ao is not None:
-        _png_grey(os.path.join(out_dir, "ao.png"), np.rint(ao[::-1] * 255).astype(np.uint8))
-        names.append("ao.png")
+    if os.path.exists(os.path.join(out_dir, "ao.png")):  # from before the island map took it in
+        os.remove(os.path.join(out_dir, "ao.png"))
+    pictures = sky_picture.make(SUN["azimuth"], SUN["elevation"])
+    for key, name in (("full", "sky.webp"), ("half", "sky_half.webp")):
+        shutil.copyfile(pictures[key], os.path.join(out_dir, name))
+        names.append(name)
     return {n: os.path.getsize(os.path.join(out_dir, n)) for n in names}
-
-
-# --- measuring the sky (a tool, not part of the build) -------------------------------------------------------------
-
-def measure_sky(size=(256, 128)):
-    """Renders the sky texture (set up as in _sky()) to an equirectangular panorama with Cycles and prints the
-    zenith, horizon and cosine-weighted ambient radiance, for SKY_MEASURED. Run in an empty Blender."""
-    sc = bpy.context.scene
-    for o in list(bpy.data.objects):
-        bpy.data.objects.remove(o)
-    _sky(blend=False)
-    sc.render.engine = "CYCLES"
-    sc.cycles.samples = 8
-    cd = bpy.data.cameras.new("sky_probe")
-    cd.type = "PANO"
-    cd.panorama_type = "EQUIRECTANGULAR"
-    cam = bpy.data.objects.new("sky_probe", cd)
-    sc.collection.objects.link(cam)
-    sc.camera = cam
-    cam.rotation_euler = (math.pi / 2, 0, 0)
-    sc.render.resolution_x, sc.render.resolution_y = size
-    sc.render.resolution_percentage = 100
-    sc.render.image_settings.file_format = "OPEN_EXR"
-    path = os.path.join(bpy.app.tempdir, "wb_sky_probe.exr")
-    sc.render.filepath = path
-    bpy.ops.render.render(write_still=True)
-    img = bpy.data.images.load(path)
-    w, hgt = size
-    px = np.array(img.pixels[:], np.float32).reshape(hgt, w, 4)[..., :3]
-    elev = (np.arange(hgt) + 0.5) / hgt * math.pi - math.pi / 2  # row 0 = straight down
-    up = elev > 0
-    wgt = (np.sin(elev) * np.cos(elev))[up][:, None, None]
-    amb = (px[up] * wgt).sum((0, 1)) / (wgt.sum() * w)
-    hor = px[(elev > math.radians(1)) & (elev < math.radians(4))].mean((0, 1))
-    zen = px[elev > math.radians(80)].mean((0, 1))
-    res = {"zenith": tuple(round(float(x), 3) for x in zen), "horizon": tuple(round(float(x), 3) for x in hor),
-           "ambient": tuple(round(float(x), 3) for x in amb)}
-    print("[atmosphere] SKY_MEASURED =", res)
-    return res

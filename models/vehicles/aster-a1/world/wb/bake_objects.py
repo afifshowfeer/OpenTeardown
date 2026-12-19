@@ -2,8 +2,8 @@
 simple glTF materials made from the Blender ones (Poly Haven textures at 1k).
 
 Merging (bake._objects): every mesh in WB_Roads_* and WB_Zone_* is joined by glTF material across collections,
-and split into 512 m tiles so the game can still cull it: one draw per material and tile. Plain-colour materials
-share one glTF material per roughness/metalness step, their colours in COLOR_0. The nodes are named
+and split into 256 m tiles so the game can still cull it: one draw per material and tile. Plain-colour materials
+share two glTF materials (metal or not), their colours in COLOR_0, their roughness and metalness in _SURF. The nodes are named
 `<material>|<tile>` and list the Blender objects, collections and materials merged into them (`extras`), so a name
 from docs/TEST_DRIVE.md 3.6 can still be found. The sea is one node, "Sea". Physics features' custom properties
 stay out: they are in features.json.
@@ -12,10 +12,16 @@ Materials: the Blender ones are node trees (texture groups, tones, wear masks). 
 carry: a colour texture times a colour factor (tones and tints multiplied in), roughness (Poly Haven's rough map
 packed into an ORM texture, with its AO), a normal map, emission, an alpha cut for foliage. Procedural detail
 (noise mottling, ribbing, colour variation) is dropped; town facades' windows are drawn into a small texture.
+
+Textures are not inside the .glb files: each material names its maps in `extras.maps`, files shared by the ground, the
+objects and the scatter (`store`). The pixels go out uncompressed, and bake_textures.mjs makes them KTX2.
 """
 
+import hashlib
 import math
 import os
+import shutil
+import struct
 import tempfile
 
 import bpy
@@ -23,9 +29,8 @@ import numpy as np
 
 from .bake_gltf import Glb, to_gltf
 
-TILE = 512.0  # metres; Draco's 20 bits over a tile is 0.5 mm
+TILE = 256.0  # metres; Draco's 20 bits over a tile is 0.25 mm
 RES = 1024  # texture size for the web (TEST_DRIVE 3.6 step 2: 1k or 2k)
-JPEG_QUALITY = 85
 _TMP = {}
 
 
@@ -180,7 +185,7 @@ def read_material(mat):
     metallic, normal map, ORM pieces, emission, alpha cut, vertex colour attribute."""
     d = {"name": mat.name, "base": np.array([0.8, 0.8, 0.8]), "rough": 0.5, "metal": 0.0, "images": {},
          "coord": "UV", "scale": 1.0, "box": False, "attr": None, "alpha": None, "emissive": None,
-         "double": False, "surface": mat.get("surface")}
+         "double": False, "surface": mat.get("surface"), "crown": bool(mat.get("crown"))}
     if not mat.use_nodes or not mat.node_tree:
         d["base"] = np.array(mat.diffuse_color[:3])
         return d
@@ -279,36 +284,51 @@ def _pixels(img):
     return px.reshape(h, w, 4)
 
 
-def _save(name, px, fmt, colour=True):
-    """RGBA pixels (rows bottom-up, as Blender keeps them) to a file; returns its bytes."""
-    h, w = px.shape[:2]
-    img = bpy.data.images.new(f"wb_bake_{name}", w, h, alpha=(fmt == "WEBP"))
-    img.colorspace_settings.name = "sRGB" if colour else "Non-Color"
-    img.pixels.foreach_set(np.ascontiguousarray(px, np.float32).ravel())
-    ext = {"JPEG": "jpg", "WEBP": "webp", "PNG": "png"}[fmt]
-    path = os.path.join(_tmp(), f"{name}.{ext}")
-    img.filepath_raw = path
-    img.file_format = fmt
-    try:
-        img.save(filepath=path, quality=JPEG_QUALITY if fmt == "JPEG" else 90)
-    except TypeError:
-        img.save()
-    bpy.data.images.remove(img)
-    with open(path, "rb") as f:
-        return f.read(), "image/" + {"jpg": "jpeg"}.get(ext, ext)
+_STORED = {}  # content hash: texture job (below)
+
+
+def store(name, px, kind):
+    """RGBA pixels (rows bottom-up, as Blender keeps them; sRGB-encoded for colour) as a texture of the export.
+    `kind` is "colour", "cutout" (colour with an alpha cut), "normal" or "data". Returns its file in the export,
+    textures/<name>.ktx2; pixels seen before give the file they already have, whatever their name."""
+    data = np.clip(np.rint(np.asarray(px)[::-1] * 255.0), 0, 255).astype(np.uint8)
+    if kind != "cutout":
+        data[..., 3] = 255
+    h, w = data.shape[:2]
+    raw = data.tobytes()
+    key = hashlib.sha256(f"{w}x{h}:{kind}:".encode() + raw).hexdigest()
+    if key not in _STORED:
+        taken = {j["name"] for j in _STORED.values()}
+        free = name if name not in taken else next(f"{name}_{i}" for i in range(2, 99) if f"{name}_{i}" not in taken)
+        path = os.path.join(_tmp(), free + ".rgba")
+        with open(path, "wb") as f:  # width and height (uint32), then RGBA8 rows from the top
+            f.write(struct.pack("<II", w, h) + raw)
+        _STORED[key] = {"name": free, "source": path, "kind": kind, "file": f"textures/{free}.ktx2"}
+    return _STORED[key]["file"]
+
+
+def texture_jobs():
+    """Every texture stored in this run, for bake_textures.mjs."""
+    return sorted(_STORED.values(), key=lambda j: j["name"])
+
+
+def clean_up():
+    shutil.rmtree(_TMP.pop("dir", ""), ignore_errors=True)
+    _STORED.clear()
+    _TEX.clear()
 
 
 _TEX = {}
 
 
-def texture_bytes(key, build):
+def texture_file(key, build):
     if key not in _TEX:
         _TEX[key] = build()
     return _TEX[key]
 
 
 def base_texture(d):
-    """Colour (and alpha for foliage) as jpg or webp bytes."""
+    """The colour map (with alpha for foliage)."""
     diff = d["images"]["diff"]
     alpha = d["images"].get("alpha")
     res = d.get("res_base", RES)
@@ -327,10 +347,9 @@ def base_texture(d):
                 xx = np.linspace(0, ap.shape[1] - 1, px.shape[1]).astype(int)
                 ap = ap[yy][:, xx]
             px[..., 3] = ap[..., 0]
-            return _save(_slug(diff, res) + "_rgba", px, "WEBP")
-        px[..., 3] = 1
-        return _save(_slug(diff, res), px, "JPEG")
-    return texture_bytes(key, build)
+            return store(_slug(diff, res) + "_rgba", px, "cutout")
+        return store(_slug(diff, res), px, "colour")
+    return texture_file(key, build)
 
 
 def orm_texture(d):
@@ -344,8 +363,8 @@ def orm_texture(d):
             img = _load(arm, res)
             px = _pixels(img).copy()
             bpy.data.images.remove(img)
-            return _save(_slug(arm, res), px, "JPEG", colour=False)
-        return texture_bytes(f"arm:{arm.filepath}:{res}", build_arm), True
+            return store(_slug(arm, res), px, "data")
+        return texture_file(f"arm:{arm.filepath}:{res}", build_arm), True
     rough, ao = im.get("rough"), im.get("ao")
 
     def build():
@@ -362,8 +381,8 @@ def orm_texture(d):
             if apx.shape == px.shape:
                 out[..., 0] = apx[..., 0]
         tag = "" if (d["rough_add"], d["rough_mul"]) == (0.0, 1.0) else f"_{d['rough_add']:.2f}_{d['rough_mul']:.2f}"
-        return _save(_slug(rough, res).replace("_rough", "_orm") + tag, out, "JPEG", colour=False)
-    return (texture_bytes(f"orm:{rough.filepath}:{ao.filepath if ao else ''}:{d['rough_add']}:{d['rough_mul']}:{res}", build),
+        return store(_slug(rough, res).replace("_rough", "_orm") + tag, out, "data")
+    return (texture_file(f"orm:{rough.filepath}:{ao.filepath if ao else ''}:{d['rough_add']}:{d['rough_mul']}:{res}", build),
             ao is not None)
 
 
@@ -375,8 +394,8 @@ def normal_texture(d):
         img = _load(nor, res)
         px = _pixels(img).copy()
         bpy.data.images.remove(img)
-        return _save(_slug(nor, res), px, "JPEG", colour=False)
-    return texture_bytes(f"nor:{nor.filepath}:{res}", build)
+        return store(_slug(nor, res), px, "normal")
+    return texture_file(f"nor:{nor.filepath}:{res}", build)
 
 
 def _slug(image, res=RES):
@@ -410,7 +429,7 @@ def facade_texture(d, storey):
     rough = np.ones((n, n, 4))
     rough[..., 1] = np.where(glass, 0.08, 0.88)
     rough[..., 2] = 0.0
-    return (_save(d["name"] + "_facade", px, "JPEG"), _save(d["name"] + "_facade_orm", rough, "JPEG", colour=False),
+    return (store(d["name"] + "_facade", px, "colour"), store(d["name"] + "_facade_orm", rough, "data"),
             (1 / 2.6, 1 / storey))
 
 
@@ -418,34 +437,29 @@ def gltf_material(glb, d, facade_storey=None):
     """Adds the glTF material for a read_material() description; returns (index, uv scale, coord, box)."""
     pbr = {"baseColorFactor": [*[float(x) for x in np.clip(d["base"], 0, 1)], 1.0],
            "metallicFactor": float(d["metal"]), "roughnessFactor": float(np.clip(d["rough"], 0, 1))}
+    maps = {}  # what the game sets on the material (worldTextures.ts): map, orm, normal, ao (the strength)
     m = {"pbrMetallicRoughness": pbr, "extras": {}}
     if d["surface"]:
         m["extras"]["surface"] = d["surface"]
     uvscale = (d["scale"], d["scale"])
     if facade_storey and d["name"].startswith("WB_town_facade"):
-        (cb, cm), (ob, om), uvscale = facade_texture(d, facade_storey)
+        maps["map"], maps["orm"], uvscale = facade_texture(d, facade_storey)
         pbr["baseColorFactor"] = [1, 1, 1, 1]
-        pbr["baseColorTexture"] = {"index": glb.image(d["name"] + "_facade", cb, cm)}
-        pbr["metallicRoughnessTexture"] = {"index": glb.image(d["name"] + "_facade_orm", ob, om)}
         pbr["roughnessFactor"] = 1.0
+        m["extras"]["maps"] = maps
         return glb.material(d["name"], m), uvscale, "UV", False
     if "diff" in d["images"]:
-        data, mime = base_texture(d)
-        pbr["baseColorTexture"] = {"index": glb.image(_slug(d["images"]["diff"], d.get("res_base", RES))
-                                                      + ("_rgba" if d["alpha"] else ""), data, mime)}
+        maps["map"] = base_texture(d)
     if "rough" in d["images"] or "arm" in d["images"]:
-        (data, mime), has_ao = orm_texture(d)
-        key = _slug(d["images"].get("arm") or d["images"]["rough"], d.get("res_maps", RES)) + \
-            f"_orm_{d['rough_add']:.3f}_{d['rough_mul']:.3f}"
-        t = glb.image(key, data, mime)
-        pbr["metallicRoughnessTexture"] = {"index": t}
+        maps["orm"], has_ao = orm_texture(d)
         pbr["roughnessFactor"] = 1.0
         pbr["metallicFactor"] = float(d["metal"]) if "arm" not in d["images"] else 1.0
         if has_ao:
-            m["occlusionTexture"] = {"index": t, "strength": 0.6}
+            maps["ao"] = 0.6
     if "nor" in d["images"]:
-        data, mime = normal_texture(d)
-        m["normalTexture"] = {"index": glb.image(_slug(d["images"]["nor"], d.get("res_maps", RES)), data, mime)}
+        maps["normal"] = normal_texture(d)
+    if maps:
+        m["extras"]["maps"] = maps
     if d["alpha"] is not None:
         m["alphaMode"] = "MASK"
         m["alphaCutoff"] = d["alpha"]
@@ -455,6 +469,8 @@ def gltf_material(glb, d, facade_storey=None):
         m["emissiveFactor"] = [float(x) for x in d["emissive"]]
     if d["attr"]:
         m["extras"]["vertex_colour"] = d["attr"]
+    if d.get("crown"):
+        m["extras"]["crown"] = True
     if not m["extras"]:
         del m["extras"]
     return glb.material(d["name"], m), uvscale, d["coord"], d["box"]
@@ -523,8 +539,9 @@ def _box_uv(local, scale):
     return uv.reshape(-1, 2) * scale
 
 
-def build_primitive(parts, uvscale, coord, box, attr, need_uv):
-    """Joins corner arrays into one indexed primitive (glTF axes): identical corners shared."""
+def build_primitive(parts, uvscale, coord, box, attr, need_uv, surf=None):
+    """Joins corner arrays into one indexed primitive (glTF axes): identical corners shared. `surf` names the corner
+    array holding roughness and metalness, written as _SURF."""
     pos = np.concatenate([p["pos"] for p in parts])
     nrm = np.concatenate([p["nrm"] for p in parts])
     cols = [pos.astype(np.float32), nrm.astype(np.float32)]
@@ -542,6 +559,8 @@ def build_primitive(parts, uvscale, coord, box, attr, need_uv):
     if attr:
         col = np.concatenate([p["cols"].get(attr, np.ones((len(p["pos"]), 4))) for p in parts])
         cols.append(col.astype(np.float32))
+    if surf:
+        cols.append(np.concatenate([p["cols"][surf] for p in parts]).astype(np.float32))
     flat = np.concatenate(cols, axis=1)
     flat = np.ascontiguousarray(flat)
     keyed = flat.view(np.dtype((np.void, flat.dtype.itemsize * flat.shape[1]))).ravel()
@@ -556,15 +575,17 @@ def build_primitive(parts, uvscale, coord, box, attr, need_uv):
         k += 2
     if col is not None:
         attrs["COLOR_0"] = v[:, k:k + 4].astype(np.float32)
+        k += 4
+    if surf:
+        attrs["_SURF"] = v[:, k:k + 2].astype(np.float32)
     return attrs, inverse.reshape(-1, 3).astype(np.uint32)
 
 
-def ground_textures(folder, surfaces_used, res="2k"):
-    """The terrain's detail textures for the game's own shader: export/textures/ground_<surface>_{diff,nor,orm}.jpg
-    at 1k, with each texture's real size in metres. Also returns each surface's mean albedo (linear), which the
+def ground_textures(surfaces_used, res="2k"):
+    """The terrain's detail textures for the game's own shader (colour, normal, AO-roughness at 1k; a surface the
+    roads use too shares their files), with each texture's real size in metres. Also returns each surface's mean albedo (linear), which the
     chunks' vertex colour blends. Returns ({surface: {"diff", "nor", "orm", "size_m"}}, {surface: rgb})."""
     from . import materials, surfaces
-    os.makedirs(folder, exist_ok=True)
     out, albedo = {}, {}
     for name in surfaces_used:
         maps, size = materials.fetch(surfaces.SURFACES[name]["texture"], res)
@@ -590,11 +611,16 @@ def ground_textures(folder, surfaces_used, res="2k"):
                 orm = np.ones_like(px)
                 orm[..., 1] = px[..., 0]
                 orm[..., 2] = 0
+                if "ao" in maps:
+                    img = bpy.data.images.load(maps["ao"], check_existing=False)
+                    img.colorspace_settings.name = "Non-Color"
+                    if max(img.size) > RES:
+                        img.scale(min(img.size[0], RES), min(img.size[1], RES))
+                    apx = _pixels(img)
+                    bpy.data.images.remove(img)
+                    if apx.shape == px.shape:
+                        orm[..., 0] = apx[..., 0]
                 px, role = orm, "orm"
-            data, _ = _save(f"ground_{name}_{role}", px, "JPEG", colour=(role == "diff"))
-            fname = f"ground_{name}_{role}.jpg"
-            with open(os.path.join(folder, fname), "wb") as f:
-                f.write(data)
-            entry[role] = "textures/" + fname
+            entry[role] = store(f"ground_{name}_{role}", px, {"diff": "colour", "nor": "normal", "orm": "data"}[role])
         out[name] = entry
     return out, albedo

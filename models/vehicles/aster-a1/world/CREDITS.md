@@ -15,6 +15,7 @@ Textures from [Poly Haven](https://polyhaven.com), all CC0 (no credit required; 
 - `road_damaged_2`: https://polyhaven.com/a/road_damaged_2 (CC0)
 - `rock_face_03`: https://polyhaven.com/a/rock_face_03 (CC0)
 - `sand_03`: https://polyhaven.com/a/sand_03 (CC0)
+- `kloofendal_48d_partly_cloudy_puresky` (sky): https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (CC0)
 
 Models from Poly Haven, all CC0 (step 5, nature and scatter):
 
@@ -28,6 +29,5 @@ Models from Poly Haven, all CC0 (step 5, nature and scatter):
 - `island_tree_02` (model): https://polyhaven.com/a/island_tree_02 (CC0)
 - `namaqualand_boulder_02` (model): https://polyhaven.com/a/namaqualand_boulder_02 (CC0)
 - `rock_07` (model): https://polyhaven.com/a/rock_07 (CC0)
-- `searsia_lucida` (model): https://polyhaven.com/a/searsia_lucida (CC0)
 - `tree_small_02` (model): https://polyhaven.com/a/tree_small_02 (CC0)
 - `tree_stump_01` (model): https://polyhaven.com/a/tree_stump_01 (CC0)

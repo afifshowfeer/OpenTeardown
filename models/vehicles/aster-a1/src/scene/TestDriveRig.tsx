@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Mesh, Quaternion, Vector3, type Object3D } from 'three'
+import { Mesh, Quaternion, Vector3, type Material, type Object3D } from 'three'
+import { useStore } from '@openteardown/core/store'
 import type { RigProps } from '@openteardown/core/views'
 import { BAR, contact } from '../sim/braking.ts'
 import { vehicleGeometry } from '../sim/vehicle.ts'
@@ -11,7 +12,9 @@ import { DrivelinePoser } from './pose/driveline.ts'
 import { SteeringPoser } from './pose/steering.ts'
 import { SuspensionPoser, type SteeringInput } from './pose/suspension.ts'
 import { BrakePoser, type BrakePose } from './pose/brakes.ts'
-import { hidesInside, InsideParts, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
+import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
+import { currentGraphics } from './graphics.ts'
+import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
 import { CarSound } from './carSound.ts'
 import { pollGamepad } from '../ui/gamepad.ts'
 import { simFromCompass } from '../sim/testDriveLogic.ts'
@@ -70,6 +73,13 @@ const body = new Quaternion()
 const rear = new Vector3()
 const toCamera = new Vector3()
 
+/** A finger passing over the car must not swap the copy for the real parts (a mouse resting on a part lights it). */
+const noHover = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches
+
+/** For checking the copy against the real parts: `&real` in a scripted address, or `__realParts` set by a script. */
+const debug = globalThis as { __realParts?: boolean }
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('real')) debug.__realParts = true
+
 /** A frame of silence, for the sound while the simulation is not ready. */
 const SILENT = {
   rpm: 0, engine: 'off' as const, engineTorque: 0, pedals: { throttle: 0 }, speed: 0,
@@ -92,12 +102,26 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       console.error(e)
     }
     const susp = SuspensionPoser.create(root)
+    const driveline = new DrivelinePoser(root)
+    const steering = new SteeringPoser(root)
+    const brakes = new BrakePoser(root)
+    const inside = new InsideParts(root)
+    // The cheap copy for the cameras outside the car (carProxy.ts). Read now, while every part is at rest and plain.
+    const proxy = new CarProxy({
+      root,
+      moving: new Set([...driveline.parts, ...steering.parts, ...brakes.parts, ...(susp?.rests.values() ?? [])].map((p) => p.object)),
+      live: new Set(susp ? [...susp.arb.meshes, ...susp.beam.meshes].map((m) => m.mesh) : []),
+      glowing: new Set<Material>([...brakes.discs.front, ...brakes.discs.rear, ...brakes.abs]),
+      inside: (mesh) => inside.has(mesh),
+    })
     return {
       geometry,
-      driveline: new DrivelinePoser(root),
-      steering: new SteeringPoser(root),
+      driveline,
+      steering,
       susp,
-      brakes: new BrakePoser(root),
+      brakes,
+      inside,
+      proxy,
       cameras: new TestDriveCameras(root),
       wheelAngles: { crank: 0, input: 0, wheel: 0, wheels: null as Float64Array | null },
       brakePose: { pedal: 0, closed: { front: 0, rear: 0 }, wheels: null, handbrake: 0 } as BrakePose,
@@ -169,15 +193,30 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     meshes.forEach((c) => (c.mesh.castShadow = casts(c, ghosted)))
     casters.current = meshes
     shadowed.current = true
+    // The copy casts what the solid car casts; the real parts then cast nothing (see the frame callback).
+    rig.proxy.build(pose, new Set(meshes.filter((c) => casts(c, false) && !rig.inside.has(c.mesh)).map((c) => c.mesh)),
+      currentGraphics().level === 'light')
+    rig.proxy.layer(true)
+    copyCasts.current = false
     return () => {
       meshes.forEach((c) => (c.mesh.castShadow = false))
       casters.current = []
       shadowed.current = false
+      rig.proxy.dispose()
+      seeNeither(camera)
     }
-  }, [active, root])
+  }, [active, root, rig, pose, camera])
+  const copyCasts = useRef(false)
   useEffect(() => {
-    for (const c of casters.current) c.mesh.castShadow = casts(c, xray)
+    for (const c of casters.current) c.mesh.castShadow = !copyCasts.current && casts(c, xray)
   }, [xray, active])
+  // The pointer is tested against the real parts, whose matrices sleep while only the copy is drawn.
+  useEffect(() => {
+    if (!active || noHover) return
+    const wake = () => rig.proxy.wake()
+    window.addEventListener('pointermove', wake, true)
+    return () => window.removeEventListener('pointermove', wake, true)
+  }, [active, rig])
 
   useEffect(() => {
     if (active) setLens(camera)
@@ -312,9 +351,10 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     [camera, root, groundAt],
   )
   const lastJump = useRef(-1)
+  const copy = useMemo(() => ({ allowed: false }), [])
 
   // The parts under the bonnet, left out where the solid body hides them; all shown again when the view closes.
-  const inside = useMemo(() => new InsideParts(root), [root])
+  const inside = rig.inside
   useEffect(() => {
     if (!active) inside.set(false)
     return () => inside.set(false)
@@ -378,6 +418,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       rig.driveline.setRigged(true)
     }
 
+    const { mode } = state.camera
     if (f) {
       const t0 = performance.now()
       // The body: the world turns by the car's heading, so only pitch, roll and bounce are left on the model.
@@ -395,7 +436,6 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       a.wheel = f.carrierAngle
       a.wheels = f.wheelAngle
       rig.driveline.pose(a, f.gear, dt)
-      const { mode } = state.camera
       const inset = state.pip.on ? state.pip.inset.mode : null
       if (TORQUE_CAMERAS.has(mode) || (inset && TORQUE_CAMERAS.has(inset))) {
         torque.crank = f.engineTorque / ENGINE_FULL
@@ -453,7 +493,22 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     context.dt = dt
     rig.cameras.update(state.camera, context)
     inside.set(hidesInside(state.camera.mode, state.xray))
+
+    // Which windows draw the copy: every camera outside the car, unless a part is lit under the mouse or the drawing
+    // style is on. The shadow belongs to the main window's car.
+    const { drawing, hoveredId } = useStore.getState()
+    copy.allowed = !drawing && !debug.__realParts && (noHover || hoveredId === null)
+    const main = copy.allowed && isOutside(mode, state.xray)
+    const second = state.pip.on ? copy.allowed && isOutside(state.pip.inset.mode, false) : main
+    seeProxy(camera, main)
+    const orbits = (main && mode === 'orbit') || (second && state.pip.on && state.pip.inset.mode === 'orbit')
+    rig.proxy.update(main || second, main, orbits)
+    rig.proxy.sleep(main && second)
+    if (copyCasts.current !== main) {
+      copyCasts.current = main
+      for (const c of casters.current) c.mesh.castShadow = !main && casts(c, state.xray)
+    }
   })
 
-  return pip ? <PictureInPicture root={root} main={context} inside={inside} /> : null
+  return pip ? <PictureInPicture root={root} main={context} inside={inside} copy={copy} /> : null
 }

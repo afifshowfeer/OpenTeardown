@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import {
   AgXToneMapping,
   DirectionalLight,
-  FogExp2,
+  Euler,
   Group,
   HemisphereLight,
   Mesh,
@@ -11,11 +11,14 @@ import {
   Quaternion,
   Vector3,
   type Camera,
+  type Material,
+  type MeshStandardMaterial,
   type Object3D,
   type Scene,
   type Texture,
   type WebGLRenderer,
 } from 'three'
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { useTestDrive } from '../sim/testDriveStore.ts'
 import {
   linear,
@@ -27,9 +30,14 @@ import {
   type WorldManifest,
 } from './worldData.ts'
 import { Terrain } from './worldTerrain.ts'
+import { WorldTextures } from './worldTextures.ts'
 import { terrainMaterial, type TerrainLook } from './worldTerrainMaterial.ts'
-import { Scatter, SHADOW_LAYER, shadowBox, type ShadowBox } from './worldScatter.ts'
-import { agx, setUpObjects, skyDome, skyEnvironment } from './worldSky.ts'
+import { impostorMaterials, Scatter, SHADOW_LAYER, shadowBox, type ShadowBox } from './worldScatter.ts'
+import { setUpObjects, showSky, skyDome, skyEnvironment, skyPicture, useLook } from './worldSky.ts'
+import { Air, useAir } from './worldAir.ts'
+import { IslandMap } from './worldIsland.ts'
+import { seaMaterial } from './worldSea.ts'
+import { REAL_LAYER } from './carProxy.ts'
 import WorldBoards from './WorldBoards.tsx'
 import { currentGraphics, DynamicResolution, useGraphicsPrefs } from './graphics.ts'
 
@@ -65,15 +73,24 @@ export const TERRAIN_LOOK: TerrainLook = {
 
 const Y = new Vector3(0, 1, 0)
 
+/** Materials of objects.glb too small to make out from afar: the Light level leaves them out past `details` m. */
+const DETAIL = /^WB_(plain_metal|rock_garden|potholes_(stone|floor|edge|wall|lump)|line_|stud|kerb|yk_paint|town_yellow|mt_)/
+
 /** Everything the world draws, made once the export has loaded. */
 interface Loaded {
   terrain: Terrain
   scatter: Scatter | null
   objects: Group | null
-  objectNodes: { mesh: Mesh; centre: Vector3; radius: number }[]
+  objectNodes: { mesh: Mesh; centre: Vector3; radius: number; detail: boolean }[]
   sun: Vector3
   /** The sun's shadow box round the car, in build axes (the scatter's shadow lists). */
   shadow: ShadowBox
+  map: IslandMap
+  /** The sea's clock, s. */
+  seaTime: { value: number }
+  /** The sky maps' rotation, shared by every material that mirrors the sky. */
+  turn: Euler
+  air: Air
   /** The warm-up (see warmUp): waiting, compiling the shaders, uploading, done. */
   warm: 'wait' | 'compiling' | 'upload' | 'done'
 }
@@ -98,6 +115,8 @@ export default function World() {
     light.castShadow = true
     // The scatter's shadow-only copies of the near trees are on their own layer, seen by this camera alone.
     light.shadow.camera.layers.enable(SHADOW_LAYER)
+    // The car's real parts are on their own layer while the test drive is open (carProxy.ts).
+    light.shadow.camera.layers.enable(REAL_LAYER)
     return light
   }, [])
   const sky = useRef<Mesh | null>(null)
@@ -138,8 +157,13 @@ export default function World() {
     let gone = false
     const { setWorld } = useTestDrive.getState()
     const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
-    let envMap: Texture | null = null
-    let bounceMap: Texture | null = null
+    const made: { dispose: () => void }[] = []
+    let ownFog: (() => void) | null = null
+    let ownLook: (() => void) | null = null
+    let undress: (() => void) | null = null
+    // Half-size textures on the Light level, chosen as the island opens (a later change of level keeps them).
+    const half = currentGraphics().level === 'light'
+    const textures = new WorldTextures(gl, { half, anisotropy })
     setWorld({ state: 'loading', message: 'Loading the island…' })
 
     ;(async () => {
@@ -155,14 +179,13 @@ export default function World() {
       atmosphere.current = atmo
 
       // Sky, fog and light first, so the view is right while the land streams in.
-      // three adds fog after tone mapping: give it the tone-mapped colour (see agx), as the sky's horizon shows.
-      const fogColour = linear(agx(atmo.fog.colour, atmo.tone_mapping.exposure))
-      const fog = new FogExp2(0xffffff, atmo.fog.density)
-      fog.color.copy(fogColour)
-      scene.fog = fog
-      scene.background = fogColour
+      ownFog = useAir(atmo.fog)
+      ownLook = useLook(atmo.tone_mapping.look)
+      const air = new Air(atmo.fog.density)
+      scene.fog = air
+      scene.background = linear(atmo.fog.colour)
       gl.toneMappingExposure = atmo.tone_mapping.exposure
-      const dome = skyDome(atmo)
+      const dome = skyDome(atmo, null)
       sky.current = dome
       scene.add(dome)
       hemi.color.copy(linear(atmo.ambient.sky))
@@ -170,46 +193,62 @@ export default function World() {
       hemi.intensity = atmo.ambient.intensity
       sun.color.copy(linear(atmo.sun.colour))
       sun.intensity = atmo.sun.intensity
-      const half = atmo.sun.shadow.frustum_m / 2
-      Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: 400 })
+      const reach = atmo.sun.shadow.frustum_m / 2
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 400 })
       sun.shadow.camera.updateProjectionMatrix()
       const shadowSize = Math.min(atmo.sun.shadow.map_size, currentGraphics().shadowMap)
       sun.shadow.mapSize.set(shadowSize, shadowSize)
       sun.shadow.bias = atmo.sun.shadow.bias
       sun.shadow.normalBias = atmo.sun.shadow.normal_bias
       sun.shadow.radius = 2
-      envMap = skyEnvironment(gl, atmo)
-      bounceMap = skyEnvironment(gl, atmo, true)
 
       try {
-        const { material } = terrainMaterial(manifest, TERRAIN_LOOK, anisotropy)
-        const terrain = new Terrain(manifest, material)
-        const [, objects, scatterGltf, scatterFile] = await Promise.all([
-          terrain.load(),
-          loadGlb(manifest.objects.file),
-          loadGlb('scatter.glb'),
-          loadJson<ScatterFile>('scatter.json'),
+        // The sky's picture first: it is small, and the sky maps are made from it.
+        const picture = await skyPicture(atmo, half)
+        if (gone) return picture.dispose()
+        showSky(dome, picture)
+        const seaSky = skyEnvironment(gl, atmo, picture)
+        const landSky = skyEnvironment(gl, atmo, picture, true)
+        made.push(picture, seaSky, landSky)
+        const turn = new Euler()
+        const islandMap = IslandMap.load(manifest.island_map, half)
+        const [map, seaNormals, terrain, objects, scatterGltf, { scatterFile, impostors }] = await Promise.all([
+          islandMap,
+          textures.load(manifest.sea.normal, false),
+          islandMap.then((m) => terrainMaterial(manifest, TERRAIN_LOOK, textures, m)).then(async ({ material }) => {
+            const t = new Terrain(manifest, material)
+            await t.load()
+            return t
+          }),
+          loadGlb(manifest.objects.file).then((g) => withTextures(g, textures)),
+          loadGlb('scatter.glb').then((g) => withTextures(g, textures)),
+          loadJson<ScatterFile>('scatter.json').then(async (scatterFile) => (
+            { scatterFile, impostors: await impostorMaterials(scatterFile, textures) })),
         ])
         if (gone) {
           terrain.dispose()
+          map.dispose()
           return
         }
-        setUpObjects(objects.scene, envMap, anisotropy, bounceMap)
+        const sea = seaMaterial(seaNormals, map, seaSky, turn, !half)
+        made.push(map, sea.material)
+        setUpObjects(objects.scene, landSky, turn, map, sea.material)
+        undress = mirrorSky(scene, island, landSky, turn)
         const objectNodes: Loaded['objectNodes'] = []
         objects.scene.traverse((o) => {
           const mesh = o as Mesh
           if (!mesh.isMesh) return
           mesh.geometry.computeBoundingSphere()
           const s = mesh.geometry.boundingSphere!
-          objectNodes.push({ mesh, centre: s.center.clone(), radius: s.radius })
+          objectNodes.push({ mesh, centre: s.center.clone(), radius: s.radius, detail: DETAIL.test((mesh.material as Material).name) })
         })
-        const scatter = new Scatter(scatterFile, scatterGltf, anisotropy)
+        const scatter = new Scatter(scatterFile, scatterGltf, impostors, map)
         scatter.setGraphics(currentGraphics())
         island.add(terrain.group, objects.scene, scatter.group)
         const [sx, sy, sz] = atmo.sun.direction_gltf
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
         const shadow = shadowBox(atmo.sun.direction_build, atmo.sun.shadow.frustum_m)
-        loaded.current = { terrain, scatter, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize(), shadow, warm: 'wait' }
+        loaded.current = { terrain, scatter, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
         console.error(e)
@@ -232,8 +271,11 @@ export default function World() {
         sky.current.geometry.dispose()
         sky.current = null
       }
-      envMap?.dispose()
-      bounceMap?.dispose()
+      textures.dispose()
+      undress?.()
+      for (const m of made) m.dispose()
+      ownFog?.()
+      ownLook?.()
       island.clear()
       useTestDrive.getState().setWorld({ state: 'idle', message: '', stats: null })
       ;(window as { __worldStats?: unknown }).__worldStats = undefined
@@ -261,7 +303,7 @@ export default function World() {
   const q = useMemo(() => new Quaternion(), [])
   const v = useMemo(() => new Vector3(), [])
   const cam = useMemo(() => new Vector3(), [])
-  const timing = useRef({ ms: 16.7, sent: 0 })
+  const timing = useRef({ ms: 16.7, sent: 0, worst: 0, worstAt: 0, busy: 0 })
   const lastStart = useRef(0)
 
   useFrame(({ camera }, delta) => {
@@ -271,34 +313,41 @@ export default function World() {
     island.quaternion.copy(q)
     island.position.copy(toGltf(car.x, car.y, car.z, v).applyQuaternion(q).negate())
     island.updateMatrixWorld()
-    if (sky.current) sky.current.position.copy(camera.position)
+    if (sky.current) {
+      sky.current.position.copy(camera.position)
+      sky.current.quaternion.copy(q)
+    }
 
     const l = loaded.current
     if (!l) return
     if (l.warm !== 'done' && !warmStep(l, gl, scene, camera)) return
     // Last frame's busy time (this frame's render has not run yet).
     const b = busy.current
-    if (resolution.frame(delta * 1000, b.end > 0 ? Math.max(0, b.end - lastStart.current) : 0)) setDpr(resolution.dpr)
+    const cpuMs = b.end > 0 ? Math.max(0, b.end - lastStart.current) : 0
+    if (resolution.frame(delta * 1000, cpuMs)) setDpr(resolution.dpr)
     lastStart.current = b.start
     // The sun's direction turns with the island; its shadow box stays round the car.
     sun.position.copy(l.sun).applyQuaternion(q).multiplyScalar(150)
     sun.target.position.set(0, 0, 0)
     sun.target.updateMatrixWorld()
+    l.turn.set(0, car.heading - Math.PI, 0)
+    l.seaTime.value = performance.now() / 1000
 
     // The camera in build axes, for the levels of detail and the scatter.
     island.worldToLocal(cam.copy(camera.position))
     const bx = cam.x
     const by = -cam.z
+    l.air.update(sun.position, cam.y)
     const t0 = performance.now()
     l.terrain.update(bx, by)
     l.shadow.x = car.x
     l.shadow.y = car.y
     l.shadow.z = car.z
+    l.map.update(l.shadow)
     l.scatter?.update(bx, by, false, l.shadow)
-    const drawM = 1000
     for (const n of l.objectNodes) {
       const d = Math.hypot(n.centre.x - cam.x, n.centre.z - cam.z) - n.radius
-      n.mesh.visible = d < drawM
+      n.mesh.visible = d < (n.detail ? graphics.details : 1000)
     }
     const updateMs = performance.now() - t0
 
@@ -306,6 +355,12 @@ export default function World() {
     const t = timing.current
     t.ms += (delta * 1000 - t.ms) * 0.05
     const now = performance.now()
+    // The worst frame of the last three seconds (a hidden tab's gap is not a frame).
+    if (delta < 1 && (delta * 1000 >= t.worst || now - t.worstAt > 3000)) {
+      t.worst = delta * 1000
+      t.worstAt = now
+    }
+    t.busy += (cpuMs - t.busy) * 0.05
     if (now - t.sent > 500) {
       t.sent = now
       const info = gl.info.render
@@ -316,8 +371,11 @@ export default function World() {
         terrainTriangles: ts.triangles,
         terrainDraws: l.terrain.batches.filter((b) => b && b.visible && hasVisible(ts.chunksPerLevel, b.name)).length,
         frameMs: Math.round(t.ms * 10) / 10,
+        worstMs: Math.round(t.worst),
+        busyMs: Math.round(t.busy * 10) / 10,
         dpr: resolution.dpr,
         level: graphics.level,
+        pixels: [gl.domElement.width, gl.domElement.height] as [number, number],
         chunksPerLevel: ts.chunksPerLevel,
         pagesLoaded: ts.pagesLoaded,
       }
@@ -348,6 +406,32 @@ export default function World() {
   )
 }
 
+/** Gives the car the sky to mirror while the island is open; returns what takes it away again. */
+function mirrorSky(scene: Scene, island: Object3D, env: Texture, turn: Euler) {
+  const given = new Set<MeshStandardMaterial>()
+  scene.traverse((o) => {
+    let up: Object3D | null = o
+    while (up && up !== island) up = up.parent
+    if (up || !(o as Mesh).isMesh) return
+    for (const m of [(o as Mesh).material].flat() as MeshStandardMaterial[]) {
+      if (!m.isMeshStandardMaterial || m.envMap) continue
+      given.add(m)
+      Object.assign(m, { envMap: env, envMapRotation: turn, needsUpdate: true })
+    }
+  })
+  return () => {
+    for (const m of given) Object.assign(m, { envMap: null, envMapRotation: new Euler(), needsUpdate: true })
+  }
+}
+
+/** A loaded .glb with every material's textures (named in its extras) in place. */
+async function withTextures(gltf: GLTF, textures: WorldTextures) {
+  const materials = new Set<MeshStandardMaterial>()
+  gltf.scene.traverse((o) => (o as Mesh).isMesh && materials.add((o as Mesh).material as MeshStandardMaterial))
+  await Promise.all([...materials].map((m) => textures.apply(m)))
+  return gltf
+}
+
 /**
  * The warm-up, while "Getting the island ready…" shows: three.js makes a shader, uploads a texture's mipmaps and a
  * mesh's buffers the first time each is drawn, which stalls that frame (on a phone, for a large texture or a new
@@ -368,10 +452,14 @@ function warmStep(l: Loaded, gl: WebGLRenderer, scene: Scene, camera: Camera): b
   if (l.warm !== 'upload') return false
   const undo = showEverything(scene, l)
   const scissor = gl.getScissorTest()
+  // Every layer: the car's real parts, its copy and the shadow-only meshes.
+  const layers = camera.layers.mask
+  camera.layers.enableAll()
   gl.setScissorTest(true)
   gl.setScissor(0, 0, 1, 1)
   gl.render(scene, camera)
   gl.setScissorTest(scissor)
+  camera.layers.mask = layers
   undo()
   l.scatter?.invalidate()
   l.warm = 'done'

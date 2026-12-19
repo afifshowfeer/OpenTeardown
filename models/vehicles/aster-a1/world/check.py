@@ -216,9 +216,21 @@ def game_reads(out):
                 if len(p.get(k, [])) != sj.get(k, {}).get("count") or len(sj.get(k, {}).get("placements", [])) != len(p.get(k, []))}
         check(not diff, f"scatter.json: counts equal scatter.plan() in all {len(p)} kinds" + (f" ({diff})" if diff else ""))
         need = ("solid", "draw", "height", "tall", "near", "far")
+
+        def drawn_far(k, v):
+            """Past the near mesh: a far mesh, or a middle mesh and then pictures whose files are there."""
+            if "impostor" not in v["far"]:
+                return v["far"].get("node") == f"Scatter_{k}_far"
+            i = v["far"]["impostor"]
+            return (v.get("mid", {}).get("node") == f"Scatter_{k}_mid" and v.get("mid_to", 0) > v["draw"][0]
+                    and all(os.path.exists(os.path.join(out, i[m])) for m in ("map", "normal")))
         miss = [k for k, v in sj.items() if any(f not in v for f in need)
-                or v["near"]["node"] != f"Scatter_{k}" or v["far"]["node"] != f"Scatter_{k}_far"]
-        check(not miss, f"scatter.json: every kind has solid, draw, height, tall and its Scatter_<kind>(_far) meshes {miss}")
+                or v["near"]["node"] != f"Scatter_{k}" or not drawn_far(k, v)]
+        check(not miss, f"scatter.json: every kind has solid, draw, height, tall, its near mesh and what follows it {miss}")
+        nodes_in = {n.get("name") for n in bake_gltf.read_json(os.path.join(out, "scatter.glb"))[0]["nodes"]}
+        gone = [v[p]["node"] for v in sj.values() for p in ("near", "mid", "far") if "node" in v.get(p, {})
+                and v[p]["node"] not in nodes_in]
+        check(not gone, f"scatter.glb holds every mesh scatter.json names {gone}")
     else:
         print("  skip  scatter.json against scatter.plan() (only with every zone, and a scatter export)")
 

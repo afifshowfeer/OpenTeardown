@@ -129,7 +129,7 @@ def main():
         with open(os.path.join(HERE, "CREDITS.md"), "w", encoding="utf-8") as f:
             f.write("# World credits\n\nTextures from [Poly Haven](https://polyhaven.com), all CC0 (no credit required; "
                     "listed so it is clear where each came from).\n\n")
-            f.write("\n".join(materials.credits()) + "\n")
+            f.write("\n".join(materials.credits() + land.credits()) + "\n")
             if scatter_mod and hasattr(scatter_mod, "credits"):
                 f.write("\nModels from Poly Haven, all CC0 (step 5, nature and scatter):\n\n"
                         + "\n".join(scatter_mod.credits()) + "\n")

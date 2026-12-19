@@ -29,7 +29,7 @@ rest of the island is always built), `--out DIR` (export somewhere else, for tri
 
 ```
 blender --background --factory-startup --python models/vehicles/aster-a1/world/build.py -- --save
-blender --background --factory-startup --python models/vehicles/aster-a1/world/check.py
+blender --background --factory-startup --python-exit-code 3 --python models/vehicles/aster-a1/world/check.py
 ```
 
 `check.py` must say `all checks passed` before a step is called done. It checks grades, heights, hairpin radii, holes,
@@ -52,12 +52,16 @@ ground poking through roads, level areas, and that the export files match their 
 | `wb/reference.py` | Places `../model.glb` in the yard for scale |
 | `wb/export.py` | Writes `export/`: `height.bin` + `height.json`, `surface.png` + `surface.json`, `roads.json` (with the forest dips/crests), `features.json`, then calls `bake.run` |
 | `wb/bake.py` | Step 7: terrain chunks, `objects.glb`, `scatter.glb` + `scatter.json`, Draco (Node), `world.json` with budget and totals |
-| `wb/bake_terrain.py`, `bake_gltf.py`, `bake_objects.py`, `bake_compress.mjs` | Terrain chunks, levels, skirts, seam proof, worst-spot budget (numpy, shared with check.py); numpy .glb writer/reader; Blender materials and meshes to glTF, 1k textures; Draco via gltf-transform (task 1's pipeline) |
+| `wb/bake_terrain.py`, `bake_gltf.py`, `bake_objects.py`, `bake_compress.mjs` | Terrain chunks, levels, skirts, seam proof, worst-spot budget (numpy, shared with check.py); numpy .glb writer/reader; Blender materials and meshes to glTF in 256 m tiles, textures beside them as KTX2 (named in each material's `extras.maps`); Draco via gltf-transform (task 1's pipeline) |
 | `wb/zones/__init__.py` | The zone hook (step 4): one module per zone, each with optional `shape_ground(ctx)`, `build(ctx)` returning physics features, `checks(ctx, check)`. Order in `ORDER` |
 | `wb/zones/<zone>*.py` | One zone each: `yard`, `skid_pad`, `potholes`, `rock_garden`, `mountain`, `straight`, `town`, `forest`, `suspension` (helpers carry the zone's prefix) |
 | `wb/scatter.py` | Step 5: `plan(ctx)` (pure numpy, seed fixed) places 15 kinds of trees, bushes, ground cover, rocks, driftwood; `build()` instances them in Blender (`WB_Scatter`, sources in `WB_Scatter_Sources`); `checks()`; `credits()` |
 | `wb/scatter_kinds.py`, `scatter_assets.py`, `scatter_blend.py` | The kinds (model recipe, sizes, `solid` collision shape, `draw` distances); Poly Haven model download and near/far reduction (cache `.cache/polyhaven_models/`, about 285 MB); the Blender side |
-| `wb/atmosphere.py` | Step 6: sun, sky, fog, baked terrain AO; `web_settings()`; `write()` adds `atmosphere.json` and `ao.png` to the export |
+| `wb/atmosphere.py` | Sun, ambient light, fog, the AgX look, terrain AO; `web_settings()`; `write()` adds `atmosphere.json` and the sky's pictures to the export |
+| `wb/sky.py` | The sky from a Poly Haven HDRI: turned and squeezed so its sun is the lamp's, haze at the horizon, `sky.webp` and `sky_half.webp`, a panorama for Blender, and the light measured from it |
+| `wb/island_map.py` | `island.png`: far shadows (R), grass or sea depth (G), wear by the roads (B), AO (A), 1 m a pixel; the sea's ripples |
+| `wb/impostor.py` | Trees and the bush: rounded crown normals, shade inside the crown, the far pictures (colour and normals, 8 directions, 2 heights), and how well each version matches the near one |
+| `bake_textures.mjs` | Every exported texture as KTX2 (Basis), whole and at half size for phones |
 | `wb/scene.py` | Blender helpers (collections named `WB_*`, fast mesh building) |
 
 ## Progress, steps 4 to 7
@@ -85,6 +89,8 @@ step 6, in parallel; wave 2 = step 5 (scatter, needs the zones' keep-clear areas
 | perf | Phone performance pass and bug hunt (task 4, branch `feature/test-drive-perf`) | done (2026-12-16): graphics levels Auto/Full/Light (`src/scene/graphics.ts`; Auto picks Light on touch, 2 cores or 2 GB): dpr cap 1.5, shadow map 1024, far draw 80 %, far trees thinned past 150 m; dynamic resolution drops only when GPU-bound (busy time measured round `gl.render`). Trees: dithered near/far cross-fade over 6 m (4x4 Bayer; leaves fade through alpha to coverage), mip-aware alpha so cut-out leaves keep their density far away (this was the "low resolution" look), anisotropic leaf textures. No lazy uploads mid-drive: every program, texture and geometry is compiled and uploaded behind "Getting the island ready" (before: geometries 404 to 796 while driving). Shadows: scatter shadows drawn from a separate list kept to the sun's footprint round the car (forest 883 to 627 casters, 0 px change); 13 enclosed car assemblies cast no shadow and 5 more hidden parts are skipped in outside cameras (pixel-checked). Physics: ground queries reject road segments by bounding box (bit-identical, about 20 % faster). Sound: AudioContext made when the view opens with `latencyHint: interactive`, resumed on the first key/touch (capture phase), parameter glides 15 ms (was 50-80). React: HUD and controls subscribe to single values. Bugs fixed: car rolled away on slopes at the start (now held by the handbrake until you drive off). Phone emulation, 4x CPU throttle: forest drive mean frame 43.8 to 31.5 ms, frames over 50 ms 48 to 5; yard triangles 2.48 M to 1.81 M, pixels 1.32 M to 0.74 M. `npm test` 188 pass, build passes. Model limit noted: half throttle cannot pull away on 12 % in first (0.8 can). |
 | feel 2 | Second round of the user's notes (task 4, branch `feature/test-drive-drive`) | done (2026-12-16): Reset button (`↺ Reset`) on the touch bar and the dock; Reset works from anywhere (whole-island search past the road lookup's 15 m; it used to set the car down in place), never onto the escape bed or rock garden; into the sea comes back on a road, not the beach; HUD offers Reset when 4 s far from every road or 4 s driven without moving (stuck); handbrake is a switch (tap on/off, long press only while held; event-driven so quick taps count), with a hint when pulling away against it; orbit look-round stays while driving and follows the heading with the chase lag; moments and challenge cards no longer pop up over the road: kept in the Readouts panel ("What the car did", challenge results); the "Show in a corner" tip stays (an end-of-drive summary was tried and dropped at the user's word); starter beep removed; anti-stall off by default; loading words replaced by a small spinner (failures still written); final drive 3.46 to 4.06 (`blender/build.py` ring/pinion, model rebuilt in Blender 5.3: only the gear ratios changed): first 54, second 94, third 144 km/h at the limiter (was 63/111/169). `npm test` 194 pass (new `offCourse.test.ts`), build passes, phone and desktop checked in a browser. |
 | feel 3 | Third round of the user's notes (task 4, branch `feature/test-drive-reset`) | done (2026-12-17): small always-on `↺` Reset: on a road or made ground (yard, ramp) it stays where it is, elsewhere or on ground over 35 % to the nearest road; the yard and ramp no longer count as off the course; righting on a cliff goes to a road; shore water (grip 0) no longer turns the car to NaN (`tyre.ts`), plus a store guard; small `⏪` Replay of the newest moment (else last 12 s) and Replay per moment in Readouts; finished challenge line stays 8 s with a Result button. `npm test` 198 pass. |
+| revamp 1 | World revamp, phase 1 (task 7, branch `feature/world-revamp`; brief in `../docs/WORLD_REVAMP.md`) | done (2026-12-19): KTX2 textures shared between land and objects, plain colours merged, 256 m tiles, the car as a few draws (`src/scene/carProxy.ts`), performance readout |
+| revamp 2 | World revamp, phase 2 | done (2026-12-19): trees and bushes with a middle version and pictures past it, a photographed sky, sunlight, haze, sea, far shadows. Map, heights, roads and features unchanged (files identical). Built in the live Blender and saved; `check.py` all 395 pass; `npm test` 200 pass, typecheck and build pass. What is left over budget is in section 7 of the brief |
 
 What was built, and decisions made:
 - **Yard (4a):** 5 m concrete slabs with sawn joints; turning circle 10.25 m, read from `model.glb`'s steering as
@@ -96,7 +102,7 @@ What was built, and decisions made:
 - **Skid pad and slalom (4e):** painted 80 m circle, 16 cones inside it, timing line; gravel run-off ring 45..57 m.
   Slalom: 10 cones exactly 18 m apart on the slalom road's gentlest stretch (it has no straight; 84 m radius there),
   start/finish gantries 15 m outside the cones.
-- **Light (6):** sun 34 deg up from the north-east (bearing 045), strength 3.0; sky strength 0.08 (0.12 made the hill
+- **Light (6), replaced by revamp 2** (`wb/atmosphere.py` has the numbers now)**:** sun 34 deg up from the north-east (bearing 045), strength 3.0; sky strength 0.08 (0.12 made the hill
   look flat), sun disc off, below-horizon blended into fog; AgX, exposure 0; fog exp2 density 0.0016 (compositor in
   Blender, FogExp2 in the browser); baked terrain AO (numpy horizon scan, 1-4 s, on by default, `AO["enabled"]`).
 
@@ -289,6 +295,12 @@ Merge to-do (shared files):
   the pavement).
 - Kerb and pavement faces: `flip=(side > 0)`.
 - Lighting that does not overexpose: sky `sun_disc` off at strength 0.12, sun lamp 3.0, AgX view transform.
+- Blender run with `--python` ends with exit code 0 even when the script stops on an error, so `check.py` can look as if it
+  passed. Add `--python-exit-code 3`, and look for `all checks passed`.
+- Two versions of a tree fading into each other must never both be half there: alpha to coverage fills the same samples for both, and
+  the sky shows through. One fades in before the other fades out (`worldScatter.ts`).
+- A leaf card needs a whole spray in its texture. Models whose texture holds single leaves come out with metre-long leaves; give them another
+  tree's (`"leaves"` in `scatter_kinds.py`).
 - Never send personal details to Poly Haven: the downloader uses a generic user agent.
 - A live Blender keeps Python modules between runs: build.py now drops every `wb.*` module first (a stale
   `scatter_assets` once broke a live build). A full live build with export takes about 2-3 min, longer than the

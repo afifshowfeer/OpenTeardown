@@ -27,6 +27,7 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
   const sound = useTestDrive((s) => s.sound)
   const xray = useTestDrive((s) => s.xray)
   const graphics = useGraphicsPrefs((s) => s.graphics)
+  const showPerformance = useGraphicsPrefs((s) => s.showPerformance)
   const steer = useTouchPrefs((s) => s.steer)
   const reverse = useTouchPrefs((s) => s.reverse)
   const [padOpen, setPadOpen] = useState(false)
@@ -105,6 +106,7 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
           ))}
         </div>
         <p className="muted">Light is for phones: sharpness follows the frame rate, softer shadows, fewer far trees.</p>
+        <Toggle label="Show performance" checked={showPerformance} onChange={(v) => useGraphicsPrefs.getState().setShowPerformance(v)} />
       </section>
 
       <section className="td-wide">

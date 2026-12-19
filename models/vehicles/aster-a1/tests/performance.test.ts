@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { autoLevel, CPU_SHARE, DynamicResolution, GRAPHICS } from '../src/scene/graphics.ts'
-import { bayer4, drawDistances, FADE, inShadowBox, keptFraction, nearWeight, shadowBox } from '../src/scene/worldScatter.ts'
+import { bayer4, drawDistances, FADE, farWeight, inShadowBox, keptFraction, nearWeight, shadowBox } from '../src/scene/worldScatter.ts'
+import { impostorViews } from '../src/scene/worldImpostor.ts'
 import { evalSegment, segmentBoxes } from '../src/world/terrainRoads.ts'
 import type { Terrain } from '../src/world/terrain.ts'
 import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
@@ -18,10 +19,10 @@ test('graphics: phones and tablets get the light level, a desktop the full one',
   assert.equal(autoLevel({ touch: false, cores: 2 }), 'light')
   assert.equal(autoLevel({ touch: false, memoryGb: 2 }), 'light')
   assert.equal(autoLevel({ touch: false }), 'full')
-  // Light keeps the near trees' distance (the forest by the car looks the same) and draws fewer far ones.
-  assert.equal(drawDistances([60, 600], GRAPHICS.light)[0], 60)
-  assert.ok(drawDistances([60, 600], GRAPHICS.light)[1] < 600)
-  assert.deepEqual(drawDistances([60, 600], GRAPHICS.full), [60, 600])
+  // Light changes to the cheaper versions sooner and draws less far.
+  assert.ok(drawDistances([60, 600], GRAPHICS.light)[0] < 60)
+  assert.ok(drawDistances([60, 600], GRAPHICS.light)[2] < 600)
+  assert.deepEqual(drawDistances([60, 600], GRAPHICS.full), [60, 60, 600])
   assert.ok(GRAPHICS.light.shadowMap < GRAPHICS.full.shadowMap && GRAPHICS.light.maxDpr < GRAPHICS.full.maxDpr)
 })
 
@@ -49,25 +50,48 @@ test('dynamic resolution: a slow frame held up by the main thread keeps its shar
   assert.equal(r.dpr, 1.5)
 })
 
-test('scatter: near and far versions share each pixel through the fade, and only there', () => {
+test('scatter: one version fades in before the other fades out, so a tree is never see-through', () => {
   const near = 60
   assert.equal(nearWeight(near - FADE, near), 1)
   assert.equal(nearWeight(near + FADE, near), 0)
-  assert.ok(Math.abs(nearWeight(near, near) - 0.5) < 1e-12)
+  assert.equal(farWeight(near - FADE / 2, near), 0)
+  assert.equal(farWeight(near + FADE, near), 1)
   let last = 1
+  let lastFar = 0
   for (let d = near - FADE / 2; d <= near + FADE / 2; d += 0.25) {
     const w = nearWeight(d, near)
     assert.ok(w <= last + 1e-12 && w >= 0 && w <= 1, `falls smoothly at ${d}`)
     last = w
-    // The shader keeps a pixel for the near version when its threshold is under w, for the far one (fade w − 1)
-    // when it is at least w: every threshold goes to exactly one of them.
-    for (let k = 0; k < 16; k++) {
-      const b = (k + 0.5) / 16
-      const nearKeeps = w > 0 && b < w
-      const farKeeps = w < 1 && b >= 1 + (w - 1)
-      assert.ok(nearKeeps !== farKeeps, `pixel ${k} at ${d} m drawn once`)
+    const f = farWeight(d, near)
+    assert.ok(f >= lastFar - 1e-12 && f <= 1, `the next one comes in smoothly at ${d}`)
+    lastFar = f
+    assert.equal(Math.max(w, f), 1, `one of the two whole at ${d}`)
+  }
+})
+
+test('scatter: each version ends where the next begins, with room for both fades, and phones change sooner', () => {
+  for (const g of [GRAPHICS.full, GRAPHICS.light]) {
+    for (const [draw, midTo] of [[[35, 600], 75], [[30, 400], 60], [[40, 200], undefined], [[45, 70], undefined]] as const) {
+      const [near, mid, far] = drawDistances([...draw], g, midTo)
+      if (midTo === undefined) assert.equal(mid, near)
+      else assert.ok(mid >= near + FADE, `${midTo} m: the middle version fades in before it fades out`)
+      assert.ok(far >= mid + FADE)
     }
   }
+  assert.ok(drawDistances([35, 600], GRAPHICS.light, 75)[0] < 23)
+})
+
+test('scatter: a far tree shows the pictures taken nearest to the way it is seen', () => {
+  // Pictures are taken every 45 degrees from +X towards build +Y, which is glTF -Z.
+  for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4 + 0.01
+    assert.deepEqual(impostorViews(Math.cos(a), -Math.sin(a), 8), [k, 0])
+  }
+  const a = Math.PI / 8
+  const [k, mix] = impostorViews(Math.cos(a), -Math.sin(a), 8)
+  assert.equal(k, 0)
+  assert.ok(Math.abs(mix - 0.5) < 1e-9, 'half and half between two')
+  assert.equal(impostorViews(Math.cos(-0.1), -Math.sin(-0.1), 8)[0], 7, 'just before the first is the last')
 })
 
 test('scatter: the 4x4 dither uses every threshold once, neighbours far apart', () => {
@@ -87,12 +111,12 @@ test('scatter: light thins far placements to a third by the far end, none near',
   assert.ok(keptFraction(300, 480, g) < 1 && keptFraction(300, 480, g) > g.thinTo)
   assert.equal(keptFraction(480, 480, GRAPHICS.full), 1)
   // Plants (far end within 100 m) never reach thinFrom.
-  const [, plantFar] = drawDistances([45, 70], g)
+  const [, , plantFar] = drawDistances([45, 70], g)
   assert.ok(plantFar < g.thinFrom)
 })
 
 test('scatter: the shadow box keeps the trees whose shadow can reach it, along the sun, and no others', () => {
-  // The island's sun: south-west... north-east at 34 degrees up (atmosphere.json direction_build).
+  // A sun in the north-east at 34 degrees up, as the island's was first built (it is at 40 now; any will do).
   const sun: [number, number, number] = [0.58622, 0.58622, 0.55919]
   const b = shadowBox(sun, 60)
   b.x = 100; b.y = 200; b.z = 10

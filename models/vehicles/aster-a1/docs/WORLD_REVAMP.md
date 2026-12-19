@@ -1,0 +1,468 @@
+# World revamp: quality, realism, physics, speed
+
+Status: **phase 1 done, phase 2 in progress** (2026-12-19). Tracker task 7. This is the brief for the session that does the work.
+
+The user's request: take the existing test-drive island up a level in graphics and realism, on phones too. Make the plain
+land interesting, make the rocky roads much better, improve the physics, and keep it fast. **No new world, no new
+roads, no new zones.** New sights along the existing roads are wanted (phase 4b).
+
+## 0. Start here
+
+1. Read, in this order: `TRACKER.md` (two folders above the repo), this file, `world/README.md` (how the world is built,
+   and "Things learned the hard way"), `docs/TEST_DRIVE.md` sections 3.4, 3.5, 4.2, 4.4, 8.4 and 9.
+2. Set tracker task 7 to `working`. Branch `feature/world-revamp` from an up-to-date `main`.
+3. Look at `docs/revamp/before/*.jpg`. Those are the pictures to beat.
+4. Do the phases in section 5 in order, **one session per prompt in section 8** (the first covers phases 0 to 2; "phase 0" is
+   this section plus the branch and baseline). Each ends in a state that could ship. Tick the table
+   in section 7 as you go.
+
+Paths below are relative to `models/vehicles/aster-a1/` unless they start with `packages/` or `apps/`.
+
+### Must not change
+
+- **The map:** `wb/layout.py` `NODES`, `ROADS`, `KINDS`, `PADS`, `FLATS`, `SEED`. Road centrelines, grades and widths stay
+  byte-identical in `roads.json`.
+- **The zones, the challenges and their rules.** Every design number in TEST_DRIVE 3.2 still holds.
+- **Drawn = felt.** What a tyre feels is within 1 cm of what is drawn (`tests/terrain.test.ts` against `probes.json`). A
+  shape a tyre would feel exists in both Blender and `src/world/terrain.ts`, from the same parameters.
+- **No 3D code in `src/sim/` or `src/world/terrain.ts`.** No allocation in the physics step.
+- **The car model** (`model.glb`, part names, rigs, system cameras). The car may be *drawn* more cheaply, never changed.
+
+### The user's standing rules
+
+- Never mention the AI assistant in commits, pull requests or GitHub comments (no co-author trailer, no "generated with").
+- Commit, push and deploy only when the user says so. `world/export` (about 40 MB) is in git, and every rebuild that
+  changes it adds to the history: commit the export once per phase at most.
+- Don't wait for answers: take the recommended option, mark it provisional here, carry on.
+- Update the tracker, `world/README.md` and section 7 as work happens. After a world rebuild, build it into the user's
+  live Blender too and check it there yourself.
+- Textures and models: Poly Haven (CC0) through `materials.fetch`, credits written by the build. No personal details in
+  any request.
+
+### Live in Blender
+
+The user wants to **watch the work happen in `world/world.blend`**, open in their Blender. This holds for every phase that changes
+anything made in Blender (2, 4, 4b, 5, parts of 1, 3 and 6).
+
+- **First:** check with `get_addon_status`, then that `bpy.data.filepath` is `world/world.blend`. If another file is open with unsaved changes,
+  ask before opening it. If Blender is not reachable, tell the user once, go on headless, and bring the result in live later.
+- **Work in that file and its main scene**, at the real place on the island, through `execute_blender_code`. No hidden scene, no
+  separate .blend. Small steps (one sight, rock or area per call), so things appear one by one.
+- **Show where you are:** turn the open 3D viewport to what you are working on when you start each piece, in material preview. Between
+  pieces leave the view alone: the user may be looking round.
+- **Drafts go in collections named `Draft_<name>`.** A live rebuild empties only the collections starting `WB_`, so drafts survive it.
+  When the piece is in the build, rebuild live and delete its draft, so nothing is there twice.
+- **Save `world.blend`** after every finished piece and every live rebuild (`--save`).
+- **Headless builds are for trials and checks only**, always with `--out` and `--blend` in a scratch folder. Never let one write `world/world.blend`
+  while it is open: the user's Blender would go on showing the old file, and the next save there would overwrite the new one.
+- The viewport shows Blender's side only. Game-only effects (the ground shader, grass, dust, tracks, physics) are seen in the browser: give the
+  user that address too. Where it is cheap, show a stand-in in Blender (grass as a few instanced clumps near the roads).
+
+## 1. What is wrong today
+
+Seen in the screenshots and the code on 2026-12-18. "Where" is the place to fix it.
+
+| # | Problem | Why | Where |
+|---|---|---|---|
+| 1 | **Far trees look like flying saucers, far bushes like faceted eggs.** The worst thing on screen, visible in most views | The far versions of `broadleaf_b` and `bush` are flat-coloured 8-sided hulls (112 and 80 triangles), used from 60 m and 50 m | `wb/scatter_kinds.py` (`"hull": True`) |
+| 2 | **The land is a bare lawn** | One grass texture repeating every 2.5 m, and 21,669 grass clumps over the whole island: about one per 50 m² | `worldTerrainMaterial.ts`, `wb/scatter.py` |
+| 3 | **The land's shape is dull near the roads, where you see it** | Relief is faded in over 80 m from the road's edge (`away`), leaving 12 cm ripples | `wb/terrain.py` `build()` |
+| 4 | **Rocky roads look like brown plastic** | Flat ribbon with one tiling 1k texture, a ruler-straight edge between road, shoulder and land, ruts with square ends, 52 rocks in only the middle 70 m, no gravel or small stones | `wb/zones/rock_garden.py`, `wb/roads.py` |
+| 5 | **The pothole lane reads as mud, not broken asphalt** | `road_damaged_2` is a red-brown texture | `wb/surfaces.py`, `wb/zones/potholes*.py` |
+| 6 | **The sky is grey and empty; the light is flat** | Three-colour gradient, no clouds, no visible sun; AgX at exposure 1 on dark albedos | `worldSky.ts`, `wb/atmosphere.py` |
+| 7 | **The sea disappears** into the sky at the beach, and the island fades out from the summit | One fog density everywhere (60 % at 600 m); the sea is a static flat colour | `worldSky.ts`, `atmosphere.json` |
+| 8 | **Objects past about 30 m have no shadow** and look pasted on | One 60 m shadow box round the car | `World.tsx` |
+| 9 | **The ground has no roughness detail, and rock has no normal map** | The `*_orm.jpg` files and `ground_rock_nor.jpg` are exported (0.7 MB in all) but the ground shader never loads them | `worldTerrainMaterial.ts` |
+| 10 | **Driving on loose ground leaves nothing behind**: no dust, stones, tracks or splashes | Never built | new |
+| 11 | **Gravel and dirt roads feel as smooth as asphalt** | Apart from zone features, `height()` has no roughness; only grip and rolling resistance change | `src/world/terrain.ts` |
+| 12 | **Small rocks, stumps and driftwood are ghosts**: the car drives through them | They are solids, but the body's contact points are 0.5 m up, above their tops, and the tyres only feel `features.json` | `terrain.ts` `buildSolids`, `vehicle.ts` `HULL` |
+| 13 | **Tyres are harsh on rocks** | Only the single deepest of 21 samples carries the whole load, so force and direction jump from one sample to the next | `vehicle.ts` `contact()` |
+| 14 | **Grip arrives instantly** | No relaxation length: the tyre has no build-up, so steering feels digital | `tyre.ts`, `testDrive.ts` |
+| 15 | On phones the "Show in a corner" tip covers the first-time controls card | Both open at once | `src/ui` |
+
+## 2. What it costs today
+
+Measured 2026-12-18 with `docs/revamp/capture.mjs` (figures in `before/stats.json` and `stats-phone.json`). Shadow pass included.
+
+| View | Draw calls | of which the car | Triangles | of which trees and plants |
+|---|---|---|---|---|
+| Rock garden, orbit camera | 741 | 659 | 1.71 M | 0.68 M |
+| Town, chase | 530 | 346 | 2.04 M | 0.68 M |
+| Yard, chase | 481 | 346 | 2.38 M | 1.17 M |
+| Forest, car hidden | 88 | – | 2.99 M | **2.74 M** |
+| Summit, car hidden | 212 | – | 1.82 M | 0.88 M |
+
+- **The car is most of the draw calls; the trees are most of the triangles.** Terrain is cheap (5 calls, about 60 k).
+- Phone emulation (processor slowed 4 times, Light level): 43 ms a frame at the rock garden *with* the car, 17–22 ms in
+  the views *without* it. The phone's main thread is the limit, and the car is what fills it.
+- **Texture memory is about 330 MB (estimate):** some 48 textures at 1024 and 45 at 512, held uncompressed (5.6 MB
+  and 1.4 MB each with mipmaps). On a phone this risks the tab being killed.
+- Download: 37 MB in all, 26 MB on first load.
+- **No real phone has ever been measured.** The emulation uses this laptop's RTX 4060 for the graphics, so it says
+  nothing about a phone's graphics chip.
+
+## 3. Targets and how to check them
+
+| | Full (desktop) | Light (phones) |
+|---|---|---|
+| Frame rate | 60, worst frame under 25 ms while driving | 30 steady on a mid-range phone, 60 on a good one |
+| Draw calls, chase camera | ≤ 300 | ≤ 180 |
+| Triangles | ≤ 2.5 M | ≤ 0.9 M |
+| Texture memory | ≤ 200 MB | ≤ 90 MB |
+| First load of the island | ≤ 30 MB | ≤ 18 MB |
+| Physics | ≤ 1 ms a frame (0.2 today) | ≤ 4 ms |
+
+The emulated frame times change with the machine's mood (43 ms one day, 101 ms the next, for the same code): compare with the old version
+**at the same moment** (`git archive` the commit to a scratch folder, `npm ci`, serve it on port 5198, `capture.mjs --port 5198`). A trial export is
+served with `WORLD_EXPORT=<folder>`. Phase 1, back to back, phone emulation: rock garden 101 to 44 ms, yard 66 to 35, forest 51 to 43, summit 75 to 69
+(a third of the summit is the physics' junction lookup).
+
+Run after every phase, and write the results in section 7:
+
+```
+npx vite --config apps/explorer/vite.config.ts --port 5199 --strictPort
+node models/vehicles/aster-a1/docs/revamp/capture.mjs models/vehicles/aster-a1/docs/revamp/after-p<N>
+node models/vehicles/aster-a1/docs/revamp/capture.mjs models/vehicles/aster-a1/docs/revamp/after-p<N> --phone
+npm test            (198 pass today)
+npm run typecheck
+npm run build
+blender --background --factory-startup --python models/vehicles/aster-a1/world/check.py     (after a world change)
+```
+
+**Look at the pictures** next to `before/`, at full size, and write down what still looks wrong. A phase is not done
+because the numbers pass. Also drive it: standing still hides popping, shimmer and stutter.
+
+## 4. Design decisions
+
+Recommended, provisional until the user says otherwise.
+
+1. **Make room first, then add.** Phase 1 cuts the cost of what exists; the new detail spends what it frees.
+2. **One ground shader, two qualities.** Phones get the same look from fewer texture reads, not a different look.
+3. **Texture arrays.** WebGL2 guarantees only 16 textures per fragment shader, and the ground already uses 9 plus shadow and
+   environment. Put all ground layers in two `sampler2DArray`s: `A` = colour + height (alpha), `B` = normal xy +
+   roughness + AO. That is two units for any number of layers. Every layer must be the same size and format.
+4. **KTX2 (Basis) textures.** They stay compressed on the graphics chip, about a quarter of the memory. three's
+   `KTX2Loader` and the transcoder ship with the installed three. The encoder does not: no `ktx`, `toktx` or `basisu` is
+   on this machine. Find a WebAssembly encoder on npm first, so a fresh checkout can build; else Khronos KTX-Software.
+   Ask the user before installing a program system-wide. Use UASTC for normals, ETC1S for colour; check for banding.
+   *Done (2026-12-19):* `ktx2-encoder` 0.6.0 from npm (WebAssembly, MIT). ETC1S for everything, normals too: UASTC normals are 1.3 MB each
+   against 0.28, with no difference to be seen on rough ground (provisional).
+5. **One "island map" texture**, baked by the world build at 1 m: R = sun visibility, G = grass density, B = wear (verges,
+   tracks), A = AO. The sun never moves, so far shadows can be baked: free on phones, and it fixes problem 8.
+6. **Grass is drawn by the graphics chip from maps, not placed in `scatter.json`.** One instanced draw whose blades wrap
+   round the camera and read height and density from textures.
+7. **No full-screen effects on phones.** On Full they come last and must work with the picture-in-picture scissor view.
+8. **Real clouds from a picture** (a Poly Haven HDRI) rather than a cloud shader: more real, and cheaper.
+
+Taken while building phase 2 (2026-12-19), provisional:
+
+- **Sky:** `kloofendal_48d_partly_cloudy_puresky`. Its sun stands at 48°; the picture is squeezed to 40° and the lamp set to 40° too (it was
+  34°): a lower sun would have bent the clouds too far.
+- **Shadows at a distance** fall on the ground, the roads and small plants, not on trees and walls (they would read the ground they stand on).
+- **Small plants keep their crossed cards** past the near version: they end at 100 m, where a picture of them would gain nothing.
+- **From four metres up to 36° above,** the trees' pictures are blended round the tree but picked per pixel between the two heights.
+- **Light only:** the car's outside copy is thinned to 8 mm, and small road furniture ends at 300 m.
+
+Seen on the way, for later phases: the disc in the middle of the **summit junction** stands up like an upturned saucer, with a wedge of
+shoulder lying over it (there before the revamp too; roads, phase 5.4).
+
+## 5. The work
+
+### Phase 1: make room (no visible change)
+
+1. **The car as a few meshes in outside cameras.** For chase, trackside and orbit (solid body), draw a merged copy: static parts
+   joined by material and baked into the body's frame; the wheels, steering wheel and anything seen to move kept apart.
+   Build it at load from `model.glb`. Swap to the real parts for the bonnet and system cameras, picture in picture, the
+   see-through body, part selection, and forces. One simplified mesh casts the car's shadow.
+   *Files:* new `src/scene/carProxy.ts`, `TestDriveRig.tsx`, `testDriveCameras.ts`. *Check:* a pixel comparison in chase,
+   as phase 5 of TEST_DRIVE did. *Target:* car ≤ 60 calls with shadows in outside cameras.
+2. **KTX2** for `objects.glb`, `scatter.glb` and the ground textures (`wb/bake_objects.py`, `bake_compress.mjs`, the loader in
+   `worldData.ts`). Share `dirt` and `rock` between ground and objects: they are stored twice today. Phones load a half-size set.
+3. **Objects:** `objects.glb` has 59 materials, 22 of them plain colours (`WB_plain_*`). Merge those into one
+   vertex-coloured material, with roughness and metalness per vertex if needed. Cull by 256 m tiles.
+4. **A real phone.** Add a small readout (Settings, "Show performance": frame time, calls, triangles, resolution) fed by
+   `__worldStats`. Run vite with `--host` and give the user the address to open on their phone. Ask for the numbers at
+   the forest and rock garden. Carry on meanwhile.
+
+*Done when:* the chase camera meets the draw call targets, texture memory is down at least 60 %, and the pictures match `before/`.
+
+### Phase 2: the quick wins everyone sees
+
+1. **Far trees and bushes.** Replace every `"hull"` and card far version with **impostors**: render each near model in Blender
+   from 8 directions round and 2 heights, into one colour atlas and one normal + depth atlas. Draw as a camera-facing
+   quad, blending the two nearest views. Two triangles each instead of 80 to 150. Keep the dithered cross-fade
+   (`FADE`); keep silhouette and mean colour within 10 % of the near model (`scatter.checks`).
+   Add a middle version (about 800 triangles) and bring near in to 35 m on Full, 22 m on Light: that is the forest's fix.
+2. **Sky.** A cloudy-bright HDRI with the sun near 34° elevation, turned so its sun is at bearing 045 (the shadows must
+   agree). Sky picture: equirectangular, upper half only, 4096 × 1024 (2048 on Light). Use the same HDRI, sun clamped, for the
+   environment map instead of the gradient. Keep `skyDome` as the fallback while it loads.
+3. **Light and colour.** Tune sun, ambient and exposure together against the pictures. Aim for a sunlit afternoon: clear
+   difference between sun and shade, green grass, blue distance. Change `wb/atmosphere.py`, so Blender and the game agree.
+4. **Fog that behaves like air:** density falling with height, colour warmer towards the sun. From the summit the whole
+   island must be readable. Patch three's fog chunk once, for all materials.
+5. **The sea:** two scrolling normal maps, sky reflection by angle, colour by depth (from `height.bin`), a moving foam line at
+   the shore. It must read as sea from the beach spot. Light: one normal map, no foam noise.
+6. **The baked island map** (decision 5), multiplied into the sun's light outside the live shadow box with a soft blend.
+
+*Done when:* no hull is left in any picture, the sea shows at the beach, and trees at 200 m stand on their shadows.
+
+### Phase 3: the ground itself
+
+Rewrite `worldTerrainMaterial.ts` round the texture arrays.
+
+1. **Blend by height, not by fading:** stones stand out of the dirt, grass grows in the cracks (compare height + mask
+   per layer, over a narrow band). This is the biggest single gain for the ground.
+2. **Break the repeat:** sample each layer twice at different turns and scales, chosen by noise (Light: once, plus the slow
+   colour noise there is now). Mix a large-scale version of the same texture in past 15 m.
+3. **Use normal and roughness for every layer**, rock included; project steep dirt and rock on three sides.
+4. **More layers** now that they are cheap: pebbly soil, dry grass, scree, wet sand. Drive them by rules in `_masks()`: slope,
+   height, distance to the road, curvature (hollows damp and green, crests dry). `_MASKS` has four channels; add a
+   second attribute or use the island map.
+5. **Micro-shadowing** from the height channel towards the sun; short parallax on Full only, within 12 m.
+6. **Roads use the same idea:** a worn centre, polished wheel tracks, cracks, patches and damp edges from one mask per road
+   (along = distance, across = offset). Shoulders blend into the land through a ragged, height-blended edge; the straight
+   line between road and shoulder must go.
+
+*Done when:* from the orbit camera at 9 m no repeat or straight material edge can be seen, and the ground costs at most 1.5 times
+today's GPU time on Full and no more than today's on Light.
+
+### Phase 4: land worth looking at
+
+Scenery only. Every road, zone and challenge stays where it is.
+
+1. **Shape (`wb/terrain.py`):** let relief start 12 m from the road's edge instead of fading in over 80 m. Add shallow gullies that
+   follow the fall of the land, terraces and banks, rock outcrops breaking through on slopes, hummocks in the meadows. Ground next to
+   a road keeps today's verge, and `limit_slope` still applies. Keep sight lines through bends.
+   *Watch:* the "road edges" and "off course" tests, the escape lane, keep-clear areas, and scatter standing on the ground.
+2. **Character by area**, so places are recognisable: wildflower meadow round the yard; gorse and boulders on the hill
+   climb; thin soil, scree and wind-bent firs near the summit; deep forest with ferns, moss and fallen trunks on the trail;
+   hedges, field walls and verges round the town; dunes behind the long straight.
+3. **Grass** (decision 6), new `worldGrass.ts`: blades in clumps, 3 shapes, wind, colour from the ground beneath so they
+   never clash. Full: about 60,000 blades to 45 m. Light: about 12,000 to 18 m. Thin out with distance, never pop.
+   Nothing grows on roads, zones, pads or rock. Wheels press it down (the last few wheel positions as uniforms).
+   Remove the `grass` kind from scatter once this works.
+4. **Cluster the scatter:** woods with edges and clearings, undergrowth beneath trees, stones gathered below outcrops, instead
+   of an even sprinkle. Same kinds, plus at most four new ones (hedge, gorse, fallen trunk, outcrop).
+
+*Done when:* a lap of every road has something worth seeing at each bend, and the Light triangle target holds.
+
+### Phase 4b: sights along the way
+
+The user's request: the land is mostly barren with a few trees. Put interesting things along the drive, **not just buildings**,
+and use your own creativity. You are the designer here: the list below is a starting point, not an order. Better ideas win.
+
+**What to make**
+
+- **8 to 12 large sights**, each one of a kind, and **about 20 small finds** that reward looking. No more than a third of either
+  may be buildings.
+- Something new comes into view about every 10 seconds of driving on every road (150 m at 50 km/h, 250 m on the long
+  straight). Two sights never compete in the same view.
+- Give the island **one story** that ties them together (who lived and worked here, what the sea and weather did), so it feels like a
+  place and not a toy box. Write it in three sentences in this section first, then design to it.
+- Each sight has a job: a far one to steer by, one framed by a bend, one only seen on the way back.
+- At least four of them **move** (water, wind, birds, light), cheaply: in the vertex shader or by turning one node.
+
+**Ideas to beat**
+
+| Where | Ideas |
+|---|---|
+| Hill climb | A waterfall down the rock face into a pool, with mist; a leaning balanced boulder; a rope bridge across a gully beside the road |
+| Summit | A ring of standing stones against the sky; a wind-bent lone tree; cairns left by walkers |
+| Switchbacks | An old cable-car line with rusting cabins crossing overhead, well clear of the road; a landslide scar with a crushed sign |
+| Ridge descent | A natural sea arch and rock stacks with circling gulls; a stranded ship on the rocks far below |
+| West link, rock garden | An abandoned quarry face with a rusted digger and stepped ledges; a fossil skeleton in the cut rock |
+| Forest trail | A giant hollow fallen trunk beside the trail; light shafts in a clearing with mushrooms; a mossy stream with stepping stones; deer that look up |
+| Town link | A poppy field with a scarecrow; a drystone sheepfold; hot-air balloons in the distance |
+| Long straight | A row of slowly turning wind turbines; a beached whale skeleton in the dunes; rowing boats pulled up on the sand |
+| Slalom, east coast | A crashed propeller plane half grown over; a lily pond with dragonflies; a lighthouse as the island's landmark |
+
+**Rules**
+
+- Scenery only: at least 4 m beyond the shoulder (or 5.5 m clear above it), outside every zone, gate, board, escape lane and run-off,
+  and never hiding a bend, sign or the sea edge. No new road, track or junction leading to them.
+- Anything over 0.45 m tall within 30 m of a road has a simple solid (`cylinder`, `box`, `wall`) that matches what is drawn. Lower things
+  follow phase 6.4.
+- Scatter and grass keep clear of each footprint; the ground is shaped to meet it (no floating, no straight cut-off).
+- **Budget for all of it:** ≤ 25 extra draw calls and ≤ 200 k triangles in any one view on Full, ≤ 12 calls and ≤ 70 k on Light; ≤ 5 MB of
+  download (≤ 3 MB on Light). Share texture sets and one vertex-coloured material. Each large sight has near, middle and
+  impostor versions (phase 2.1), and the biggest stay visible to 600 m or more.
+
+**How: Blender MCP, kept reproducible**
+
+1. Start with `get_addon_status` and `get_scene_info`. Work live in `world.blend`
+   ("Live in Blender", section 0), each sight in its own `Draft_<name>` collection.
+2. Block out every sight with plain shapes at its real place and look from the chase camera's height (1.6 m, driving towards it) before
+   detailing any of them. Drop the ones that do not read in two seconds.
+3. Model with `execute_blender_code`, looking often (`look`, small `max_size`). Use `search_assets` / `import_asset` for Poly Haven (CC0) parts.
+   Other libraries only where the licence is CC0 or CC-BY, recorded in `CREDITS.md`. **`generate_3d` may cost the user credit: ask
+   first**, and do without it if there is no answer.
+4. Put it where the build can repeat it. A rebuild empties the `WB_` collections, and a fresh checkout
+   has no `world.blend` at all. Either the sight is code, or its finished
+   mesh is saved to `world/sights/<name>.glb` (in git, small) and placed by code. Placement, solids and checks go in a new zone module
+   `wb/zones/sights.py` (+ `sights_*.py`), with `"sights"` added to the end of `ORDER`.
+5. `checks()`: clearances, footprints on the ground, solids matching, and the budget above.
+6. Add one `capture.mjs` view per large sight, and a table here: name, place, what it is for, cost.
+
+*Done when:* a scripted lap meets the 10-second rule, every sight reads at driving speed, the budget holds, all tests pass, and the
+user has been shown a picture of each.
+
+### Phase 5: the rocky roads
+
+Zone 4 (rock garden) first, then zone 8 (forest trail), zone 3 (pothole lane), and gravel shoulders everywhere.
+
+1. **Rock garden:** rebuild the look around the same 52 feature rocks (same `features.json` geometry: the line, the diagonal pairs
+   and the sump rule depend on it).
+   - Fit scanned rock surfaces to each feature's shape: strata, chips, worn tops, dirt gathered round the base, tyre scuffs on the
+     wheel-track rocks. Within 1 cm of the formula wherever a tyre touches.
+   - Fill between them: several thousand stones of 1 to 6 cm, instanced, half sunk. Under 1.5 cm they are drawn only;
+     larger ones sit off the wheel tracks or become features.
+   - Packed dirt with embedded gravel, ruts with soft shoulders and natural ends, damp hollows, bigger boulders and broken
+     bank at the sides, so it reads as a rough mountain track and not a causeway.
+2. **Forest trail:** loose gravel thrown to the sides and centre, two packed wheel lines, washboard that shows in the
+   light, mud that is dark and wet with standing water in the ruts, leaf litter at the edges.
+3. **Pothole lane:** a grey broken-asphalt texture in place of `road_damaged_2`; broken layered edges, loose chunks, wet
+   floors, patches with tar seams. Hole shapes unchanged.
+4. **Mesh density** where it shows: the rock garden, trail and lane ribbons at 0.25 m near the wheels on LOD 0 only.
+
+*Done when:* `rocks2.jpg`, `forest.jpg` and `potholes.jpg` would pass at a glance for photographs of a rough track, and all
+zone tests and `check.py` pass with `features.json` rocks and potholes unchanged.
+
+### Phase 6: physics
+
+One change at a time, each with its own test, and the whole suite green before the next. If a design number in
+TEST_DRIVE 3.2 moves, retune the new feature, not the test.
+
+1. **Tyre contact patch.** Replace "deepest sample takes all" with the load shared over all samples that touch: each acts as a
+   small spring along its own ray, scaled so flat ground gives exactly today's 200 kN/m; contact point, normal and slope are the
+   load-weighted means. The tyre then wraps round a rock. *Tests:* static load and creep as now; force changes smoothly rolling over
+   a 15 cm rock at 3 km/h; zone 3 and 4 tests.
+2. **Relaxation length.** Slip builds up over distance rolled: about 0.35 m sideways and 0.15 m lengthways (illustrative), more on loose
+   ground. Feed the filtered slip to `tyreForces`, and hand over cleanly to the standing-still patch spring. *Tests:* step steer
+   reaches 63 % of its force after that distance; no shake at walking pace; ABS stop still 40 to 46 m.
+3. **Rough ground you can feel.** A fixed-seed roughness on loose surfaces, following the ISO 8608 road classes: gravel about
+   class C (about 5 mm rms over 0.5 to 10 m waves), dirt and forest about D (about 10 mm), asphalt none. The same function in
+   `wb/` and `terrain.ts`, like every other feature. Waves over 1 m go in the drawn mesh; shorter ones stay under 3 mm, inside the
+   1 cm rule. Fade to zero at junctions, gates and zone features. Regenerate `probes.json`.
+4. **Small rocks count** (problem 12): scatter stones, stumps and logs under 0.45 m become ground the tyre climbs (the rock formula,
+   in the feature grid), not solids; the underbody points can hit them. Larger ones stay solid, as a real ellipsoid added to
+   `Solid` in `ground.ts`, not a box. The line through the rock garden must stay clear.
+5. **Loose ground behaves loose:** sinking raises rolling resistance with load and slip; a locked or spinning wheel piles up
+   material, so sliding keeps more of its grip; grip varies slightly from place to place (fixed seed, ±8 %).
+6. **Movable things:** cones and light props get knocked over (simple body, at most 16 awake, drawn only after hitting; reset with
+   the car). They do not push back on the car.
+7. **Camera and feel:** a small camera shake from the body's real acceleration (a setting, off in system cameras and replay),
+   and a short vibration on phones for bump stops and underbody hits where the browser allows.
+8. **Cost:** `height()` is the hot path. Measure `tests/terrain.test.ts` "is fast" before and after; keep 1e6 lookups under 0.8 s.
+
+*Done when:* all old tests pass, the new ones pass, and gravel, dirt and asphalt can be told apart with the eyes shut (sound off too).
+
+### Phase 7: the car touches the world
+
+New `src/scene/worldEffects.ts`. One pooled, instanced draw call; nothing allocated while driving; input from the
+simulation frame (slip, load, surface, speed) so it is also right in replay and slow motion.
+
+1. Dust from dry dirt and gravel, by slip and speed, drifting with the wind and lit by the sun. Soft where it meets the ground.
+2. Stones thrown by spinning wheels; mud clods and splashes from puddles.
+3. **Tracks:** dark lines on asphalt from real slip, pressed tracks in gravel, mud, sand and grass. A ring buffer of ribbon
+   pieces per wheel, 60 s (Light: 20 s), drawn over the ground with the overlay's polygon offset.
+4. Dust and mud building up on the lower body and wheels (a shader mask on the outside car only); Reset cleans it.
+5. Sound to match (`sim/sound.ts`, `carSound.ts`): gravel rattle by surface and speed, stones hitting the arches, a scrape for underbody
+   contact, splash.
+
+Light: a quarter of the particles, no soft edges, tracks on.
+
+### Phase 8: phones, polish, proof
+
+1. Light level tuned on the user's phone, with a third level "Medium" between if the gap is wide. Automatic choice by a
+   two-second measurement behind the loading screen rather than only "is it a touch screen".
+2. Full only: MSAA kept; ambient occlusion and a light bloom if the frame time allows; checked with picture in picture.
+3. Grass, effects and impostors added to the warm-up (`warmStep`), so nothing compiles or uploads while driving.
+4. A scripted lap of every road with `sim/autodrive.ts`, recording mean, 99th percentile and worst frame for Full and phone emulation.
+5. Problem 15 (overlapping cards), the service worker's caching of the new files, `CREDITS.md`, `TEST_DRIVE.md` 3.4, 3.5, 4.2, 4.4 and 8.4,
+   `world/README.md`, the tracker. Final before/after pictures.
+
+## 6. Risks
+
+| Risk | What to do |
+|---|---|
+| The world rebuild breaks a zone or a test | Build headless to a scratch folder first (`--out`, `--blend`), run `check.py` and `npm test` against it, then build live with `--save` so the user sees it |
+| A live Blender build passes the MCP's 180 s limit | Known: the call times out but the build finishes. Check the time on `export/world.json` |
+| Patched shaders break on a three update | Keep the patches in one file, and throw if a `#include` to be replaced is not found |
+| Phones that only support `mediump` well, or lack a compressed format | `highp` for world positions; KTX2Loader picks a format per device; keep one JPEG fallback path |
+| Detail makes the lesson harder to see | Markings, boards, gates and the line through the rocks must stay easy to read. The car's parts are the point of the app |
+| The work runs out of session limit half way | Finish and tick one phase before starting the next; sections 5 and 7 are the hand-over |
+
+If something has to go, cut from the bottom: phase 7.4, 6.6, 4.2's extra kinds, 8.2. Do not cut phase 1 or 2.1.
+
+## 7. Progress
+
+| Phase | Status | Calls / triangles (chase, rock garden) Full, Light | Notes |
+|---|---|---|---|
+| 1 Make room | **done 2026-12-19** | Rock garden (orbit): 97 / 1.64 M, Light 99 / 1.36 M. Town (chase): 166 / 1.89 M, Light 174 / 1.64 M. Yard (chase): 127 / 2.26 M, Light 132 / 1.68 M | 1.1 `carProxy.ts`: the car 659 to 9 calls, same pixels. 1.2 `world/bake_textures.mjs` + `src/scene/worldTextures.ts`: 102 shared KTX2 textures, 84 MB on the graphics chip (was about 330), half-size set for phones 21 MB; first load 27.1 MB, Light 17.2 MB. 1.3 `WB_plain` and `WB_plain_metal` for the 22 plain materials, 256 m tiles. 1.4 Settings, Show performance. Also: junction height lookup a quarter faster (same heights). Triangles on Light wait for phase 2.1 |
+| 2 Quick wins | **done 2026-12-19** | Rock garden (orbit): 92 / 1.20 M, Light 84 / 0.84 M. Town (chase): 161 / 1.41 M, Light 142 / 1.21 M. Yard (chase): 124 / 1.27 M, Light 112 / 1.03 M. Forest: 82 / 1.30 M, Light 73 / 0.83 M | 2.1 `wb/impostor.py` + `worldImpostor.ts`: trees and bushes past 75 m (bush 60 m) are pictures, with a middle mesh from 35 m; no hull is left. The second broadleaf and the bush are made from `tree_small_02`'s leafy sprays. 2.2 `wb/sky.py` + `worldSky.ts`: a real sky, also in every reflection. 2.3 stronger sun, AgX with Blender's "Medium High Contrast" look in both. 2.4 `worldAir.ts`: haze that thins with height and glows towards the sun. 2.5 `worldSea.ts`. 2.6 `wb/island_map.py` + `worldIsland.ts`: far shadows. First load 28.3 MB, Light 17.7 MB; textures 90 MB on the graphics chip, Light 23 MB. Phone emulation (processor slowed 4 times), forest 36 to 19 ms a frame, rock garden 40 to 23 ms; physics 6 to 3.5 ms. **Light is over its 0.9 M triangles in 6 of 11 views** (summit 0.97 M, rock garden road 0.98 M, straight 1.01 M, car close up 1.01 M, yard 1.03 M, town 1.21 M): what is left is the road ribbons at full density everywhere (390 k, phase 5.4) and the car (370 k). Pictures: `revamp/after-p2/`, `revamp/before-after-p2.jpg` |
+| 3 Ground | not started | | |
+| 4 Land | not started | | |
+| 4b Sights along the way | not started | | |
+| 5 Rocky roads | not started | | |
+| 6 Physics | not started | | |
+| 7 Effects | not started | | |
+| 8 Phones and proof | not started | | |
+
+Open for the user (carry on with the recommendation meanwhile):
+
+- Which phone should it run well on? *Assumed: a mid-range Android, 30 frames a second.*
+- Is a larger download acceptable on desktop? *Assumed: up to 30 MB first load.*
+- The time of day stays fixed. *Assumed yes: baked shadows depend on it.*
+
+## 8. Prompts, one per session
+
+Open each session in the `openteardown` folder. Opus 5.5 on high; xhigh for sessions 2, 4 and 6 if the limit allows. If a session stops
+half way, paste the same prompt again and add "Continue from section 7."
+
+### Session 1: phases 0, 1 and 2
+
+```text
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Take task 7. Do phase 0 (section 0: branch, baseline), then phase 1, then phase 2, in that order. Finish, check and tick each phase before starting the next, so the work can be resumed if the session stops. Phase 1 must not change how anything looks; phase 2 must get rid of every saucer-shaped tree and egg-shaped bush, and give a real sky, sunlight, sea and far shadows. Tell me the address to open on my phone for the measurement, but do not wait for it. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+```
+
+### Session 2: phase 3, the ground
+
+```text
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 3 only. Rewrite the ground shader around texture arrays with height blending, so no repeat and no straight edge between road, shoulder and land can be seen from the driving camera. Check the cost on the Light level as carefully as the look on Full. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+```
+
+### Session 3: phase 4, the land
+
+```text
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 4 only (not 4b). Make the land itself interesting: shape, areas with their own character, real grass that moves and bends under the wheels, and natural woods and clearings. Roads, zones and challenges stay exactly where they are. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+```
+
+### Session 4: phase 4b, sights along the way
+
+```text
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 4b only. The land along the roads is still too empty. You are the designer: invent surprising, believable things to discover on the drive, mostly not buildings, tied together by one story for the island. Treat the list in the doc as ideas to beat. Use the Blender MCP to create them (Blender is open with the add-on running): block out all of them in place first, judge them from the driving camera, drop the weak ones, then detail the rest. Keep everything rebuildable by the world build. Ask me before using anything that costs credits. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+```
+
+### Session 5: phase 5, the rocky roads
+
+```text
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 5 only. Make the rock garden look like a real rough mountain track, then the forest trail, then the pothole lane, then the gravel shoulders. The 52 feature rocks, the potholes and the line through them keep their exact shapes and places. Use the Blender MCP to inspect close-ups. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+```
+
+### Session 6: phase 6, physics
+
+```text
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 6 only. Make one physics change at a time, each with its own new test, and the whole suite green before the next. If an old test fails, fix the new change, not the test. Tell me plainly how each change feels different to drive. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+```
+
+### Session 7: phase 7, dust, tracks and sound
+
+```text
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 7 only: dust, thrown stones, splashes, tyre tracks, dirt on the car, and matching sound. One pooled draw call, no allocation while driving, and correct in replay and slow motion. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+```
+
+### Session 8: phase 8, phones and final proof
+
+```text
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 8 only. Tune the phone level using my measurements, build the scripted lap and report mean, 99th percentile and worst frame. Then drive every road, list anything that still looks or feels wrong, and fix it. Finish all the docs and the final before/after set. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+```

@@ -1,0 +1,4 @@
+# Written by the world build and compared byte for byte: never change their line endings.
+models/*/*/world/export/** -text
+# A copy of three's own file (tests/worldExport.test.ts compares the two).
+apps/explorer/public/basis/** -text

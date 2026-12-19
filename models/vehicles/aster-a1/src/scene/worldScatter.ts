@@ -4,6 +4,7 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
+  type BufferGeometry,
   type Material,
   type MeshStandardMaterial,
   type Object3D,
@@ -12,22 +13,27 @@ import {
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { placementMatrix, type ScatterFile } from './worldData.ts'
 import { GRAPHICS, type Graphics } from './graphics.ts'
+import { impostorGeometry, impostorMaterial } from './worldImpostor.ts'
+import type { WorldTextures } from './worldTextures.ts'
+import { replace } from './shaderPatch.ts'
+import type { IslandMap } from './worldIsland.ts'
 
 /**
  * Trees, rocks, bushes and plants (world/export/scatter.json + scatter.glb): each kind has a near and a far version,
  * drawn as one InstancedMesh per version per material, the near one within draw[0] m of the camera and the far one
- * out to draw[1] m. Every placement's matrix is worked out once; choosing what to draw is a pass over a grid of
+ * out to draw[1] m. Trees and bushes also have a middle version, to `mid_to` m, and are pictures past it
+ * (worldImpostor.ts). Every placement's matrix is worked out once; choosing what to draw is a pass over a grid of
  * 32 m cells around the camera, redone when the camera has moved a couple of metres.
  *
- * Near and far versions cross-fade over `FADE` m round draw[0] by a screen-door dither (each pixel drawn by one
- * version or the other, as games' dithered LOD transitions do), so a tree never pops from one to the other. On the
+ * Versions cross-fade over `FADE` m round the distance where they change by a screen-door dither: the next one fades in
+ * behind the last, then the last fades out, so a tree never pops and the sky never shows through it. On the
  * Light graphics level (graphics.ts) trees and rocks thin out past `thinFrom`; which ones go is fixed per placement,
  * so the same trees stay as the camera moves.
  */
 
 const CELL = 32
 const MOVE = 2
-/** Width of the near-to-far cross-fade, m (centred on draw[0]). */
+/** Width of the cross-fade from one version to the next, m (centred on the distance where they change). */
 export const FADE = 6
 /** Kinds whose far end is at most this are small plants (Light brings them in by `plants`). */
 const PLANT_FAR = 100
@@ -83,12 +89,16 @@ export function inShadowBox(b: ShadowBox, x: number, y: number, z: number, heigh
 
 /** How far the car may move between scatter updates (MOVE) and more: the shadow lists' margin, m. */
 const SHADOW_MARGIN = 3
+/** Nothing further than this from the camera can shadow the box round the car, m. */
+const SHADOW_REACH = 130
 interface Kind {
   name: string
   draw: [number, number]
+  midTo?: number
   near: Version
+  mid: Version | null
   far: Version
-  /** Shadow-only copies of the near version (SHADOW_LAYER), drawing only the placements inside the shadow box. */
+  /** Shadow-only copies of the middle version, or the near one (SHADOW_LAYER): the placements in the shadow box. */
   shadow: InstancedMesh[]
   /** The kind's height and crown radius at scale 1 for the shadow box test (generous where the export has none), m. */
   height: number
@@ -107,16 +117,16 @@ const cellKey = (cx: number, cy: number) => (cx + 1000) * 4096 + (cy + 1000)
 /** Kinds whose near version casts a shadow (small plants would only add cost). */
 const SHADOWS = new Set(['fir', 'fir_young', 'broadleaf', 'broadleaf_b', 'rock_l', 'beach_rock', 'rock_m', 'bush', 'stump', 'driftwood'])
 
+const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
+
 /**
- * How much of a placement each version draws at distance `d`: near 1 inside the fade, 0 past it, a smooth step
- * between; far the rest. Pure, for the tests.
+ * How much of a placement the nearer version draws at distance `d`, round the distance `at` where it ends: all of it
+ * to the middle of the fade, then less and less. Pure, for the tests.
  */
-export function nearWeight(d: number, nearR: number, fade = FADE) {
-  const t = (d - (nearR - fade / 2)) / fade
-  if (t <= 0) return 1
-  if (t >= 1) return 0
-  return 1 - t * t * (3 - 2 * t)
-}
+export const nearWeight = (d: number, at: number, fade = FADE) => 1 - smooth((d - at) / (fade / 2))
+
+/** The same for the next version: it fades in over the first half. One of the two is always whole. */
+export const farWeight = (d: number, at: number, fade = FADE) => smooth((d - at) / (fade / 2) + 1)
 
 /** The fraction of placements kept at distance `d` (thinning, Light level). */
 export function keptFraction(d: number, farR: number, g: Pick<Graphics, 'thinFrom' | 'thinTo'>) {
@@ -125,10 +135,33 @@ export function keptFraction(d: number, farR: number, g: Pick<Graphics, 'thinFro
   return 1 + (g.thinTo - 1) * t
 }
 
-/** A kind's distances on a graphics level: [near, far]. */
-export function drawDistances(draw: [number, number], g: Pick<Graphics, 'far' | 'plants'>): [number, number] {
-  if (draw[1] <= PLANT_FAR) return [draw[0] * g.plants, draw[1] * g.plants]
-  return [draw[0], Math.max(draw[0] + FADE, draw[1] * g.far)]
+/** Where a kind's versions end on a graphics level: [near, middle (the near end again without one), far]. */
+export function drawDistances(
+  draw: [number, number], g: Pick<Graphics, 'near' | 'far' | 'plants'>, midTo?: number,
+): [number, number, number] {
+  const near = draw[0] * g.near
+  const mid = midTo === undefined ? near : Math.max(near + FADE, midTo * g.near)
+  const far = draw[1] * (draw[1] <= PLANT_FAR ? g.plants : g.far)
+  return [near, mid, Math.max(mid + FADE, far)]
+}
+
+/**
+ * Loads the far pictures' textures and makes their materials, by kind, for the Scatter. The fades and the dither are
+ * added as to every scatter material.
+ */
+export async function impostorMaterials(file: ScatterFile, textures: WorldTextures) {
+  const made = await Promise.all(Object.entries(file.kinds).map(async ([name, spec]) => {
+    const i = spec.far.impostor
+    if (!i) return null
+    const [map, normals] = await Promise.all([textures.load(i.map, true), textures.load(i.normal, false)])
+    const material = impostorMaterial(i, map, normals, (shader) => {
+      patchFade(shader)
+      leafLight(shader)
+    })
+    material.name = `impostor_${name}`
+    return [name, material] as const
+  }))
+  return new Map(made.filter((m) => m !== null))
 }
 
 export class Scatter {
@@ -140,7 +173,7 @@ export class Scatter {
   /** Near placements in the shadow lists (a debug figure). */
   shadowInstances = 0
 
-  constructor(file: ScatterFile, gltf: GLTF, anisotropy: number) {
+  constructor(file: ScatterFile, gltf: GLTF, impostors: Map<string, MeshStandardMaterial>, island: IslandMap) {
     this.group.name = 'Scatter'
     for (const [name, spec] of Object.entries(file.kinds)) {
       const n = spec.placements.length
@@ -161,35 +194,45 @@ export class Scatter {
         if (!list) cells.set(key, (list = []))
         list.push(i)
       })
-      const version = (node: string, near: boolean): Version => {
-        const source = gltf.scene.getObjectByName(node)
-        const meshes: InstancedMesh[] = []
-        const fades: Float32Array[] = []
-        source?.traverse((o: Object3D) => {
+      const add = (v: Version, label: string, geometry: BufferGeometry, material: Material, receive: boolean) => {
+        const fade = geometry.getAttribute('instanceFade') as InstancedBufferAttribute
+        fade.setUsage(DynamicDrawUsage)
+        const im = new InstancedMesh(geometry, material, n)
+        im.instanceMatrix.setUsage(DynamicDrawUsage)
+        im.count = 0
+        im.visible = false
+        im.frustumCulled = false
+        // Shadows come from the shadow-only copies below.
+        im.castShadow = false
+        im.receiveShadow = receive
+        im.name = `${label}:${material.name}`
+        v.meshes.push(im)
+        v.fades.push(fade.array as Float32Array)
+        this.group.add(im)
+      }
+      const version = (node: string): Version => {
+        const v: Version = { meshes: [], fades: [] }
+        gltf.scene.getObjectByName(node)?.traverse((o: Object3D) => {
           const m = o as Mesh
           if (!m.isMesh) return
           const material = m.material as MeshStandardMaterial
-          setUpFoliage(material, anisotropy)
-          const fade = new InstancedBufferAttribute(new Float32Array(n).fill(1), 1)
-          fade.setUsage(DynamicDrawUsage)
-          m.geometry.setAttribute('instanceFade', fade)
-          const im = new InstancedMesh(m.geometry, material as Material, n)
-          im.instanceMatrix.setUsage(DynamicDrawUsage)
-          im.count = 0
-          im.visible = false
-          im.frustumCulled = false
-          // The near version's shadow comes from its shadow-only copy below.
-          im.castShadow = false
-          im.receiveShadow = true
-          im.name = `${node}:${material.name}`
-          meshes.push(im)
-          fades.push(fade.array as Float32Array)
-          this.group.add(im)
+          setUpFoliage(material, island)
+          m.geometry.setAttribute('instanceFade', new InstancedBufferAttribute(new Float32Array(n).fill(1), 1))
+          add(v, node, m.geometry, material, true)
         })
-        return { meshes, fades }
+        return v
       }
-      const near = version(spec.near.node, true)
-      const shadow = SHADOWS.has(name) ? near.meshes.map((m) => {
+      const pictures = (material: MeshStandardMaterial): Version => {
+        const v: Version = { meshes: [], fades: [] }
+        // Always past the shadow box: nothing live falls on them.
+        add(v, 'Scatter', impostorGeometry(n), material, false)
+        return v
+      }
+      const near = version(spec.near.node)
+      const mid = spec.mid ? version(spec.mid.node) : null
+      const picture = impostors.get(name)
+      const far = picture ? pictures(picture) : version(spec.far.node ?? '')
+      const shadow = SHADOWS.has(name) ? (mid ?? near).meshes.map((m) => {
         const s = new InstancedMesh(m.geometry, m.material, n)
         s.instanceMatrix.setUsage(DynamicDrawUsage)
         s.count = 0
@@ -202,7 +245,7 @@ export class Scatter {
         this.group.add(s)
         return s
       }) : []
-      this.kinds.push({ name, draw: spec.draw, near, far: version(spec.far.node, false), shadow, height, crown, matrices, xy, rank, cells })
+      this.kinds.push({ name, draw: spec.draw, midTo: spec.mid_to, near, mid, far, shadow, height, crown, matrices, xy, rank, cells })
     }
   }
 
@@ -223,7 +266,7 @@ export class Scatter {
    */
   showAll() {
     for (const k of this.kinds) {
-      for (const v of [k.near, k.far, { meshes: k.shadow }]) {
+      for (const v of [k.near, ...(k.mid ? [k.mid] : []), k.far, { meshes: k.shadow }]) {
         for (const m of v.meshes) {
           m.count = Math.max(1, m.count)
           m.visible = true
@@ -246,16 +289,18 @@ export class Scatter {
     let total = 0
     this.shadowInstances = 0
     for (const k of this.kinds) {
-      const [nearR, farR] = drawDistances(k.draw, g)
-      const fadeIn = nearR - FADE / 2
-      const fadeOut = nearR + FADE / 2
+      const [nearR, midR, farR] = drawDistances(k.draw, g, k.midTo)
+      // Inside a fade both versions draw, each its own share of the pixels (+ the nearer one, − the further one).
+      const h = FADE / 2
       const far2 = farR * farR
       let nNear = 0
+      let nMid = 0
       let nFar = 0
       let nShadow = 0
       const shadowArrays = shadow ? k.shadow.map((m) => m.instanceMatrix.array as Float32Array) : []
       const casts = shadowArrays.length > 0
       const nearArrays = k.near.meshes.map((m) => m.instanceMatrix.array as Float32Array)
+      const midArrays = k.mid ? k.mid.meshes.map((m) => m.instanceMatrix.array as Float32Array) : []
       const farArrays = k.far.meshes.map((m) => m.instanceMatrix.array as Float32Array)
       const c0x = Math.floor((x - farR) / CELL)
       const c1x = Math.floor((x + farR) / CELL)
@@ -273,28 +318,37 @@ export class Scatter {
             const d = Math.sqrt(d2)
             if (d > g.thinFrom && k.rank[i] >= keptFraction(d, farR, g)) continue
             const m = k.matrices.subarray(i * 16, i * 16 + 16)
-            // Inside the fade both versions draw, each its own share of the pixels (+ near, − far: see dither()).
-            const w = d <= fadeIn ? 1 : d >= fadeOut ? 0 : nearWeight(d, nearR)
-            if (w > 0) {
+            if (d < nearR + h) {
               for (const a of nearArrays) a.set(m, nNear * 16)
+              const w = nearWeight(d, nearR)
               for (const f of k.near.fades) f[nNear] = w
               nNear++
+            }
+            if (k.mid && d > nearR - h && d < midR + h) {
+              for (const a of midArrays) a.set(m, nMid * 16)
+              const w = d < nearR ? -farWeight(d, nearR) : nearWeight(d, midR)
+              for (const f of k.mid.fades) f[nMid] = w
+              nMid++
+            }
+            if (d > midR - h) {
+              for (const a of farArrays) a.set(m, nFar * 16)
+              const w = -farWeight(d, midR)
+              for (const f of k.far.fades) f[nFar] = w
+              nFar++
+            }
+            if (casts && d < SHADOW_REACH) {
               // The placement's height is the matrix's glTF y (build z).
               const sc = k.matrices[i * 16 + 5] // the placement's scale (the matrix's up axis)
-              if (casts && inShadowBox(shadow!, k.xy[i * 2], k.xy[i * 2 + 1], k.matrices[i * 16 + 13], k.height * sc, k.crown * sc, SHADOW_MARGIN)) {
+              if (inShadowBox(shadow!, k.xy[i * 2], k.xy[i * 2 + 1], k.matrices[i * 16 + 13], k.height * sc, k.crown * sc, SHADOW_MARGIN)) {
                 for (const a of shadowArrays) a.set(m, nShadow * 16)
                 nShadow++
               }
             }
-            if (w < 1) {
-              for (const a of farArrays) a.set(m, nFar * 16)
-              for (const f of k.far.fades) f[nFar] = w - 1
-              nFar++
-            }
           }
         }
       }
-      for (const [v, count] of [[k.near, nNear], [k.far, nFar]] as const) {
+      for (const [v, count] of [[k.near, nNear], [k.mid, nMid], [k.far, nFar]] as const) {
+        if (!v) continue
         for (const m of v.meshes) {
           m.count = count
           m.visible = count > 0
@@ -318,63 +372,44 @@ export class Scatter {
           m.instanceMatrix.needsUpdate = true
         }
       }
-      total += nNear + nFar
+      total += nNear + nMid + nFar
       this.shadowInstances += nShadow
     }
     this.instances = total
   }
 
   dispose() {
-    this.group.traverse((o) => (o as InstancedMesh).isInstancedMesh && (o as InstancedMesh).dispose())
+    this.group.traverse((o) => {
+      const m = o as InstancedMesh
+      if (m.isInstancedMesh) m.dispose()
+      if (m.geometry?.type === 'PlaneGeometry') m.geometry.dispose()
+    })
   }
 }
 
 /**
  * The scatter's shader additions (every scatter material is drawn only by these instanced meshes):
  *
- * - **Dither:** `instanceFade` w > 0 keeps the pixels whose 4x4 Bayer threshold is under w (the near version), w < 0
- *   those at or over 1 + w (the far version), so the two together cover each pixel once. Cut-out leaves with alpha to
- *   coverage scale their coverage by |w| instead (finer than a pixel, where the canvas is multisampled).
+ * - **Dither:** `instanceFade` w > 0 keeps the pixels whose 4x4 Bayer threshold is under w (a version fading out), w < 0
+ *   those at or over 1 + w (one fading in). Cut-out leaves with alpha to coverage scale their coverage by |w| instead
+ *   (finer than a pixel, where the canvas is multisampled).
  * - **Leaves at a distance** (cut-out foliage): each mip level of the leaf texture averages the alpha, so past a few
  *   tens of metres fewer and fewer texels clear the 0.5 cut and the canopy thins to speckles. The alpha is scaled up
  *   by a quarter per mip level, after Ben Golus, "Anti-aliased Alpha Test: The Esoteric Alpha To Coverage" (2017).
+ * - **Crowns** (trees and the bush): the leaves' normals are the crown's own round shape (world/wb/impostor.py), so
+ *   they hold for both sides of a leaf: three's turning of a back face's normal is undone.
  */
-function patchShader(shader: WebGLProgramParametersWithUniforms, cutOut: boolean) {
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute float instanceFade;\nvarying float vFade;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = instanceFade;')
-  let fragment = shader.fragmentShader.replace(
-    '#include <common>',
-    `#include <common>
-varying float vFade;
-float bayer4(vec2 p) {
-  ivec2 i = ivec2(mod(p, 4.0));
-  int a = i.x & 1, b = i.y & 1, c = (i.x >> 1) & 1, d = (i.y >> 1) & 1;
-  int v = a * 8 + b * 12 - 16 * a * b + c * 2 + d * 3 - 4 * c * d;
-  return (float(v) + 0.5) / 16.0;
-}`,
-  )
-  fragment = fragment.replace(
-    '#include <clipping_planes_fragment>',
-    `#include <clipping_planes_fragment>
-#ifndef ALPHA_TO_COVERAGE
-{
-  float b = bayer4(gl_FragCoord.xy);
-  if (vFade > 0.0 ? b >= vFade : b < 1.0 + vFade) discard;
-}
-#endif`,
-  )
-  // Leaves on a multisampled canvas fade through their coverage instead: a dither inside each pixel, so a tree in
-  // the fade does not show the 4x4 pattern (each version keeps its share: near w, far 1 − w).
-  fragment = fragment.replace(
-    '#include <alphatest_fragment>',
-    `#include <alphatest_fragment>
-#ifdef ALPHA_TO_COVERAGE
-diffuseColor.a *= abs(vFade);
-#endif`,
-  )
+function patchShader(shader: WebGLProgramParametersWithUniforms, cutOut: boolean, crown: boolean) {
+  patchFade(shader)
+  shader.vertexShader = replace(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvFade = instanceFade;')
+  let fragment = shader.fragmentShader
+  if (crown) {
+    fragment = replace(fragment, '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\nnormal = nonPerturbedNormal = normalize(vNormal);')
+  }
   if (cutOut) {
-    fragment = fragment.replace(
+    fragment = replace(
+      fragment,
       '#include <map_fragment>',
       `#include <map_fragment>
 #ifdef USE_MAP
@@ -392,6 +427,68 @@ diffuseColor.a *= abs(vFade);
 }
 
 /**
+ * Light on leaves: less gloss than three's 4 % (a canopy's leaves point every way, and a sheet of glare turned the
+ * sunny side chalky), and the sun shining through from behind, yellower.
+ */
+function leafLight(shader: { fragmentShader: string }) {
+  const f = replace(shader.fragmentShader, '#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+void leafDirect(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  float d = dot(geometryNormal, directLight.direction);
+  float around = saturate((d + 0.6) / 1.6) - saturate(d);
+  float behind = pow(saturate(-dot(geometryViewDir, directLight.direction)), 4.0);
+  reflectedLight.directDiffuse += directLight.color * material.diffuseContribution * vec3(1.15, 1.1, 0.45) * RECIPROCAL_PI * (max(around, 0.0) * 0.55 + behind * 0.6);
+}
+#undef RE_Direct
+#define RE_Direct leafDirect`)
+  shader.fragmentShader = replace(f, '#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+material.specularColor *= 0.3;
+material.specularColorBlended *= 0.3;
+material.specularF90 *= 0.3;`)
+}
+
+/** The fade's part of the above, for every scatter material, the pictures included (they set vFade themselves). */
+function patchFade(shader: { vertexShader: string; fragmentShader: string }) {
+  shader.vertexShader = replace(shader.vertexShader, '#include <common>',
+    '#include <common>\nattribute float instanceFade;\nvarying float vFade;')
+  let fragment = replace(
+    shader.fragmentShader,
+    '#include <common>',
+    `#include <common>
+varying float vFade;
+float bayer4(vec2 p) {
+  ivec2 i = ivec2(mod(p, 4.0));
+  int a = i.x & 1, b = i.y & 1, c = (i.x >> 1) & 1, d = (i.y >> 1) & 1;
+  int v = a * 8 + b * 12 - 16 * a * b + c * 2 + d * 3 - 4 * c * d;
+  return (float(v) + 0.5) / 16.0;
+}`,
+  )
+  fragment = replace(
+    fragment,
+    '#include <clipping_planes_fragment>',
+    `#include <clipping_planes_fragment>
+#ifndef ALPHA_TO_COVERAGE
+{
+  float b = bayer4(gl_FragCoord.xy);
+  if (vFade > 0.0 ? b >= vFade : b < 1.0 + vFade) discard;
+}
+#endif`,
+  )
+  // Leaves on a multisampled canvas fade through their coverage instead: a dither inside each pixel, so a tree in
+  // the fade does not show the 4x4 pattern. Every version's coverage fills the same samples first, which is why one
+  // of the two must always be whole: two halves would leave the tree half see-through.
+  fragment = replace(
+    fragment,
+    '#include <alphatest_fragment>',
+    `#include <alphatest_fragment>
+#ifdef ALPHA_TO_COVERAGE
+diffuseColor.a *= abs(vFade);
+#endif`,
+  )
+  shader.fragmentShader = fragment
+}
+
+/**
  * The 4x4 Bayer matrix's rank (0-15) at pixel (x, y), neighbours far apart (0 8 2 10 / 12 4 14 6 / ...): the
  * shader's bit arithmetic in plain numbers, for the tests.
  */
@@ -402,8 +499,11 @@ export function bayer4(x: number, y: number) {
   return a * 8 + b * 12 - 16 * a * b + c * 2 + d * 3 - 4 * c * d
 }
 
-/** Foliage cut out by its alpha (as exported: MASK at 0.5, double-sided), with sharp texture filtering. */
-function setUpFoliage(material: MeshStandardMaterial, anisotropy: number) {
+/**
+ * Foliage cut out by its alpha (as exported: MASK at 0.5, double-sided). Plants and rocks take the baked shadow of
+ * the place they grow at; a tree's leaves would read its own.
+ */
+function setUpFoliage(material: MeshStandardMaterial, island: IslandMap) {
   if (material.userData.wbReady) return
   material.userData.wbReady = true
   const cutOut = material.alphaTest > 0
@@ -412,7 +512,12 @@ function setUpFoliage(material: MeshStandardMaterial, anisotropy: number) {
     // Alpha to coverage softens the cut edges where the canvas is multisampled.
     material.alphaToCoverage = true
   }
-  if (material.map) material.map.anisotropy = anisotropy
-  material.onBeforeCompile = (shader) => patchShader(shader, cutOut)
-  material.customProgramCacheKey = () => `scatter-${cutOut ? 1 : 0}`
+  const crown = cutOut && material.userData.crown === true
+  const low = !material.vertexColors
+  material.onBeforeCompile = (shader) => {
+    patchShader(shader, cutOut, crown)
+    if (cutOut) leafLight(shader)
+    if (low) island.shade(shader, true)
+  }
+  material.customProgramCacheKey = () => `scatter-${cutOut ? 1 : 0}-${crown ? 1 : 0}-${low ? 1 : 0}`
 }

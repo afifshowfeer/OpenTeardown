@@ -1,13 +1,10 @@
 import {
   MeshStandardMaterial,
-  NoColorSpace,
-  RepeatWrapping,
-  SRGBColorSpace,
-  TextureLoader,
   Vector3,
-  type Texture,
 } from 'three'
-import { WORLD_URL, type Layer, type WorldManifest } from './worldData.ts'
+import type { Layer, WorldManifest } from './worldData.ts'
+import type { IslandMap } from './worldIsland.ts'
+import type { WorldTextures } from './worldTextures.ts'
 
 /**
  * The ground's material (world.json terrain.shading): near the car the five Poly Haven ground textures blended by
@@ -29,26 +26,25 @@ export interface TerrainLook {
   bump: number
 }
 
-export function terrainMaterial(manifest: WorldManifest, look: TerrainLook, anisotropy: number) {
+export async function terrainMaterial(manifest: WorldManifest, look: TerrainLook, files: WorldTextures, island: IslandMap) {
   const { textures, albedo_linear: albedo } = manifest.terrain.shading
-  const loader = new TextureLoader()
-  const load = (file: string, srgb: boolean): Texture => {
-    const t = loader.load(WORLD_URL + file)
-    t.wrapS = t.wrapT = RepeatWrapping
-    t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
-    t.anisotropy = anisotropy
-    return t
-  }
+  const [grassD, grassN, forestD, forestN, dirtD, dirtN, sandD, sandN, rockD] = await Promise.all([
+    files.load(textures.grass.diff, true), files.load(textures.grass.nor, false),
+    files.load(textures.forest.diff, true), files.load(textures.forest.nor, false),
+    files.load(textures.dirt.diff, true), files.load(textures.dirt.nor, false),
+    files.load(textures.sand.diff, true), files.load(textures.sand.nor, false),
+    files.load(textures.rock.diff, true),
+  ])
   const uniforms = {
-    tGrassD: { value: load(textures.grass.diff, true) },
-    tGrassN: { value: load(textures.grass.nor, false) },
-    tForestD: { value: load(textures.forest.diff, true) },
-    tForestN: { value: load(textures.forest.nor, false) },
-    tDirtD: { value: load(textures.dirt.diff, true) },
-    tDirtN: { value: load(textures.dirt.nor, false) },
-    tSandD: { value: load(textures.sand.diff, true) },
-    tSandN: { value: load(textures.sand.nor, false) },
-    tRockD: { value: load(textures.rock.diff, true) },
+    tGrassD: { value: grassD },
+    tGrassN: { value: grassN },
+    tForestD: { value: forestD },
+    tForestN: { value: forestN },
+    tDirtD: { value: dirtD },
+    tDirtN: { value: dirtN },
+    tSandD: { value: sandD },
+    tSandN: { value: sandN },
+    tRockD: { value: rockD },
     // Metres to texture repeats: grass, forest, dirt, sand; and rock.
     tScale: { value: [1 / textures.grass.size_m, 1 / textures.forest.size_m, 1 / textures.dirt.size_m, 1 / textures.sand.size_m] },
     tRockScale: { value: 1 / textures.rock.size_m },
@@ -61,6 +57,7 @@ export function terrainMaterial(manifest: WorldManifest, look: TerrainLook, anis
   const material = new MeshStandardMaterial({ roughness: 0.95, metalness: 0 })
   material.name = 'WB_terrain_game'
   material.onBeforeCompile = (shader) => {
+    island.shade(shader)
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -177,6 +174,6 @@ vec3 tChain( vec3 g, vec3 f, vec3 d, vec3 s, vec3 r, vec4 m ) {
       )
   }
   // One program for every terrain batch, whatever the uniforms' values.
-  material.customProgramCacheKey = () => 'wb-terrain-1'
+  material.customProgramCacheKey = () => 'wb-terrain-2'
   return { material, uniforms }
 }
