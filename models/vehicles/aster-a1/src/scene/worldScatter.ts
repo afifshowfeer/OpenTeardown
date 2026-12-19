@@ -98,8 +98,12 @@ interface Kind {
   near: Version
   mid: Version | null
   far: Version
-  /** Shadow-only copies of the middle version, or the near one (SHADOW_LAYER): the placements in the shadow box. */
+  /**
+   * Shadow-only copies (SHADOW_LAYER) for the placements in the shadow box: of the middle version, or where there is
+   * none of the near one on Full and the far one on Light.
+   */
   shadow: InstancedMesh[]
+  shadowLight: InstancedMesh[]
   /** The kind's height and crown radius at scale 1 for the shadow box test (generous where the export has none), m. */
   height: number
   crown: number
@@ -108,14 +112,38 @@ interface Kind {
   xy: Float32Array
   /** A fixed number in [0, 1) per placement: thinning keeps those under its fraction. */
   rank: Float32Array
+  /** The kind's first placement in the standing offsets. */
+  first: number
   /** Placement indices by grid cell. */
   cells: Map<number, number[]>
+}
+
+/** Where the drawn ground lies at every placement, by the terrain level drawn there (scatter_ground.bin). */
+export interface Standing {
+  offsets: Int8Array
+  step: number
+  levels: number
+}
+
+/** What the scatter asks of the terrain (worldTerrain.ts): the level drawn at a place, and a count of its changes. */
+export interface DrawnGround {
+  levelAt(x: number, y: number): number
+  changes: number
+}
+
+/**
+ * How far to move placement `i` (of the whole file) up or down so it stands on the ground drawn at terrain level
+ * `level`: coarse levels cut the corners of steep land, and stones there hung a metre in the air.
+ */
+export function standOff(s: Standing, i: number, level: number) {
+  return level < 1 ? 0 : s.offsets[i * s.levels + Math.min(level, s.levels) - 1] * s.step
 }
 
 const cellKey = (cx: number, cy: number) => (cx + 1000) * 4096 + (cy + 1000)
 
 /** Kinds whose near version casts a shadow (small plants would only add cost). */
-const SHADOWS = new Set(['fir', 'fir_young', 'broadleaf', 'broadleaf_b', 'rock_l', 'beach_rock', 'rock_m', 'bush', 'stump', 'driftwood'])
+const SHADOWS = new Set(['fir', 'fir_young', 'broadleaf', 'broadleaf_b', 'rock_l', 'beach_rock', 'rock_m', 'bush', 'stump', 'driftwood',
+  'outcrop', 'gorse', 'hedge', 'wall', 'fallen_trunk'])
 
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t))
 
@@ -137,10 +165,10 @@ export function keptFraction(d: number, farR: number, g: Pick<Graphics, 'thinFro
 
 /** Where a kind's versions end on a graphics level: [near, middle (the near end again without one), far]. */
 export function drawDistances(
-  draw: [number, number], g: Pick<Graphics, 'near' | 'far' | 'plants'>, midTo?: number,
+  draw: [number, number], g: Pick<Graphics, 'near' | 'mid' | 'far' | 'plants'>, midTo?: number,
 ): [number, number, number] {
   const near = draw[0] * g.near
-  const mid = midTo === undefined ? near : Math.max(near + FADE, midTo * g.near)
+  const mid = midTo === undefined ? near : Math.max(near + FADE, midTo * g.mid)
   const far = draw[1] * (draw[1] <= PLANT_FAR ? g.plants : g.far)
   return [near, mid, Math.max(mid + FADE, far)]
 }
@@ -168,13 +196,22 @@ export class Scatter {
   readonly group = new Group()
   private kinds: Kind[] = []
   private last = { x: Infinity, y: Infinity }
+  /** The ground's count of changes at the last update. */
+  private seen = -1
+  private readonly matrix = new Float32Array(16)
+  private readonly standing: Standing
+  private readonly ground: DrawnGround
   private graphics: Graphics = GRAPHICS.full
   instances = 0
   /** Near placements in the shadow lists (a debug figure). */
   shadowInstances = 0
 
-  constructor(file: ScatterFile, gltf: GLTF, impostors: Map<string, MeshStandardMaterial>, island: IslandMap) {
+  constructor(file: ScatterFile, gltf: GLTF, impostors: Map<string, MeshStandardMaterial>, island: IslandMap,
+    standing: Standing, ground: DrawnGround) {
+    this.standing = standing
+    this.ground = ground
     this.group.name = 'Scatter'
+    let first = 0
     for (const [name, spec] of Object.entries(file.kinds)) {
       const n = spec.placements.length
       const matrices = new Float32Array(n * 16)
@@ -232,7 +269,7 @@ export class Scatter {
       const mid = spec.mid ? version(spec.mid.node) : null
       const picture = impostors.get(name)
       const far = picture ? pictures(picture) : version(spec.far.node ?? '')
-      const shadow = SHADOWS.has(name) ? (mid ?? near).meshes.map((m) => {
+      const shadowOf = (v: Version) => v.meshes.map((m) => {
         const s = new InstancedMesh(m.geometry, m.material, n)
         s.instanceMatrix.setUsage(DynamicDrawUsage)
         s.count = 0
@@ -244,14 +281,22 @@ export class Scatter {
         s.name = `${m.name}:shadow`
         this.group.add(s)
         return s
-      }) : []
-      this.kinds.push({ name, draw: spec.draw, midTo: spec.mid_to, near, mid, far, shadow, height, crown, matrices, xy, rank, cells })
+      })
+      const casts = SHADOWS.has(name)
+      const shadow = casts ? shadowOf(mid ?? near) : []
+      const shadowLight = !casts ? [] : mid ? shadow : shadowOf(far)
+      this.kinds.push({ name, draw: spec.draw, midTo: spec.mid_to, near, mid, far, shadow, shadowLight, height, crown, matrices, xy, rank, cells, first })
+      first += n
     }
   }
 
   /** Sets the graphics level (distances and thinning); the next update redraws. */
   setGraphics(g: Graphics) {
     this.graphics = g
+    const light = g.level === 'light'
+    for (const k of this.kinds) {
+      if (k.shadow !== k.shadowLight) for (const m of light ? k.shadow : k.shadowLight) m.visible = false
+    }
     this.invalidate()
   }
 
@@ -266,7 +311,7 @@ export class Scatter {
    */
   showAll() {
     for (const k of this.kinds) {
-      for (const v of [k.near, ...(k.mid ? [k.mid] : []), k.far, { meshes: k.shadow }]) {
+      for (const v of [k.near, ...(k.mid ? [k.mid] : []), k.far, { meshes: k.shadow }, { meshes: k.shadowLight }]) {
         for (const m of v.meshes) {
           m.count = Math.max(1, m.count)
           m.visible = true
@@ -283,8 +328,10 @@ export class Scatter {
    * their shadow nowhere near the box.
    */
   update(x: number, y: number, force = false, shadow?: ShadowBox) {
-    if (!force && Math.hypot(x - this.last.x, y - this.last.y) < MOVE) return
+    if (!force && this.ground.changes === this.seen && Math.hypot(x - this.last.x, y - this.last.y) < MOVE) return
     this.last = { x, y }
+    this.seen = this.ground.changes
+    const m = this.matrix
     const g = this.graphics
     let total = 0
     this.shadowInstances = 0
@@ -297,7 +344,8 @@ export class Scatter {
       let nMid = 0
       let nFar = 0
       let nShadow = 0
-      const shadowArrays = shadow ? k.shadow.map((m) => m.instanceMatrix.array as Float32Array) : []
+      const shadowMeshes = g.level === 'light' ? k.shadowLight : k.shadow
+      const shadowArrays = shadow ? shadowMeshes.map((m) => m.instanceMatrix.array as Float32Array) : []
       const casts = shadowArrays.length > 0
       const nearArrays = k.near.meshes.map((m) => m.instanceMatrix.array as Float32Array)
       const midArrays = k.mid ? k.mid.meshes.map((m) => m.instanceMatrix.array as Float32Array) : []
@@ -317,7 +365,9 @@ export class Scatter {
             if (d2 >= far2) continue
             const d = Math.sqrt(d2)
             if (d > g.thinFrom && k.rank[i] >= keptFraction(d, farR, g)) continue
-            const m = k.matrices.subarray(i * 16, i * 16 + 16)
+            for (let e = 0; e < 16; e++) m[e] = k.matrices[i * 16 + e]
+            // On the ground as it is drawn there (glTF y is build z).
+            m[13] += standOff(this.standing, k.first + i, this.ground.levelAt(k.xy[i * 2], k.xy[i * 2 + 1]))
             if (d < nearR + h) {
               for (const a of nearArrays) a.set(m, nNear * 16)
               const w = nearWeight(d, nearR)
@@ -363,7 +413,7 @@ export class Scatter {
           }
         }
       }
-      for (const m of k.shadow) {
+      for (const m of shadowMeshes) {
         m.count = nShadow
         m.visible = nShadow > 0
         if (nShadow) {

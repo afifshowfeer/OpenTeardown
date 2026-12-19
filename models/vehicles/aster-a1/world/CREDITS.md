@@ -23,15 +23,12 @@ Textures from [Poly Haven](https://polyhaven.com), all CC0 (no credit required; 
 
 Models from Poly Haven, all CC0 (step 5, nature and scatter):
 
-- `boulder_01` (model): https://polyhaven.com/a/boulder_01 (CC0)
 - `celandine_01` (model): https://polyhaven.com/a/celandine_01 (CC0)
 - `coast_rocks_05` (model): https://polyhaven.com/a/coast_rocks_05 (CC0)
-- `dead_tree_trunk` (model): https://polyhaven.com/a/dead_tree_trunk (CC0)
+- `dead_tree_trunk_02` (model): https://polyhaven.com/a/dead_tree_trunk_02 (CC0)
 - `fern_02` (model): https://polyhaven.com/a/fern_02 (CC0)
 - `fir_sapling_medium` (model): https://polyhaven.com/a/fir_sapling_medium (CC0)
-- `grass_medium_02` (model): https://polyhaven.com/a/grass_medium_02 (CC0)
 - `island_tree_02` (model): https://polyhaven.com/a/island_tree_02 (CC0)
-- `namaqualand_boulder_02` (model): https://polyhaven.com/a/namaqualand_boulder_02 (CC0)
-- `rock_07` (model): https://polyhaven.com/a/rock_07 (CC0)
+- `rock_moss_set_02` (model): https://polyhaven.com/a/rock_moss_set_02 (CC0)
 - `tree_small_02` (model): https://polyhaven.com/a/tree_small_02 (CC0)
 - `tree_stump_01` (model): https://polyhaven.com/a/tree_stump_01 (CC0)

@@ -4,6 +4,7 @@
  *
  *   npx vite --config apps/explorer/vite.config.ts --port 5199 --strictPort      (in another terminal)
  *   node models/vehicles/aster-a1/docs/revamp/capture.mjs <out folder> [--phone] [--only rocks,forest] [--query real]
+ *     [--lap]          (instead of the usual views: every road, a picture each 150 m)
  *     [--port 5198]      (another dev server, e.g. one started with WORLD_EXPORT=<trial export folder>)
  *
  * Writes <view>.jpg and stats.json. `--phone` is an 844 x 390 touch screen at 3x with the processor slowed 4 times:
@@ -26,11 +27,39 @@ const out = resolve(args[0])
 mkdirSync(out, { recursive: true })
 
 /** Name and query: spots are SPOTS in testDriveStore.ts; cam = yaw, pitch (degrees), distance (m). */
+let network
 const VIEWS = [
   ['rocks', 'rocks&cam=200,12,7'], ['rocks2', 'rocks&cam=0,20,9&nocar'], ['potholes', 'potholes&cam=0,20,9&nocar'],
   ['forest', 'forest&cam=0,12,8&nocar'], ['centre', 'centre&cam=60,10,10&nocar'], ['beach', 'beach&cam=0,8,10&nocar'],
   ['summit', 'summit&cam=0,8,12&nocar'], ['car', 'yard&cam=200,8,4'], ['town', 'town'], ['straight', 'straight'], ['yard', 'yard'],
+  // On the roads, from behind the car: road and metres along it (phase 4).
+  ['meadow', 'hill_climb@70'], ['climb', 'hill_climb@420'], ['heath', 'hill_climb@640'], ['hairpins', 'switchbacks@150'],
+  ['descent', 'ridge_descent@520'], ['trail', 'forest_trail@560'], ['glade', 'forest_trail@900'], ['fields', 'town_link@60'],
+  ['grass', 'at&at=60,-130,40&cam=215,9,6'], ['lane', 'pothole_lane@190'], ['dunes', 'long_straight@620'], ['copse', 'straight_link_E@150'],
 ].filter(([n]) => !only || only.includes(n))
+
+if (args.includes('--lap')) {
+  // Every road, a picture each 150 m.
+  VIEWS.length = 0
+  for (const r of await roads()) for (let s = 30; s < r.length; s += 150) VIEWS.push([`${r.name}-${s}`, `${r.name}@${s}`])
+  if (only) VIEWS.splice(0, VIEWS.length, ...VIEWS.filter(([n]) => only.some((o) => n.startsWith(o))))
+}
+async function roads() {
+  if (!network) {
+    const r = (await (await fetch(`http://localhost:${site}/worlds/aster-a1/roads.json`)).json()).roads
+    network = Array.isArray(r) ? r : Object.entries(r).map(([name, v]) => ({ name, ...v }))
+  }
+  return network
+}
+/** `road@metres` as an address: there, facing along the road. */
+async function address(query) {
+  const [, name, s] = /^(\w+)@(\d+)$/.exec(query) ?? []
+  if (!name) return query
+  const { points } = (await roads()).find((r) => r.name === name)
+  const i = Math.min(Number(s), points.length - 4)
+  const [a, b] = [points[i], points[i + 3]]
+  return `at&at=${a[0]},${a[1]},${((Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI).toFixed(1)}`
+}
 
 const chromePath = [
   process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -100,7 +129,7 @@ const COUNTS = `(() => {
 
 const stats = {}
 for (const [name, query] of VIEWS) {
-  await send('Page.navigate', { url: `http://localhost:${site}/?testdrive=${query}${extra}` })
+  await send('Page.navigate', { url: `http://localhost:${site}/?testdrive=${await address(query)}${extra}` })
   await sleep(1500)
   let ready = false
   for (let i = 0; i < 200 && !ready; i++) {

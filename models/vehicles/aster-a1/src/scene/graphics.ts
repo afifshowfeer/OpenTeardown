@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { GrassSpec } from './worldGrass.ts'
 
 /**
  * How much the test drive draws (performance on phones). Two levels, picked by `auto` unless the player chooses one
@@ -8,10 +9,12 @@ import { persist } from 'zustand/middleware'
  * - **Full:** everything as built: the canvas up to 2 device pixels per CSS pixel, a 2048 shadow map, every tree out
  *   to its export distance.
  * - **Light** (phones and tablets): what mobile racing games give up first. The canvas sharpness follows the frame
- *   time between 1 and 1.5 device pixels per CSS pixel (dynamic resolution), the sun's shadow map is 1024, trees and
+ *   time between 1 and 1.5 device pixels per CSS pixel (dynamic resolution), the sun's shadow map is 1024 over 42 m
+ *   (60 on Full), drawn from the rocks' and walls' far versions, trees and
  *   rocks past 150 m thin out to a third by the far end (the fog and the distance hide which ones), and the far end
- *   and the grass come in a little. The full trees are drawn to 22 m instead of 35, their middle version to 47. Small
- *   things by the roads end at 300 m, and the car's outside copy is thinned to 8 mm (carProxy.ts).
+ *   come in a little. The full trees are drawn to 11 m instead of 32, their middle version to 33. Small things by the
+ *   roads end at 300 m; roads and buildings past 30 m are thinned copies; the car's outside copy is thinned to 8 mm
+ *   (carProxy.ts). About 12,000 blades of grass to 18 m, where Full has 100,000 to 45 m (worldGrass.ts).
  *
  * Both levels share what costs nothing to look at: every shader, texture and mesh is made ready while the island
  * loads (no stall the first time something comes into view), trees cross-fade from near to far version, and
@@ -28,8 +31,11 @@ export interface Graphics {
   minDpr: number
   /** The sun's shadow map, texels a side. */
   shadowMap: number
-  /** Scatter: the near and middle versions' reach times `near`, the far end times `far` (small plants' `plants`). */
+  /** How wide a square round the car has live shadows, m, at most; the island's baked ones take over outside it. */
+  shadowSize: number
+  /** Scatter: the near and middle versions' reach times `near` and `mid`, the far end times `far` (small plants' `plants`). */
   near: number
+  mid: number
   far: number
   plants: number
   /** Past this distance (m) trees and rocks thin out, to `thinTo` of them at the far end (1 keeps them all). */
@@ -37,11 +43,21 @@ export interface Graphics {
   thinTo: number
   /** How far small things on and by the roads are drawn (barriers, studs, markings, loose stones), m. */
   details: number
+  /** Roads, buildings and signs further than this are drawn from thinned copies (world/wb/bake_far.py), m. */
+  thinObjects: number
+  /** The blades of grass round the camera (worldGrass.ts). */
+  grass: GrassSpec
 }
 
 export const GRAPHICS: Record<GraphicsLevel, Graphics> = {
-  full: { level: 'full', maxDpr: 2, minDpr: 1, shadowMap: 2048, near: 1, far: 1, plants: 1, thinFrom: Infinity, thinTo: 1, details: 1000 },
-  light: { level: 'light', maxDpr: 1.5, minDpr: 1, shadowMap: 1024, near: 0.63, far: 0.8, plants: 0.8, thinFrom: 150, thinTo: 0.35, details: 300 },
+  full: {
+    level: 'full', maxDpr: 2, minDpr: 1, shadowMap: 2048, shadowSize: 60, near: 1, mid: 1, far: 1, plants: 1, thinFrom: Infinity, thinTo: 1, details: 1000, thinObjects: Infinity,
+    grass: { squares: [[9500, 18], [7000, 42], [4500, 95]], flowers: [[1500, 22], [1300, 60]], trail: 18, blades: 5 },
+  },
+  light: {
+    level: 'light', maxDpr: 1.5, minDpr: 1, shadowMap: 1024, shadowSize: 42, near: 0.35, mid: 0.5, far: 0.8, plants: 0.8, thinFrom: 150, thinTo: 0.35, details: 300, thinObjects: 30,
+    grass: { squares: [[1700, 14], [1300, 38]], flowers: [[500, 20]], trail: 9, blades: 4 },
+  },
 }
 
 /** A touch screen with no mouse (as core's TOUCH_SCREEN), or a small, slow device. */

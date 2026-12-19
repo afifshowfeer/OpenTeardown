@@ -20,8 +20,9 @@ import zlib
 import numpy as np
 
 SEA_DEPTH = 10.0
-CASTERS = ("fir", "fir_young", "broadleaf", "broadleaf_b", "bush", "rock_l", "rock_m", "beach_rock", "stump")
-TURNS = 12  # a tree's shadow is drawn for this many turns
+CASTERS = ("fir", "fir_young", "broadleaf", "broadleaf_b", "bush", "rock_l", "rock_m", "beach_rock", "stump",
+           "outcrop", "gorse", "hedge", "wall", "fallen_trunk")
+TURNS = 24  # a tree's shadow is drawn for this many turns
 SHADOW_PX = 72
 
 
@@ -77,10 +78,11 @@ def scatter_shadow(h, origin, placements, kinds, sun):
     up = np.cross(sun, right)
     away = np.array([-sun[0] / flat, -sun[1] / flat])
     for kind in CASTERS:
-        rows = np.asarray(placements.get(kind, []), float).reshape(-1, 5)
+        rows = np.asarray(placements.get(kind, []), float)
         hit = assets.cached(kind, kinds[kind])
         if not len(rows) or hit is None:
             continue
+        rows = rows[:, :5]
         arrays, meta = hit
         textures = {}
         for i, name in enumerate(meta["materials"]):
@@ -169,9 +171,10 @@ def building_shadow(h, origin, sun):
     return clear, int(near.sum())
 
 
-def write(out_dir, h, origin, masks, road_edge, ao, sun, placements, kinds):
-    """h, ao, road_edge: the 1 m grids (rows from the south); masks: terrain._masks' grids;
-    road_edge: metres beyond the nearest road's edge (negative on it)."""
+def write(out_dir, h, origin, ground, ao, sun, placements, kinds):
+    """h, ao: the 1 m grids (rows from the south); ground: terrain.Ground. Writes cover.png (cover.py) too."""
+    from . import cover
+    masks, road_edge = ground.masks, ground.road_dist - ground.road_edge
     h = h.astype(np.float32)
     origin = np.asarray(origin, float)
     land = land_shadow(h, sun)
@@ -179,8 +182,7 @@ def write(out_dir, h, origin, masks, road_edge, ao, sun, placements, kinds):
     built, rays = building_shadow(h, origin, sun)
     sea = h < 0
     light = np.where(sea, land, np.minimum(np.minimum(land, trees), built))
-    grass = np.clip(1 - masks["rock"] - masks["sand"] - masks["dirt"] - 0.6 * masks["forest"], 0, 1)
-    grass = grass * np.clip((road_edge - 0.4) / 1.2, 0, 1)
+    grass = cover.grass(ground, np.where(np.isfinite(road_edge), road_edge, 99.0), cover.built_over(h, origin))
     second = np.where(sea, np.sqrt(np.clip(-h / SEA_DEPTH, 0, 1)), grass)
     # In steps finer than anyone sees, but coarse enough to pack to half the size.
     steps = lambda v, n: np.rint(v * n) / n
@@ -192,10 +194,11 @@ def write(out_dir, h, origin, masks, road_edge, ao, sun, placements, kinds):
     land_px = np.stack([steps(np.where(deep, bed, v), n) for v, bed, n in (
         (masks["rock"], 0, 17), (masks["scree"], 0, 17), (kind, 0, 20), (masks["damp"], 0.5, 16))], -1)[::-1]
     n = px.shape[0] // 2 * 2
-    half = lambda img: img[:n, :n].reshape(n // 2, 2, n // 2, 2, 4).mean((1, 3))
+    # The half-size ones, for phones, in steps again: the means of four points had put every value back.
+    half = lambda img, k: steps(img[:n, :n].reshape(n // 2, 2, n // 2, 2, 4).mean((1, 3)), np.array(k))
     size = {}
-    for name, img in (("island.png", px), ("island_half.png", half(px)),
-                      ("ground.png", land_px), ("ground_half.png", half(land_px))):
+    for name, img in (("island.png", px), ("island_half.png", half(px, (17, 34, 34, 34))),
+                      ("ground.png", land_px), ("ground_half.png", half(land_px, (17, 17, 20, 16)))):
         size[name] = _png(os.path.join(out_dir, name), np.clip(np.rint(img * 255), 0, 255).astype(np.uint8))
     return {"file": "island.png", "half": "island_half.png", "ground": "ground.png", "ground_half": "ground_half.png",
             "origin": [float(v) for v in origin], "cell": 1.0,

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import {
   AgXToneMapping,
+  Box3,
   DirectionalLight,
   Euler,
   Group,
@@ -19,16 +20,18 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { useTestDrive } from '../sim/testDriveStore.ts'
+import { bodyLift, isSystemCamera, useTestDrive } from '../sim/testDriveStore.ts'
 import {
   linear,
   loadGlb,
   loadJson,
   toGltf,
+  WORLD_URL,
   type Atmosphere,
   type ScatterFile,
   type WorldManifest,
 } from './worldData.ts'
+import { worldFetch } from './worldFetch.ts'
 import { Terrain } from './worldTerrain.ts'
 import { WorldTextures } from './worldTextures.ts'
 import { groundMaterials } from './worldGround.ts'
@@ -36,6 +39,7 @@ import { impostorMaterials, Scatter, SHADOW_LAYER, shadowBox, type ShadowBox } f
 import { setUpObjects, showSky, skyDome, skyEnvironment, skyPicture, useLook } from './worldSky.ts'
 import { Air, useAir } from './worldAir.ts'
 import { IslandMap } from './worldIsland.ts'
+import { Grass } from './worldGrass.ts'
 import { seaMaterial } from './worldSea.ts'
 import { REAL_LAYER } from './carProxy.ts'
 import WorldBoards from './WorldBoards.tsx'
@@ -59,8 +63,10 @@ const DETAIL = /^WB_(plain_metal|ground_standing|line_|stud|kerb|yk_paint|town_y
 interface Loaded {
   terrain: Terrain
   scatter: Scatter | null
+  grass: Grass
   objects: Group | null
-  objectNodes: { mesh: Mesh; centre: Vector3; radius: number; detail: boolean }[]
+  /** The merged meshes of objects.glb, the box round each, and on the Light level a thinned copy for far away. */
+  objectNodes: { mesh: Mesh; thin: Mesh | null; box: Box3; detail: boolean }[]
   sun: Vector3
   /** The sun's shadow box round the car, in build axes (the scatter's shadow lists). */
   shadow: ShadowBox
@@ -129,7 +135,13 @@ export default function World() {
       sun.shadow.map?.dispose()
       sun.shadow.map = null
     }
+    if (atmosphere.current) {
+      const across = Math.min(graphics.shadowSize, atmosphere.current.sun.shadow.frustum_m)
+      setShadowSize(sun, across)
+      if (loaded.current) loaded.current.shadow.half = across / 2
+    }
     loaded.current?.scatter?.setGraphics(graphics)
+    loaded.current?.grass.setSpec(graphics.grass)
   }, [graphics, resolution, setDpr, sun])
 
   useEffect(() => {
@@ -172,9 +184,7 @@ export default function World() {
       hemi.intensity = atmo.ambient.intensity
       sun.color.copy(linear(atmo.sun.colour))
       sun.intensity = atmo.sun.intensity
-      const reach = atmo.sun.shadow.frustum_m / 2
-      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 400 })
-      sun.shadow.camera.updateProjectionMatrix()
+      setShadowSize(sun, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
       const shadowSize = Math.min(atmo.sun.shadow.map_size, currentGraphics().shadowMap)
       sun.shadow.mapSize.set(shadowSize, shadowSize)
       sun.shadow.bias = atmo.sun.shadow.bias
@@ -190,12 +200,13 @@ export default function World() {
         const landSky = skyEnvironment(gl, atmo, picture, true)
         made.push(picture, seaSky, landSky)
         const turn = new Euler()
-        const islandMap = IslandMap.load(manifest.island_map, half)
+        const islandMap = IslandMap.load(manifest, half)
         const ground = islandMap.then((m) => groundMaterials(manifest, atmo, textures, m, !half))
-        const [map, seaNormals, { pieces }, terrain, objects, scatterGltf, { scatterFile, impostors }] = await Promise.all([
+        const [map, seaNormals, { pieces }, grass, terrain, objects, thinned, scatterGltf, offsets, { scatterFile, impostors }] = await Promise.all([
           islandMap,
           textures.load(manifest.sea.normal, false),
           ground,
+          Promise.all([ground, islandMap]).then(([g, m]) => Grass.load(g.uniforms, m, currentGraphics().grass)),
           ground.then(async (g) => {
             made.push(g)
             const t = new Terrain(manifest, g.land)
@@ -203,34 +214,46 @@ export default function World() {
             return t
           }),
           loadGlb(manifest.objects.file).then((g) => withTextures(g, textures)),
+          half ? loadGlb(manifest.objects.far.file) : null,
           loadGlb('scatter.glb').then((g) => withTextures(g, textures)),
+          worldFetch(WORLD_URL + manifest.scatter.ground.file).then(async (r) => new Int8Array(await r.arrayBuffer())),
           loadJson<ScatterFile>('scatter.json').then(async (scatterFile) => (
             { scatterFile, impostors: await impostorMaterials(scatterFile, textures) })),
         ])
         if (gone) {
           terrain.dispose()
+          grass.dispose()
           map.dispose()
           return
         }
         const sea = seaMaterial(seaNormals, map, seaSky, turn, !half)
-        made.push(map, sea.material)
+        made.push(map, sea.material, grass)
         setUpObjects(objects.scene, landSky, turn, map, sea.material, pieces)
         undress = mirrorSky(scene, island, landSky, turn)
         const objectNodes: Loaded['objectNodes'] = []
         objects.scene.traverse((o) => {
           const mesh = o as Mesh
           if (!mesh.isMesh) return
-          mesh.geometry.computeBoundingSphere()
-          const s = mesh.geometry.boundingSphere!
-          objectNodes.push({ mesh, centre: s.center.clone(), radius: s.radius, detail: DETAIL.test(mesh.name) })
+          mesh.geometry.computeBoundingBox()
+          objectNodes.push({ mesh, thin: null, box: mesh.geometry.boundingBox!.clone(), detail: DETAIL.test(mesh.name) })
         })
-        const scatter = new Scatter(scatterFile, scatterGltf, impostors, map)
+        for (const n of thinned ? objectNodes : []) {
+          const copy = thinned!.scene.getObjectByName(n.mesh.name) as Mesh | undefined
+          if (!copy?.isMesh) continue
+          ;(copy.material as Material).dispose()
+          n.thin = new Mesh(copy.geometry, n.mesh.material)
+          n.thin.name = `${n.mesh.name}:thin`
+          n.thin.visible = false
+          n.mesh.parent!.add(n.thin)
+        }
+        const scatter = new Scatter(scatterFile, scatterGltf, impostors, map,
+          { offsets, step: manifest.scatter.ground.step_m, levels: manifest.scatter.ground.levels }, terrain)
         scatter.setGraphics(currentGraphics())
-        island.add(terrain.group, objects.scene, scatter.group)
+        island.add(terrain.group, objects.scene, scatter.group, grass.group)
         const [sx, sy, sz] = atmo.sun.direction_gltf
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
-        const shadow = shadowBox(atmo.sun.direction_build, atmo.sun.shadow.frustum_m)
-        loaded.current = { terrain, scatter, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
+        const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
+        loaded.current = { terrain, scatter, grass, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
         console.error(e)
@@ -285,6 +308,7 @@ export default function World() {
   const q = useMemo(() => new Quaternion(), [])
   const v = useMemo(() => new Vector3(), [])
   const cam = useMemo(() => new Vector3(), [])
+  const look = useMemo(() => new Vector3(), [])
   const timing = useRef({ ms: 16.7, sent: 0, worst: 0, worstAt: 0, busy: 0 })
   const lastStart = useRef(0)
 
@@ -327,9 +351,17 @@ export default function World() {
     l.shadow.z = car.z
     l.map.update(l.shadow)
     l.scatter?.update(bx, by, false, l.shadow)
+    // The way the camera looks, in the island's axes; a car well off the ground presses nothing.
+    camera.getWorldDirection(look).applyQuaternion(q.invert())
+    const { camera: main, pip } = useTestDrive.getState()
+    l.grass.update(cam, look, car, bodyLift() < 0.25, l.seaTime.value, isSystemCamera(main.mode) || (pip.on && isSystemCamera(pip.inset.mode)))
     for (const n of l.objectNodes) {
-      const d = Math.hypot(n.centre.x - cam.x, n.centre.z - cam.z) - n.radius
-      n.mesh.visible = d < (n.detail ? graphics.details : 1000)
+      const { min, max } = n.box
+      const d = Math.hypot(Math.max(min.x - cam.x, 0, cam.x - max.x), Math.max(min.z - cam.z, 0, cam.z - max.z))
+      const drawn = d < (n.detail ? graphics.details : 1000)
+      const thin = n.thin !== null && d > graphics.thinObjects
+      n.mesh.visible = drawn && !thin
+      if (n.thin) n.thin.visible = drawn && thin
     }
     const updateMs = performance.now() - t0
 
@@ -447,6 +479,13 @@ function warmStep(l: Loaded, gl: WebGLRenderer, scene: Scene, camera: Camera): b
   l.warm = 'done'
   useTestDrive.getState().setWorld({ state: 'ready', message: '' })
   return true
+}
+
+/** The square round the car that the sun's shadow map covers, `across` m wide. */
+function setShadowSize(sun: DirectionalLight, across: number) {
+  const reach = across / 2
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 400 })
+  sun.shadow.camera.updateProjectionMatrix()
 }
 
 /** Shows every object and turns off frustum culling; returns what puts each one back. */

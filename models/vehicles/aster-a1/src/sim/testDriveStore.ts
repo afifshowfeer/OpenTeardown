@@ -1136,6 +1136,9 @@ export function openFromUrl(search: string) {
   ;(globalThis as { __testDrive?: unknown }).__testDrive = Object.assign(useTestDrive, { sim: testDrive, physicsMs, poseMs, ground: () => ground })
   const state = useTestDrive.getState()
   state.open()
+  // Anywhere: at=x,y,heading (build axes, m; compass degrees), as testdrive=at&at=-40,180,30.
+  const at = params.get('at')?.split(',').map(Number)
+  if (at && at.length >= 3 && at.every(Number.isFinite)) SPOTS.at = { label: 'From the address', x: at[0], y: at[1], z: 10, heading: deg(at[2]) }
   state.jumpTo(spot || 'yard')
   const cam = params.get('cam')?.split(',').map(Number)
   if (cam && cam.length >= 3 && cam.every(Number.isFinite)) {

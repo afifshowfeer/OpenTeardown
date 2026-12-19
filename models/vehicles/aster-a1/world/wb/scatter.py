@@ -1,5 +1,6 @@
-"""Step 5: nature and scatter (docs/TEST_DRIVE.md 3.5, 3.6 step 5). Trees, bushes, grass, ferns, flowers, rocks,
-driftwood and stumps over the island, kept off everything a car drives on.
+"""Step 5: nature and scatter (docs/TEST_DRIVE.md 3.5, 3.6 step 5). Trees, bushes, gorse, ferns, rocks,
+hedges, field walls, fallen trunks over the island, kept off everything a car drives on. The grass is the game's own
+(src/scene/worldGrass.ts, from cover.py's maps); Blender shows tufts along the roads in its place.
 
     plan(ctx)            -> {kind: [[x, y, z, yaw, scale], ...]}   pure numpy, deterministic: THE placements
     build(ctx, features) -> the same, after making the source meshes and showing the placements in Blender
@@ -29,7 +30,7 @@ import math
 
 import numpy as np
 
-from . import layout, scatter_kinds, terrain
+from . import fields, layout, scatter_kinds, terrain
 from .scatter_kinds import KINDS
 
 importlib.reload(scatter_kinds)
@@ -37,7 +38,9 @@ KINDS = scatter_kinds.KINDS  # noqa: F811 (re-read after a reload in a live Blen
 
 SEED = 5505
 TREES = ("fir", "fir_young", "broadleaf", "broadleaf_b")
-COVER = ("grass", "fern", "flowers", "dune_grass")  # low ground cover: may come up to a road's edge
+WIND = np.array([0.83, 0.56])  # blows from the south-west sea (worldGrass.ts too)
+LINES = ("hedge", "wall")  # laid along roads and fields: their long side never points at the road
+COVER = ("fern", "flowers")  # low ground cover: may come up to a road's edge
 TREE_CLEAR = 2.5  # trunks at least this far beyond the shoulder's edge (forest trail: forest.TRUNK_CLEAR)
 DITCH = 1.9  # the ditch beside a road in a cutting ends this far beyond the shoulder (terrain.py: 1.1 + 0.8)
 CROWN_MARGIN = {"forest_trail": 0.3}  # low branches this far clear of the shoulder's edge (default below)
@@ -51,8 +54,9 @@ JUNCTION_ANY = 10.0  # nothing but ground cover this near one
 COAST = -3.0  # nothing closer to the sea than this (signed coast distance, negative on land)
 SEA_Z = 0.35  # nor on ground lower than this
 FOREST_REACH = 60.0
-SLOPE_MAX = {"fir": 0.85, "fir_young": 0.85, "broadleaf": 0.7, "broadleaf_b": 0.6, "bush": 0.9, "grass": 0.9,
-             "fern": 0.9, "flowers": 0.6, "dune_grass": 0.7, "rock_s": 1.2, "rock_m": 1.3, "rock_l": 1.6,
+SLOPE_MAX = {"fir": 0.85, "fir_young": 0.85, "broadleaf": 0.7, "broadleaf_b": 0.6, "bush": 0.9, "gorse": 1.0, "hedge": 0.45, "wall": 0.45,
+             "outcrop": 1.1, "fallen_trunk": 0.4,
+             "fern": 0.9, "flowers": 0.6, "rock_s": 1.2, "rock_m": 1.3, "rock_l": 1.6,
              "beach_rock": 1.2, "driftwood": 0.35, "stump": 0.7}
 YARD_MARGIN, APRON_MARGIN, SKID_CLEAR = 10.0, 6.0, 61.0
 ROCK_GARDEN_CLEAR = 17.0  # from the rock garden's centreline: its 9 m apron, 4 m blend, bypass ruts, posts
@@ -314,12 +318,14 @@ def _need_tree(kind, scale, edges):
 
 def _need(kind, scale, edges):
     """True where a placement of this kind keeps clear of every road and pad."""
-    if kind in TREES or kind == "bush":
+    if kind in TREES or kind in ("bush", "gorse"):
         return _need_tree(kind, scale, edges)
     k = KINDS[kind]
     reach = k["crown"] * scale
     if kind in COVER:
         need = COVER_EDGE + 0.6 * reach
+    elif kind in LINES:
+        need = 2.6 + 0.6 * scale
     elif kind in ("rock_s", "stump", "driftwood"):
         need = 2.5 + reach
     else:  # big rocks: well back, they are solid
@@ -330,8 +336,26 @@ def _need(kind, scale, edges):
     return ok
 
 
+def _fall(grid, h, x, y, r=3.0):
+    """The land's slope east and north at points, over a few metres."""
+    return ((grid.sample(h, x + r, y) - grid.sample(h, x - r, y)) / (2 * r),
+            (grid.sample(h, x, y + r) - grid.sample(h, x, y - r)) / (2 * r))
+
+
+def _laid(grid, h, x, y, yaw, scale, half):
+    """Placements of something long lying on the ground: its ends (`half` metres out) on the land, so it leans along it."""
+    dx, dy = np.cos(yaw), np.sin(yaw)
+    a, b = grid.sample(h, x + dx * half, y + dy * half), grid.sample(h, x - dx * half, y - dy * half)
+    rise = (a - b) / (2 * half)
+    n = np.sqrt(1 + rise ** 2)
+    z = np.minimum((a + b) / 2, grid.sample(h, x, y))
+    yaw = (yaw + math.pi) % (2 * math.pi) - math.pi
+    return np.round(np.column_stack([x, y, z, yaw, scale, -rise * dx / n, -rise * dy / n]), 3)
+
+
 def plan(ctx):
-    """{kind: N x 5 array [x, y, z, yaw, scale]} for every kind, deterministic. Cached on ctx."""
+    """{kind: N x 5 array [x, y, z, yaw, scale]} for every kind, deterministic. Cached on ctx. Firs, walls, hedges and
+    fallen trunks have two more columns: how far their up axis leans east and north (a unit vector's parts)."""
     if hasattr(ctx, "_scatter_plan"):
         return ctx._scatter_plan
     forest = _zones()[0]
@@ -340,6 +364,7 @@ def plan(ctx):
     seed = layout.SEED + SEED
     out = {}
     occupied = np.zeros(g.height.shape, bool)  # trunks and rocks: undergrowth and other rocks keep off
+    G = ctx.ground
     trail = ctx.by_name[forest.ROAD]
     tlo, thi = trail.xy.min(0) - FOREST_REACH, trail.xy.max(0) + FOREST_REACH
 
@@ -395,57 +420,9 @@ def plan(ctx):
     def occupy(x, y, radius):
         _stamp(g, occupied, np.column_stack([x, y]), radius)
 
-    # ---- trees: one jittered grid, species by height, forest and groves.
-    rng = np.random.default_rng(seed)
-    x, y = _candidates(rng, 5.2)
-    fm = _mask(f, "forest", x, y)
-    sand = _mask(f, "sand", x, y)
-    rock = _mask(f, "rock", x, y)
-    h = _sample(f, "h", x, y)
-    groves = _smooth((terrain.fbm(x / 120.0, y / 120.0, seed + 1, octaves=4) - 0.08) / 0.22)
-    density = np.maximum(0.93 * _smooth((fm - 0.15) / 0.5), 0.5 * groves)
-    density *= (1 - _smooth((sand - 0.2) / 0.4)) * (1 - 0.8 * rock)
-    # Thinning out toward the shore, in patches: the coast is open ground, dunes and scrub.
-    coast_d = -_sample(f, "coast", x, y)
-    density *= _smooth((coast_d - 50.0) / 90.0 + 0.9 * terrain.fbm(x / 70.0, y / 70.0, seed + 2, octaves=3))
-    # Scattered firs up the mountain's open slopes (not on its rock).
-    density = np.maximum(density, 0.2 * _smooth((h - 35.0) / 30.0) * (1 - rock) * (1 - _smooth((sand - 0.2) / 0.4)))
-    town = next(fl for fl in layout.FLATS if fl["name"] == "town")
-    in_town = (np.abs(x - town["centre"][0]) < town["rect"][0] / 2) & (np.abs(y - town["centre"][1]) < town["rect"][1] / 2)
-    density = np.where(in_town, 0.15 * groves + 0.05, density)
-    keep = rng.random(len(x)) < density
-    x, y, fm, h, in_town = x[keep], y[keep], fm[keep], h[keep], in_town[keep]
-    p_con = np.clip(0.1 + (h - 12.0) / 45.0, 0.05, 0.95)
-    p_con = np.where(fm > 0.3, np.maximum(p_con, 0.7), p_con)
-    p_con = np.where(in_town, 0.0, p_con)
-    u = rng.random(len(x))
-    young = rng.random(len(x))
-    wide = rng.random(len(x))
-    species = np.where(u < p_con, np.where(young < 0.35, "fir_young", "fir"),
-                       np.where(wide < np.where(h < 15, 0.45, 0.25), "broadleaf_b", "broadleaf"))
-    for kind in TREES:
-        sel = species == kind
-        kx, ky = x[sel], y[sel]
-        lo, hi = KINDS[kind]["scale"]
-        sc = lo + (hi - lo) * rng.random(len(kx)) ** 1.3
-        ok = common(kind, kx, ky, sc)
-        finish(kind, kx[ok], ky[ok], sc[ok], rng, sink_r=0.6)
-        occupy(kx[ok], ky[ok], 1.6)
-
-    def scatter(kind, cell, density_fn, seed_k, occupy_r=0.0, use_free=True):
-        rng = np.random.default_rng(seed + seed_k)
-        x, y = _candidates(rng, cell)
-        p = density_fn(x, y)
-        keep = rng.random(len(x)) < p
-        x, y = x[keep], y[keep]
-        lo, hi = KINDS[kind]["scale"]
-        sc = lo + (hi - lo) * rng.random(len(x))
-        ok = common(kind, x, y, sc)
-        if use_free:
-            ok &= free(x, y)
-        finish(kind, x[ok], y[ok], sc[ok], rng, sink_r=0.3 if kind in ("bush", "stump") else 0.0)
-        if occupy_r:
-            occupy(x[ok], y[ok], occupy_r)
+    def at(name, x, y):
+        r, c = _cells(g, x, y)
+        return G.areas[name][r, c]
 
     def grassy(x, y):
         return np.clip(1 - _mask(f, "sand", x, y) - _mask(f, "rock", x, y) - _mask(f, "dirt", x, y), 0, 1)
@@ -455,33 +432,170 @@ def plan(ctx):
         return _smooth((o - a) / 1.5) * _smooth((b - o) / 4.0)
 
     noise = lambda x, y, k, s: terrain.fbm(x / s, y / s, seed + k, octaves=3)
-    # ---- rocks: big ones on rocky slopes, medium on rock and here and there by the roads, small in the verges.
-    scatter("rock_l", 14.0, lambda x, y: 0.55 * _smooth((_mask(f, "rock", x, y) - 0.3) / 0.4)
-            + 0.03 * _smooth((_mask(f, "forest", x, y) - 0.3) / 0.4), 11, occupy_r=3.5)
-    scatter("beach_rock", 9.0, lambda x, y: 0.35 * _smooth((_mask(f, "sand", x, y) - 0.4) / 0.4)
+
+    # ---- hedges and walls round the town's fields and along its lanes (fields.py), and the trees in the hedges.
+    lines = fields.boundaries(ctx)
+    for kind in ("hedge", "wall"):
+        rng = np.random.default_rng(seed + (31 if kind == "hedge" else 32))
+        x, y, yaw = lines[kind].T
+        lo, hi = KINDS[kind]["scale"]
+        sc = rng.uniform(lo, hi, len(x))
+        ok = common(kind, x, y, sc) & free(x, y)
+        x, y, yaw, sc = x[ok], y[ok], yaw[ok], sc[ok]
+        if kind == "wall":  # two walls never alike: half of the stretches stand the other way round
+            yaw = yaw + math.pi * (rng.random(len(yaw)) < 0.5)
+        out[kind] = _laid(g, f["h"], x, y, yaw, sc, 1.2)
+        occupy(x, y, 1.3)
+
+    # ---- outcrops: where rock comes near the surface on a slope, and the stones that lie below them.
+    rng = np.random.default_rng(seed + 33)
+    x, y = _candidates(rng, 13.0)
+    rock, high = _mask(f, "rock", x, y), at("heath", x, y) + at("alpine", x, y)
+    steep = _sample(f, "slope", x, y)
+    density = (0.5 * high * _smooth((rock - 0.05) / 0.2) * (1 - _smooth((rock - 0.6) / 0.3))
+               + 0.34 * high * _smooth((noise(x, y, 34, 45.0) - 0.05) / 0.12) * _smooth((steep - 0.12) / 0.2)
+               + 0.05 * (at("wood", x, y) + at("meadow", x, y)) * _smooth((steep - 0.15) / 0.2))
+    keep = rng.random(len(x)) < density
+    x, y = x[keep], y[keep]
+    lo, hi = KINDS["outcrop"]["scale"]
+    sc = lo + (hi - lo) * rng.random(len(x)) ** 1.4
+    ok = common("outcrop", x, y, sc) & free(x, y)
+    x, y, sc = x[ok], y[ok], sc[ok]
+    # The beds run along the slope, so every outcrop of a hillside lies the same way.
+    gx, gy = _fall(g, f["h"], x, y)
+    finish("outcrop", x, y, sc, rng, sink_r=1.5)
+    out["outcrop"][:, 3] = np.round(np.arctan2(gy, gx) + math.pi / 2 + rng.normal(0, 0.25, len(x)), 3)
+    occupy(x, y, 3.2)
+    below = []
+    for k in range(9):  # fallen from it: most of them close, down the slope
+        d = 2.2 + 7.5 * rng.random(len(x)) ** 1.7
+        a = np.arctan2(-gy, -gx) + rng.normal(0, 0.75, len(x))
+        below.append(np.column_stack([x + np.cos(a) * d * sc, y + np.sin(a) * d * sc]))
+    below = np.concatenate(below) if below else np.zeros((0, 2))
+
+    # ---- trees: one jittered grid; how thick and which, by area. Woods follow the forest mask with its clearings.
+    rng = np.random.default_rng(seed)
+    x, y = _candidates(rng, 5.0)
+    fm, sand, rock, h = (_mask(f, "forest", x, y), _mask(f, "sand", x, y), _mask(f, "rock", x, y), _sample(f, "h", x, y))
+    wood, meadow, heath, alpine, farm, dunes = (at(n, x, y) for n in ("wood", "meadow", "heath", "alpine", "farm", "dunes"))
+    pasture = np.clip(1 - wood - meadow - heath - alpine - farm - dunes, 0, 1)
+    copses = _smooth((noise(x, y, 1, 88.0) - 0.15) / 0.06)  # small woods with a hard edge, open land between
+    density = np.maximum(0.95 * _smooth((fm - 0.3) / 0.35), 0.012 * wood)
+    density = np.maximum(density, pasture * (0.8 * copses + 0.007) + meadow * (0.5 * copses * (noise(x, y, 2, 60.0) > 0.0) + 0.011))
+    density = np.maximum(density, heath * (0.012 + 0.22 * _smooth((noise(x, y, 3, 40.0) - 0.22) / 0.08)))
+    density = np.maximum(density, alpine * (0.02 + 0.32 * _smooth((noise(x, y, 4, 26.0) - 0.12) / 0.1)))
+    density *= (1 - _smooth((sand - 0.2) / 0.4)) * (1 - 0.8 * rock) * (1 - dunes)
+    # Thinning out toward the shore, in patches: the coast is open ground, dunes and scrub.
+    density *= _smooth((-_sample(f, "coast", x, y) - 45.0) / 70.0 + 0.9 * noise(x, y, 5, 70.0))
+    keep = rng.random(len(x)) < density
+    x, y, fm, h, alpine, heath, wood = (v[keep] for v in (x, y, fm, h, alpine, heath, wood))
+    # Firs in the wood and up high; broadleaves low down, at the wood's edges and standing alone.
+    p_con = np.clip(0.06 + (h - 22.0) / 60.0, 0.04, 0.6) + 0.5 * heath + alpine
+    p_con = np.where(wood > 0.4, 0.16 + 0.78 * _smooth((fm - 0.35) / 0.4), p_con)
+    young = np.where(alpine > 0.4, 0.9, np.where(fm > 0.3, 0.25 + 0.45 * _smooth((0.75 - fm) / 0.3), 0.35))
+    u = rng.random(len(x))
+    v = rng.random(len(x))
+    species = np.where(u < p_con, np.where(v < young, "fir_young", "fir"),
+                       np.where(v < np.where(h < 15, 0.45, 0.25), "broadleaf_b", "broadleaf"))
+    hx, hy = lines["tree"].T
+    more = np.where(rng.random(len(hx)) < 0.3, "broadleaf_b", "broadleaf")
+    x, y, species = np.concatenate([x, hx]), np.concatenate([y, hy]), np.concatenate([species, more])
+    alpine = np.concatenate([alpine, np.zeros(len(hx))])
+    hedged = np.concatenate([np.zeros(len(x) - len(hx), bool), np.ones(len(hx), bool)])
+    for kind in TREES:
+        sel = species == kind
+        kx, ky, bare = x[sel], y[sel], alpine[sel]
+        lo, hi = KINDS[kind]["scale"]
+        sc = lo + (hi - lo) * rng.random(len(kx)) ** 1.3
+        sc *= 1 - 0.42 * bare  # the wind keeps them low
+        ok = common(kind, kx, ky, sc) & (free(kx, ky) | hedged[sel])
+        finish(kind, kx[ok], ky[ok], sc[ok], rng, sink_r=0.6)
+        if kind.startswith("fir"):
+            lean = _smooth((bare[ok] - 0.25) / 0.5) * rng.uniform(0.1, 0.34, ok.sum())
+            out[kind] = np.column_stack([out[kind], np.round(lean[:, None] * WIND, 3)])
+        occupy(kx[ok], ky[ok], 1.6)
+
+    def scatter(kind, cell, density_fn, seed_k, occupy_r=0.0, use_free=True, also=None, size=None):
+        rng = np.random.default_rng(seed + seed_k)
+        x, y = _candidates(rng, cell)
+        p = density_fn(x, y)
+        keep = rng.random(len(x)) < p
+        x, y = x[keep], y[keep]
+        if also is not None:
+            x, y = np.concatenate([x, also[:, 0]]), np.concatenate([y, also[:, 1]])
+        lo, hi = KINDS[kind]["scale"]
+        sc = lo + (hi - lo) * rng.random(len(x)) ** (size or 1.0)
+        ok = common(kind, x, y, sc)
+        if use_free:
+            ok &= free(x, y)
+        x, y, sc = x[ok], y[ok], sc[ok]
+        if kind == "fallen_trunk":
+            out[kind] = _laid(g, f["h"], x, y, rng.uniform(-math.pi, math.pi, len(x)), sc, 2.6)
+        else:
+            finish(kind, x, y, sc, rng, sink_r=0.3 if kind in ("bush", "stump", "gorse") else 0.0)
+        if occupy_r:
+            occupy(x, y, occupy_r)
+
+    # ---- rocks: big ones on rocky slopes, the rest gathered below outcrops and crags, few anywhere else.
+    scatter("rock_l", 14.0, lambda x, y: 0.5 * _smooth((_mask(f, "rock", x, y) - 0.35) / 0.4)
+            + 0.02 * _smooth((_mask(f, "forest", x, y) - 0.3) / 0.4), 11, occupy_r=3.5)
+    scatter("beach_rock", 9.0, lambda x, y: 0.4 * _smooth((_mask(f, "sand", x, y) - 0.4) / 0.4)
             * _smooth((noise(x, y, 12, 60.0) + 0.05) / 0.2) * (_sample(f, "coast", x, y) > -45), 12, occupy_r=3.0)
-    scatter("rock_m", 9.0, lambda x, y: 0.4 * _smooth((_mask(f, "rock", x, y) - 0.2) / 0.4)
-            + 0.08 * roadside(x, y, 4.0, 25.0) + 0.06 * _mask(f, "forest", x, y), 13, occupy_r=1.6)
-    scatter("rock_s", 6.0, lambda x, y: 0.22 * roadside(x, y, 3.0, 12.0) + 0.25 * _mask(f, "rock", x, y)
-            + 0.04 * grassy(x, y), 14, occupy_r=0.8)
+    strewn = lambda x, y: _smooth((_mask(f, "scree", x, y) - 0.3) / 0.35)
+    gentle = lambda x, y, at_most: 1 - _smooth((_sample(f, "slope", x, y) - at_most) / 0.2)
+    scatter("fallen_trunk", 9.0, lambda x, y: gentle(x, y, 0.2) * 0.15 * _smooth((_mask(f, "forest", x, y) - 0.35) / 0.3), 35, occupy_r=2.6)
+    scatter("rock_m", 7.0, lambda x, y: 0.24 * strewn(x, y) * _smooth((noise(x, y, 13, 18.0) + 0.05) / 0.15)
+            + 0.05 * at("wood", x, y) + 0.06 * at("heath", x, y) * _smooth(noise(x, y, 13, 18.0) / 0.1),
+            13, occupy_r=1.3, also=below[::2], size=1.5)
+    scatter("rock_s", 4.2, lambda x, y: 0.3 * strewn(x, y) * _smooth((noise(x, y, 14, 14.0) + 0.05) / 0.15)
+            + 0.04 * at("heath", x, y) + 0.12 * at("alpine", x, y) + 0.012 * roadside(x, y, 3.0, 12.0) + 0.03 * at("wood", x, y),
+            14, occupy_r=0.6, also=below, size=1.4)
     scatter("driftwood", 9.0, lambda x, y: 0.28 * _smooth((_mask(f, "sand", x, y) - 0.5) / 0.3)
             * (_sample(f, "coast", x, y) > -30), 15, occupy_r=2.0)
-    scatter("stump", 9.0, lambda x, y: 0.18 * _smooth((_mask(f, "forest", x, y) - 0.3) / 0.4)
-            + 0.02 * grassy(x, y) * (_sample(f, "h", x, y) > 25), 16, occupy_r=1.0)
-    # ---- undergrowth: bushes at wood edges and in the verges, ferns on the forest floor, grass, flowers.
-    scatter("bush", 6.5, lambda x, y: (0.16 + 0.3 * _smooth((noise(x, y, 17, 50.0) + 0.1) / 0.3))
-            * grassy(x, y) * (1 - 0.6 * _mask(f, "forest", x, y)) + 0.1 * roadside(x, y, 4.0, 15.0), 17,
-            occupy_r=1.2)
-    scatter("fern", 3.4, lambda x, y: 0.6 * _smooth((_mask(f, "forest", x, y) - 0.25) / 0.4)
-            * (0.5 + 0.5 * _smooth((noise(x, y, 18, 25.0) + 0.15) / 0.3)), 18)
-    scatter("grass", 4.2, lambda x, y: grassy(x, y) * (1 - 0.75 * _mask(f, "forest", x, y))
-            * (0.3 + 0.4 * _smooth((noise(x, y, 19, 40.0) + 0.1) / 0.3) + 0.35 * roadside(x, y, 0.5, 8.0)), 19)
-    scatter("flowers", 5.0, lambda x, y: 0.55 * grassy(x, y) * (1 - _mask(f, "forest", x, y))
-            * _smooth((noise(x, y, 20, 35.0) - 0.12) / 0.15), 20)
-    scatter("dune_grass", 3.6, lambda x, y: 0.5 * _smooth((_mask(f, "sand", x, y) - 0.25) / 0.35)
-            * _smooth((-_sample(f, "coast", x, y) - 6.0) / 6.0), 21)
+    scatter("stump", 9.0, lambda x, y: 0.2 * _smooth((_mask(f, "forest", x, y) - 0.3) / 0.4)
+            + 0.05 * at("wood", x, y), 16, occupy_r=1.0)
+    # ---- undergrowth: gorse in thickets on the heath; bushes along the woods' edges and beside copses; ferns under trees.
+    scatter("gorse", 3.1, lambda x, y: grassy(x, y) * (
+        0.62 * at("heath", x, y) * _smooth((noise(x, y, 36, 30.0) - 0.03) / 0.1)
+        + 0.12 * np.clip(1 - sum(at(n, x, y) for n in G.areas), 0, 1) * _smooth((noise(x, y, 37, 34.0) - 0.2) / 0.08)
+        + 0.1 * at("dunes", x, y) * _smooth((-_sample(f, "coast", x, y) - 45.0) / 15.0)), 36, occupy_r=0.8)
+
+    def edges(x, y):
+        fm = _mask(f, "forest", x, y)
+        near = noise(x, y, 1, 88.0)
+        return np.maximum(_smooth((fm - 0.06) / 0.16) * (1 - _smooth((fm - 0.45) / 0.25)),
+                          _smooth((near - 0.1) / 0.05) * (1 - _smooth((near - 0.22) / 0.05))
+                          * np.clip(1 - sum(at(n, x, y) for n in ("wood", "heath", "alpine", "farm", "dunes")), 0, 1))
+    scatter("bush", 4.4, lambda x, y: grassy(x, y) * (0.42 * edges(x, y) + 0.02 * (1 - at("farm", x, y)) * (1 - at("alpine", x, y))
+            + 0.1 * at("farm", x, y) * (noise(x, y, 17, 24.0) > 0.3)), 17, occupy_r=1.2)
+    scatter("fern", 2.7, lambda x, y: gentle(x, y, 0.35) * np.clip(1 - _mask(f, "rock", x, y) - _mask(f, "dirt", x, y), 0, 1) * (
+            0.85 * _smooth((_mask(f, "forest", x, y) - 0.2) / 0.3)
+            * _smooth((noise(x, y, 18, 17.0) + 0.12) / 0.16) + 0.25 * edges(x, y) * at("wood", x, y)
+            + 0.12 * at("heath", x, y) * _smooth((noise(x, y, 18, 17.0) - 0.15) / 0.1)), 18)
+    scatter("flowers", 4.0, lambda x, y: 0.4 * grassy(x, y) * at("wood", x, y) * _smooth((noise(x, y, 20, 22.0) - 0.04) / 0.1)
+            * (1 - _smooth((_mask(f, "forest", x, y) - 0.4) / 0.3)), 20)
     ctx._scatter_plan = out
     return out
+
+
+def stand_in(ctx):
+    """{kind: N x 5}: tufts along the roads and on the dunes for Blender alone, where the game draws its grass blade by
+    blade (src/scene/worldGrass.ts). Not exported."""
+    f = _fields(ctx)
+    g = f["grid"]
+    rng = np.random.default_rng(SEED + 99)
+    x, y = _candidates(rng, 1.9)
+    off = _sample(f, "off", x, y)
+    grow = np.clip(1 - sum(_mask(f, n, x, y) for n in ("sand", "rock", "dirt")) - 0.7 * _mask(f, "forest", x, y), 0, 1)
+    from . import cover
+    r, c = _cells(g, x, y)
+    tall = cover.maps(ctx.ground)["tall"][r, c]
+    sandy = _mask(f, "sand", x, y)
+    rows = np.column_stack([x, y, g.sample(f["h"], x, y), rng.uniform(-math.pi, math.pi, len(x)), 0.4 + 1.2 * tall])
+    luck, clear = rng.random(len(x)), ~zone_clear(ctx, x, y)[0]
+    verge = clear & (off > 1.5) & (off < 14.0) & (luck < 0.8 * grow)
+    dune = clear & (off > 1.5) & (sandy > 0.4) & (tall > 0.3) & (luck < 0.15)
+    return {"grass": rows[verge], "dune_grass": rows[dune]}
 
 
 def as_lists(placements):
@@ -498,8 +612,11 @@ def build(ctx, features):
     for module in (impostor, scatter_assets, scatter_blend):
         importlib.reload(module)
     p = plan(ctx)
-    srcs = scatter_blend.sources(KINDS)
-    scatter_blend.show(p, srcs)
+    stand = stand_in(ctx)
+    srcs = scatter_blend.sources({**KINDS, **scatter_kinds.STAND_IN})
+    scatter_blend.show({**p, **stand}, srcs)
+    for k in stand:
+        srcs.pop(k)
     total = sum(len(v) for v in p.values())
     for k, v in p.items():
         near, far, meta = srcs[k]
@@ -592,7 +709,7 @@ def checks(ctx, check):
         n = len(p.get(k, []))
         check(lo <= n <= hi, f"scatter: {k} count {n} within {lo}..{hi}")
     check(10_000 <= total <= 120_000, f"scatter: {total} placements in all")
-    allp = np.concatenate([np.column_stack([v, np.full(len(v), i)]) for i, v in enumerate(p.values())])
+    allp = np.concatenate([np.column_stack([v[:, :5], np.full(len(v), i)]) for i, v in enumerate(p.values())])
     names = list(p.keys())
     x, y, z, sc, kind_i = allp[:, 0], allp[:, 1], allp[:, 2], allp[:, 4], allp[:, 5].astype(int)
     kind = np.array(names)[kind_i]
@@ -615,7 +732,7 @@ def checks(ctx, check):
     is_tall = np.array([KINDS[k]["tall"] for k in kind])
     check(not (tall & is_tall).any(), f"scatter: nothing tall near junctions, the slalom or in the lookout's view "
                                       f"({(tall & is_tall).sum()})")
-    check(not (_junction_near(ctx, x, y) & ~np.isin(kind, COVER)).any(), "scatter: junctions clear of all but grass")
+    check(not (_junction_near(ctx, x, y) & ~np.isin(kind, COVER)).any(), "scatter: junctions clear of all but ground cover")
     inside = on_bend_inside(ctx, x[is_tall], y[is_tall])
     check(not inside.any(), f"scatter: nothing tall on the inside of bends under {SIGHT_RADIUS:.0f} m ({inside.sum()})")
     # The hairpins on their own: nothing tall between a hairpin's legs within 25 m of its apex.
