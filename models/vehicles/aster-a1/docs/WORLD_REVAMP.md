@@ -1,6 +1,6 @@
 # World revamp: quality, realism, physics, speed
 
-Status: **phase 1 done, phase 2 in progress** (2026-12-19). Tracker task 7. This is the brief for the session that does the work.
+Status: **phases 1 to 3 done** (2026-12-19), phase 4 next. Tracker task 7. This is the brief for the session that does the work.
 
 The user's request: take the existing test-drive island up a level in graphics and realism, on phones too. Make the plain
 land interesting, make the rocky roads much better, improve the physics, and keep it fast. **No new world, no new
@@ -163,8 +163,20 @@ Taken while building phase 2 (2026-12-19), provisional:
 - **From four metres up to 36° above,** the trees' pictures are blended round the tree but picked per pixel between the two heights.
 - **Light only:** the car's outside copy is thinned to 8 mm, and small road furniture ends at 300 m.
 
-Seen on the way, for later phases: the disc in the middle of the **summit junction** stands up like an upturned saucer, with a wedge of
-shoulder lying over it (there before the revamp too; roads, phase 5.4).
+Taken while building phase 3 (2026-12-19), provisional:
+
+- **What each array holds:** colour + height, and normal + roughness. Occlusion is multiplied into the colour. 1024 pixels a layer, half that on Light.
+- **The arrays are put together in the browser** from one KTX2 file a layer, so no array encoder is needed and a changed layer is one changed file.
+- **The land's make-up is read by place, from two maps,** never from the mesh: a road's verge and the land under it come to the same answer.
+- **New textures:** `rock_ground_02` for gravel (the old one was orange), `asphalt_pit_lane` for roads (`clean_asphalt` looked like brushed cloth),
+  `asphalt_02` for worn roads and the pothole lane (`road_damaged_2` was red-brown), `forest_ground_04` pebbles, `rocks_ground_01` scree.
+  Every layer is graded to a set mean colour.
+- **Roads are older and paler** than they were: worn areas, cracks, and a repair patch about every 80 m of lane.
+- **Steep ground is read from one side,** whichever it faces, not blended from three: the change falls where noise hides it, for a third of the reads.
+- **Tiles of 128 m for what lies on the ground** (the rest stays at 256 m), so fewer triangles are drawn out of sight.
+- **Blender shows a simpler stand-in:** the same layers and height blending on the land, but not the roads' wear and joins.
+
+Left for later phases: the rut and shoulder shapes themselves are still smooth (phase 5), and the forest floor needs litter (phase 4).
 
 ## 5. The work
 
@@ -400,7 +412,7 @@ If something has to go, cut from the bottom: phase 7.4, 6.6, 4.2's extra kinds, 
 |---|---|---|---|
 | 1 Make room | **done 2026-12-19** | Rock garden (orbit): 97 / 1.64 M, Light 99 / 1.36 M. Town (chase): 166 / 1.89 M, Light 174 / 1.64 M. Yard (chase): 127 / 2.26 M, Light 132 / 1.68 M | 1.1 `carProxy.ts`: the car 659 to 9 calls, same pixels. 1.2 `world/bake_textures.mjs` + `src/scene/worldTextures.ts`: 102 shared KTX2 textures, 84 MB on the graphics chip (was about 330), half-size set for phones 21 MB; first load 27.1 MB, Light 17.2 MB. 1.3 `WB_plain` and `WB_plain_metal` for the 22 plain materials, 256 m tiles. 1.4 Settings, Show performance. Also: junction height lookup a quarter faster (same heights). Triangles on Light wait for phase 2.1 |
 | 2 Quick wins | **done 2026-12-19** | Rock garden (orbit): 92 / 1.20 M, Light 84 / 0.84 M. Town (chase): 161 / 1.41 M, Light 142 / 1.21 M. Yard (chase): 124 / 1.27 M, Light 112 / 1.03 M. Forest: 82 / 1.30 M, Light 73 / 0.83 M | 2.1 `wb/impostor.py` + `worldImpostor.ts`: trees and bushes past 75 m (bush 60 m) are pictures, with a middle mesh from 35 m; no hull is left. The second broadleaf and the bush are made from `tree_small_02`'s leafy sprays. 2.2 `wb/sky.py` + `worldSky.ts`: a real sky, also in every reflection. 2.3 stronger sun, AgX with Blender's "Medium High Contrast" look in both. 2.4 `worldAir.ts`: haze that thins with height and glows towards the sun. 2.5 `worldSea.ts`. 2.6 `wb/island_map.py` + `worldIsland.ts`: far shadows. First load 28.3 MB, Light 17.7 MB; textures 90 MB on the graphics chip, Light 23 MB. Phone emulation (processor slowed 4 times), forest 36 to 19 ms a frame, rock garden 40 to 23 ms; physics 6 to 3.5 ms. **Light is over its 0.9 M triangles in 6 of 11 views** (summit 0.97 M, rock garden road 0.98 M, straight 1.01 M, car close up 1.01 M, yard 1.03 M, town 1.21 M): what is left is the road ribbons at full density everywhere (390 k, phase 5.4) and the car (370 k). Pictures: `revamp/after-p2/`, `revamp/before-after-p2.jpg` |
-| 3 Ground | not started | | |
+| 3 Ground | **done 2026-12-19** | Rock garden (orbit): 83 / 1.18 M, Light 76 / 0.82 M. Town (chase): 158 / 1.31 M, Light 137 / 1.12 M. Yard (chase): 121 / 1.22 M, Light 109 / 0.97 M. Forest: 79 / 1.25 M, Light 71 / 0.76 M | `worldGround.ts` + `groundNoise.ts` (in place of `worldTerrainMaterial.ts`): one shader for the land and for everything lying on it, from 11 layers in two texture arrays (`wb/bake_ground.py`; `surfaces.GROUND`). 3.1 height blending, 3 layers on Full, 2 on Light. 3.2 each layer laid in patches turned and shifted their own way; a 6.7 times larger copy past 10 m on Full. 3.3 normal and roughness for every layer, steep ground read from the side. 3.4 pebbles, scree, bare crests, dry grass and wet sand by rule (`terrain._looks`, `ground.png`). 3.5 the bumps' shadows and short parallax, Full only. 3.6 roads: wheel tracks, oil, dusty edges, worn areas, cracks, patches, ragged shoulders; where roads meet, the edge is worked out from all of them (`bake_ground._meet`), so the summit's saucer and wedge are gone. **Cost of the ground alone on the graphics chip** (timer queries, old and new in turn at three places): Full 1.16 to 1.38 times the old (RTX 4060, 1280 x 720), Light 0.83 to 0.96 times (AMD integrated chip, 1266 x 585); a real phone is still to be tried. First load 29.7 MB, Light 17.5 MB; textures 74 MB on the graphics chip, Light 18 MB. Map, heights, roads, features, surfaces and plants unchanged (files identical). **Light is still over 0.9 M triangles in 5 of 11 views** (straight 0.94, yard 0.97, summit 0.98, car close up 0.99, town 1.12 M; phase 5.4). Pictures: `revamp/after-p3/`, `revamp/before-after-p3.jpg` |
 | 4 Land | not started | | |
 | 4b Sights along the way | not started | | |
 | 5 Rocky roads | not started | | |

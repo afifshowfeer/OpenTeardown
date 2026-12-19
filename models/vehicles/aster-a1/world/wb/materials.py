@@ -12,12 +12,13 @@ import os
 import urllib.request
 
 import bpy
+import numpy as np
 
 from . import surfaces
 
 API = "https://api.polyhaven.com"
 AGENT = "openteardown-world-build"
-MAPS = {"Diffuse": "diff", "nor_gl": "nor", "Rough": "rough", "AO": "ao"}
+MAPS = {"Diffuse": "diff", "nor_gl": "nor", "Rough": "rough", "AO": "ao", "Displacement": "disp"}
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(HERE, ".cache", "polyhaven")
 
@@ -51,7 +52,7 @@ def fetch(asset, res="2k"):
     if os.path.exists(meta_path):
         with open(meta_path) as f:
             meta = json.load(f)
-        if all(os.path.exists(p) for p in meta["maps"].values()):
+        if meta.get("roles") == sorted(MAPS.values()) and all(os.path.exists(p) for p in meta["maps"].values()):
             return meta["maps"], meta["size"]
     files = _get_json(f"{API}/files/{asset}")
     info = _get_json(f"{API}/info/{asset}")
@@ -66,7 +67,7 @@ def fetch(asset, res="2k"):
         maps[role] = path
     os.makedirs(folder, exist_ok=True)
     with open(meta_path, "w") as f:
-        json.dump({"maps": maps, "size": size, "source": f"https://polyhaven.com/a/{asset}"}, f, indent=1)
+        json.dump({"maps": maps, "roles": sorted(MAPS.values()), "size": size, "source": f"https://polyhaven.com/a/{asset}"}, f, indent=1)
     return maps, size
 
 
@@ -76,11 +77,62 @@ def _image(path, colour):
     return img
 
 
+LUMA = (0.2126, 0.7152, 0.0722)
+_GRADES = {}
+
+
+def grade(layer, res="2k"):
+    """How a ground layer's texture is graded (surfaces.GROUND): (saturation, the colour it is multiplied by)."""
+    spec = surfaces.GROUND[layer]
+    if layer not in _GRADES:
+        maps, _ = fetch(spec["texture"], res)
+        img = bpy.data.images.load(maps["diff"], check_existing=False)
+        img.scale(256, 256)
+        px = np.empty(256 * 256 * 4, np.float32)
+        img.pixels.foreach_get(px)
+        bpy.data.images.remove(img)
+        c = px.reshape(-1, 4)[:, :3].astype(float)
+        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).mean(0)
+        flat = float(np.dot(c, LUMA))
+        c = flat + (c - flat) * spec["saturation"]
+        _GRADES[layer] = (spec["saturation"], tuple(float(t / v) for t, v in zip(spec["mean"], c)))
+    return _GRADES[layer]
+
+
+def _multiply(nt, a, b):
+    """The colour `a` (a socket) times `b` (a colour or a socket)."""
+    mul = nt.nodes.new("ShaderNodeMix")
+    mul.data_type = "RGBA"
+    mul.blend_type = "MULTIPLY"
+    mul.inputs["Factor"].default_value = 1.0
+    nt.links.new(a, mul.inputs[6])
+    if isinstance(b, tuple):
+        mul.inputs[7].default_value = (*b, 1.0)
+    else:
+        nt.links.new(b, mul.inputs[7])
+    return mul.outputs[2]
+
+
+def _graded(nt, colour, layer, res="2k"):
+    saturation, scale = grade(layer, res)
+    if saturation != 1.0:
+        grey = nt.nodes.new("ShaderNodeRGBToBW")
+        nt.links.new(colour, grey.inputs[0])
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.inputs["Factor"].default_value = saturation
+        nt.links.new(grey.outputs[0], mix.inputs[6])
+        nt.links.new(colour, mix.inputs[7])
+        colour = mix.outputs[2]
+    return _multiply(nt, colour, scale)
+
+
 _MADE = set()  # groups made in this build run
 
 
-def texture_group(name, maps, size, box=False, untile=False):
-    """A node group: Vector (metres) in; Color, Roughness and Normal (a normal-map colour) out.
+def texture_group(name, maps, size, box=False, untile=False, layer=None):
+    """A node group: Vector (metres) in; Color, Roughness, Normal (a normal-map colour) and Height (0..1) out. The colour
+    of a ground `layer` is graded (surfaces.GROUND).
 
     With `untile`, each map is read twice, the second time turned 37° and 2.3 times larger, and the two are
     mixed by a slow noise: ground seen across 100 m then shows no repeating pattern."""
@@ -99,6 +151,7 @@ def texture_group(name, maps, size, box=False, untile=False):
     group.interface.new_socket("Color", in_out="OUTPUT", socket_type="NodeSocketColor")
     group.interface.new_socket("Roughness", in_out="OUTPUT", socket_type="NodeSocketFloat")
     group.interface.new_socket("Normal", in_out="OUTPUT", socket_type="NodeSocketColor")
+    group.interface.new_socket("Height", in_out="OUTPUT", socket_type="NodeSocketFloat")
     n, l = group.nodes, group.links
     gin = n.new("NodeGroupInput")
     gout = n.new("NodeGroupOutput")
@@ -160,6 +213,9 @@ def texture_group(name, maps, size, box=False, untile=False):
         l.new(colour, mul.inputs[6])
         l.new(ao.outputs["Color"], mul.inputs[7])
         colour = mul.outputs[2]
+    if layer:
+        colour = _graded(group, colour, layer)
+        l.new(tex("disp", False).outputs["Color"], gout.inputs["Height"])
     l.new(colour, gout.inputs["Color"])
     l.new(tex("rough", False).outputs["Color"], gout.inputs["Roughness"])
     l.new(tex("nor", False).outputs["Color"], gout.inputs["Normal"])
@@ -212,11 +268,45 @@ def _variation(nt, colour_socket, scale, amount):
     return mul.outputs[2]
 
 
+# What shows through at the ragged edges of a road's parts: [(layer, channel of the road mesh's `wb_edge`)].
+EDGES = {"asphalt": [("gravel", "Green")], "gravel": [("pebbles", "Red"), ("grass", "Blue")],
+         "dirt": [("pebbles", "Red"), ("grass", "Blue")]}
+
+
+def _ragged_edges(nt, colour, coord, res, over):
+    """A road's colour with the next material coming in along its edges in patches, not along a line. The road meshes'
+    `wb_edge` colour says how far (roads.carriageway); a mesh without it has none. The game's shader does the same."""
+    attr = nt.nodes.new("ShaderNodeAttribute")
+    attr.attribute_name = "wb_edge"
+    split = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(attr.outputs["Color"], split.inputs["Color"])
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 2.5
+    noise.inputs["Detail"].default_value = 6.0
+    nt.links.new(coord.outputs["Object"], noise.inputs["Vector"])
+    ragged = _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", noise.outputs[0], 0.5), 1.8)
+    for name, channel in over:
+        maps, size = fetch(surfaces.GROUND[name]["texture"], res)
+        node = nt.nodes.new("ShaderNodeGroup")
+        node.node_tree = texture_group(f"land_{name}", maps, size, untile=True, layer=name)
+        nt.links.new(coord.outputs["Object"], node.inputs["Vector"])
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        share = split.outputs[channel]
+        # No noise where there is no edge near: share 0 stays 0.
+        there = _math(nt, "ADD", share, _math(nt, "MULTIPLY", ragged, _ramp(nt, share, 0.0, 0.3)))
+        nt.links.new(_ramp(nt, there, 0.4, 0.6), mix.inputs["Factor"])
+        nt.links.new(colour, mix.inputs[6])
+        nt.links.new(node.outputs["Color"], mix.inputs[7])
+        colour = mix.outputs[2]
+    return colour
+
+
 def pbr(surface, res="2k", name=None, variation=0.12, box=False):
     """A material for one surface from its Poly Haven texture, mapped by UV in metres."""
     asset = surfaces.SURFACES[surface]["texture"]
     maps, size = fetch(asset, res)
-    group = texture_group(surface, maps, size, box=box)
+    group = texture_group(surface, maps, size, box=box, layer=surfaces.LAYER.get(surface))
     mat = _fresh(name or f"WB_{surface}")
     nt = mat.node_tree
     bsdf = _principled(mat)
@@ -244,6 +334,8 @@ def pbr(surface, res="2k", name=None, variation=0.12, box=False):
         nt.links.new(rough, add.inputs[0])
         add.inputs[1].default_value = rough_add
         rough = add.outputs[0]
+    if surface in EDGES:
+        colour = _ragged_edges(nt, colour, coord, res, EDGES[surface])
     nt.links.new(colour, bsdf.inputs["Base Color"])
     nt.links.new(rough, bsdf.inputs["Roughness"])
     nmap = nt.nodes.new("ShaderNodeNormalMap")
@@ -299,63 +391,105 @@ def paint(name, colour, on="asphalt", res="2k"):
     return mat
 
 
+def _math(nt, op, a, b=None, c=None, clamp=False):
+    node = nt.nodes.new("ShaderNodeMath")
+    node.operation = op
+    node.use_clamp = clamp
+    for socket, v in zip(node.inputs, (a, b, c)):
+        if v is None:
+            continue
+        if isinstance(v, (int, float)):
+            socket.default_value = v
+        else:
+            nt.links.new(v, socket)
+    return node.outputs[0]
+
+
+def _ramp(nt, v, lo, hi):
+    """0 below `lo` to 1 above `hi`, smooth."""
+    node = nt.nodes.new("ShaderNodeMapRange")
+    node.interpolation_type = "SMOOTHSTEP"
+    node.inputs["From Min"].default_value = lo
+    node.inputs["From Max"].default_value = hi
+    nt.links.new(v, node.inputs["Value"])
+    return node.outputs[0]
+
+
+# The land's layers with each one's place in the blend: laid over the ones before it, its stones showing first.
+LAND = ("grass", "forest", "soil", "pebbles", "sand", "scree", "rock")
+
+
 def terrain_material(res="2k"):
-    """The ground: grass, blended to rock on steep slopes, sand at the shore, forest floor and dirt, by the
-    mesh's `wb_masks` colour attribute (R rock, G sand, B forest, A dirt)."""
+    """The land: the layers of surfaces.GROUND, each laid over the last by its share from the mesh's `wb_masks` (R rock,
+    G sand, B forest, A dirt) and `wb_looks` (R scree, G damp, B bare) colour attributes. Where two meet, the higher
+    of their bumps shows (stones stand out of the soil, grass grows between them) instead of one fading into the other:
+    the same rules as the game's shader (src/scene/worldGround.ts), more simply."""
     mat = _fresh("WB_terrain")
     nt = mat.node_tree
+    link = nt.links.new
     bsdf = _principled(mat)
     coord = nt.nodes.new("ShaderNodeTexCoord")
-    attr = nt.nodes.new("ShaderNodeAttribute")
-    attr.attribute_name = "wb_masks"
-    split = nt.nodes.new("ShaderNodeSeparateColor")
-    nt.links.new(attr.outputs["Color"], split.inputs["Color"])
-    weights = {"rock": split.outputs["Red"], "sand": split.outputs["Green"], "forest": split.outputs["Blue"],
-               "dirt": attr.outputs["Alpha"]}
-    layers = {}
-    for surface in ("grass", "forest", "dirt", "sand", "rock"):
-        maps, size = fetch(surfaces.SURFACES[surface]["texture"], res)
+
+    def attribute(name):
+        attr = nt.nodes.new("ShaderNodeAttribute")
+        attr.attribute_name = name
+        split = nt.nodes.new("ShaderNodeSeparateColor")
+        link(attr.outputs["Color"], split.inputs["Color"])
+        return [split.outputs["Red"], split.outputs["Green"], split.outputs["Blue"], attr.outputs["Alpha"]]
+
+    rock, sand, forest, _ = attribute("wb_masks")
+    scree, damp, bare, _ = attribute("wb_looks")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 0.8
+    noise.inputs["Detail"].default_value = 5.0
+    link(coord.outputs["Object"], noise.inputs["Vector"])
+    ragged = _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", noise.outputs[0], 0.5), 1.6)
+    with_noise = lambda v, k: _math(nt, "ADD", v, _math(nt, "MULTIPLY", ragged, k))
+    share = {
+        "forest": _ramp(nt, with_noise(forest, 0.8), 0.2, 0.8),
+        "soil": _ramp(nt, with_noise(bare, 0.5), 0.55, 0.95),
+        "pebbles": _ramp(nt, with_noise(bare, -0.6), 0.72, 1.0),
+        "sand": _ramp(nt, with_noise(sand, 0.5), 0.2, 0.8),
+        "scree": _ramp(nt, with_noise(scree, 0.7), 0.3, 0.7),
+        "rock": _ramp(nt, with_noise(rock, 0.5), 0.3, 0.7),
+    }
+    under = None
+    for name in LAND:
+        maps, size = fetch(surfaces.GROUND[name]["texture"], res)
         node = nt.nodes.new("ShaderNodeGroup")
-        node.node_tree = texture_group(surface, maps, size, box=(surface == "rock"), untile=True)
-        nt.links.new(coord.outputs["Object" if surface == "rock" else "UV"], node.inputs["Vector"])
-        layers[surface] = node
-    tinted = {}
-    for surface, node in layers.items():
-        tint = surfaces.TINT.get(surface)
-        if tint is None:
-            tinted[surface] = node.outputs["Color"]
+        box = name in ("rock", "scree")
+        node.node_tree = texture_group(f"land_{name}", maps, size, box=box, untile=True, layer=name)
+        link(coord.outputs["Object" if box else "UV"], node.inputs["Vector"])
+        colour, rough, normal, height = (node.outputs[k] for k in ("Color", "Roughness", "Normal", "Height"))
+        if name == "grass":
+            # Dry crests are straw, damp hollows green.
+            dry = _ramp(nt, with_noise(damp, 0.5), 0.6, 0.25)
+            straw = _multiply(nt, colour, (1.75, 1.2, 1.5))
+            mix = nt.nodes.new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            link(dry, mix.inputs["Factor"])
+            link(colour, mix.inputs[6])
+            link(straw, mix.inputs[7])
+            under = (_variation(nt, mix.outputs[2], 0.015, 0.18), rough, normal, height)
             continue
-        mul = nt.nodes.new("ShaderNodeMix")  # colour correction (surfaces.TINT), as the exported textures carry
-        mul.data_type = "RGBA"
-        mul.blend_type = "MULTIPLY"
-        mul.clamp_result = True
-        mul.inputs[0].default_value = 1.0
-        nt.links.new(node.outputs["Color"], mul.inputs[6])
-        mul.inputs[7].default_value = (*tint, 1.0)
-        tinted[surface] = mul.outputs[2]
-    colour = _variation(nt, tinted["grass"], 0.015, 0.18)
-    rough = layers["grass"].outputs["Roughness"]
-    normal = layers["grass"].outputs["Normal"]
-    for surface in ("forest", "dirt", "sand", "rock"):
-        out = []
-        for socket, kind in ((colour, "RGBA"), (rough, "FLOAT"), (normal, "RGBA")):
+        # Over the rest where its share, with its own bumps' height over theirs, passes a half.
+        lead = _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", height, under[3]), 0.5)
+        edge = _math(nt, "MULTIPLY", _ramp(nt, _math(nt, "ADD", share[name], lead), 0.38, 0.62), _ramp(nt, share[name], 0.0, 0.1))
+        over = []
+        for a, b, kind in zip(under, (colour, rough, normal, height), ("RGBA", "FLOAT", "RGBA", "FLOAT")):
             mix = nt.nodes.new("ShaderNodeMix")
             mix.data_type = kind
-            nt.links.new(weights[surface], mix.inputs["Factor"])
-            a_in = mix.inputs[6] if kind == "RGBA" else mix.inputs[2]
-            b_in = mix.inputs[7] if kind == "RGBA" else mix.inputs[3]
-            nt.links.new(socket, a_in)
-            layer = layers[surface]
-            nt.links.new(tinted[surface] if socket is colour else
-                         layer.outputs["Roughness"] if socket is rough else layer.outputs["Normal"], b_in)
-            res_out = mix.outputs[2] if kind == "RGBA" else mix.outputs[0]
-            out.append(res_out)
-        colour, rough, normal = out
-    nt.links.new(colour, bsdf.inputs["Base Color"])
-    nt.links.new(rough, bsdf.inputs["Roughness"])
+            at = (6, 7, 2) if kind == "RGBA" else (2, 3, 0)
+            link(edge, mix.inputs["Factor"])
+            link(a, mix.inputs[at[0]])
+            link(b, mix.inputs[at[1]])
+            over.append(mix.outputs[at[2]])
+        under = tuple(over)
+    link(under[0], bsdf.inputs["Base Color"])
+    link(under[1], bsdf.inputs["Roughness"])
     nmap = nt.nodes.new("ShaderNodeNormalMap")
-    nt.links.new(normal, nmap.inputs["Color"])
-    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    link(under[2], nmap.inputs["Color"])
+    link(nmap.outputs["Normal"], bsdf.inputs["Normal"])
     _tag(mat, "grass")
     return mat
 

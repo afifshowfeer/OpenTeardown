@@ -115,6 +115,8 @@ export class Terrain {
     batch.name = `Terrain_L${level}`
     batch.receiveShadow = true
     batch.castShadow = false
+    // After everything that stands or lies on it, so the ground hidden under roads and trees is not shaded.
+    batch.renderOrder = 1
     // The batch's own bounds change as chunks come and go: cull chunk by chunk instead.
     batch.frustumCulled = false
     batch.perObjectFrustumCulled = true

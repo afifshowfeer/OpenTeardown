@@ -1,0 +1,277 @@
+{
+ "rocks": {
+  "all": {
+   "calls": 83,
+   "triangles": 1182205
+  },
+  "noTerrain": {
+   "calls": 78,
+   "triangles": 1137277
+  },
+  "noScatter": {
+   "calls": 42,
+   "triangles": 942651
+  },
+  "noCar": {
+   "calls": 74,
+   "triangles": 498456
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "rocks2": {
+  "all": {
+   "calls": 163,
+   "triangles": 1036362
+  },
+  "noTerrain": {
+   "calls": 158,
+   "triangles": 975370
+  },
+  "noScatter": {
+   "calls": 120,
+   "triangles": 786961
+  },
+  "noCar": {
+   "calls": 163,
+   "triangles": 1036362
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "potholes": {
+  "all": {
+   "calls": 124,
+   "triangles": 968213
+  },
+  "noTerrain": {
+   "calls": 119,
+   "triangles": 903573
+  },
+  "noScatter": {
+   "calls": 75,
+   "triangles": 609145
+  },
+  "noCar": {
+   "calls": 124,
+   "triangles": 968213
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "forest": {
+  "all": {
+   "calls": 79,
+   "triangles": 1254479
+  },
+  "noTerrain": {
+   "calls": 74,
+   "triangles": 1205263
+  },
+  "noScatter": {
+   "calls": 28,
+   "triangles": 145832
+  },
+  "noCar": {
+   "calls": 79,
+   "triangles": 1254479
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "centre": {
+  "all": {
+   "calls": 83,
+   "triangles": 762197
+  },
+  "noTerrain": {
+   "calls": 78,
+   "triangles": 696981
+  },
+  "noScatter": {
+   "calls": 46,
+   "triangles": 400001
+  },
+  "noCar": {
+   "calls": 83,
+   "triangles": 762197
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "beach": {
+  "all": {
+   "calls": 46,
+   "triangles": 372808
+  },
+  "noTerrain": {
+   "calls": 41,
+   "triangles": 336648
+  },
+  "noScatter": {
+   "calls": 16,
+   "triangles": 47109
+  },
+  "noCar": {
+   "calls": 46,
+   "triangles": 372808
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "summit": {
+  "all": {
+   "calls": 176,
+   "triangles": 1145986
+  },
+  "noTerrain": {
+   "calls": 171,
+   "triangles": 1081154
+  },
+  "noScatter": {
+   "calls": 136,
+   "triangles": 817354
+  },
+  "noCar": {
+   "calls": 176,
+   "triangles": 1145986
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "car": {
+  "all": {
+   "calls": 120,
+   "triangles": 1378301
+  },
+  "noTerrain": {
+   "calls": 115,
+   "triangles": 1313853
+  },
+  "noScatter": {
+   "calls": 83,
+   "triangles": 1182221
+  },
+  "noCar": {
+   "calls": 111,
+   "triangles": 694552
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "town": {
+  "all": {
+   "calls": 158,
+   "triangles": 1310690
+  },
+  "noTerrain": {
+   "calls": 153,
+   "triangles": 1249250
+  },
+  "noScatter": {
+   "calls": 125,
+   "triangles": 1107837
+  },
+  "noCar": {
+   "calls": 152,
+   "triangles": 858967
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "straight": {
+  "all": {
+   "calls": 126,
+   "triangles": 1202996
+  },
+  "noTerrain": {
+   "calls": 121,
+   "triangles": 1150516
+  },
+  "noScatter": {
+   "calls": 87,
+   "triangles": 859649
+  },
+  "noCar": {
+   "calls": 120,
+   "triangles": 751273
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ },
+ "yard": {
+  "all": {
+   "calls": 121,
+   "triangles": 1217488
+  },
+  "noTerrain": {
+   "calls": 116,
+   "triangles": 1150544
+  },
+  "noScatter": {
+   "calls": 83,
+   "triangles": 1028520
+  },
+  "noCar": {
+   "calls": 115,
+   "triangles": 765765
+  },
+  "memory": {
+   "geometries": 848,
+   "textures": 102
+  },
+  "frameMs": 16.7,
+  "dpr": 1,
+  "level": "full"
+ }
+}

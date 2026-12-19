@@ -119,6 +119,8 @@ for (const [name, query] of VIEWS) {
   writeFileSync(join(out, `${phone ? 'phone-' : ''}${name}.jpg`), Buffer.from(shot.result.data, 'base64'))
   stats[name] = JSON.parse(await js(COUNTS))
   console.log(name, JSON.stringify(stats[name]))
+  // A shader that does not compile leaves its meshes out of the picture without stopping anything.
+  if (log.length) console.error(`${name}: errors on the page:\n${log.splice(0).join('\n').slice(0, 3000)}`)
 }
 writeFileSync(join(out, phone ? 'stats-phone.json' : 'stats.json'), JSON.stringify(stats, null, 1))
 await send('Browser.close')

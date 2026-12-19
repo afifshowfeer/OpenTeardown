@@ -9,13 +9,14 @@ from . import scene
 
 def terrain_object(ground, mats, split=4):
     """The ground as a few square meshes (split x split), so Blender can draw and cull them separately.
-    UVs in metres; a `wb_masks` colour attribute carries the material weights."""
+    UVs in metres; the colour attributes `wb_masks` and `wb_looks` carry what it is made of."""
     coll = scene.collection("WB_Terrain")
     g = ground.grid
     n = g.n
     edges = np.linspace(0, n - 1, split + 1).astype(int)
     m = ground.masks
     masks = np.stack([m["rock"], m["sand"], m["forest"], m["dirt"]], axis=-1)
+    looks = np.stack([m["scree"], m["damp"], m["bare"], np.ones_like(m["scree"])], axis=-1)
     objs = []
     for i in range(split):
         for j in range(split):
@@ -30,6 +31,7 @@ def terrain_object(ground, mats, split=4):
             uv = scene.loop_values(verts[:, :2], faces)
             me = scene.make_mesh(f"terrain_{i}_{j}", verts, faces, uv)
             scene.point_color(me, "wb_masks", masks[r0:r1, c0:c1].reshape(-1, 4))
+            scene.point_color(me, "wb_looks", looks[r0:r1, c0:c1].reshape(-1, 4))
             obj = scene.add_object(f"Terrain_{i}_{j}", me, coll, [mats["terrain"]])
             objs.append(obj)
     return objs

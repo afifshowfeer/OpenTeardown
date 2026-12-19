@@ -9,7 +9,8 @@ import type { ShadowBox } from './worldScatter.ts'
  * The island map (world/wb/island_map.py): one picture of the whole island, read by position. Its red is the sun as
  * the ground sees it, with the shadows of hills, trees and buildings baked in: the sun never moves, so past the live
  * shadow box round the car every tree still stands on its shadow, for one texture read. Under the sea its green is
- * the depth (worldSea.ts).
+ * the depth (worldSea.ts). Its blue and alpha, and a second map read the same way (`groundMap`), are for the ground
+ * (worldGround.ts).
  */
 
 interface Shader { uniforms: Record<string, IUniform>; vertexShader: string; fragmentShader: string }
@@ -23,16 +24,17 @@ export function islandPlace(at: Pick<WorldManifest['island_map'], 'origin' | 'si
 
 export class IslandMap {
   readonly uniforms: Record<string, IUniform>
-  private readonly map: Texture
+  private readonly maps: Texture[]
   private readonly box = new Vector4()
   private readonly across = new Vector3()
   private readonly along = new Vector3()
 
-  private constructor(map: Texture, at: WorldManifest['island_map'], half: boolean) {
+  private constructor(map: Texture, ground: Texture, at: WorldManifest['island_map'], half: boolean) {
     const { a, b, w, h } = islandPlace(at, half)
-    this.map = map
+    this.maps = [map, ground]
     this.uniforms = {
       islandMap: { value: map },
+      groundMap: { value: ground },
       islandPlace: { value: new Vector4(a, b, 1 / w, 1 / h) },
       islandBox: { value: this.box },
       islandAcross: { value: this.across },
@@ -41,13 +43,17 @@ export class IslandMap {
   }
 
   static async load(at: WorldManifest['island_map'], half: boolean) {
-    const map = await new TextureLoader().loadAsync(WORLD_URL + (half ? at.half : at.file))
-    map.flipY = false
-    map.colorSpace = NoColorSpace
-    map.minFilter = LinearMipmapLinearFilter
-    map.magFilter = LinearFilter
-    map.needsUpdate = true
-    return new IslandMap(map, at, half)
+    const files = half ? [at.half, at.ground_half] : [at.file, at.ground]
+    const [map, ground] = await Promise.all(files.map(async (file) => {
+      const t = await new TextureLoader().loadAsync(WORLD_URL + file)
+      t.flipY = false
+      t.colorSpace = NoColorSpace
+      t.minFilter = LinearMipmapLinearFilter
+      t.magFilter = LinearFilter
+      t.needsUpdate = true
+      return t
+    }))
+    return new IslandMap(map, ground, at, half)
   }
 
   /** Where the live shadows are drawn: past it the baked ones take over. */
@@ -94,7 +100,7 @@ float islandSun(vec3 p) {
   }
 
   dispose() {
-    this.map.dispose()
+    for (const m of this.maps) m.dispose()
   }
 }
 

@@ -247,14 +247,9 @@ def worst_spot(tris, land, step=8.0, extent=616.0):
 
 # ---------------------------------------------------------------- writing the chunks
 
-GROUND = ("grass", "forest", "dirt", "sand", "rock")  # blend order of materials.terrain_material
-MASKS = ("rock", "sand", "forest", "dirt")  # _MASKS channels, as the Blender mesh's wb_masks colour
-
-
-def vertex_data(hp, mp, ap, albedo, rows, cols, s):
-    """Normals (glTF axes), COLOR_0 (RGB: the ground's mean albedo blended by the masks, times the baked AO; A: AO)
-    and _MASKS (rock, sand, forest, dirt) for grid vertices. Normals from central differences s metres apart, so
-    a coarse level is shaded like the land it stands for, and neighbours at one level share edge normals."""
+def normals(hp, rows, cols, s):
+    """Normals (glTF axes) for grid vertices, from central differences s metres apart, so a coarse level is shaded like
+    the land it stands for, and neighbours at one level share edge normals."""
     n = hp.shape[0] - 1
     rp, rm = np.minimum(rows + s, n), np.maximum(rows - s, 0)
     cp, cm = np.minimum(cols + s, n), np.maximum(cols - s, 0)
@@ -262,27 +257,17 @@ def vertex_data(hp, mp, ap, albedo, rows, cols, s):
     dzdy = (hp[rp, cols] - hp[rm, cols]) / np.maximum(rp - rm, 1)
     nb = np.column_stack([-dzdx, -dzdy, np.ones_like(dzdx)])
     nb /= np.linalg.norm(nb, axis=1, keepdims=True)
-    normal = np.column_stack([nb[:, 0], nb[:, 2], -nb[:, 1]]).astype(np.float32)
-    m = mp[rows, cols]  # (k, 4): rock, sand, forest, dirt
-    w = {"rock": m[:, 0], "sand": m[:, 1], "forest": m[:, 2], "dirt": m[:, 3]}
-    col = np.broadcast_to(np.asarray(albedo["grass"], float), (len(rows), 3)).copy()
-    for name in GROUND[1:]:
-        t = np.clip(w[name], 0, 1)[:, None]
-        col = col * (1 - t) + np.asarray(albedo[name], float) * t
-    ao = ap[rows, cols]
-    colour = np.column_stack([col * ao[:, None], ao])
-    to8 = lambda a: np.clip(np.rint(a * 255), 0, 255).astype(np.uint8)
-    return normal, to8(colour), to8(np.clip(m, 0, 1))
+    return np.column_stack([nb[:, 0], nb[:, 2], -nb[:, 1]]).astype(np.float32)
 
 
 def material():
-    """The terrain's glTF material. The game shades it itself (see world.json "terrain.shading"); this is what a
-    plain glTF viewer shows: vertex colour (albedo x AO), rough, not metallic."""
-    return {"pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 0.95},
+    """The terrain's glTF material. The game shades it itself, by position (world.json "ground"); this is what a plain
+    glTF viewer shows."""
+    return {"pbrMetallicRoughness": {"baseColorFactor": [0.1, 0.13, 0.035, 1], "metallicFactor": 0.0, "roughnessFactor": 0.95},
             "extras": {"surface": "terrain"}}
 
 
-def write(out_dir, q, head, masks, ao, albedo, near, sub="terrain"):
+def write(out_dir, q, head, near, sub="terrain"):
     """Writes every chunk at every level into `out_dir/sub/*.glb` (uncompressed: bake_compress.mjs follows).
     Returns (index dict for world.json, [glb paths with their Draco settings])."""
     from .bake_gltf import Glb
@@ -290,7 +275,6 @@ def write(out_dir, q, head, masks, ao, albedo, near, sub="terrain"):
     os.makedirs(os.path.join(out_dir, sub), exist_ok=True)
     qp = pad(q, head)
     hp = lo + qp * step
-    mp, ap = pad(masks, head), pad(ao, head)
     grids = level_grids(qp, pad(near, head))
     flat = flat_chunks(grids)
     skirt = skirts(grids, step)
@@ -321,11 +305,10 @@ def write(out_dir, q, head, masks, ao, albedo, near, sub="terrain"):
                     continue
                 rows, cols, drop, tri = chunk_mesh(qp, i, j, s, skirt)
                 pos, base = local_positions(grids[s], i, j, rows, cols, drop)
-                normal, colour, mask = vertex_data(hp, mp, ap, albedo, rows, cols, s)
+                normal = normals(hp, rows, cols, s)
                 g = glb(fname)
                 node = f"T_{i}_{j}_L{k}"
-                mesh = g.mesh(node, [{"attributes": {"POSITION": pos, "NORMAL": normal, "COLOR_0": (colour, True),
-                                                     "_MASKS": (mask, True)},
+                mesh = g.mesh(node, [{"attributes": {"POSITION": pos, "NORMAL": normal},
                                       "indices": tri.astype(np.uint32), "material": 0}])
                 x0, y0 = entry["bounds"][:2]
                 # The transform goes on after compression (finish_files): Draco's "scene" quantisation volume is
@@ -344,7 +327,7 @@ def write(out_dir, q, head, masks, ao, albedo, near, sub="terrain"):
     s = STEPS[-1]
     for pj in range(N // PAGE):
         for pi in range(N // PAGE):
-            pos_all, nrm_all, col_all, msk_all, tri_all, base = [], [], [], [], [], 0
+            pos_all, nrm_all, tri_all, base = [], [], [], 0
             ids = []
             for j in range(pj * PAGE, (pj + 1) * PAGE):
                 for i in range(pi * PAGE, (pi + 1) * PAGE):
@@ -353,10 +336,7 @@ def write(out_dir, q, head, masks, ao, albedo, near, sub="terrain"):
                     x = -HALF + cols
                     y = -HALF + rows
                     pos_all.append(np.column_stack([x, lo + q_v * step, -y]))
-                    nrm, colour, mask = vertex_data(hp, mp, ap, albedo, rows, cols, s)
-                    nrm_all.append(nrm)
-                    col_all.append(colour)
-                    msk_all.append(mask)
+                    nrm_all.append(normals(hp, rows, cols, s))
                     tri_all.append(tri + base)
                     base += len(rows)
                     ids.append(f"T_{i}_{j}")
@@ -364,9 +344,7 @@ def write(out_dir, q, head, masks, ao, albedo, near, sub="terrain"):
             origin = np.array([-HALF + pi * PAGE * CHUNK, 0.0, -(-HALF + (pj + 1) * PAGE * CHUNK)])
             node = f"TP_{pi}_{pj}_L{last}"
             mesh = gp.mesh(node, [{"attributes": {"POSITION": (pos - origin).astype(np.float32),
-                                                  "NORMAL": np.concatenate(nrm_all),
-                                                  "COLOR_0": (np.concatenate(col_all), True),
-                                                  "_MASKS": (np.concatenate(msk_all), True)},
+                                                  "NORMAL": np.concatenate(nrm_all)},
                                    "indices": np.concatenate(tri_all).astype(np.uint32), "material": 0}])
             gp.node(node, mesh, translation=origin)
             x0, y0 = -HALF + pi * PAGE * CHUNK, -HALF + pj * PAGE * CHUNK

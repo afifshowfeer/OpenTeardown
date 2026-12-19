@@ -158,7 +158,7 @@ export function skyEnvironment(gl: WebGLRenderer, atmosphere: Atmosphere, pictur
 /** Materials of objects.glb whose colour lies on another surface (lines, paint): drawn over it, never under. */
 const OVERLAYS = /^WB_(line_|yk_paint|town_yellow|stud)/
 /** Ground-hugging materials: they take shadows but cast none worth drawing. */
-const FLAT = /^WB_(asphalt|concrete|dirt|forest_mud|gravel|kerb|line_|mt_arrester|pavement|potholes_(floor|lane|patch|shoulder|edge)|rock_garden_(dirt|rut|shoulder)|yk_paint|yk_slab|town_yellow|water|stud)/
+const FLAT = /^WB_(concrete|kerb|line_|pavement|yk_paint|yk_slab|town_yellow|water|stud)/
 
 /** The merged plain colours: colour in COLOR_0, roughness and metalness in _SURF (world/wb/bake.py). */
 const PLAIN = /^WB_plain/
@@ -182,9 +182,10 @@ export const BOUNCE = 0.35
 
 /**
  * Sets up objects.glb (roads, zones, the sea) once it is loaded. `env` is the sky map, `turn` its rotation (shared: it
- * follows the island), `sea` the sea's material.
+ * follows the island), `sea` the sea's material, `pieces` the ground's, for what lies on the land (worldGround.ts).
  */
-export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: IslandMap, sea: Material) {
+export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: IslandMap, sea: Material, pieces: MeshStandardMaterial) {
+  Object.assign(pieces, { envMap: env, envMapRotation: turn, envMapIntensity: BOUNCE })
   root.traverse((o) => {
     const mesh = o as Mesh
     if (!mesh.isMesh) return
@@ -196,6 +197,12 @@ export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: 
       return
     }
     mesh.receiveShadow = true
+    if (material.name.startsWith('WB_ground')) {
+      mesh.castShadow = material.name === 'WB_ground_standing'
+      mesh.material = pieces
+      material.dispose()
+      return
+    }
     mesh.castShadow = !FLAT.test(material.name)
     if (PLAIN.test(material.name)) vertexSurface(material)
     if (OVERLAYS.test(material.name)) {

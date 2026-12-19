@@ -111,6 +111,11 @@ def carriageway(road, mats, coll, sink=()):
     surface = road.surface
     shoulder = surfaces.SHOULDER.get(surface, "dirt")
     me = scene.make_mesh(f"road_{road.name}", verts, faces, scene.loop_values(uv, faces), mat_index)
+    if sh > 0:  # how far into the next material each point is (materials._ragged_edges): verge, shoulder, grass
+        past = np.abs(offsets) - half[:, None]
+        edge = np.stack([np.clip((past - sh + 0.5) / 0.6, 0, 1), np.clip((past + 0.5) / 0.6, 0, 1),
+                         np.clip((past - sh + 0.1) / 1.0, 0, 1), np.ones_like(past)], axis=-1)
+        scene.point_color(me, "wb_edge", edge.reshape(-1, 4))
     obj = scene.add_object(f"Road_{road.name}", me, coll, [mats[surface], mats[shoulder]])
     obj["road"] = road.name
     obj["surface"] = surface
@@ -263,6 +268,11 @@ def disc(name, centre, z, radius, mats, material, coll, crown=0.02, rings=8, seg
     faces = np.array(faces)
     uv = verts[:, :2] - np.array([cx, cy])
     me = scene.make_mesh(name, verts, faces, scene.loop_values(uv, faces))
+    # The rim is a sharp edge: smoothed into the skirt under it, the disc's last ring would be shaded as a slope.
+    ends = np.empty(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", ends)
+    rim = ((ends >= len(verts) - 2 * segments) & (ends < len(verts) - segments)).reshape(-1, 2).all(1)
+    me.edges.foreach_set("use_edge_sharp", rim)
     return scene.add_object(name, me, coll, [mats[material]])
 
 

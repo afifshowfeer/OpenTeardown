@@ -289,10 +289,11 @@ _STORED = {}  # content hash: texture job (below)
 
 def store(name, px, kind):
     """RGBA pixels (rows bottom-up, as Blender keeps them; sRGB-encoded for colour) as a texture of the export.
-    `kind` is "colour", "cutout" (colour with an alpha cut), "normal" or "data". Returns its file in the export,
+    `kind` is "colour", "cutout" (colour with an alpha cut), "normal", "data", or one of the ground's layers (bake_ground),
+    whose alpha is a map of its own: "layer_colour", "layer_normal". Returns its file in the export,
     textures/<name>.ktx2; pixels seen before give the file they already have, whatever their name."""
     data = np.clip(np.rint(np.asarray(px)[::-1] * 255.0), 0, 255).astype(np.uint8)
-    if kind != "cutout":
+    if kind != "cutout" and not kind.startswith("layer_"):
         data[..., 3] = 255
     h, w = data.shape[:2]
     raw = data.tobytes()
@@ -579,48 +580,3 @@ def build_primitive(parts, uvscale, coord, box, attr, need_uv, surf=None):
     if surf:
         attrs["_SURF"] = v[:, k:k + 2].astype(np.float32)
     return attrs, inverse.reshape(-1, 3).astype(np.uint32)
-
-
-def ground_textures(surfaces_used, res="2k"):
-    """The terrain's detail textures for the game's own shader (colour, normal, AO-roughness at 1k; a surface the
-    roads use too shares their files), with each texture's real size in metres. Also returns each surface's mean albedo (linear), which the
-    chunks' vertex colour blends. Returns ({surface: {"diff", "nor", "orm", "size_m"}}, {surface: rgb})."""
-    from . import materials, surfaces
-    out, albedo = {}, {}
-    for name in surfaces_used:
-        maps, size = materials.fetch(surfaces.SURFACES[name]["texture"], res)
-        entry = {"size_m": size, "source": f"https://polyhaven.com/a/{surfaces.SURFACES[name]['texture']}"}
-        for role in ("diff", "nor", "rough"):
-            if role not in maps:
-                continue
-            img = bpy.data.images.load(maps[role], check_existing=False)
-            img.colorspace_settings.name = "sRGB" if role == "diff" else "Non-Color"
-            w, h = img.size
-            if max(w, h) > RES:
-                img.scale(min(w, RES), min(h, RES))
-            px = _pixels(img).copy()
-            bpy.data.images.remove(img)
-            if role == "diff":
-                lin = np.where(px[..., :3] <= 0.04045, px[..., :3] / 12.92, ((px[..., :3] + 0.055) / 1.055) ** 2.4)
-                tint = surfaces.TINT.get(name)
-                if tint is not None:  # colour correction, baked into the exported texture (see surfaces.TINT)
-                    lin = np.clip(lin * np.asarray(tint, np.float32), 0.0, 1.0)
-                    px[..., :3] = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
-                albedo[name] = [round(float(x), 4) for x in lin.reshape(-1, 3).mean(0)]
-            if role == "rough":
-                orm = np.ones_like(px)
-                orm[..., 1] = px[..., 0]
-                orm[..., 2] = 0
-                if "ao" in maps:
-                    img = bpy.data.images.load(maps["ao"], check_existing=False)
-                    img.colorspace_settings.name = "Non-Color"
-                    if max(img.size) > RES:
-                        img.scale(min(img.size[0], RES), min(img.size[1], RES))
-                    apx = _pixels(img)
-                    bpy.data.images.remove(img)
-                    if apx.shape == px.shape:
-                        orm[..., 0] = apx[..., 0]
-                px, role = orm, "orm"
-            entry[role] = store(f"ground_{name}_{role}", px, {"diff": "colour", "nor": "normal", "orm": "data"}[role])
-        out[name] = entry
-    return out, albedo

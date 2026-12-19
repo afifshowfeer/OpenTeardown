@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { ImpostorSpec } from '../src/scene/worldImpostor.ts'
+import { noiseTile } from '../src/scene/groundNoise.ts'
+import { LAYERS, type GroundLayer } from '../src/scene/worldGround.ts'
 import { textureFile, type MaterialMaps } from '../src/scene/worldTextures.ts'
 
 const EXPORT = new URL('../world/export/', import.meta.url)
@@ -20,9 +22,7 @@ function glb(file: string): Gltf {
 /** Every texture the ground, the sea, the objects, the scatter and its far pictures name. */
 function named() {
   const files = new Set<string>()
-  for (const t of Object.values(manifest.terrain.shading.textures) as Record<string, string>[]) {
-    for (const role of ['diff', 'nor', 'orm']) files.add(t[role])
-  }
+  for (const l of manifest.ground.layers as GroundLayer[]) files.add(l.colour).add(l.normal)
   files.add(manifest.sea.normal)
   for (const kind of Object.values(scatter.kinds) as { far: { impostor?: ImpostorSpec } }[]) {
     if (kind.far.impostor) files.add(kind.far.impostor.map).add(kind.far.impostor.normal)
@@ -51,12 +51,33 @@ test('every texture a material names is there, whole and at half size, as KTX2',
   for (const f of readdirSync(path('textures'))) if (f.endsWith('.ktx2')) assert.ok(files.has(`textures/${f}`), `${f} is not used`)
 })
 
-test('the land and the roads share their dirt and rock', () => {
-  const maps = new Map(glb('objects.glb').materials.map((m) => [m.name, m.extras?.maps]))
-  const { dirt, rock } = manifest.terrain.shading.textures
-  assert.equal(maps.get('WB_dirt')?.map, dirt.diff)
-  assert.equal(maps.get('WB_dirt')?.normal, dirt.nor)
-  assert.equal(maps.get('WB_rock_garden_rock')?.map, rock.diff)
+test("the ground's layers are the shader's, in its order, and all one size: they are stacked in texture arrays", () => {
+  const layers = manifest.ground.layers as GroundLayer[]
+  assert.deepEqual(layers.map((l) => l.name), [...LAYERS])
+  for (const half of [false, true]) {
+    const sizes = new Set(layers.flatMap((l) => [l.colour, l.normal]).map((f) => {
+      const b = readFileSync(path(textureFile(f, half)))
+      return `${b.readUInt32LE(20)} x ${b.readUInt32LE(24)}, ${b.readUInt32LE(40)} mipmaps`
+    }))
+    assert.equal(sizes.size, 1, [...sizes].join('; '))
+  }
+})
+
+test('what lies on the land says where on its road it is and what it is made of', () => {
+  for (const name of ['WB_ground', 'WB_ground_standing']) {
+    assert.ok(glb('objects.glb').materials.some((m) => m.name === name), name)
+  }
+  // The roads' surfaces are the shader's business, not materials of their own.
+  for (const m of glb('objects.glb').materials) assert.ok(!/^WB_(asphalt|gravel|dirt|mud)$/.test(m.name), m.name)
+})
+
+test('the noise the ground is mixed with covers 0 to 1 evenly, so a threshold is a share of the land', () => {
+  const tile = noiseTile()
+  for (let c = 0; c < 4; c++) {
+    let below = 0
+    for (let i = c; i < tile.length; i += 4) if (tile[i] < 64) below++
+    assert.ok(Math.abs(below / (tile.length / 4) - 0.25) < 0.02, `channel ${c}: ${below}`)
+  }
 })
 
 test('first load within the targets (WORLD_REVAMP 3): 30 MB, and 18 MB on phones', () => {
