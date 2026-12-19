@@ -23,15 +23,21 @@ export interface Chunk { id: string; i: number; j: number; bounds: [number, numb
 export interface WorldManifest {
   /** The map of the whole island (worldIsland.ts): where its points are, build axes. */
   island_map: { file: string; half: string; ground: string; ground_half: string; origin: [number, number]; size: [number, number] }
+  /** What grows on the land (world/wb/cover.py): grass height, flowers, heather, moss. */
+  cover_map: { file: string }
   sea: { normal: string }
   /** The layers of the ground's texture arrays (worldGround.ts), in order. */
   ground: { layers: GroundLayer[] }
   terrain: {
     chunk_m: number
+    extent_m: [number, number]
+    grid: [number, number]
     levels: TerrainLevel[]
     chunks: Chunk[]
   }
-  objects: { file: string; draw_m: number; nodes: { name: string; material: string; tris: number; bounds_gltf: [number[], number[]] }[] }
+  objects: { file: string; far: { file: string }; draw_m: number; nodes: { name: string; material: string; tris: number; bounds_gltf: [number[], number[]] }[] }
+  /** `ground`: how far the drawn ground lies from each placement at the coarser terrain levels (worldScatter.ts). */
+  scatter: { ground: { file: string; step_m: number; levels: number } }
   budget: { terrain_triangles_max: number }
 }
 
@@ -48,8 +54,8 @@ export interface Atmosphere {
   tone_mapping: { operator: string; exposure: number; look: { contrast: number; pivot: number } }
 }
 
-/** [x, y, z, yaw, scale] in build axes. */
-export type Placement = [number, number, number, number, number]
+/** Build axes. Some lean, their up axis towards (ux, uy): walls along a slope, trees bent by the wind. */
+export type Placement = [x: number, y: number, z: number, yaw: number, scale: number, ux?: number, uy?: number]
 export interface ScatterKind {
   count: number
   draw: [number, number]
@@ -73,12 +79,21 @@ export const linear = (c: [number, number, number]) => new Color().setRGB(c[0], 
 /** Build axes (X east, Y north, Z up) to glTF (X east, Y up, Z south). */
 export const toGltf = (x: number, y: number, z: number, out = new Vector3()) => out.set(x, z, -y)
 
-/** A placement's matrix in glTF axes: at (x, y, z), turned by yaw about up, scaled. */
+/** A placement's matrix in glTF axes: at (x, y, z), turned by yaw about up, leant over, scaled. */
 export function placementMatrix(p: Placement, out: Float32Array, at: number) {
-  const [x, y, z, yaw, s] = p
+  const [x, y, z, yaw, s, ux = 0, uy = 0] = p
   const c = Math.cos(yaw) * s
   const n = Math.sin(yaw) * s
-  out.set([c, 0, -n, 0, 0, s, 0, 0, n, 0, c, 0, x, z, -y, 1], at)
+  // The shortest turn from straight up to the lean: a level w goes to w - (u.w / (1 + uz)) (up + u).
+  const uz = Math.sqrt(1 - ux * ux - uy * uy)
+  const a = (ux * c + uy * n) / (1 + uz)
+  const b = (ux * n - uy * c) / (1 + uz)
+  out.set([
+    c - a * ux, -a * (1 + uz), -(n - a * uy), 0,
+    s * ux, s * uz, -s * uy, 0,
+    n - b * ux, -b * (1 + uz), c + b * uy, 0,
+    x, z, -y, 1,
+  ], at)
 }
 
 export const IDENTITY = new Matrix4()

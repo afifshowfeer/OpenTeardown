@@ -46,6 +46,8 @@ export interface Ground {
   land: MeshStandardMaterial
   /** For what lies on the land: meshes with _ROAD, _ALONG and _KIND (world/wb/bake_ground.py). */
   pieces: MeshStandardMaterial
+  /** The noise and the layers' mean colours, which the grass (worldGrass.ts) shares. */
+  uniforms: Record<string, IUniform>
   dispose: () => void
 }
 
@@ -90,7 +92,8 @@ ${VERTEX}`)
       let f = replace(shader.fragmentShader, '#include <common>', `#include <common>
 ${defines}${HEAD}`)
       // After IslandMap.shade, whose functions this uses.
-      f = replace(f, 'void main() {', `${FUNCTIONS}
+      f = replace(f, 'void main() {', `${GRASS_LOOK}
+${FUNCTIONS}
 void main() {`)
       f = replace(f, '#include <map_fragment>', 'ground();\ndiffuseColor.rgb = gAlbedo;')
       f = replace(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -110,7 +113,7 @@ void main() {`)
   const land = make(false)
   const pieces = make(true)
   return {
-    land, pieces,
+    land, pieces, uniforms,
     dispose: () => {
       noise.dispose()
       land.dispose()
@@ -144,6 +147,7 @@ uniform sampler2DArray gColour;
 uniform sampler2DArray gNormal;
 uniform sampler2D gNoise;
 uniform sampler2D groundMap;
+uniform sampler2D coverMap;
 uniform vec4 gLook[ LAYERS ];   // repeats a metre, relief (m), mean roughness
 uniform vec3 gMean[ LAYERS ];
 uniform vec3 gSun;
@@ -161,6 +165,19 @@ vec3 gShape = vec3( 0.0, 1.0, 0.0 );
 float gRough = 1.0;
 float gSunlit = 1.0;            // the bumps' shadows on each other
 float gRoad = 1.0;              // how much of it is road, not land`
+
+/**
+ * What grass looks like at a place, as a factor on the grass layer's colour: the ground and the blades on it
+ * (worldGrass.ts) both use it, so one fades into the other. Straw on dry crests, green in hollows; grazed grass fresher,
+ * hay golden. cover: cover.png (world/wb/cover.py).
+ */
+export const GRASS_LOOK = /* glsl */ `
+vec3 grassColour( float damp, float rag, vec4 cover ) {
+  vec3 c = mix( vec3( 0.86, 1.0, 0.95 ), vec3( 1.85, 1.22, 1.75 ), smoothstep( 0.62, 0.22, damp + rag * 0.35 ) );
+  c *= mix( vec3( 1.0 ), vec3( 0.78, 1.08, 0.8 ), smoothstep( 0.2, 0.09, cover.r ) );
+  c *= mix( vec3( 1.0 ), vec3( 1.55, 1.16, 1.2 ), smoothstep( 0.42, 0.68, cover.r ) );
+  return c;
+}`
 
 const FUNCTIONS = /* glsl */ `
 struct Look { vec4 colour; vec3 tilt; float rough; };
@@ -311,16 +328,24 @@ void ground() {
 #endif
   s.xyz /= s.x + s.y + s.z;
 
-  // Straw on dry crests, green in hollows; wet sand at the water.
-  float dry = smoothstep( 0.62, 0.22, made.a + rag * 0.35 );
-  vec3 grass = mix( vec3( 0.86, 1.0, 0.95 ), vec3( 1.85, 1.22, 1.75 ), dry );
+  // What grows on it; wet sand at the water.
+  vec4 cover = texture2D( coverMap, islandUv( p ) );
+  vec3 grass = grassColour( made.a, rag, cover );
+  // Heather, and from further off the flowers that are drawn one by one near by.
+  grass = mix( grass, vec3( 0.95, 0.42, 1.8 ), smoothstep( 0.3, 0.7, cover.b + rag * 0.5 ) * 0.75 );
+  vec3 bloom = slow.a * 0.6 + mid.a * 0.4 < 0.36 ? vec3( 3.2, 2.4, 7.0 ) : vec3( 3.6, 2.2, 0.9 );
+  grass = mix( grass, bloom, cover.g * smoothstep( 0.45, 0.75, fine.g * 0.6 + mid.b * 0.4 ) * 0.4 * smoothstep( 14.0, 45.0, far ) * here.g );
+  // Moss over the forest floor.
+  vec3 litter = mix( vec3( 1.0 ), vec3( 0.5, 0.95, 0.42 ), smoothstep( 0.35, 0.75, cover.a + rag * 0.6 ) * 0.85 );
   float wet = smoothstep( 1.0, 0.35, p.y + rag * 0.5 );
+  // Marram on the dunes, where its blades are too far off to be drawn.
+  vec3 sand = mix( vec3( 1.0 - 0.5 * wet ), vec3( 0.5, 0.64, 0.5 ), here.g * smoothstep( 0.35, 0.6, fine.r * 0.5 + mid.g * 0.5 ) * smoothstep( 12.0, 45.0, far ) );
 
   vec3 mean = vec3( 0.0 );
   float rough = 0.0;
   for ( int i = 0; i < 3; i ++ ) {
     int l = at[ i ];
-    mean += s[ i ] * gMean[ l ] * ( l == GRASS ? grass : vec3( 1.0 ) ) * ( l == SAND ? 1.0 - 0.5 * wet : 1.0 );
+    mean += s[ i ] * gMean[ l ] * ( l == GRASS ? grass : l == FOREST ? litter : vec3( 1.0 ) ) * ( l == SAND ? sand : vec3( 1.0 ) );
     rough += s[ i ] * ( gLook[ l ].z - ( l == SAND ? 0.4 * wet : 0.0 ) );
   }
   gAlbedo = mean;
@@ -365,7 +390,7 @@ void ground() {
     rough = 0.0;
     for ( int i = 0; i < 3; i ++ ) {
       int l = at[ i ];
-      colour += show[ i ] * all[ i ].colour.rgb * ( l == GRASS ? grass : vec3( 1.0 ) ) * ( l == SAND ? 1.0 - 0.5 * wet : 1.0 );
+      colour += show[ i ] * all[ i ].colour.rgb * ( l == GRASS ? grass : l == FOREST ? litter : vec3( 1.0 ) ) * ( l == SAND ? sand : vec3( 1.0 ) );
       tilt += show[ i ] * all[ i ].tilt;
       rough += show[ i ] * ( all[ i ].rough - ( l == SAND ? 0.4 * wet : 0.0 ) );
     }

@@ -1,13 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { inflateSync } from 'node:zlib'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { ImpostorSpec } from '../src/scene/worldImpostor.ts'
 import { noiseTile } from '../src/scene/groundNoise.ts'
+import { standOff } from '../src/scene/worldScatter.ts'
 import { LAYERS, type GroundLayer } from '../src/scene/worldGround.ts'
 import { textureFile, type MaterialMaps } from '../src/scene/worldTextures.ts'
 
-const EXPORT = new URL('../world/export/', import.meta.url)
+// WB_EXPORT points at a trial build.
+const EXPORT = process.env.WB_EXPORT ? pathToFileURL(`${process.env.WB_EXPORT}/`) : new URL('../world/export/', import.meta.url)
 const path = (file: string) => fileURLToPath(new URL(file, EXPORT))
 const manifest = JSON.parse(readFileSync(path('world.json'), 'utf8'))
 const scatter = JSON.parse(readFileSync(path('scatter.json'), 'utf8'))
@@ -80,6 +83,51 @@ test('the noise the ground is mixed with covers 0 to 1 evenly, so a threshold is
   }
 })
 
+/** One of the island's maps (world/wb/island_map.py _png: RGBA, each row the difference from the one above). */
+function map(file: string) {
+  const b = readFileSync(path(file))
+  const w = b.readUInt32BE(16)
+  const h = b.readUInt32BE(20)
+  const parts: Buffer[] = []
+  for (let at = 8; at < b.length; at += 12 + b.readUInt32BE(at)) {
+    if (b.toString('latin1', at + 4, at + 8) === 'IDAT') parts.push(b.subarray(at + 8, at + 8 + b.readUInt32BE(at)))
+  }
+  const raw = inflateSync(Buffer.concat(parts))
+  const px = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    assert.equal(raw[y * (w * 4 + 1)], 2)
+    for (let x = 0; x < w * 4; x++) px[y * w * 4 + x] = raw[y * (w * 4 + 1) + 1 + x] + (y ? px[(y - 1) * w * 4 + x] : 0)
+  }
+  return { w, h, px }
+}
+
+test('no grass grows on a road or a pad, and a good share of the land has some', () => {
+  const { w, h, px } = map('island.png')
+  // Rows from the north, pixel centres on height.bin's points (-620 to 620 m, 1 m).
+  const grass = (x: number, y: number) => px[(Math.round(620 - y) * w + Math.round(x + 620)) * 4 + 1]
+  const roads = JSON.parse(readFileSync(path('roads.json'), 'utf8')).roads as { name: string; points: number[][] }[]
+  let checked = 0
+  for (const road of Object.values(roads)) {
+    for (let i = 0; i < road.points.length - 1; i++) {
+      const [x, y, , width] = road.points[i]
+      const [x1, y1] = road.points[i + 1]
+      const l = Math.hypot(x1 - x, y1 - y) || 1
+      for (const side of [-0.5, -0.25, 0, 0.25, 0.5]) {
+        assert.equal(grass(x - ((y1 - y) / l) * width * side, y + ((x1 - x) / l) * width * side), 0, `${road.name} ${i}`)
+        checked++
+      }
+    }
+  }
+  assert.ok(checked > 30_000)
+  for (let x = -28; x <= 28; x += 2) for (let y = -78; y <= -42; y += 2) assert.equal(grass(x, y), 0, 'the yard')
+  for (let r = 0; r < 45; r += 3) for (let a = 0; a < 6.28; a += 0.2) assert.equal(grass(300 + r * Math.cos(a), -285 + r * Math.sin(a)), 0, 'the skid pad')
+  const cover = map('cover.png')
+  let grown = 0
+  for (let y = 0; y < cover.h; y++) for (let x = 0; x < cover.w; x++) grown += Number(cover.px[(y * cover.w + x) * 4] > 10 && px[(y * 2 * w + x * 2) * 4 + 1] > 60)
+  assert.ok(grown * 4 > 400_000, `${grown * 4} m² of grass`)
+  assert.equal(h, w)
+})
+
 test('first load within the targets (WORLD_REVAMP 3): 30 MB, and 18 MB on phones', () => {
   assert.ok(manifest.totals.first_load_mb <= 30, `${manifest.totals.first_load_mb} MB`)
   assert.ok(manifest.totals.first_load_light_mb <= 18, `${manifest.totals.first_load_light_mb} MB`)
@@ -92,4 +140,20 @@ test("the site serves three's own Basis transcoder", () => {
     const threes = fileURLToPath(new URL(`../../../../node_modules/three/examples/jsm/libs/basis/${f}`, import.meta.url))
     assert.ok(existsSync(ours) && readFileSync(ours).equals(readFileSync(threes)), `copy ${f} again from three`)
   }
+})
+
+test('every placement has its offset to the drawn ground at the coarser terrain levels, most of them small', () => {
+  const { file, step_m, levels } = manifest.scatter.ground as { file: string; step_m: number; levels: number }
+  const b = readFileSync(path(file))
+  const offsets = new Int8Array(b.buffer, b.byteOffset, b.length)
+  const count = Object.values(scatter.kinds as Record<string, { placements: number[][] }>).reduce((n, k) => n + k.placements.length, 0)
+  assert.equal(offsets.length, count * levels)
+  const standing = { offsets, step: step_m, levels }
+  let close = 0
+  for (let i = 0; i < count; i++) {
+    assert.equal(standOff(standing, i, 0), 0, 'the finest level is the ground itself')
+    if (Math.abs(standOff(standing, i, 1)) < 0.3) close++
+    assert.equal(standOff(standing, i, 4), standOff(standing, i, 3), 'past the last level written, the last one')
+  }
+  assert.ok(close > count * 0.85, `${close} of ${count} within 0.3 m at the second level`)
 })

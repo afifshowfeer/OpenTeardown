@@ -425,6 +425,7 @@ def _cleanup():
 
 
 RECIPE_KEYS = ("model", "objects", "pivot", "base_scale", "sink", "near", "far")
+PAINT = 3  # bump when _painted changes
 STRAY = 0.1  # metres: a decimated piece of wood further than this from the original is a shard, and dropped
 
 
@@ -436,8 +437,12 @@ def _key(name, recipe):
         r["dome"], r["tint"] = recipe.get("dome") and [*recipe["dome"], "mounds 2"], recipe.get("tint")
         if "leaves" in recipe:
             r["leaves"] = recipe["leaves"]
+        if "box" in recipe:
+            r["box"] = [recipe["box"], 1]
         r["stray"] = STRAY
         r["impostor"] = [impostor.VERSION, impostor.VIEWS, impostor.ROWS, impostor.SUPER]
+    if "paint" in recipe:
+        r["paint"] = [recipe["paint"], PAINT]
     return hashlib.md5(json.dumps([VERSION, name, r], sort_keys=True).encode()).hexdigest()[:10]
 
 
@@ -463,7 +468,8 @@ def reduce_kind(name, recipe):
     names = []
     nlab = 0
     for k, spec in enumerate(recipe["objects"]):
-        oname, (dx, dy, rot) = (spec, (0.0, 0.0, 0.0)) if isinstance(spec, str) else (spec[0], spec[1])
+        oname, at = (spec, []) if isinstance(spec, str) else (spec[0], spec[1])
+        dx, dy, rot, size, dz, tilt, towards = [*at, *(0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0)[len(at):]]
         o = objs[oname]
         p, u, m, vi = _tris_of(o.data, o.matrix_world)
         # Each object about its own footprint's middle, then moved to its place in the kind.
@@ -474,7 +480,14 @@ def reduce_kind(name, recipe):
         cx, cy = (low[:, :2].mean(0) if recipe.get("pivot") == "base" else (lo[:2] + hi[:2]) / 2)
         p = p - np.array([cx, cy, lo[2]])
         ca, sa = math.cos(rot), math.sin(rot)
-        p = np.stack([p[..., 0] * ca - p[..., 1] * sa + dx, p[..., 0] * sa + p[..., 1] * ca + dy, p[..., 2]], -1)
+        p = np.stack([p[..., 0] * ca - p[..., 1] * sa, p[..., 0] * sa + p[..., 1] * ca, p[..., 2]], -1) * size
+        if tilt:  # about its middle, its top going `towards`
+            axis = np.array([-math.sin(towards), math.cos(towards), 0.0])
+            mid = np.array([0.0, 0.0, p[..., 2].max() / 2])
+            q = p - mid
+            p = (q * math.cos(tilt) + np.cross(axis, q) * math.sin(tilt)
+                 + axis * (q @ axis)[..., None] * (1 - math.cos(tilt)) + mid)
+        p = p + np.array([dx, dy, dz])
         mnames = [s.name.split(".")[0] if s else "none" for s in o.data.materials]
         for mn in mnames:
             if mn not in names:
@@ -490,6 +503,10 @@ def reduce_kind(name, recipe):
     pos[..., 2] -= recipe.get("sink", 0.0) * height
     if "leaves" in recipe:
         pos, uv, mat, lab = _regrown(pos, uv, mat, lab, recipe["leaves"], names, maps, rng)
+    if "paint" in recipe:
+        maps = {n: {**m, "diff": _painted(m, recipe["paint"])} if n in names and ("alpha" in m) == (recipe["paint"] == "gorse") else m for n, m in maps.items()}
+    if "box" in recipe:
+        pos, uv, mat, lab, height = _boxed(pos, uv, mat, lab, recipe["box"], [("alpha" in maps.get(n, {})) for n in names], rng)
     if "dome" in recipe:
         pos, uv, mat, lab, height = _dome(pos, uv, mat, lab, recipe, [("alpha" in maps.get(n, {})) for n in names], rng)
     foliage = np.array([("alpha" in maps.get(n, {})) and n not in recipe.get("solid_mats", []) for n in names])
@@ -526,6 +543,9 @@ def reduce_kind(name, recipe):
             P.append(p2), U.append(u2), M.append(m2)
         return np.concatenate(P), np.concatenate(U), np.concatenate(M)
 
+    if "stones" in recipe:
+        build_lod = lambda spec: _stones(recipe["stones"], spec is recipe["near"])
+        height = recipe["stones"]["height"] + recipe["stones"]["cope"] - recipe["stones"]["sink"]
     near = build_lod(recipe["near"])
     colours = {n: _mean_colour(maps.get(n, {})) for n in names}
     far_spec = recipe["far"]
@@ -632,6 +652,170 @@ def _dome(pos, uv, mat, lab, recipe, foliage, rng):
     to = np.stack([m[:, 0] + d[:, 0] * r * m[:, 2] + m[:, 4] * up, m[:, 1] + d[:, 1] * r * m[:, 2] + m[:, 5] * up,
                    0.05 * height + up * m[:, 3] * 0.9], 1)
     return pos + (to - c)[lab][:, None, :], uv, mat, lab, height
+
+
+def _boxed(pos, uv, mat, lab, size, foliage, rng):
+    """A stretch of hedge out of a tree's leaves: every piece of foliage moved into a box (length along x, width, height)
+    standing on the ground, most of them near its faces, where they are seen. The top and the sides swell and dip, and
+    the two ends meet the next stretch's. Returns pos, uv, mat, lab, height."""
+    leaf = np.array(foliage)[mat]
+    pos, uv, mat = pos[leaf], uv[leaf], mat[leaf]
+    _, lab = np.unique(lab[leaf], return_inverse=True)
+    n = lab.max() + 1
+    c = np.stack([np.bincount(lab, pos[:, :, k].mean(1), n) for k in range(3)], 1) / np.bincount(lab, None, n)[:, None]
+    length, width, height = size
+    q = rng.uniform(0, 1, (n, 3))
+    out = rng.random(n)
+    side = np.sign(q[:, 1] - 0.5)
+    skin = rng.uniform(0.0, 0.16, n)
+    q[:, 1] = np.where(out < 0.45, 0.5 + side * (0.5 - skin), q[:, 1])
+    q[:, 2] = np.where((out >= 0.45) & (out < 0.75), 1 - skin, q[:, 2])
+    x = (q[:, 0] - 0.5) * length
+    swell = 1 + 0.09 * np.sin(x * 2 * math.pi / length * 2 + 1.0) + 0.06 * np.sin(x * 2 * math.pi / length * 3 + 2.2)
+    stray = np.where(rng.random(n) < 0.07, rng.uniform(1.0, 1.16, n), 1.0)
+    round_top = 1 - 0.35 * np.clip(q[:, 2] - 0.7, 0, 1) / 0.3
+    to = np.stack([x, (q[:, 1] - 0.5) * width * swell * round_top * stray, (0.04 + 0.96 * q[:, 2]) * height * swell * stray], 1)
+    return pos + (to - c)[lab][:, None, :], uv, mat, lab, height
+
+
+# Patches of bare rock on rock_moss_set_02's picture (u0, v0, u1, v1), for blocks made by hand, and a dark crack.
+STONE = [(0.112, 0.717, 0.244, 0.844), (0.044, 0.395, 0.161, 0.512), (0.708, 0.873, 0.889, 0.971), (0.366, 0.805, 0.488, 0.961),
+         (0.557, 0.482, 0.649, 0.580), (0.703, 0.688, 0.879, 0.785), (0.186, 0.048, 0.313, 0.121), (0.137, 0.190, 0.220, 0.285)]
+CRACK = (0.410, 0.765)
+
+
+def _block(lo, hi, rng, chamfer, skew, top=True):
+    """A rough block as (triangles, UVs): a box with its edges cut off and its corners pushed about, every face on one
+    patch of rock. Without a chamfer, only the faces a wall shows from afar (both sides, and the `top`)."""
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    push = rng.uniform(-skew, skew, (2, 2, 2, 3))
+    patch = STONE[rng.integers(len(STONE))]
+    faces = {}  # (axis, side): its four corners, each `chamfer` in from the edges
+    for axis in range(3):
+        a, b = [k for k in range(3) if k != axis]
+        for side in (0, 1):
+            quad = []
+            for sa, sb in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                at = [0, 0, 0]
+                at[axis], at[a], at[b] = side, sa, sb
+                q = np.where(at, hi, lo) + push[tuple(at)]
+                q[a] += chamfer if sa == 0 else -chamfer
+                q[b] += chamfer if sb == 0 else -chamfer
+                quad.append((tuple(at), q))
+            faces[axis, side] = quad
+    tris, uvs = [], []
+    centre = (lo + hi) / 2
+
+    def add(points):
+        for k in range(1, len(points) - 1):
+            t = np.array([points[0], points[k], points[k + 1]])
+            n = np.cross(t[1] - t[0], t[2] - t[0])
+            if n @ (t.mean(0) - centre) < 0:
+                t = t[::-1]
+            tris.append(t)
+            # The patch laid on from the side the triangle faces most; its long side along the stone's.
+            axis = int(np.abs(n).argmax())
+            a, b = [c for c in range(3) if c != axis]
+            f = np.clip((t[:, [a, b]] - lo[[a, b]]) / (hi - lo)[[a, b]], 0, 1)
+            uvs.append(np.stack([patch[0] + f[:, 0] * (patch[2] - patch[0]), patch[1] + f[:, 1] * (patch[3] - patch[1])], 1))
+
+    for (axis, side), quad in faces.items():
+        if chamfer or axis == 1 or (top and (axis, side) == (2, 1)):
+            add([q for _, q in quad])
+    if chamfer:
+        corner = {(f, at): q for f, quad in faces.items() for at, q in quad}
+        for axis in range(3):  # the strips along the twelve edges, then the eight corners
+            a, b = [k for k in range(3) if k != axis]
+            for sa in (0, 1):
+                for sb in (0, 1):
+                    ends = []
+                    for s in (0, 1):
+                        at = [0, 0, 0]
+                        at[axis], at[a], at[b] = s, sa, sb
+                        ends.append(tuple(at))
+                    add([corner[(a, sa), ends[0]], corner[(a, sa), ends[1]], corner[(b, sb), ends[1]], corner[(b, sb), ends[0]]])
+        for at in np.ndindex(2, 2, 2):
+            add([corner[(axis, at[axis]), at] for axis in range(3)])
+    return tris, uvs
+
+
+def _stones(spec, near):
+    """A stretch of drystone wall along x: courses of blocks through the whole wall, flatter towards the top, joints never
+    above each other, each standing out or back a little; stones set on edge along the top; darkness behind the joints.
+    The far version has the same stones as plain boxes. Returns pos (T x 3 x 3), uv, mat."""
+    rng = np.random.default_rng(41)
+    length, n, width = spec["length"], spec["courses"], spec["width"]
+    tall = np.linspace(1.25, 0.75, n)
+    tall *= spec["height"] / tall.sum()
+    tris, uvs = [], []
+
+    def put(lo, hi, chamfer, skew, top=False):
+        t, u = _block(lo, hi, rng, chamfer if near else 0.0, skew if near else 0.0, top)
+        tris.extend(t), uvs.extend(u)
+
+    z, gap = -spec["sink"], 0.008
+    for c in range(n):
+        count = 5 if c % 2 else 4
+        ends = (np.arange(count + 1) + np.r_[0, rng.uniform(-0.22, 0.22, count - 1), 0]) / count * length - length / 2
+        ends += 0.12 * (c % 2)  # into the next stretch, whose courses do the same
+        half = width / 2 * (1 - 0.22 * c / n)
+        for a, b in zip(ends[:-1], ends[1:]):
+            out = rng.uniform(-0.035, 0.03, 2)
+            put((a + gap, -half - out[0], z + gap), (b - gap, half + out[1], z + tall[c] - gap), 0.035, 0.016)
+        z += tall[c]
+    edge = np.linspace(-length / 2, length / 2, 12) + np.r_[0, rng.uniform(-0.04, 0.04, 10), 0]
+    for a, b in zip(edge[:-1], edge[1:]):
+        half = width / 2 * rng.uniform(0.78, 0.95)
+        put((a + gap, -half, z - 0.01), (b - gap, half, z + spec["cope"] * rng.uniform(0.7, 1.0)), 0.04, 0.03, True)
+    t, u = _block((-length / 2, -width / 2 + 0.075, -spec["sink"]), (length / 2, width / 2 - 0.075, z), rng, 0.0, 0.0)
+    tris.extend(t)
+    uvs.extend(np.tile(CRACK, (3, 1)) for _ in u)
+    return np.array(tris), np.array(uvs), np.zeros(len(tris), int)
+
+
+def _painted(maps, how):
+    """A foliage picture painted over, kept beside the original. "gorse": fir sprays, darker, with clusters of yellow
+    blossom along them."""
+    import bpy
+    path = os.path.splitext(maps["diff"])[0] + f"_{how}{PAINT}.png"
+    if os.path.exists(path):
+        return path
+    img = bpy.data.images.load(maps["diff"], check_existing=True)
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    if how == "pale":
+        px[..., :3] = np.clip(px[..., :3] * [1.62, 1.58, 1.62] + 0.02, 0, 0.92)
+        return _save(px, path)
+    px[..., :3] *= [0.66, 0.92, 0.5]
+    rng = np.random.default_rng(77)
+    yy, xx = np.mgrid[-11:12, -11:12]
+    solid = _alpha_array(maps["alpha"]) > 0.5
+    for _ in range(150):
+        cy, cx = rng.integers(0, h), rng.integers(0, w)
+        for _ in range(60):  # a cluster
+            y, x = int(cy + rng.normal(0, 34)) % h, int(cx + rng.normal(0, 34)) % w
+            if not solid[y, x]:
+                continue
+            r = rng.uniform(5.0, 9.0)
+            petal = xx ** 2 + yy ** 2 < r * r * (0.7 + 0.3 * np.cos(3 * np.arctan2(yy, xx) + rng.uniform(0, 6)))
+            ys, xs = (y + yy[petal]) % h, (x + xx[petal]) % w
+            px[ys, xs, :3] = np.array([1.0, 0.88, 0.1]) * rng.uniform(0.85, 1.0) * (1 - 0.22 * (yy[petal] < -r * 0.3))[:, None]
+    return _save(px, path)
+
+
+def _save(px, path):
+    """Writes an H x W x 4 picture, rows from the bottom, as a PNG; returns its path."""
+    import bpy
+    h, w = px.shape[:2]
+    out = bpy.data.images.new("WB_tmp_paint", w, h)
+    out.pixels.foreach_set(px.ravel())
+    out.filepath_raw = path
+    out.file_format = "PNG"
+    out.save()
+    bpy.data.images.remove(out)
+    return path
 
 
 def _crowned(near, mid, foliage, names, maps, size, tint):

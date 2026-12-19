@@ -127,6 +127,16 @@ export class Terrain {
     return batch
   }
 
+  /** Goes up whenever a chunk changes what it draws. */
+  changes = 0
+
+  /** The level of the ground drawn at build (x, y), 0 to 4. */
+  levelAt(x: number, y: number) {
+    const { grid: [across], chunk_m, extent_m } = this.manifest.terrain
+    const c = this.chunks[Math.floor((y - extent_m[0]) / chunk_m) * across + Math.floor((x - extent_m[0]) / chunk_m)]
+    return c?.drawn?.batch ?? 4
+  }
+
   /** Chooses every chunk's level for a camera at build (x, y), fetches pages, and swaps what is ready. */
   update(x: number, y: number) {
     if (!this.ready) return
@@ -165,6 +175,7 @@ export class Terrain {
       // No free slot (rare): the next coarser level that can be drawn.
       while (t && t.batch < 2 && !this.showDynamic(t.batch, t.node)) t = this.target(c, t.batch + 1)
       if (t && t.batch >= 2) this.batches[t.batch]!.setVisibleAt(this.instances.get(t.node)!, true)
+      if (t?.batch !== c.drawn?.batch) this.changes++
       c.drawn = t
       if (t) {
         const lod = c.chunk.lods.find((l) => l.node === t!.node)!

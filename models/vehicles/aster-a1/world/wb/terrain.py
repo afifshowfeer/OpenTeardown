@@ -4,11 +4,12 @@ Pure numpy, no bpy. One metre per cell, so road shoulders, ditches and the cut-a
 roads are actually in the ground, not painted on. docs/TEST_DRIVE.md section 3.4.
 """
 
+import heapq
 import math
 
 import numpy as np
 
-from . import layout
+from . import areas, layout
 
 CELL = 1.0
 HALF = 620.0  # the grid covers ±HALF; the coast is near ±560, so the grid's edge is under the sea
@@ -17,6 +18,8 @@ BLEND_MAX = 45.0  # widest cut or fill bank beside a road, metres
 SLOPE = 1.6  # banks fall 1 m for every 1.6 m out (about 32°), steeper only where there is no room
 UNDER = 0.25  # the ground under a road surface sits this far below it, out of sight
 CLIFF = 2.2  # steepest ground anywhere, rise over run (about 65°): sea cliffs below the ridge road
+SHEER = 3.2  # steepest rock face once it is broken up (about 73°)
+RELIEF_FROM = 12.0  # metres beyond a road's edge where the land's own shape begins; nearer, the verge stays clean
 SEPARATE = 30.0  # metres along a road before it counts as another stretch of road (a hairpin's other leg)
 
 
@@ -129,6 +132,8 @@ class Ground:
         self.road_index = road_index  # which road (index into roads), -1 none, -2 pad
         self.coast = coast  # signed distance to the coast
         self.masks = {}
+        self.lane = np.zeros_like(grid.x)  # 1 on the escape lane's run-out: nothing grows tall there
+        self.areas = {}  # areas.fields: what kind of place each cell is in
 
 
 def _stamp_roads(grid, roads, pads):
@@ -225,31 +230,29 @@ def build(roads, nodes, seed=layout.SEED, cell=CELL):
     dist, rz, edge, which, off2, rz2 = _stamp_roads(grid, roads, layout.PADS)
     natural, prox = _natural(grid, roads, nodes, seed)
 
-    # Relief from noise, faded out close to roads so banks stay clean.
-    away = smoothstep((dist - edge - 6.0) / 80.0)
-    for flat in layout.FLATS:  # no hills inside a levelled area
-        fx, fy = flat["centre"]
-        hx, hy = flat["rect"][0] / 2, flat["rect"][1] / 2
-        qx, qy = np.abs(x - fx) - hx, np.abs(y - fy) - hy
-        sd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0)
-        away = away * smoothstep(sd / flat["falloff"])
-    hills = fbm(x / 140.0, y / 140.0, seed, octaves=6)
-    ridges = 1.0 - np.abs(fbm(x / 90.0, y / 90.0, seed + 33, octaves=4)) * 2.0
-    relief = (3.5 + 0.10 * np.maximum(natural, 0)) * hills + (0.04 * np.maximum(natural, 0)) * ridges
-    natural = natural + relief * away
-    # Fine ground texture everywhere off the roads: 10-20 cm undulations a car would feel on grass.
-    natural = natural + 0.12 * fbm(x / 6.0, y / 6.0, seed + 55, octaves=3) * smoothstep((dist - edge - 1.0) / 4.0)
-
-    # The coast: land falls to a beach, then a shelf to the sea floor. Roads always keep land round them.
     coast = island_distance(x, y, seed)
     # Land always reaches at least 70 m beyond any road: the proximity field, turned back into a distance.
     road_distance = 60.0 * np.sqrt(-2 * np.log(prox))
     coast = np.minimum(coast, road_distance - 70.0)
+    place = areas.fields(grid, roads, natural, coast)
+
+    beyond = np.where(np.isfinite(dist), dist - edge, 99.0)
+    still = _still(grid, roads, nodes, which, beyond)
+    plain = natural
+    natural = natural + _relief(grid, natural, place, beyond, seed) * (1 - still)
+    natural = _shaped(grid, natural, place, beyond, seed, still)
+    # Nothing of it rises into the view across the inside of a bend.
+    natural = np.minimum(natural, plain + 400.0 * (1 - _bend_view(grid, roads)) + 0.15)
+    # Fine ground texture everywhere off the roads: 10-20 cm undulations a car would feel on grass.
+    natural = natural + 0.12 * fbm(x / 6.0, y / 6.0, seed + 55, octaves=3) * smoothstep((dist - edge - 1.0) / 4.0)
+
+    # The coast: land falls to a beach, then a shelf to the sea floor. Roads always keep land round them.
     isl = layout.ISLAND
     inland = smoothstep(-coast / 110.0)
     beach = np.maximum(-coast, 0) * 0.035 + 0.2
     # The beach ramp shapes only the shore; inland the land is its own shape, kept just above the sea.
     land = beach * (1 - inland) + np.maximum(natural, 0.6) * inland
+    land = land + _dunes(grid, place["dunes"], coast, beyond, seed)
     sea = -np.minimum(np.maximum(coast, 0) * 0.12, -isl["sea_floor"])
     h = np.where(coast < 0, land, sea + 0.2 * smoothstep(1 - coast / 8.0))
 
@@ -262,7 +265,9 @@ def build(roads, nodes, seed=layout.SEED, cell=CELL):
     under = rz - UNDER  # beneath the road, its shoulder or pavement: out of sight
     target = rz + verge[idx]  # at the outer edge, where the ground takes over
     dh = h - target
-    width = np.clip(np.abs(dh) * SLOPE, 2.5, BLEND_MAX)
+    # A shelf above a drop ends nearer to the road in one place than in the next, not along a line beside it.
+    widest = BLEND_MAX * (0.78 + 0.6 * np.clip(fbm(x / 46.0, y / 46.0, seed + 61, octaves=4), -0.5, 0.35))
+    width = np.clip(np.abs(dh) * SLOPE, 2.5, widest)
     t = smoothstep(np.maximum(off, 0) / width)
     near = np.isfinite(dist)
     single = np.where(near, np.where(off < 0, under, target * (1 - t) + h * t), h)
@@ -278,10 +283,18 @@ def build(roads, nodes, seed=layout.SEED, cell=CELL):
     between = np.where(off < 0, under, between)
     width2 = np.clip(np.abs(h - target2) * SLOPE, 2.5, BLEND_MAX)
     overlap = np.where(both, smoothstep(((width + width2) - (a + b)) / 12.0), 0.0)
+    # Roads are looked up BLEND_MAX + 8 m out: the second one's say has ended before that, or a step runs along the line.
+    overlap = overlap * smoothstep((BLEND_MAX + 4.0 - np.maximum(a, b)) / 16.0)
     h = single * (1 - overlap) + between * overlap
     assert np.isfinite(h).all(), "terrain has holes"
 
+    # Banks built from straight lines meet in creases: worn round, and uneven as dug earth is.
+    worn = smoothstep((off - 3.0) / 5.0) * smoothstep((34.0 - off) / 14.0)
+    h = h + (_blur(h, 12) - h) * worn
+    h = h + 0.5 * fbm(x / 13.0, y / 13.0, seed + 62, octaves=3) * smoothstep((off - 4.0) / 9.0) * (1 - still) * (coast < -20)
+
     h = limit_slope(h, grid.cell, CLIFF)
+    h = _buttressed(grid, h, off, seed)
 
     # Steep ground is rock: break it into buttresses, gullies and ledges, well away from the roads.
     gy, gx = np.gradient(h, grid.cell)
@@ -290,6 +303,7 @@ def build(roads, nodes, seed=layout.SEED, cell=CELL):
               + 0.7 * fbm(x / 4.5, y / 4.5, seed + 72, octaves=3)
               + 0.9 * np.abs(np.sin((h + 3.0 * fbm(x / 30.0, y / 30.0, seed + 73)) * 0.9)))  # strata ledges
     h = h + rugged * steep * (h > -2)
+    h = limit_slope(h, grid.cell, SHEER)
 
     # Ditches beside roads where they run in a cutting (the land above them), so water has somewhere to go.
     road_kind = np.full(len(roads), False)
@@ -301,8 +315,192 @@ def build(roads, nodes, seed=layout.SEED, cell=CELL):
 
     grid.height = h
     ground = Ground(grid, dist, rz, edge, which, coast)
+    ground.areas = place
+    ground.lane = 1 - smoothstep((_lane_distance(x, y, roads) - 7.5) / 2.5)
     ground.masks = _masks(ground, roads)
     return ground
+
+
+def _buttressed(grid, h, off, seed):
+    """Great faces pushed in and out sideways, so that a cliff has buttresses, clefts and a ragged top edge. Well clear
+    of the roads, and only where the land falls far within a short way."""
+    n = grid.n
+    far = h[::4, ::4]
+    top, low = far, far
+    for _ in range(5):  # the highest and lowest land within 20 m
+        for axis in (0, 1):
+            top = np.maximum(top, np.maximum(np.roll(top, 1, axis), np.roll(top, -1, axis)))
+            low = np.minimum(low, np.minimum(np.roll(low, 1, axis), np.roll(low, -1, axis)))
+    axis = grid.axis[::4]
+    great = _upsample(axis, smoothstep((_blur(top - low, 3) - 16.0) / 18.0), grid.axis)
+    clear = np.where(np.isfinite(off), off, 99.0)
+    push = great * smoothstep((clear - 15.0) / 26.0)
+    x, y = grid.x, grid.y
+    wx = 46.0 * fbm(x / 62.0, y / 62.0, seed + 75, octaves=4) * push
+    wy = 46.0 * fbm(x / 62.0, y / 62.0, seed + 76, octaves=4) * push
+    return np.where(push > 0, grid.sample(h, x + wx, y + wy), h)
+
+
+def _lane_distance(x, y, roads):
+    """Metres from the middle line of the nearest escape lane."""
+    out = np.full(np.shape(x), np.inf)
+    for lane in ESCAPE:
+        road = next(r for r in roads if r.name == lane["road"])
+        i = int(np.argmin(np.abs(road.s - lane["s"])))
+        t = road.tangents()[i]
+        s = np.clip((x - road.xy[i, 0]) * t[0] + (y - road.xy[i, 1]) * t[1], 0, lane["length"])
+        out = np.minimum(out, np.hypot(x - road.xy[i, 0] - s * t[0], y - road.xy[i, 1] - s * t[1]))
+    return out
+
+
+def _still(grid, roads, nodes, which, beyond):
+    """1 where the land keeps to the plain shape the roads give it: levelled areas and round the zones' own ground (the
+    yard and its ramp, the skid pad, the rock garden, the lookout, the escape lane), 0 in the open."""
+    x, y = grid.x, grid.y
+    out = np.zeros_like(x)
+    for flat in layout.FLATS:
+        sd = areas.rect_distance(x, y, flat["centre"], flat["rect"])
+        out = np.maximum(out, 1 - smoothstep(sd / flat["falloff"]))
+    quiet = [(areas.rect_distance(x, y, (45.0, -63.0), (170.0, 66.0)), 30.0)]  # the yard and the ramp's apron
+    for pad in layout.PADS:
+        if "circle" in pad:
+            quiet.append((np.hypot(x - pad["centre"][0], y - pad["centre"][1]) - pad["circle"] - 16.0, 30.0))
+    by = {r.name: (k, r) for k, r in enumerate(roads)}
+    quiet.append((np.hypot(x - nodes["summit"][0], y - nodes["summit"][1]) - 48.0, 30.0))
+    rock = by["rock_garden"][1]
+    ends = np.array([rock.xy[0], rock.xy[-1]])
+    along = (ends[1] - ends[0]) / np.linalg.norm(ends[1] - ends[0])
+    s = np.clip((x - ends[0, 0]) * along[0] + (y - ends[0, 1]) * along[1], 0, np.linalg.norm(ends[1] - ends[0]))
+    quiet.append((np.hypot(x - ends[0, 0] - s * along[0], y - ends[0, 1] - s * along[1]) - 17.0, 18.0))
+    quiet.append((_lane_distance(x, y, roads) - 14.0, 18.0))
+    for sd, fade in quiet:
+        out = np.maximum(out, 1 - smoothstep(sd / fade))
+    return out
+
+
+# The escape lane leaves the ridge descent here, straight on along the road's direction (zones/mountain.py LANE_*).
+ESCAPE = [{"road": "ridge_descent", "s": 500.0, "length": 118.0}]
+
+
+def _relief(grid, natural, place, beyond, seed):
+    """Hills and hollows on top of the smooth surface through the roads. They start RELIEF_FROM metres beyond a road's
+    edge, small ones first: the land beside the road is where you see it from."""
+    x, y = grid.x, grid.y
+    up = np.maximum(natural, 0)
+    soon = smoothstep((beyond - RELIEF_FROM) / 16.0)
+    late = smoothstep((beyond - RELIEF_FROM) / 42.0)
+    hills = fbm(x / 140.0, y / 140.0, seed, octaves=6)
+    ridges = 1.0 - np.abs(fbm(x / 90.0, y / 90.0, seed + 33, octaves=4)) * 2.0
+    out = ((3.5 + 0.10 * up) * hills + 0.04 * up * ridges) * late
+    # Knolls and dips the height of a car; hummocks between them in the meadow and the heath.
+    rolling = 1.0 + 0.9 * place["meadow"] + 1.1 * place["heath"] + 0.5 * place["wood"] - 0.8 * place["farm"]
+    out += 2.6 * rolling * fbm(x / 46.0, y / 46.0, seed + 34, octaves=3) * soon
+    lumps = np.maximum(fbm(x / 11.0, y / 11.0, seed + 35, octaves=2) + 0.05, 0) ** 1.3
+    out += 1.5 * (0.35 + 0.8 * place["meadow"] + 0.8 * place["heath"] + 0.5 * place["wood"] - 0.3 * place["farm"]) * lumps * soon
+    return out * (1 - 0.6 * place["dunes"])
+
+
+def _shaped(grid, h, place, beyond, seed, still):
+    """What water and frost do to it: gullies down the fall of the land, beds of rock breaking out of the slopes, and the
+    small steps grass makes on a steep bank."""
+    x, y = grid.x, grid.y
+    open_ground = smoothstep((beyond - RELIEF_FROM) / 14.0) * (1 - still)
+    gy, gx = np.gradient(_blur(h, 6), grid.cell)
+    s = np.hypot(gx, gy)
+    h = h - _gullies(grid, h, seed) * open_ground * (1 - 0.85 * place["farm"]) * (1 - place["dunes"]) * (0.75 + 0.45 * (place["heath"] + place["wood"]))
+    # Crags: here and there a bed of rock comes to the surface, and the slope becomes a ledge and a short face.
+    bed = 4.4
+    level = h / bed + 1.5 * fbm(x / 48.0, y / 48.0, seed + 81, octaves=4)
+    part = level - np.floor(level)
+    ledge = (np.floor(level) + smoothstep((part - 0.6) / 0.4) - level) * bed
+    where = fbm(x / 64.0, y / 64.0, seed + 82, octaves=3) + 0.16 * place["heath"] + 0.2 * place["alpine"]
+    shows = smoothstep((where - 0.22) / 0.16) * smoothstep((fbm(x / 19.0, y / 19.0, seed + 85, octaves=3) + 0.12) / 0.2)
+    shows = shows * smoothstep((s - 0.12) / 0.12) * (1 - 0.7 * smoothstep((s - 0.6) / 0.25))
+    h = h + ledge * shows * open_ground
+    # Terracettes: knee-high steps across the steeper grass.
+    level = h / 0.85 + 0.8 * fbm(x / 17.0, y / 17.0, seed + 83, octaves=2)
+    part = level - np.floor(level)
+    step = (np.floor(level) + smoothstep((part - 0.45) / 0.55) - level) * 0.85
+    steep_grass = smoothstep((s - 0.2) / 0.15) * smoothstep((fbm(x / 60.0, y / 60.0, seed + 84, octaves=2) + 0.1) / 0.2)
+    return h + 0.75 * step * steep_grass * open_ground * (1 - shows)
+
+
+def _gullies(grid, h, seed, cell=4):
+    """Metres to cut: rain followed down the land to the sea in 4 m cells, deeper where more has gathered."""
+    c = h[::cell, ::cell]
+    c = c + 0.5 * fbm(grid.x[::cell, ::cell] / 13.0, grid.y[::cell, ::cell] / 13.0, seed + 91, octaves=2)
+    n = c.shape[0]
+    # From the sea inwards, always on from the lowest cell reached: each cell's water leaves by the one it was reached
+    # from, so hollows fill and spill, and every stream finds the shore.
+    high = c.ravel().tolist()
+    to = [-1] * (n * n)
+    seen = np.zeros((n, n), bool)
+    seen[0], seen[-1], seen[:, 0], seen[:, -1] = True, True, True, True
+    heap = [(high[i], i) for i in np.flatnonzero(seen.ravel()).tolist()]
+    seen = seen.ravel().tolist()
+    heapq.heapify(heap)
+    order = []
+    around = [dr * n + dc for dr in (-1, 0, 1) for dc in (-1, 0, 1) if dr or dc]
+    while heap:
+        top, i = heapq.heappop(heap)
+        order.append(i)
+        for k in around:
+            j = i + k
+            if 0 <= j < n * n and not seen[j]:
+                seen[j] = True
+                to[j] = i
+                heapq.heappush(heap, (max(top, high[j]), j))
+    water = np.ones(n * n)
+    for i in reversed(order):
+        if to[i] >= 0:
+            water[to[i]] += water[i]
+    deep = np.clip(np.log(water.reshape(n, n) / 18.0) / math.log(40.0), 0, 1) ** 0.8
+    gy, gx = np.gradient(_blur(c, 2), cell)
+    deep = deep * (0.3 + 0.7 * smoothstep((np.hypot(gx, gy) - 0.03) / 0.12))  # on level ground no more than a ditch
+    cut = np.minimum(1.3 * deep + 7.0 * _blur(deep, 2) + 6.0 * _blur(deep, 7), 5.5)
+    # The cells' corners, rounded off by wandering a little before reading them.
+    wx = grid.x + 2.6 * fbm(grid.x / 9.0, grid.y / 9.0, seed + 92, octaves=2)
+    wy = grid.y + 2.6 * fbm(grid.x / 9.0, grid.y / 9.0, seed + 93, octaves=2)
+    r, q = np.clip((wy + grid.half) / cell, 0, n - 1.001), np.clip((wx + grid.half) / cell, 0, n - 1.001)
+    r0, q0 = r.astype(int), q.astype(int)
+    fr, fq = smoothstep(r - r0), smoothstep(q - q0)
+    cut = ((cut[r0, q0] * (1 - fq) + cut[r0, q0 + 1] * fq) * (1 - fr)
+           + (cut[r0 + 1, q0] * (1 - fq) + cut[r0 + 1, q0 + 1] * fq) * fr)
+    return _blur(cut, 3)
+
+
+def _dunes(grid, dunes, coast, beyond, seed):
+    """Ridges of blown sand along the south shore, steeper on their landward side, with gaps that let the sea show."""
+    x, y = grid.x, grid.y
+    back = np.maximum(-coast, 0)
+    # Crests that run with the shore, bend, split and join: where a stretched noise crosses its middle.
+    bend = 9.0 * fbm(x / 70.0, y / 70.0, seed + 95, octaves=2)
+    ridge = 1.0 - np.abs(fbm(x / 47.0, (y + bend) / 25.0, seed + 94, octaves=3)) * 3.2
+    ridge = np.clip(ridge, 0, 1) ** 1.2
+    high = np.clip(0.7 + 1.0 * fbm(x / 58.0, y / 40.0, seed + 96, octaves=3), 0.1, 1.25)
+    high = high * (0.25 + 0.75 * smoothstep((fbm(x / 95.0, y / 300.0, seed + 97, octaves=2) + 0.2) / 0.16))
+    return 4.4 * ridge * high * dunes * smoothstep((back - 13.0) / 16.0) * smoothstep((beyond - RELIEF_FROM + 2.0) / 12.0)
+
+
+def _bend_view(grid, roads, radius=80.0):
+    """1 on the inside of bends tighter than `radius`, out to where a driver looks across them; soft at its edge."""
+    from . import geom
+    seen = np.zeros_like(grid.x)
+    for r in roads:
+        rad = geom.curvature_radius(r.xy)
+        t = r.tangents()
+        turn = np.sign(np.cross(np.roll(t, 1, 0), np.roll(t, -1, 0)))
+        edge = r.width_at() / 2 + r.kind["shoulder"]
+        for i in np.flatnonzero(np.isfinite(rad) & (rad < radius) & (turn != 0))[::3]:
+            inward = np.array([-t[i, 1], t[i, 0]]) * turn[i]
+            reach = edge[i] + float(np.clip(rad[i] * (1 - math.cos(min(30.0 / rad[i], math.pi))), 6.0, 25.0))
+            r0, c0 = grid.index(r.xy[i, 0] - reach - 8, r.xy[i, 1] - reach - 8)
+            r1, c1 = grid.index(r.xy[i, 0] + reach + 8, r.xy[i, 1] + reach + 8)
+            win = (slice(max(int(r0), 0), int(r1) + 2), slice(max(int(c0), 0), int(c1) + 2))
+            dx, dy = grid.x[win] - r.xy[i, 0], grid.y[win] - r.xy[i, 1]
+            w = smoothstep((reach + 8.0 - np.hypot(dx, dy)) / 8.0) * (dx * inward[0] + dy * inward[1] > 0)
+            np.maximum(seen[win], w, out=seen[win])
+    return seen
 
 
 def limit_slope(h, cell, steepest, passes=200):
@@ -344,12 +542,14 @@ def _masks(ground, roads):
     names = [r.name for r in roads]
     rock = smoothstep((s - 0.6) / 0.35)
     sand = smoothstep((2.8 - h) / 1.6) * smoothstep((-ground.coast + 60) / 40.0) * (h > -20)
-    forest = np.zeros_like(h)
     dirt = np.zeros_like(h)
+    # Woods have clearings and ragged edges; the trees (scatter.py) and the grass (cover.py) follow this mask.
+    glades = fbm(g.x / 46.0, g.y / 46.0, 5521, octaves=3)
+    forest = ground.areas["wood"] * (1 - smoothstep((glades - 0.18) / 0.08))
+    # Sand blown up over the dunes, and the grass that holds their backs.
+    sand = np.maximum(sand, ground.areas["dunes"] * smoothstep((h - 0.2) / 0.4))
     for k, name in enumerate(names):
         mask = ground.road_index == k
-        if name == "forest_trail":
-            forest = np.maximum(forest, mask * smoothstep((130 - ground.road_dist) / 60.0))
         if name == "rock_garden":
             dirt = np.maximum(dirt, mask * smoothstep((ground.road_edge + 14 - ground.road_dist) / 8.0))
     # Worn verges: a metre of dirt along every road and round the pads.
@@ -398,7 +598,10 @@ def _looks(ground, masks, s, off):
     hollow = (wide - h) / 0.6
     sunny = -(gx + gy) / math.sqrt(2)
     damp = (0.55 + 0.28 * np.tanh(hollow) + 0.55 * fbm(x / 47.0, y / 47.0, 907, octaves=4)
-            - 0.25 * smoothstep((h - 40.0) / 90.0) - 0.5 * np.clip(sunny, -0.3, 0.5) + 0.2 * masks["forest"])
+            - 0.12 * smoothstep((h - 40.0) / 90.0) - 0.5 * np.clip(sunny, -0.3, 0.5) + 0.2 * masks["forest"])
+
+    # The thin turf of the summit still holds on its crests, in patches.
+    damp = np.maximum(damp, ground.areas["alpine"] * (0.27 + 0.3 * fbm(x / 31.0, y / 31.0, 913, octaves=3)))
 
     known = np.isfinite(ground.road_dist) & (ground.road_index != -1)
     worn = np.where(known, np.clip(1.0 - np.maximum(np.where(known, off, 99.0), 0) / WEAR_REACH, 0, 1), 0.0)
