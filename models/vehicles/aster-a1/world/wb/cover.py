@@ -60,7 +60,7 @@ def grass(ground, road_edge, over):
 
 
 def built_over(h, origin):
-    """1 where something in the roads' or zones' collections lies on the ground or stands within 2.5 m above it (aprons, car
+    """1 where something in the roads', zones' or sights' collections lies on the ground or stands within 2.5 m above it (aprons, car
     parks, walls, fences), 0 elsewhere: a ray down at each metre of ground near one."""
     import bpy
     from mathutils import Vector
@@ -68,7 +68,7 @@ def built_over(h, origin):
     from . import bake_objects as bo
     tris = []
     for coll in bpy.data.collections:
-        if not coll.name.startswith(("WB_Roads", "WB_Zone_")) or coll.hide_render:
+        if not coll.name.startswith(("WB_Roads", "WB_Zone_", "WB_Sights")) or coll.hide_render:
             continue
         for obj in coll.objects:
             if obj.type == "MESH" and not obj.hide_render:

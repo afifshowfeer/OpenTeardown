@@ -119,7 +119,7 @@ def scatter_shadow(h, origin, placements, kinds, sun):
 
 
 def building_shadow(h, origin, sun):
-    """The shadows of everything standing in the roads' and zones' collections (buildings, walls, signs, barriers):
+    """The shadows of everything standing in the roads', zones' and sights' collections (buildings, walls, signs, wrecks):
     a ray to the sun from each metre of ground that one of them could shade."""
     import bpy
     from mathutils import Vector
@@ -128,7 +128,7 @@ def building_shadow(h, origin, sun):
     flat = math.hypot(sun[0], sun[1])
     tris = []
     for coll in bpy.data.collections:
-        if not coll.name.startswith(("WB_Roads", "WB_Zone_")) or coll.hide_render:
+        if not coll.name.startswith(("WB_Roads", "WB_Zone_", "WB_Sights")) or coll.hide_render:
             continue
         for obj in coll.objects:
             if obj.type != "MESH" or obj.hide_render:

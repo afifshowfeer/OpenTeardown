@@ -90,7 +90,10 @@ out = os.environ.get("WB_EXPORT_DIR") or os.path.join(HERE, "export")
 def game_reads(out):
     head = json.load(open(os.path.join(out, "height.json"), encoding="utf-8"))
     n = head["size"][0] * head["size"][1]
-    check(os.path.getsize(os.path.join(out, "height.bin")) == 2 * n, "height.bin matches its header")
+    from wb import export
+    with open(os.path.join(out, "height.bin"), "rb") as f:
+        got = export.unpacked(f.read(), *head["size"][::-1])
+    check(got.size == n and np.abs(head["min"] + got * head["step"] - h).max() <= head["step"] / 2 + 1e-9, "height.bin unpacks to the ground itself, within half a step")
     data = json.load(open(os.path.join(out, "roads.json"), encoding="utf-8"))
     check(len(data["roads"]) == len(roads) and {r["name"] for r in data["roads"]} == set(by),
           "roads.json has every road")

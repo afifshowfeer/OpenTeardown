@@ -2,6 +2,7 @@ import {
   BufferAttribute, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
   MeshLambertMaterial, NearestFilter, RedIntegerFormat, UnsignedShortType, Vector2, Vector4, type IUniform, type Vector3,
 } from 'three'
+import { inflateAsync, unpackHeights } from '../world/terrainPng.ts'
 import { replace } from './shaderPatch.ts'
 import { GRASS_LOOK } from './worldGround.ts'
 import { WORLD_URL } from './worldData.ts'
@@ -107,13 +108,13 @@ export interface GrassSpec {
   blades: number
 }
 
-/** The land's heights as the shader reads them: height.bin as it is. */
+/** The land's heights as the shader reads them: height.bin unpacked. */
 async function heightTexture() {
   const [head, bytes] = await Promise.all([
     worldFetch(`${WORLD_URL}height.json`).then((r) => r.json() as Promise<{ origin: [number, number]; size: [number, number]; min: number; step: number }>),
-    worldFetch(`${WORLD_URL}height.bin`).then((r) => r.arrayBuffer()),
+    worldFetch(`${WORLD_URL}height.bin`).then((r) => r.arrayBuffer()).then((b) => inflateAsync(new Uint8Array(b))),
   ])
-  const t = new DataTexture(new Uint16Array(bytes), head.size[0], head.size[1], RedIntegerFormat, UnsignedShortType)
+  const t = new DataTexture(unpackHeights(bytes, head.size[0], head.size[1]), head.size[0], head.size[1], RedIntegerFormat, UnsignedShortType)
   t.internalFormat = 'R16UI'
   t.unpackAlignment = 2
   t.minFilter = t.magFilter = NearestFilter

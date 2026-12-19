@@ -15,6 +15,8 @@ import { loadGlb, type Chunk, type WorldManifest } from './worldData.ts'
 
 /** Metres past a band before a chunk drops to a coarser level, so it does not flicker on the edge. */
 const HYSTERESIS = 4
+/** The levels are chosen again each time the camera has gone this far, m. */
+const STEP = 1
 /** Pages are fetched this far ahead of their band, so they are in before they are needed. */
 const PREFETCH = 40
 /** Chunks drawn at once at levels 0 and 1, at most (a 24 m band touches 4 chunks, a 96 m band about 24). */
@@ -137,9 +139,19 @@ export class Terrain {
     return c?.drawn?.batch ?? 4
   }
 
-  /** Chooses every chunk's level for a camera at build (x, y), fetches pages, and swaps what is ready. */
+  /** Where the levels were last chosen, and whether a page has come in (or a slot was missing) since. */
+  private at = { x: Infinity, y: Infinity }
+  private stale = true
+
+  /**
+   * Chooses every chunk's level for a camera at build (x, y), fetches pages, and swaps what is ready. The bands are tens
+   * of metres wide, so nothing is worked out again until the camera has gone STEP m.
+   */
   update(x: number, y: number) {
-    if (!this.ready) return
+    if (!this.ready || (!this.stale && Math.hypot(x - this.at.x, y - this.at.y) < STEP)) return
+    this.at.x = x
+    this.at.y = y
+    this.stale = false
     this.frame++
     const bands = this.bands
     const neededPages: Set<string>[] = [new Set(), new Set()]
@@ -277,6 +289,7 @@ export class Terrain {
             page.nodes.set(m.name, { geometry: m.geometry, matrix: m.matrix.clone() })
           })
           page.state = 'ready'
+          this.stale = true
         })
         .catch((e) => {
           console.warn('terrain page', file, e)
@@ -285,6 +298,7 @@ export class Terrain {
         })
         .finally(() => {
           this.loading--
+          this.stale = true
           this.pump()
         })
     }

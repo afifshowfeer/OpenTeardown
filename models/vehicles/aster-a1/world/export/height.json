@@ -11,7 +11,7 @@
  ],
  "rows": "south to north",
  "columns": "west to east",
- "encoding": "uint16 little-endian",
+ "encoding": "uint16, each less its west + south - south-west neighbours (mod 65536), signs folded into bit 0; all low bytes, then all high ones; zlib",
  "min": -9.0,
  "step": 0.0025,
  "note": "Under roads and pads the ground sits 0.12 m below their surface; roads.json gives the surface."

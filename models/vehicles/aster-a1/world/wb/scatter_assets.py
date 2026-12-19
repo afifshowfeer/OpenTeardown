@@ -29,7 +29,7 @@ import numpy as np
 from . import impostor
 
 API = "https://api.polyhaven.com"
-AGENT = "openteardown-world-build"
+AGENT = "asset-downloader/1.0"
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(HERE, ".cache", "polyhaven_models")
 VERSION = 5  # bump to rebuild every cached reduction

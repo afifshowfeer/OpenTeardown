@@ -7,6 +7,7 @@ import {
   Euler,
   Group,
   HemisphereLight,
+  Matrix4,
   Mesh,
   PCFShadowMap,
   Quaternion,
@@ -40,6 +41,7 @@ import { setUpObjects, showSky, skyDome, skyEnvironment, skyPicture, useLook } f
 import { Air, useAir } from './worldAir.ts'
 import { IslandMap } from './worldIsland.ts'
 import { Grass } from './worldGrass.ts'
+import { Sights } from './worldSights.ts'
 import { seaMaterial } from './worldSea.ts'
 import { REAL_LAYER } from './carProxy.ts'
 import WorldBoards from './WorldBoards.tsx'
@@ -55,6 +57,7 @@ import { currentGraphics, DynamicResolution, useGraphicsPrefs } from './graphics
  */
 
 const Y = new Vector3(0, 1, 0)
+const STILL = new Matrix4()
 
 /** Meshes of objects.glb (named by material) too small to make out from afar: the Light level leaves them out past `details` m. */
 const DETAIL = /^WB_(plain_metal|ground_standing|line_|stud|kerb|yk_paint|town_yellow|mt_)/
@@ -64,6 +67,7 @@ interface Loaded {
   terrain: Terrain
   scatter: Scatter | null
   grass: Grass
+  sights: Sights
   objects: Group | null
   /** The merged meshes of objects.glb, the box round each, and on the Light level a thinned copy for far away. */
   objectNodes: { mesh: Mesh; thin: Mesh | null; box: Box3; detail: boolean }[]
@@ -202,11 +206,12 @@ export default function World() {
         const turn = new Euler()
         const islandMap = IslandMap.load(manifest, half)
         const ground = islandMap.then((m) => groundMaterials(manifest, atmo, textures, m, !half))
-        const [map, seaNormals, { pieces }, grass, terrain, objects, thinned, scatterGltf, offsets, { scatterFile, impostors }] = await Promise.all([
+        const [map, seaNormals, { pieces }, grass, sights, terrain, objects, thinned, scatterGltf, offsets, { scatterFile, impostors }] = await Promise.all([
           islandMap,
           textures.load(manifest.sea.normal, false),
           ground,
           Promise.all([ground, islandMap]).then(([g, m]) => Grass.load(g.uniforms, m, currentGraphics().grass)),
+          ground.then((g) => Sights.load(manifest.sights.file, g.uniforms, landSky, turn, !half)),
           ground.then(async (g) => {
             made.push(g)
             const t = new Terrain(manifest, g.land)
@@ -223,11 +228,12 @@ export default function World() {
         if (gone) {
           terrain.dispose()
           grass.dispose()
+          sights.dispose()
           map.dispose()
           return
         }
         const sea = seaMaterial(seaNormals, map, seaSky, turn, !half)
-        made.push(map, sea.material, grass)
+        made.push(map, sea.material, grass, sights)
         setUpObjects(objects.scene, landSky, turn, map, sea.material, pieces)
         undress = mirrorSky(scene, island, landSky, turn)
         const objectNodes: Loaded['objectNodes'] = []
@@ -249,11 +255,12 @@ export default function World() {
         const scatter = new Scatter(scatterFile, scatterGltf, impostors, map,
           { offsets, step: manifest.scatter.ground.step_m, levels: manifest.scatter.ground.levels }, terrain)
         scatter.setGraphics(currentGraphics())
-        island.add(terrain.group, objects.scene, scatter.group, grass.group)
+        island.add(terrain.group, objects.scene, scatter.group, grass.group, sights.group)
+        for (const g of [terrain.group, objects.scene, scatter.group, grass.group, sights.group]) rideOn(g, island)
         const [sx, sy, sz] = atmo.sun.direction_gltf
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
         const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
-        loaded.current = { terrain, scatter, grass, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
+        loaded.current = { terrain, scatter, grass, sights, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
         console.error(e)
@@ -355,6 +362,7 @@ export default function World() {
     camera.getWorldDirection(look).applyQuaternion(q.invert())
     const { camera: main, pip } = useTestDrive.getState()
     l.grass.update(cam, look, car, bodyLift() < 0.25, l.seaTime.value, isSystemCamera(main.mode) || (pip.on && isSystemCamera(pip.inset.mode)))
+    l.sights.update(cam.x, cam.y, cam.z, l.seaTime.value)
     for (const n of l.objectNodes) {
       const { min, max } = n.box
       const d = Math.hypot(Math.max(min.x - cam.x, 0, cam.x - max.x), Math.max(min.z - cam.z, 0, cam.z - max.z))
@@ -418,6 +426,22 @@ export default function World() {
       <WorldBoards island={island} />
     </>
   )
+}
+
+/**
+ * Everything the island draws is already in the island's own axes, so it needs no matrices of its own: each mesh shares the
+ * island's. three.js otherwise works out every one again in each frame (the island moves under the car), and hidden ones
+ * too: 370 of them, twice a frame, were a phone's main thread for a millisecond. Call it on what has just been added.
+ */
+function rideOn(top: Object3D, island: Object3D) {
+  top.traverse((o) => {
+    o.updateMatrix()
+    if (!o.matrix.equals(STILL)) throw new Error(`${o.name}: has a place of its own, so it cannot ride on the island's`)
+    o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false
+    o.matrixWorld = island.matrixWorld
+  })
+  // Nothing below it needs a visit.
+  top.updateMatrixWorld = () => {}
 }
 
 /** Gives the car the sky to mirror while the island is open; returns what takes it away again. */

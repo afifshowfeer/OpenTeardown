@@ -42,7 +42,9 @@ def load_heights(out_dir):
     with open(os.path.join(out_dir, "height.json"), encoding="utf-8") as f:
         head = json.load(f)
     w, h = head["size"]
-    q = np.fromfile(os.path.join(out_dir, "height.bin"), dtype="<u2").reshape(h, w).astype(np.int64)
+    from . import export
+    with open(os.path.join(out_dir, "height.bin"), "rb") as f:
+        q = export.unpacked(f.read(), h, w)
     return q, head
 
 

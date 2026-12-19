@@ -178,9 +178,10 @@ def _challenge_spots(ctx):
     return ctx._scatter_challenge
 
 
-def zone_clear(ctx, x, y):
+def zone_clear(ctx, x, y, sights=True):
     """Per point, from the zones' own numbers: (blocked for everything, blocked for anything tall). Exact
-    shape tests, used by plan() and by checks()."""
+    shape tests, used by plan() and by checks(). `sights`: with what stands along the roads (zones/sights.py), which itself
+    asks without."""
     forest, mountain, rock_garden, skid_pad, straight, town, yard = _zones()
     x = np.ravel(np.asarray(x, float))
     y = np.ravel(np.asarray(y, float))
@@ -225,6 +226,10 @@ def zone_clear(ctx, x, y):
     for name, (nx, ny, _) in ctx.nodes.items():
         dist = np.hypot(x - nx, y - ny)
         tall |= dist < JUNCTION_TALL
+    if sights:
+        from .zones import sights as along
+        block |= along.blocks(ctx, x, y)
+        tall |= along.hides(ctx, x, y)
     return block, tall
 
 
@@ -574,6 +579,9 @@ def plan(ctx):
             + 0.12 * at("heath", x, y) * _smooth((noise(x, y, 18, 17.0) - 0.15) / 0.1)), 18)
     scatter("flowers", 4.0, lambda x, y: 0.4 * grassy(x, y) * at("wood", x, y) * _smooth((noise(x, y, 20, 22.0) - 0.04) / 0.1)
             * (1 - _smooth((_mask(f, "forest", x, y) - 0.4) / 0.3)), 20)
+    from .zones import sights
+    more = [[x, y, float(g.sample(f["h"], x, y)), yaw, scale] for x, y, yaw, scale in sights.trees(ctx)]
+    out["broadleaf"] = np.vstack([out["broadleaf"], np.round(np.array(more), 3)])
     ctx._scatter_plan = out
     return out
 
@@ -727,6 +735,10 @@ def checks(ctx, check):
     trees = np.isin(kind, TREES)
     check((nearest[trees] >= TREE_CLEAR - 0.5).all(), f"scatter: tree trunks at least 2 m beyond every shoulder ({nearest[trees].min():.1f} m)")
     block, tall = zone_clear(ctx, x, y)
+    from .zones import sights as along
+    for tx, ty, *_ in along.trees(ctx):  # the tree through the carousel's roof is meant to stand there
+        own = np.hypot(x - tx, y - ty) < 0.05
+        block, tall = block & ~own, tall & ~own
     check(not block.any(), f"scatter: nothing in the yard, apron, skid pad, rock garden, lookout, escape lane, "
                            f"buildings or posts ({block.sum()} in)")
     is_tall = np.array([KINDS[k]["tall"] for k in kind])

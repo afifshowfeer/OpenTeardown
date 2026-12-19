@@ -9,6 +9,7 @@ Adds to the export folder:
                                    for the graphics chip, with mipmaps); textures/half/*.ktx2: half size, for phones
   objects.glb                      roads, zone objects and the sea, merged by material and 256 m tile
   scatter.glb, scatter.json        every scatter kind's near and far mesh; the placements per kind
+  sights.json, sights_*.glb        what stands along the roads (bake_sights.py)
   world.json                       the manifest: files and sizes, chunk index, axes, LOD bands, draw distances,
                                    budget (triangles and draw calls from the worst spot), atmosphere reference
 
@@ -427,6 +428,11 @@ def run(out_dir, ground, roads, nodes, features, scatter):
         for n in ("scatter.json", "scatter.glb"):
             os.remove(os.path.join(out_dir, n))
 
+    from . import bake_sights, zones
+    sight_jobs, sight_info = bake_sights.write(out_dir, zones.context(roads, nodes, ground))
+    jobs += sight_jobs
+    _log(f"sights: {sight_info['things']} things of {sight_info['geometries']} kinds, {sight_info['triangles']} triangles ({time.time() - t0:.1f} s)")
+
     island, _ = island_map.write(out_dir, heights(q, head), head["origin"], ground, ao, atmosphere.sun_vector(), scatter, importlib.import_module("wb.scatter").KINDS)
     covered, _ = cover.write(out_dir, ground)
     water = bake_objects.store("water_nor", island_map.water_normals(), "normal")
@@ -438,6 +444,7 @@ def run(out_dir, ground, roads, nodes, features, scatter):
     bake_terrain.finish_files([j["path"] for j in jobs if j["exact"]])
     exact = None
     if report:
+        bake_sights.counted(out_dir, report)
         exact = {"files": sum(1 for r in report if "exact" in r),
                  "mismatched_positions": sum(r["exact"]["extra"] + r["exact"]["missing"] for r in report if "exact" in r)}
     _log(f"compressed ({time.time() - t0:.1f} s)")
@@ -477,7 +484,8 @@ def run(out_dir, ground, roads, nodes, features, scatter):
     small = ("textures/half/", "sky_half", "island_half", "ground_half")  # phones load these instead of the whole ones
     half = sum(v for k, v in files.items() if k.startswith(small))
     whole = sum(v for k, v in files.items() if k.startswith(("textures/", "sky", "island", "ground"))) - half
-    first = sum(v for k, v in files.items() if not k.startswith((*paged, FAR_FILE))) - half
+    later = tuple(n for n in bake_sights.FILES if n not in bake_sights.FIRST)  # fetched after the first view
+    first = sum(v for k, v in files.items() if not k.startswith((*paged, FAR_FILE, *later))) - half
     levels = [{"lod": k, "step_m": s, "band_m": bake_terrain.BANDS[k], "triangles_per_chunk": bake_terrain.triangles(s),
                "triangles_all_chunks": int(tris[..., k].sum()),
                "files": f"terrain/lod{k}_<pi>_<pj>.glb (pi, pj = i // 4, j // 4)" if k < 2 else f"terrain/lod{k}.glb",
@@ -525,6 +533,7 @@ def run(out_dir, ground, roads, nodes, features, scatter):
                     "triangles": {k: [v[lod]["triangles"] for lod in ("near", "mid", "far") if lod in v]
                                   for k, v in kinds.items()}},
         "atmosphere": {"file": "atmosphere.json", "fog": atm.get("fog")},
+        "sights": sight_info,
         "island_map": island,
         "cover_map": covered,
         "ground": {"layers": layers,
@@ -546,9 +555,10 @@ def run(out_dir, ground, roads, nodes, features, scatter):
                    "first_load_mb": round(first / 1e6, 2),
                    "first_load_light_mb": round((first - whole + half + files.get(FAR_FILE, 0)) / 1e6, 2),
                    "streamed_mb": round(sum(v for k, v in files.items() if k.startswith(paged)) / 1e6, 2),
+                   "after_first_view_mb": round(sum(files[n] for n in later) / 1e6, 2),
                    "car_pack_mb_assumed": CAR_PACK_MB,
                    "note": "first load: everything but the terrain's LOD0/LOD1 pages, which are fetched as the car "
-                           "nears them (about 0.5 MB a page)",
+                           "nears them (about 0.5 MB a page), and the sights' near and middle versions, fetched after the first view",
                    "raw_glb_mb": round(sum(raw.values()) / 1e6, 2),
                    "compressed": report is not None},
     }

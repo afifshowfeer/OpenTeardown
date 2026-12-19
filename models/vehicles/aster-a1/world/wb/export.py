@@ -1,7 +1,7 @@
 """What the game reads (world step 0's pipeline; step 7 adds the drawn world through bake.py).
 
 world/export/
-  height.bin, height.json   the ground grid: uint16 little-endian, rows south to north, height = min + q * step
+  height.bin, height.json   the ground grid: uint16, rows south to north, height = min + q * step; packed without loss (`packed`)
   surface.png               one surface id per 2 m cell (see surfaces.py), 8-bit grey, rows north to south
   roads.json                every road's centreline each metre: x, y, z, width, with its cross-section
   features.json             tyre-scale shapes the physics must know: kerbs, and every zone's features
@@ -100,6 +100,22 @@ def surface_grid(ground, roads, features=()):
     return sid
 
 
+def packed(q):
+    """A uint16 grid as height.bin holds it: a third of its bytes, and not a bit lost (terrainPng.ts unpacks it)."""
+    p = np.pad(q.astype(np.int64), ((1, 0), (1, 0)))
+    d = (p[1:, 1:] - p[1:, :-1] - p[:-1, 1:] + p[:-1, :-1]) & 0xFFFF
+    z = ((d << 1) ^ np.where(d & 0x8000, 0xFFFF, 0)) & 0xFFFF
+    return zlib.compress((z & 255).astype(np.uint8).tobytes() + (z >> 8).astype(np.uint8).tobytes(), 9)
+
+
+def unpacked(data, rows, columns):
+    """`packed` undone."""
+    b = np.frombuffer(zlib.decompress(data), np.uint8).astype(np.int64)
+    z = (b[:rows * columns] | b[rows * columns:] << 8).reshape(rows, columns)
+    d = (z >> 1) ^ -(z & 1)
+    return np.cumsum(np.cumsum(d, 0), 1) & 0xFFFF
+
+
 def write(out_dir, ground, roads, nodes, features, scatter=None):
     """`scatter`: step 5's placements, {kind: [[x, y, z, yaw, scale], ...]}; written by step 7's export."""
     os.makedirs(out_dir, exist_ok=True)
@@ -108,12 +124,12 @@ def write(out_dir, ground, roads, nodes, features, scatter=None):
     lo = float(np.floor(h.min()))
     q = np.clip(np.round((h - lo) / STEP), 0, 65535).astype("<u2")
     with open(os.path.join(out_dir, "height.bin"), "wb") as f:
-        f.write(q.tobytes())
+        f.write(packed(q))
     header = {
         "axes": "X east, Y north, Z up (Blender); metres",
         "origin": [float(-g.half), float(-g.half)], "cell": g.cell, "size": [g.n, g.n],
         "rows": "south to north", "columns": "west to east",
-        "encoding": "uint16 little-endian", "min": lo, "step": STEP,
+        "encoding": "uint16, each less its west + south - south-west neighbours (mod 65536), signs folded into bit 0; all low bytes, then all high ones; zlib", "min": lo, "step": STEP,
         "note": "Under roads and pads the ground sits 0.12 m below their surface; roads.json gives the surface.",
     }
     with open(os.path.join(out_dir, "height.json"), "w", newline="\n") as f:

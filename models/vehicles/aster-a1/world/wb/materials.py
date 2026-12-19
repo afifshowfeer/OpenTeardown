@@ -17,7 +17,7 @@ import numpy as np
 from . import surfaces
 
 API = "https://api.polyhaven.com"
-AGENT = "openteardown-world-build"
+AGENT = "asset-downloader/1.0"
 MAPS = {"Diffuse": "diff", "nor_gl": "nor", "Rough": "rough", "AO": "ao", "Displacement": "disp"}
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(HERE, ".cache", "polyhaven")
