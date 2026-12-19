@@ -19,7 +19,7 @@
  */
 
 import type { Ground, Solid, SurfaceGrip } from './ground.ts'
-import { decodeGreyPngAsync } from './terrainPng.ts'
+import { decodeGreyPngAsync, inflateAsync, unpackHeights } from './terrainPng.ts'
 import {
   addKerb, APRON, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod,
   VERGE_FALL,
@@ -997,13 +997,6 @@ export function createTerrain(data: TerrainData): Terrain {
   return new Terrain(data)
 }
 
-/** Little-endian uint16 from bytes, whatever the platform and alignment. */
-export function readUint16LE(bytes: Uint8Array): Uint16Array {
-  const out = new Uint16Array(bytes.length >> 1)
-  for (let i = 0; i < out.length; i++) out[i] = bytes[2 * i] | (bytes[2 * i + 1] << 8)
-  return out
-}
-
 /** Loads the world export over fetch (the browser): `base` is the export folder's URL. scatter.json is optional. */
 export async function loadTerrain(base: string, fetchFn: typeof fetch = fetch): Promise<Terrain> {
   const url = (name: string) => (base.endsWith('/') ? base : base + '/') + name
@@ -1022,9 +1015,9 @@ export async function loadTerrain(base: string, fetchFn: typeof fetch = fetch): 
     json<RoadsJson>('roads.json'), json<{ features: Feature[] }>('features.json'),
     json<ScatterJson>('scatter.json').catch(() => null),
   ])
-  const img = await decodeGreyPngAsync(png)
+  const [img, inflated] = await Promise.all([decodeGreyPngAsync(png), inflateAsync(heightBytes)])
   return new Terrain({
-    heightHeader, heights: readUint16LE(heightBytes), surfaceHeader, surfaceIds: img.pixels, roads,
+    heightHeader, heights: unpackHeights(inflated, heightHeader.size[0], heightHeader.size[1]), surfaceHeader, surfaceIds: img.pixels, roads,
     features: features.features, scatter,
   })
 }

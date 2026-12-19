@@ -72,6 +72,34 @@ export function unfilterGrey(raw: Uint8Array, width: number, height: number): Ui
   return out
 }
 
+/**
+ * height.bin, inflated, as heights in steps (rows south to north). The file holds what each height differs by from
+ * west + south − south-west (mod 65536, its sign in bit 0), all low bytes first (world/wb/export.py `packed`).
+ */
+export function unpackHeights(inflated: Uint8Array, columns: number, rows: number): Uint16Array {
+  const n = columns * rows
+  if (inflated.length !== 2 * n) throw new Error(`height.bin: ${inflated.length} bytes for ${columns} x ${rows}`)
+  const out = new Uint16Array(n)
+  for (let r = 0, i = 0; r < rows; r++) {
+    let left = 0
+    let corner = 0
+    for (let c = 0; c < columns; c++, i++) {
+      const z = inflated[i] | (inflated[n + i] << 8)
+      const below = r ? out[i - columns] : 0
+      out[i] = left + below - corner + ((z >>> 1) ^ -(z & 1))
+      left = out[i]
+      corner = below
+    }
+  }
+  return out
+}
+
+/** The browser's zlib. */
+export async function inflateAsync(zlib: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([zlib as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'))
+  return new Uint8Array(await new Response(stream).arrayBuffer())
+}
+
 /** Decodes an 8-bit greyscale PNG with the given zlib inflate (synchronous). */
 export function decodeGreyPng(bytes: Uint8Array, inflate: (zlib: Uint8Array) => Uint8Array): GreyImage {
   const h = pngChunks(bytes)
@@ -83,7 +111,5 @@ export function decodeGreyPng(bytes: Uint8Array, inflate: (zlib: Uint8Array) => 
 export async function decodeGreyPngAsync(bytes: Uint8Array): Promise<GreyImage> {
   const h = pngChunks(bytes)
   if (h.bitDepth !== 8 || h.colourType !== 0) throw new Error('surface.png must be 8-bit grey')
-  const stream = new Blob([h.idat as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'))
-  const raw = new Uint8Array(await new Response(stream).arrayBuffer())
-  return { width: h.width, height: h.height, pixels: unfilterGrey(raw, h.width, h.height) }
+  return { width: h.width, height: h.height, pixels: unfilterGrey(await inflateAsync(h.idat), h.width, h.height) }
 }

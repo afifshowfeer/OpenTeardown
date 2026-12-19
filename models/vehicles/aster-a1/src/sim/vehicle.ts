@@ -946,9 +946,15 @@ function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy:
   const half = s.thickness / 2
   let found = false
   let bestDepth = 0
+  // Nothing further than this from a segment can touch it (the tests below): most of a long barrier ends here.
+  const reach = s.thickness + 1.5
   for (let i = 0; i + 1 < pts.length; i++) {
-    const [x0, y0, z0] = pts[i]
-    const [x1, y1, z1] = pts[i + 1]
+    const p0 = pts[i], p1 = pts[i + 1]
+    const x0 = p0[0], x1 = p1[0]
+    if ((px < x0 - reach && px < x1 - reach) || (px > x0 + reach && px > x1 + reach)) continue
+    const y0 = p0[1], y1 = p1[1]
+    if ((py < y0 - reach && py < y1 - reach) || (py > y0 + reach && py > y1 + reach)) continue
+    const z0 = p0[2], z1 = p1[2]
     const ex = x1 - x0, ey = y1 - y0
     const len2 = ex * ex + ey * ey
     if (len2 < 1e-9) continue

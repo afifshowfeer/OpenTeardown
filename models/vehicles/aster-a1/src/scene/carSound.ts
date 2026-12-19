@@ -32,6 +32,20 @@ const SMOOTH_ROAD = 0.045
 /** The physical model's level into the mix (its full-load output is about 0.15 rms). */
 const VOICE_GAIN = 2.2
 
+/** Where each parameter was last sent. */
+const sent = new WeakMap<AudioParam, number>()
+
+/**
+ * Glides a parameter to `value`, unless it is on its way there already: twenty of these a frame took a phone's main
+ * thread nearly a millisecond, most of them to say what the last frame said.
+ */
+function glide(p: AudioParam, value: number, t: number, smooth: number) {
+  const last = sent.get(p)
+  if (last !== undefined && Math.abs(value - last) <= Math.abs(last) * 0.002) return
+  sent.set(p, value)
+  p.setTargetAtTime(value, t, smooth)
+}
+
 export class CarSound {
   readonly context: AudioContext
   private readonly master: GainNode
@@ -162,37 +176,37 @@ export class CarSound {
     const t = this.context.currentTime
     const m = soundMix(f, this.mix)
     const pitch = timeScale < 1 ? 0.55 + 0.45 * timeScale : 1
-    this.master.gain.setTargetAtTime(silent ? 0 : this.volume, t, silent ? 0.08 : SMOOTH)
+    glide(this.master.gain, silent ? 0 : this.volume, t, silent ? 0.08 : SMOOTH)
     if (silent) return
     const l = this.listener
-    this.distance.gain.setTargetAtTime(l.gain, t, SMOOTH_PLACE)
-    this.air.frequency.setTargetAtTime(l.cutoff, t, SMOOTH_PLACE)
+    glide(this.distance.gain, l.gain, t, SMOOTH_PLACE)
+    glide(this.air.frequency, l.cutoff, t, SMOOTH_PLACE)
     if (this.voice) {
       const p = this.voice.parameters
       const v = this.params ??= {
         rpm: p.get('rpm')!, load: p.get('load')!, throttle: p.get('throttle')!, firing: p.get('firing')!,
         exhaust: p.get('exhaust')!, intake: p.get('intake')!, block: p.get('block')!,
       }
-      v.rpm.setTargetAtTime(m.rpm * pitch, t, SMOOTH_REVS)
-      v.load.setTargetAtTime(m.load, t, SMOOTH_REVS)
-      v.throttle.setTargetAtTime(m.throttle, t, SMOOTH_REVS)
-      v.firing.setValueAtTime(m.firing ? 1 : 0, t)
-      v.exhaust.setTargetAtTime(l.exhaust, t, SMOOTH_PLACE)
-      v.intake.setTargetAtTime(l.intake, t, SMOOTH_PLACE)
-      v.block.setTargetAtTime(l.block, t, SMOOTH_PLACE)
-      this.voiceGain.gain.setTargetAtTime(VOICE_GAIN, t, SMOOTH)
+      glide(v.rpm, m.rpm * pitch, t, SMOOTH_REVS)
+      glide(v.load, m.load, t, SMOOTH_REVS)
+      glide(v.throttle, m.throttle, t, SMOOTH_REVS)
+      if (v.firing.value !== (m.firing ? 1 : 0)) v.firing.setValueAtTime(m.firing ? 1 : 0, t)
+      glide(v.exhaust, l.exhaust, t, SMOOTH_PLACE)
+      glide(v.intake, l.intake, t, SMOOTH_PLACE)
+      glide(v.block, l.block, t, SMOOTH_PLACE)
+      glide(this.voiceGain.gain, VOICE_GAIN, t, SMOOTH)
     }
     const hz = Math.max(8, m.engineHz * pitch)
-    this.engineSaw.frequency.setTargetAtTime(hz, t, SMOOTH_REVS)
-    this.engineSub.frequency.setTargetAtTime(hz / 2, t, SMOOTH_REVS)
-    this.engineTone.frequency.setTargetAtTime(m.tone * pitch, t, SMOOTH)
-    this.engineGain.gain.setTargetAtTime(m.engine * 0.5, t, SMOOTH)
-    this.squealBand.frequency.setTargetAtTime(m.squealHz * pitch, t, SMOOTH)
-    this.squealSine.frequency.setTargetAtTime(m.squealHz * pitch, t, SMOOTH)
-    this.squealGain.gain.setTargetAtTime(m.squeal * 0.35, t, SMOOTH)
-    this.crunchGain.gain.setTargetAtTime(m.crunch * 0.25, t, SMOOTH)
-    this.roadGain.gain.setTargetAtTime(m.road * 0.5, t, SMOOTH_ROAD)
-    this.windGain.gain.setTargetAtTime(m.wind * 0.25, t, SMOOTH_ROAD)
+    glide(this.engineSaw.frequency, hz, t, SMOOTH_REVS)
+    glide(this.engineSub.frequency, hz / 2, t, SMOOTH_REVS)
+    glide(this.engineTone.frequency, m.tone * pitch, t, SMOOTH)
+    glide(this.engineGain.gain, m.engine * 0.5, t, SMOOTH)
+    glide(this.squealBand.frequency, m.squealHz * pitch, t, SMOOTH)
+    glide(this.squealSine.frequency, m.squealHz * pitch, t, SMOOTH)
+    glide(this.squealGain.gain, m.squeal * 0.35, t, SMOOTH)
+    glide(this.crunchGain.gain, m.crunch * 0.25, t, SMOOTH)
+    glide(this.roadGain.gain, m.road * 0.5, t, SMOOTH_ROAD)
+    glide(this.windGain.gain, m.wind * 0.25, t, SMOOTH_ROAD)
   }
 
   /** A short knock: `strength` 0 to 1 (a bump stop about 0.5, a solid 1). */

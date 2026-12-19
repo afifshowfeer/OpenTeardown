@@ -38,6 +38,8 @@ export interface WorldManifest {
   objects: { file: string; far: { file: string }; draw_m: number; nodes: { name: string; material: string; tris: number; bounds_gltf: [number[], number[]] }[] }
   /** `ground`: how far the drawn ground lies from each placement at the coarser terrain levels (worldScatter.ts). */
   scatter: { ground: { file: string; step_m: number; levels: number } }
+  /** What stands along the roads (worldSights.ts). */
+  sights: { file: string }
   budget: { terrain_triangles_max: number }
 }
 

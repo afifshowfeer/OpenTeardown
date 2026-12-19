@@ -2,7 +2,7 @@
 
 Headless, from the repository root (Blender 5.3):
 
-    blender --background --python models/vehicles/aster-a1/world/build.py -- [--res 1k|2k] [--no-export] [--save]
+    blender --background --python models/vehicles/aster-a1/world/build.py -- [--res 1k|2k] [--no-export] [--save] [--sights]
 
 Or in a running Blender (as the MCP does), so the world can be watched as it is built:
 
@@ -42,7 +42,7 @@ def _args():
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     opts = {"res": "2k", "export": True, "save": False, "car": True, "zones": None, "out": None, "blend": None,
-            "no_scatter": False}
+            "no_scatter": False, "sights": False}
     it = iter(argv)
     for a in it:
         if a == "--res":
@@ -55,6 +55,8 @@ def _args():
             opts["car"] = False
         elif a == "--no-scatter":  # skip step 5 (quicker trial builds of a zone)
             opts["no_scatter"] = True
+        elif a == "--sights":  # only the sights along the roads, into an export that is there (wb/bake_sights.py alone)
+            opts["sights"] = True
         elif a == "--zones":  # build only these zones (comma separated); the rest of the island is always built
             opts["zones"] = next(it).split(",")
         elif a == "--out":  # export somewhere other than world/export (for trial runs)
@@ -108,6 +110,12 @@ def main():
         print(f"[world] PROBLEM: {p}")
     print(network.report(built, nodes, problems))
     ground = stage("terrain", lambda: terrain.build(built, nodes))
+    if opts["sights"]:
+        from wb import bake_sights
+        zctx = zones.context(built, nodes, ground, None, opts)
+        stage("zones: ground", lambda: zones.shape_ground(zctx))
+        stage("sights", lambda: bake_sights.alone(opts["out"] or os.path.join(HERE, "export"), zctx))
+        return
     mats = stage("materials", lambda: materials.library(opts["res"]))
     zctx = zones.context(built, nodes, ground, mats, opts)
     stage("zones: ground", lambda: zones.shape_ground(zctx, opts["zones"]))

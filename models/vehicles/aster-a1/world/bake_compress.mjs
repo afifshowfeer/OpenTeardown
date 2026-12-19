@@ -7,7 +7,7 @@
 //              "exact": true}]}
 // Each file is compressed in place. With "exact", every decoded position is checked to be one of the original
 // positions and the other way round (terrain chunks are written in whole quantisation units, so Draco must give
-// them back unchanged). The report lists sizes before and after, and the check's result.
+// them back unchanged). With "count", the report has each mesh's vertices as they are decoded (Draco splits some). The report lists sizes before and after, and the check's result.
 import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS, KHRDracoMeshCompression } from '@gltf-transform/extensions'
@@ -55,6 +55,10 @@ for (const job of jobs) {
       for (const key of original[k].set) if (!d.set.has(key)) missing++
     })
     entry.exact = { primitives: decoded.length, extra, missing }
+  }
+  if (job.count) {
+    entry.vertices = Object.fromEntries((await io.read(job.path)).getRoot().listMeshes()
+      .map((m) => [m.getName(), m.listPrimitives()[0].getAttribute('POSITION').getCount()]))
   }
   report.push(entry)
 }

@@ -233,7 +233,7 @@ next one starts.
   town, manholes, drains and road studs.
 - Materials: 12 Poly Haven textures (listed in `world/CREDITS.md`), each with its surface ID; the land blends
   grass, forest floor, dirt, sand and rock by slope and height.
-- Export (`world/export/`): `height.bin` (3 MB, 1 m grid, 2.5 mm steps), `surface.png` (2 m cells), `roads.json`
+- Export (`world/export/`): `height.bin` (1 m grid, 2.5 mm steps; 3 MB, packed to 1.1 since revamp 4b), `surface.png` (2 m cells), `roads.json`
   (centre lines, widths and heights) and `features.json` (kerbs, so far).
 
 Left for step 4: pavement corners at the town junctions; detail layers on the asphalt (cracks, patches, stains);

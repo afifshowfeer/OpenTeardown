@@ -152,7 +152,8 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
       </main>
       <aside id="readouts" aria-label={immersive ? 'Readouts' : 'Specifications'} className={infoOpen ? 'open' : undefined}>
         {model.notice && <p className="notice only-compact">{model.notice}</p>}
-        {working ? <working.Readouts /> : <SpecPanel index={index} sources={data.sources} />}
+        {/* A closed drawer draws nothing: the figures change many times a second. */}
+        {working ? (infoOpen || !immersive) && <working.Readouts /> : <SpecPanel index={index} sources={data.sources} />}
       </aside>
     </div>
   )
