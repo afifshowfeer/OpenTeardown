@@ -49,5 +49,12 @@ def sun_and_sky():
     reloads only the modules it imports itself). Runs after the terrain mesh, which the AO is baked onto."""
     import importlib
     from . import atmosphere
+    importlib.reload(atmosphere.sky_picture)
     importlib.reload(atmosphere)
     return atmosphere.apply()
+
+
+def credits():
+    """CREDITS.md lines: the sky."""
+    from . import sky
+    return sky.credits()

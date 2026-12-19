@@ -7,6 +7,8 @@ Pure data. Sizes are at scale 1 (a placement's scale multiplies them).
                      several objects in a patch)
     base_scale       baked into the source mesh (Poly Haven's broadleaf trees are 3-4.5 m saplings)
     near, far        reduction recipes, see scatter_assets.reduce_kind
+    mid              trees and the bush: a version between the two, and {"impostor": pixels} as far: pictures of the
+                     near version on a rectangle turned to the camera (impostor.py), `pixels` a side each
     height           top of the mesh at scale 1, metres (measured from the reduced mesh)
     crown            widest reach of foliage or rock below 4.5 m at scale 1: the clearance it needs beside a road
     scale            placement scale range
@@ -14,16 +16,17 @@ Pure data. Sizes are at scale 1 (a placement's scale multiplies them).
     solid            collision shape at scale 1, or None (drive through it):
                      {"shape": "cylinder", "radius", "height"} trunk; {"shape": "ellipsoid", "radii": [a, b, c]}
                      rock (half sizes, rotated with the placement's yaw); {"shape": "box", "size": [x, y, z]}
+    dome, tint       a bush made from a tree's leaves: (radius, height); a factor on the colour
+    leaves           (model, object): another tree's leaves instead of its own
     count            the planned range of placements (checked)
-    draw             suggested distances: near version up to [0], far version up to [1] (metres), for step 7
+    draw             near version up to [0], far version up to [1] (metres); kinds with a middle version draw it from
+                     [0] to `mid_to`. The Light level brings [0] and `mid_to` in (src/scene/graphics.ts)
 """
 
 FIR = "fir_sapling_medium"
 # The four big sprays on the fir's twig atlas (UV, tips toward +v).
 FIR_SPRAYS = [[0.31, 0.22, 0.64, 0.60], [0.635, 0.17, 0.957, 0.546], [0.19, 0.69, 0.425, 0.956],
               [0.654, 0.63, 0.94, 0.96]]
-# Leafy twigs on tree_small_02's leaf atlas: the far version's sprays.
-TWIGS = [[0.41, 0.32, 0.87, 0.97], [0.0, 0.03, 0.41, 0.97]]
 
 KINDS = {
     # ---- trees
@@ -31,48 +34,55 @@ KINDS = {
         "model": FIR, "objects": [f"{FIR}_a_LOD0"], "pivot": "base",
         "near": {"cards": True, "style": "conifer", "rects": FIR_SPRAYS, "clusters": 600, "card_scale": 2.2,
                  "solid_tris": 500, "drop_small": 0.01},
-        "far": {"cards": True, "style": "conifer", "rects": FIR_SPRAYS, "clusters": 32, "card_scale": 1.6,
-                "solid_tris": 16, "drop_small": 0.2},
+        "mid": {"cards": True, "style": "conifer", "rects": FIR_SPRAYS, "clusters": 150, "card_scale": 2.35,
+                "solid_tris": 110, "drop_small": 0.3},
+        "far": {"impostor": 256}, "mid_to": 75,
         "height": 9.3, "crown": 3.2, "scale": (0.9, 1.6), "tall": True,
         "solid": {"shape": "cylinder", "radius": 0.16, "height": 8.0},
-        "count": (2500, 9000), "draw": (60, 600),
+        "count": (2500, 9000), "draw": (35, 600),
     },
     "fir_young": {
         "model": FIR, "objects": [f"{FIR}_c_LOD0"], "pivot": "base",
         "near": {"cards": True, "style": "conifer", "rects": FIR_SPRAYS, "clusters": 380, "card_scale": 2.2,
                  "solid_tris": 300, "drop_small": 0.01},
-        "far": {"cards": True, "style": "conifer", "rects": FIR_SPRAYS, "clusters": 26, "card_scale": 1.6,
-                "solid_tris": 12, "drop_small": 0.2},
+        "mid": {"cards": True, "style": "conifer", "rects": FIR_SPRAYS, "clusters": 120, "card_scale": 2.2,
+                "solid_tris": 80, "drop_small": 0.05},
+        "far": {"impostor": 256}, "mid_to": 75,
         "height": 6.2, "crown": 2.5, "scale": (0.75, 1.25), "tall": True,
         "solid": {"shape": "cylinder", "radius": 0.11, "height": 5.0},
-        "count": (1000, 5000), "draw": (60, 600),
+        "count": (1000, 5000), "draw": (35, 600),
     },
     "broadleaf": {
         "model": "tree_small_02", "objects": ["tree_small_02_LOD0"], "pivot": "base", "base_scale": 1.8,
         "near": {"cards": True, "clusters": 600, "card_scale": 2.0, "solid_tris": 700, "drop_small": 0.01},
-        "far": {"cards": True, "rects": TWIGS, "clusters": 30, "card_scale": 1.4, "solid_tris": 16, "drop_small": 0.2},
+        "mid": {"cards": True, "clusters": 160, "card_scale": 2.0, "solid_tris": 160, "drop_small": 0.05},
+        "far": {"impostor": 256}, "mid_to": 75,
         "height": 8.6, "crown": 3.3, "scale": (0.85, 1.3), "tall": True,
         "solid": {"shape": "cylinder", "radius": 0.2, "height": 4.0},
-        "count": (800, 5000), "draw": (60, 600),
+        "count": (800, 5000), "draw": (35, 600),
     },
     "broadleaf_b": {
+        # Its own leaves are drawn one by one on the texture: a card each made them a metre long.
         "model": "island_tree_02", "objects": ["island_tree_02_LOD0"], "pivot": "base", "base_scale": 2.0,
+        "leaves": ("tree_small_02", "tree_small_02_LOD0"), "tint": [1.1, 1.0, 0.7],
         "near": {"cards": True, "clusters": 600, "card_scale": 2.0, "solid_tris": 700, "drop_small": 0.01},
-        "far": {"hull": True, "rings": 4, "sides": 8, "top": 0.6, "trunk": 0.3, "wobble": 0.25, "colour": [0.08, 0.11, 0.03],
-                # The underside rounds in (a flat one read as a floating disc at 60-300 m).
-                "profile": [[0.0, 0.2], [0.1, 0.7], [0.3, 0.95], [0.5, 1.0], [0.78, 0.85], [0.93, 0.5], [1.0, 0.0]]},
+        "mid": {"cards": True, "clusters": 160, "card_scale": 2.0, "solid_tris": 160, "drop_small": 0.05},
+        "far": {"impostor": 256}, "mid_to": 75,
         "height": 7.2, "crown": 5.7, "scale": (0.85, 1.3), "tall": True,
         "solid": {"shape": "cylinder", "radius": 0.18, "height": 3.0},
-        "count": (400, 4000), "draw": (60, 600),
+        "count": (400, 4000), "draw": (35, 600),
     },
     # ---- undergrowth
     "bush": {
-        "model": "searsia_lucida", "objects": ["searsia_lucida_b_LOD0"], "pivot": "base", "base_scale": 1.0,
-        "near": {"keep_tris": 1400, "piece_scale": 1.9, "solid_tris": 200, "drop_small": 0.05},
-        "far": {"hull": True, "sides": 8, "trunk": 0.0, "wobble": 0.2, "colour": [0.1, 0.11, 0.055],
-                "profile": [[0.0, 0.5], [0.2, 0.9], [0.5, 1.0], [0.78, 0.8], [0.93, 0.45], [1.0, 0.0]]},
-        "height": 2.0, "crown": 0.8, "scale": (0.7, 1.3), "tall": True, "solid": None,
-        "count": (800, 6000), "draw": (50, 300),
+        # A shrub out of the broadleaf's leafy sprays. The bush models Poly Haven has are single leaves on bare twigs:
+        # cut down to a thousand triangles they were a handful of dark shards.
+        "model": "tree_small_02", "objects": ["tree_small_02_LOD0"], "pivot": "base", "dome": (0.95, 1.35),
+        "tint": [1.0, 0.95, 0.8],
+        "near": {"cards": True, "clusters": 280, "card_scale": 1.9, "solid_tris": 0},
+        "mid": {"cards": True, "clusters": 110, "card_scale": 2.0, "solid_tris": 0, "grow": 1.15},
+        "far": {"impostor": 128}, "mid_to": 60,
+        "height": 1.6, "crown": 1.05, "scale": (0.7, 1.3), "tall": True, "solid": None,
+        "count": (800, 6000), "draw": (30, 400),
     },
     "grass": {
         "model": "grass_medium_02", "pivot": "middle", "base_scale": 1.5,

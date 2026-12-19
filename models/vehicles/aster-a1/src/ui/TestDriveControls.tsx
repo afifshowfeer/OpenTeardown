@@ -5,6 +5,7 @@ import { PipBar, PipButton, PipTip } from './PipControls.tsx'
 import { OffCourse, ReplayButton, ResetButton } from './OffCourse.tsx'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
+import { Performance } from './Performance.tsx'
 import SteerPad from './SteerPad.tsx'
 import { pipBox } from '../scene/PictureInPicture.tsx'
 import { ACTIONS } from './testDriveActions.ts'
@@ -56,6 +57,7 @@ export default function TestDriveControls() {
   return (
     <>
       {busy && <span className="td-busy" role="status" aria-label="Loading" title="Loading" />}
+      <Performance />
       <div className="td-messages" aria-live="polite">
         <ChallengeHud />
         {status && <p className="warn">{status}</p>}

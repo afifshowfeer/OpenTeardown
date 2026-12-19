@@ -51,30 +51,40 @@ const SHIFT = 24
 const MASK = (1 << SHIFT) - 1
 
 /** A road leaving a junction disc (wb/roads.junction_legs): its direction, the distance along it and its rise from
- * the node at each point, its half-width plus shoulder, half-width and camber. */
-interface Leg { ang: number; d: Float64Array; dz: Float64Array; hw: number; half: number; cam: number }
+ * the node at each point, its half-width plus shoulder, half-width and camber; the direction's cosine and sine and
+ * the leg's angular width at the radius where it starts to shrink. */
+interface Leg { ang: number; ca: number; sa: number; width: number; d: Float64Array; dz: Float64Array; hw: number; half: number; cam: number }
 interface Disc { x: number; y: number; z: number; r: number; crown: number; surface: number; legs?: Leg[] }
 /** wb/roads.LEG_EPS, rad: how closely a junction disc follows a leg across that leg's width. */
 const LEG_EPS = 0.05
 
-/** wb/roads.leg_rise: the disc's height above its node at radius r in direction a, blended from its legs. */
 /** wb/roads.LEG_HOLD, m inside the rim: below it a leg's angular width shrinks towards the centre (no kink there). */
 const LEG_HOLD = 2.2
 
-function legRise(legs: Leg[], r: number, a: number, rfull: number): number {
+/**
+ * wb/roads.leg_rise: the disc's height above its node at (dx, dy) from its centre, blended from its legs. `rfull` is
+ * the radius from which a leg keeps its angular width. The physics asks this thousands of times a frame when the car
+ * stands on a junction, so what can be is worked out once per leg.
+ */
+function legRise(legs: Leg[], dx: number, dy: number, rfull: number): number {
+  const r = Math.hypot(dx, dy)
+  const a = Math.atan2(dy, dx)
   let num = 0
   let den = 1e-9
-  for (const leg of legs) {
-    const off = Math.abs((((a - leg.ang + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI)
-    const width = Math.atan2(leg.hw, Math.max(r, rfull)) * (rfull > 0 ? Math.min(r / rfull, 1) : 1)
-    const e = Math.max(off - width, 0)
+  for (let k = 0; k < legs.length; k++) {
+    const leg = legs[k]
+    let off = Math.abs(a - leg.ang)
+    if (off > Math.PI) off = Math.abs(off - 2 * Math.PI)
+    const width = r < rfull ? (leg.width * r) / rfull : Math.atan2(leg.hw, r)
+    const e = off > width ? off - width : 0
     const w = 1 / (e * e + LEG_EPS * LEG_EPS)
     const { d, dz } = leg
-    const along = Math.max(r * Math.cos(a - leg.ang), 0)
-    const lat = Math.abs(r * Math.sin(a - leg.ang))
+    const n = d.length - 1
+    const along = Math.max(dx * leg.ca + dy * leg.sa, 0)
+    const lat = Math.abs(dy * leg.ca - dx * leg.sa)
     let h: number
     if (along <= d[0]) h = dz[0]
-    else if (along >= d[d.length - 1]) h = dz[dz.length - 1]
+    else if (along >= d[n]) h = dz[n]
     else {
       let i = 1
       while (d[i] < along) i++
@@ -420,7 +430,7 @@ export class Terrain implements Ground {
           case T_DISC: {
             const d = this.discs[idx]
             const r = Math.hypot(x - d.x, y - d.y)
-            if (r <= d.r) { z = d.z - d.crown * r + (d.legs ? legRise(d.legs, r, Math.atan2(y - d.y, x - d.x), d.r - LEG_HOLD) : 0); s = d.surface }
+            if (r <= d.r) { z = d.z - d.crown * r + (d.legs ? legRise(d.legs, x - d.x, y - d.y, d.r - LEG_HOLD) : 0); s = d.surface }
             break
           }
           case T_RECT: {
@@ -687,11 +697,12 @@ export class Terrain implements Ground {
           let k = d.findIndex((v) => v >= radius)
           if (k < 0) k = d.length - 1
           const n = d.filter((v) => v <= radius + 2).length
+          const ang = Math.atan2(pts[k][1] - pts[0][1], pts[k][0] - pts[0][0])
+          const hw = pts[0][3] / 2 + Number(r.shoulder)
           legs.push({
-            ang: Math.atan2(pts[k][1] - pts[0][1], pts[k][0] - pts[0][0]),
+            ang, ca: Math.cos(ang), sa: Math.sin(ang), hw, width: Math.atan2(hw, radius - LEG_HOLD),
             d: Float64Array.from(d.slice(0, n)),
             dz: Float64Array.from(pts.slice(0, n).map((q) => q[2] - pts[0][2])),
-            hw: pts[0][3] / 2 + Number(r.shoulder),
             half: pts[0][3] / 2,
             cam: Number(r.camber),
           })

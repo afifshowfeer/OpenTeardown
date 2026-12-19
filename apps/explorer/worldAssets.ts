@@ -14,7 +14,7 @@ export function worldAssets(folders: Record<string, string>): Plugin {
   let building = false
   const TYPES: Record<string, string> = {
     '.json': 'application/json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream',
-    '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp',
+    '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ktx2': 'image/ktx2',
   }
   return {
     name: 'openteardown-world-assets',

@@ -88,7 +88,9 @@ export interface WorldStatus {
   message: string
   /** Draw calls, triangles and frame time of the last frame, and the terrain's share. */
   stats: { calls: number; triangles: number; terrainTriangles: number; terrainDraws: number; frameMs: number;
-    chunksPerLevel: number[]; pagesLoaded: number; dpr?: number; level?: string } | null
+    chunksPerLevel: number[]; pagesLoaded: number; dpr?: number; level?: string;
+    /** The worst frame of the last 3 s and the main thread's share of a frame, ms; the canvas's own pixels. */
+    worstMs?: number; busyMs?: number; pixels?: [number, number] } | null
 }
 
 /** The figures the side panel and the dock show, published about ten times a second. */

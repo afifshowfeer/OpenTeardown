@@ -166,12 +166,13 @@ ground and fails if they differ by more than 1 cm.
   about 1 km so the far side of the island still shows from the summit (decided 2026-12-15, instead of thicker fog);
   at the worst spot that is 142 600 triangles, inside the budget (section 8.4). Potholes, rocks and bumps are in the mesh itself, not decals.
 - **Roads:** their own meshes along each curve, with markings, kerbs and drains, laid exactly on the road's surface.
-- **Rocks and props:** instanced, each with a near and a far version. Trees, cones, signposts, the workshop, walls
+- **Rocks and props:** instanced, each with a near and a far version (trees and bushes also a middle one, then pictures). Trees, cones, signposts, the workshop, walls
   and challenge boards are for orientation and scale; trees and walls are solid (section 4.7).
 - **Materials:** physically based (colour, roughness, normal maps), shared through a material library (section
   3.6, step 2). Each material carries its surface ID, which the export bakes into the surface map.
-- **Sky and light:** one sun with shadows near the car (a 60 m shadow frustum following the car), a sky gradient,
-  light fog from 300 m to 800 m that also hides the drawing distance. Ambient occlusion baked on the static world.
+- **Sky and light:** one sun with shadows near the car (a 60 m shadow frustum following the car), a photographed
+  sky, and haze that thins with height. Past the shadow frustum the shadows are baked into a map of the island, with the ambient
+  occlusion (2026-12-19, [WORLD_REVAMP.md](WORLD_REVAMP.md) phase 2).
 - **Floating origin:** the car is always drawn at the origin and the world is moved under it (the world group is
   placed at the inverse of the car's position and heading). The 3D model, the explorer's picking, the camera
   framing and all the existing rigs keep working in the car's own frame, and numbers stay small and precise.

@@ -260,6 +260,9 @@ const OUTSIDE = new Set<CameraState['mode']>(['chase', 'trackside'])
 /** Whether a camera can leave the parts under the bonnet out. */
 export const hidesInside = (mode: CameraState['mode'], xray: boolean) => !xray && OUTSIDE.has(mode)
 
+/** Whether a camera sees the car from outside as a solid thing, so the cheap copy (carProxy.ts) can stand in for it. */
+export const isOutside = (mode: CameraState['mode'], xray: boolean) => !xray && (OUTSIDE.has(mode) || mode === 'orbit')
+
 /** Shows or hides the parts under the bonnet, putting back each one's own visibility when shown again. */
 export class InsideParts {
   private readonly parts: Object3D[]
@@ -272,6 +275,12 @@ export class InsideParts {
       const part = root.getObjectByName(name)
       if (part) this.parts.push(part)
     }
+  }
+
+  /** Whether an object is one of these parts or inside one. */
+  has(object: Object3D) {
+    for (let o: Object3D | null = object; o; o = o.parent) if (this.parts.includes(o)) return true
+    return false
   }
 
   set(hide: boolean) {

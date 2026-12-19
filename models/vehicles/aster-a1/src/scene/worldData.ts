@@ -2,6 +2,7 @@ import { Color, Matrix4, Vector3 } from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { worldFetch } from './worldFetch.ts'
+import type { ImpostorSpec } from './worldImpostor.ts'
 
 /**
  * The world export as the game reads it: where it is served, its manifest's shape (world/export/world.json,
@@ -21,6 +22,9 @@ export interface TextureSpec { size_m: number; diff: string; nor: string; orm: s
 export type Layer = 'grass' | 'forest' | 'dirt' | 'sand' | 'rock'
 
 export interface WorldManifest {
+  /** The map of the whole island (worldIsland.ts): where its points are, build axes. */
+  island_map: { file: string; half: string; origin: [number, number]; size: [number, number] }
+  sea: { normal: string }
   terrain: {
     chunk_m: number
     levels: TerrainLevel[]
@@ -35,9 +39,13 @@ export interface Atmosphere {
   sun: { direction_gltf: [number, number, number]; direction_build: [number, number, number]; colour: [number, number, number]; intensity: number;
     shadow: { frustum_m: number; map_size: number; bias: number; normal_bias: number } }
   ambient: { sky: [number, number, number]; ground: [number, number, number]; intensity: number }
-  sky: { stops: { elevation_deg: number; colour: [number, number, number] }[]; below_horizon: [number, number, number] }
-  fog: { density: number; colour: [number, number, number] }
-  tone_mapping: { operator: string; exposure: number }
+  sky: { stops: { elevation_deg: number; colour: [number, number, number] }[]; below_horizon: [number, number, number]
+    /** The sky's picture (worldSky.ts): radiance = range * value ^ gamma. */
+    file: string; half: string; range: number; gamma: number }
+  fog: { density: number; falloff_m: number; power: number; colour: [number, number, number]
+    colour_sunward: [number, number, number]; sunward_power: number }
+  /** `look`: contrast round a pivot, both in AgX's log space (worldSky.ts useLook). */
+  tone_mapping: { operator: string; exposure: number; look: { contrast: number; pivot: number } }
 }
 
 /** [x, y, z, yaw, scale] in build axes. */
@@ -50,7 +58,11 @@ export interface ScatterKind {
   height?: number
   crown?: number
   near: { node: string }
-  far: { node: string }
+  /** Trees and the bush: a version between, drawn to `mid_to` m. */
+  mid?: { node: string }
+  mid_to?: number
+  /** A mesh, or pictures of the near version (worldImpostor.ts). */
+  far: { node?: string; impostor?: ImpostorSpec }
   placements: Placement[]
 }
 export interface ScatterFile { kinds: Record<string, ScatterKind> }

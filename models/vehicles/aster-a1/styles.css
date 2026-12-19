@@ -239,6 +239,12 @@
   background: rgb(16 20 26 / 0.78); color: #e8edf3; border: 1px solid #2c3541;
 }
 .td-messages p.warn { color: #ffe2b0; border-color: #6b4a1f; }
+/* Show performance (Settings): what a frame costs, out of the way of the controls. */
+.td-performance {
+  position: absolute; top: 3.6rem; left: 0.6rem; z-index: 2; pointer-events: none; padding: 0.35rem 0.55rem;
+  border-radius: 0.4rem; background: rgb(16 20 26 / 0.72); color: #cfe3d4; font-size: 0.72rem; line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
 /* Moments (TEST_DRIVE 6.3): the message takes clicks for its Replay button. */
 .td-messages p.moment { pointer-events: auto; border-color: #3d5a7a; }
 .td-messages p.moment button { margin-left: 0.6rem; padding: 0.1rem 0.6rem; font-size: 0.8rem; }

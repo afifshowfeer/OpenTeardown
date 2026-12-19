@@ -20,9 +20,13 @@ def _img(path, colour):
     return img
 
 
-def _material(model, name, maps, foliage, tint=None):
-    """A Poly Haven model's material from its maps: colour, alpha (foliage cards), roughness (ARM's G), normal."""
-    key = f"WB_Scatter_{name}" + ("_tinted" if tint else "")
+def _material(model, name, maps, foliage, tint=None, crown=False):
+    """A Poly Haven model's material from its maps: colour, alpha (foliage cards), roughness (ARM's G), normal. The
+    leaves of a `crown` (trees, the bush) have rounded normals and the inner shade in their mesh (wb_shade) instead of
+    a normal map, and one roughness."""
+    if crown and foliage:
+        maps = {k: v for k, v in maps.items() if k in ("diff", "alpha")}
+    key = f"WB_Scatter_{name}" + ("_tinted" if tint else "") + ("_crown" if crown else "")
     if key in _MATS:
         return _MATS[key]
     old = bpy.data.materials.get(key)
@@ -47,7 +51,20 @@ def _material(model, name, maps, foliage, tint=None):
             l.new(col, mix.inputs["A"])
             mix.inputs["B"].default_value = (*tint, 1.0)
             col = mix.outputs["Result"]
+        if crown:
+            shade = n.new("ShaderNodeAttribute")
+            shade.attribute_name = "wb_shade"
+            mix = n.new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Factor"].default_value = 1.0
+            l.new(col, mix.inputs["A"])
+            l.new(shade.outputs["Color"], mix.inputs["B"])
+            col = mix.outputs["Result"]
         l.new(col, bsdf.inputs["Base Color"])
+    if crown and foliage:
+        bsdf.inputs["Roughness"].default_value = 0.85
+        mat["crown"] = True
     if "arm" in maps:
         t = n.new("ShaderNodeTexImage")
         t.image = _img(maps["arm"], False)
@@ -84,24 +101,7 @@ def _material(model, name, maps, foliage, tint=None):
     return mat
 
 
-def _flat(name, colour):
-    key = f"WB_Scatter_{name}"
-    if key in _MATS:
-        return _MATS[key]
-    old = bpy.data.materials.get(key)
-    if old:
-        bpy.data.materials.remove(old)
-    mat = bpy.data.materials.new(key)
-    mat.use_nodes = True
-    bsdf = next(x for x in mat.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Base Color"].default_value = (*colour, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.9
-    mat.diffuse_color = (*colour, 1.0)
-    _MATS[key] = mat
-    return mat
-
-
-def _mesh(name, pos, uv, mat_index, weld):
+def _mesh(name, pos, uv, mat_index, weld, normals=None, shade=None):
     t = len(pos)
     faces = np.arange(t * 3).reshape(t, 3)
     me = scene.make_mesh(name, pos.reshape(-1, 3), faces, uvs=uv.reshape(-1, 2), material_index=mat_index,
@@ -114,32 +114,37 @@ def _mesh(name, pos, uv, mat_index, weld):
         bm.to_mesh(me)
         bm.free()
         me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
+    if normals is not None:  # a crown's: see impostor.Crown
+        me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
+        me.normals_split_custom_set(normals.reshape(-1, 3))
+        v = shade.reshape(-1).astype(np.float32)
+        attr = me.color_attributes.new(name="wb_shade", type="FLOAT_COLOR", domain="CORNER")
+        attr.data.foreach_set("color", np.column_stack([v, v, v, np.ones_like(v)]).ravel())
     return me
 
 
 def sources(kinds):
-    """Makes Scatter_<kind> and Scatter_<kind>_far for every kind (reducing models the first time).
-    Returns {kind: (near object, far object, meta)}."""
+    """Makes Scatter_<kind> and Scatter_<kind>_far (_mid for trees and the bush, whose far version is pictures) for
+    every kind, reducing models the first time. Returns {kind: (near object, far or middle object, meta)}."""
     _MATS.clear()
     coll = scene.collection(SOURCES)
     coll.hide_render = True
     out = {}
     for kind, recipe in kinds.items():
         arrays, meta = assets.reduce_kind(kind, recipe)
-        mats = [_material(recipe["model"], m, meta["maps"].get(m, {}), m in meta["foliage"], recipe.get("tint"))
+        mats = [_material(recipe["model"], m, meta["maps"].get(m, {}), m in meta["foliage"], recipe.get("tint"),
+                          "impostor" in meta)
                 for m in meta["materials"]]
+        crown = "impostor" in meta
+        light = lambda lod: {"normals": arrays[f"{lod}_nrm"], "shade": arrays[f"{lod}_shade"]} if crown else {}
         near_me = _mesh(f"Scatter_{kind}", arrays["near_pos"], arrays["near_uv"], arrays["near_mat"],
-                        weld=not recipe["near"].get("cards") and kind not in ("grass", "fern", "flowers", "dune_grass"))
+                        weld=not crown and kind not in ("grass", "fern", "flowers", "dune_grass"), **light("near"))
         near = scene.add_object(f"Scatter_{kind}", near_me, coll, mats)
-        if meta.get("far_flat"):
-            fm = [_flat(f"{kind}_far_{m['name']}", m["colour"]) for m in meta["far_materials"]]
-            far_me = _mesh(f"Scatter_{kind}_far", arrays["far_pos"], arrays["far_uv"], arrays["far_mat"], weld=False)
-            far = scene.add_object(f"Scatter_{kind}_far", far_me, coll, fm)
-        else:
-            far_me = _mesh(f"Scatter_{kind}_far", arrays["far_pos"], arrays["far_uv"], arrays["far_mat"],
-                           weld=not recipe["far"].get("cards"))
-            far = scene.add_object(f"Scatter_{kind}_far", far_me, coll, mats)
-        for o, lod in ((near, "near"), (far, "far")):
+        other = "mid" if crown else "far"
+        far_me = _mesh(f"Scatter_{kind}_{other}", arrays["far_pos"], arrays["far_uv"], arrays["far_mat"],
+                       weld=not crown and not recipe["far"].get("cards"), **light("far"))
+        far = scene.add_object(f"Scatter_{kind}_{other}", far_me, coll, mats)
+        for o, lod in ((near, "near"), (far, other)):
             o["scatter_kind"] = kind
             o["lod"] = lod
             o["triangles"] = len(o.data.polygons)

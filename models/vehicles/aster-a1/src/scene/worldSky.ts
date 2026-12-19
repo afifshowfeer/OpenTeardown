@@ -1,23 +1,34 @@
 import {
   BackSide,
   Color,
+  LinearFilter,
   Mesh,
   MeshStandardMaterial,
+  NoColorSpace,
   PMREMGenerator,
+  RepeatWrapping,
   Scene,
+  ShaderChunk,
   ShaderMaterial,
   SphereGeometry,
+  TextureLoader,
+  Vector3,
+  type Euler,
   type Material,
   type Object3D,
   type Texture,
   type WebGLRenderer,
 } from 'three'
-import { linear, type Atmosphere } from './worldData.ts'
+import { linear, WORLD_URL, type Atmosphere } from './worldData.ts'
+import { haze } from './worldAir.ts'
+import type { IslandMap } from './worldIsland.ts'
+import { replace } from './shaderPatch.ts'
 
 /**
- * The sky and how the static world's materials are set up: a gradient dome by elevation as atmosphere.json's
- * `sky` gives it (unlit, no fog, tone mapped like everything else), the same dome baked to an environment map for
- * the sea's and the metal's reflections, and objects.glb's materials (markings drawn over the road, shadows, the sea).
+ * The sky and how the static world's materials are set up. The sky is a photograph (world/wb/sky.py) on a dome, with
+ * the sun's disc drawn over it and, until the picture has loaded, a gradient by height; the same dome baked to
+ * environment maps is what the sea, metal, paint and walls mirror. Then objects.glb's materials: markings drawn over
+ * the road, shadows, the sea.
  */
 
 const SKY_VERTEX = `
@@ -29,38 +40,80 @@ void main() {
   gl_Position = p.xyww;
 }`
 
-const SKY_FRAGMENT = `
-uniform vec3 horizon, low, zenith, below;
-uniform float blend;
+const skyFragment = (a: Atmosphere) => `
+uniform vec3 horizon, low, zenith, ground, sun;
+uniform float blend, shown, disc;
+uniform sampler2D picture;
 varying vec3 vDir;
 void main() {
-  float s = normalize( vDir ).y;
-  vec3 c;
-  if ( s <= 0.0 ) c = below;
-  else {
-    float e = degrees( asin( s ) );
+  vec3 dir = normalize( vDir );
+  float s = dir.y;
+  float toSun = dot( dir.xz, sun.xz ) / max( length( dir.xz ) * length( sun.xz ), 1e-4 );
+  // Under the horizon the haze goes on, as the fog does over the sea.
+  vec3 c = ground.r < 0.0 ? ${haze(a.fog)} : ground;
+  if ( s > 0.0 ) {
+    float e = degrees( asin( min( s, 1.0 ) ) );
     float sb = sin( radians( blend ) );
     if ( e < blend ) c = mix( horizon, low, smoothstep( 0.0, blend, e ) );
     else c = mix( low, zenith, pow( clamp( ( s - sb ) / ( 1.0 - sb ), 0.0, 1.0 ), 0.5 ) );
+    if ( shown > 0.0 ) {
+      // Bearing across (0 = north, -z; clockwise), height up; no mip levels, so the seam does not show.
+      vec2 at = vec2( atan( dir.x, -dir.z ) / 6.28318531, e / 90.0 );
+      c = mix( c, ${a.sky.range.toFixed(3)} * pow( texture2D( picture, at ).rgb, vec3( ${a.sky.gamma.toFixed(3)} ) ), shown );
+    }
+    float d = 1.0 - dot( dir, sun );
+    c += disc * vec3( 1.0, 0.93, 0.8 ) * ( 40.0 * smoothstep( 4.4e-5, 3.2e-5, d ) + 2.5 * exp( -d * 2500.0 ) + 0.35 * exp( -d * 120.0 ) );
   }
   gl_FragColor = vec4( c, 1.0 );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // Half a step of noise: an 8-bit picture of a clear sky would show bands.
+  gl_FragColor.rgb += ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) / 160.0 * disc;
 }`
 
-/** The sky dome; `below` replaces what shows under the horizon (the export's is the horizon's colour, for the fog). */
-export function skyDome(atmosphere: Atmosphere, below?: Color) {
+/**
+ * Adds Blender's AgX look (contrast in AgX's log space) to three's AgX, which has only the base curve, so the island
+ * looks the same in both. Returns what puts three's own back.
+ */
+export function useLook({ contrast, pivot }: Atmosphere['tone_mapping']['look']) {
+  const own = ShaderChunk.tonemapping_pars_fragment
+  ShaderChunk.tonemapping_pars_fragment = replace(own, 'color = ( color - AgxMinEv ) / ( AgxMaxEv - AgxMinEv );',
+    `color = ( color - AgxMinEv ) / ( AgxMaxEv - AgxMinEv );
+color = ( color - ${pivot.toFixed(4)} ) * ${contrast.toFixed(4)} + ${pivot.toFixed(4)};`)
+  return () => void (ShaderChunk.tonemapping_pars_fragment = own)
+}
+
+/** Loads the sky's picture. */
+export async function skyPicture(atmosphere: Atmosphere, half: boolean): Promise<Texture> {
+  const t = await new TextureLoader().loadAsync(WORLD_URL + (half ? atmosphere.sky.half : atmosphere.sky.file))
+  t.colorSpace = NoColorSpace
+  t.generateMipmaps = false
+  t.minFilter = t.magFilter = LinearFilter
+  t.wrapS = RepeatWrapping
+  t.needsUpdate = true
+  return t
+}
+
+/**
+ * The sky dome, its axes the island's (turn it with the island). `ground` replaces the haze under the horizon;
+ * `disc` draws the sun itself.
+ */
+export function skyDome(atmosphere: Atmosphere, picture: Texture | null, { ground, disc = true }: { ground?: Color; disc?: boolean } = {}) {
   const [h, l, z] = atmosphere.sky.stops
   const material = new ShaderMaterial({
     uniforms: {
       horizon: { value: linear(h.colour) },
       low: { value: linear(l.colour) },
       zenith: { value: linear(z.colour) },
-      below: { value: below ?? linear(atmosphere.sky.below_horizon) },
+      ground: { value: ground ?? new Color().setRGB(-1, 0, 0) },
       blend: { value: l.elevation_deg },
+      sun: { value: new Vector3(...atmosphere.sun.direction_gltf).normalize() },
+      disc: { value: disc ? 1 : 0 },
+      picture: { value: picture },
+      shown: { value: picture ? 1 : 0 },
     },
     vertexShader: SKY_VERTEX,
-    fragmentShader: SKY_FRAGMENT,
+    fragmentShader: skyFragment(atmosphere),
     side: BackSide,
     depthWrite: false,
     fog: false,
@@ -72,15 +125,25 @@ export function skyDome(atmosphere: Atmosphere, below?: Color) {
   return dome
 }
 
+/** Puts the picture on a dome that was made without it. */
+export function showSky(dome: Mesh, picture: Texture) {
+  const { uniforms } = dome.material as ShaderMaterial
+  uniforms.picture.value = picture
+  uniforms.shown.value = 1
+}
+
 /**
- * The sky dome as a prefiltered environment map (for reflections only: the hemisphere light does the rest). With
+ * The sky dome as a prefiltered environment map, without the sun's disc (the sun lamp gives its highlight). With
  * `ground`, the lower half is the island's own radiance (the hemisphere's ground irradiance over π) instead of the
- * horizon's haze: the map non-metals take (see `setUpObjects`), so a wall is not lit from below by a bright sky.
+ * horizon's haze: the map everything but the sea takes (see `setUpObjects`), so a wall is not lit from below by a
+ * bright sky.
  */
-export function skyEnvironment(gl: WebGLRenderer, atmosphere: Atmosphere, ground = false): Texture {
+export function skyEnvironment(gl: WebGLRenderer, atmosphere: Atmosphere, picture: Texture | null, ground = false): Texture {
   const scene = new Scene()
   const a = atmosphere.ambient
-  const dome = skyDome(atmosphere, ground ? linear(a.ground).multiplyScalar(a.intensity / Math.PI) : undefined)
+  const dome = skyDome(atmosphere, picture, {
+    disc: false, ground: ground ? linear(a.ground).multiplyScalar(a.intensity / Math.PI) : undefined,
+  })
   // No tone mapping inside the map: it is applied when the reflecting surface is drawn.
   ;(dome.material as ShaderMaterial).toneMapped = false
   scene.add(dome)
@@ -97,68 +160,63 @@ const OVERLAYS = /^WB_(line_|yk_paint|town_yellow|stud)/
 /** Ground-hugging materials: they take shadows but cast none worth drawing. */
 const FLAT = /^WB_(asphalt|concrete|dirt|forest_mud|gravel|kerb|line_|mt_arrester|pavement|potholes_(floor|lane|patch|shoulder|edge)|rock_garden_(dirt|rut|shoulder)|yk_paint|yk_slab|town_yellow|water|stud)/
 
+/** The merged plain colours: colour in COLOR_0, roughness and metalness in _SURF (world/wb/bake.py). */
+const PLAIN = /^WB_plain/
+
+/** Reads a material's roughness and metalness from the mesh's `_surf` attribute. */
+function vertexSurface(material: MeshStandardMaterial) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = replace(replace(shader.vertexShader, '#include <common>',
+      '#include <common>\nattribute vec2 _surf;\nvarying vec2 vSurf;'),
+    '#include <begin_vertex>', '#include <begin_vertex>\nvSurf = _surf;')
+    let f = replace(shader.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vSurf;')
+    f = replace(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vSurf.x;')
+    f = replace(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vSurf.y;')
+    shader.fragmentShader = f
+  }
+  material.customProgramCacheKey = () => 'world-plain'
+}
+
 /** Share of the sky map non-metal objects take (see setUpObjects): 1 would count the sky's light twice. */
 export const BOUNCE = 0.35
 
 /**
- * Sets up objects.glb (roads, zones, the sea) once it is loaded. `sky` is the sky map for metal and water,
- * `bounce` the one with the ground below the horizon, for everything else.
+ * Sets up objects.glb (roads, zones, the sea) once it is loaded. `env` is the sky map, `turn` its rotation (shared: it
+ * follows the island), `sea` the sea's material.
  */
-export function setUpObjects(root: Object3D, sky: Texture | null, anisotropy: number, bounce: Texture | null = sky) {
+export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: IslandMap, sea: Material) {
   root.traverse((o) => {
     const mesh = o as Mesh
     if (!mesh.isMesh) return
     const material = mesh.material as MeshStandardMaterial
+    if (material.name === 'WB_water') {
+      mesh.material = sea
+      mesh.receiveShadow = false
+      material.dispose()
+      return
+    }
     mesh.receiveShadow = true
     mesh.castShadow = !FLAT.test(material.name)
-    for (const map of [material.map, material.normalMap, material.roughnessMap]) if (map) map.anisotropy = anisotropy
+    if (PLAIN.test(material.name)) vertexSurface(material)
     if (OVERLAYS.test(material.name)) {
       material.polygonOffset = true
       material.polygonOffsetFactor = -2
       material.polygonOffsetUnits = -2
     }
+    // Far from the car, what lies on the ground takes the baked shadows (walls would read the ground they stand on).
+    if (FLAT.test(material.name)) {
+      material.onBeforeCompile = (shader) => island.shade(shader)
+      material.customProgramCacheKey = () => 'world-flat'
+    }
+    material.envMap = env
+    material.envMapRotation = turn
     // Metal (barriers, posts, railings) shows what it reflects: without the sky it would be black.
-    if (material.metalness > 0.3) material.envMap = sky
-    else if (bounce) {
+    if (material.metalness <= 0.3) {
       // Everything else (roads, pavements, walls, facades) takes the sky map at `BOUNCE`: its glancing reflection of
       // the sky (a rough dielectric's 4 % rising towards grazing, missing without a map), and light bounced back
       // from the sunlit surroundings, which the hemisphere light leaves out. In a town street in shade both are most
       // of what lights the road (the facade across is sunlit); the terrain and the grass are not touched.
-      material.envMap = bounce
       material.envMapIntensity = BOUNCE
     }
-    if (material.name === 'WB_water') {
-      mesh.receiveShadow = false
-      material.envMap = sky
-      material.envMapIntensity = 1
-      material.color = new Color().setRGB(0.02, 0.09, 0.12)
-    }
   })
-}
-
-type V3 = [number, number, number]
-/** GLSL mat3 (columns) times a vector. */
-const mul = (m: V3[], v: V3): V3 => [0, 1, 2].map((i) => m[0][i] * v[0] + m[1][i] * v[1] + m[2][i] * v[2]) as V3
-const SRGB_TO_2020: V3[] = [[0.6274, 0.0691, 0.0164], [0.3293, 0.9195, 0.088], [0.0433, 0.0113, 0.8956]]
-const REC2020_TO_SRGB: V3[] = [[1.6605, -0.1246, -0.0182], [-0.5876, 1.1329, -0.1006], [-0.0728, -0.0083, 1.1187]]
-const INSET: V3[] = [[0.856627153315983, 0.137318972929847, 0.11189821299995], [0.0951212405381588, 0.761241990602591, 0.0767994186031903], [0.0482516061458583, 0.101439036467562, 0.811302368396859]]
-const OUTSET: V3[] = [[1.1271005818144368, -0.1413297634984383, -0.14132976349843826], [-0.11060664309660323, 1.157823702216272, -0.11060664309660294], [-0.016493938717834573, -0.016493938717834257, 1.2519364065950405]]
-
-/**
- * three.js's AgX tone mapping (tonemapping_pars_fragment), on the CPU. three mixes fog into a pixel after tone
- * mapping, so a fully fogged hill would show the fog colour as is, while the sky at the horizon (and Blender's
- * fogged land) shows it tone mapped: the fog colour is set to its tone-mapped value so they meet without a seam.
- */
-export function agx(c: V3, exposure = 1): V3 {
-  const min = -12.47393
-  const max = 4.026069
-  let v = mul(INSET, mul(SRGB_TO_2020, c.map((x) => x * exposure) as V3))
-  v = v.map((x) => {
-    const t = Math.min(1, Math.max(0, (Math.log2(Math.max(x, 1e-10)) - min) / (max - min)))
-    const t2 = t * t
-    const t4 = t2 * t2
-    return 15.5 * t4 * t2 - 40.14 * t4 * t + 31.96 * t4 - 6.868 * t2 * t + 0.4298 * t2 + 0.1191 * t - 0.00232
-  }) as V3
-  v = mul(OUTSET, v).map((x) => Math.pow(Math.max(0, x), 2.2)) as V3
-  return mul(REC2020_TO_SRGB, v).map((x) => Math.min(1, Math.max(0, x))) as V3
 }

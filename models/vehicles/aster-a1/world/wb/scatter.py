@@ -494,8 +494,9 @@ def as_lists(placements):
 def build(ctx, features):
     """Makes the source meshes (WB_Scatter_Sources: Scatter_<kind>, Scatter_<kind>_far) and shows the placements
     instanced (WB_Scatter). `features` are not needed: plan() already keeps clear of every zone."""
-    from . import scatter_blend
-    importlib.reload(scatter_blend)
+    from . import impostor, scatter_assets, scatter_blend
+    for module in (impostor, scatter_assets, scatter_blend):
+        importlib.reload(module)
     p = plan(ctx)
     srcs = scatter_blend.sources(KINDS)
     scatter_blend.show(p, srcs)
@@ -513,7 +514,7 @@ def build(ctx, features):
         if m > 0.15:
             bad.append(k)
     if bad:
-        raise RuntimeError(f"scatter: far versions do not match their near versions: {bad}")
+        raise RuntimeError(f"scatter: far or middle versions do not match their near versions: {bad}")
     return as_lists(p)
 
 
@@ -527,20 +528,21 @@ def lod_mismatch(meta):
 
 
 def triangles():
-    """{kind: (near, far)} triangle counts of the reduced meshes, from the model cache (None if not made yet)."""
+    """{kind: (near, middle or None, far)} triangles of each version, from the model cache (None if not made yet)."""
     from . import scatter_assets
     out = {}
     for k, recipe in KINDS.items():
         hit = scatter_assets.cached(k, recipe)
         if hit is None:
             return None
-        out[k] = (hit[1]["near_tris"], hit[1]["far_tris"])
+        near, other = hit[1]["near_tris"], hit[1]["far_tris"]
+        out[k] = (near, other, 2) if "impostor" in hit[1] else (near, None, other)
     return out
 
 
 def budget(placements, tris, spots):
     """Drawn triangles and instances seen from each spot (x, y): every kind's near version within its draw[0],
-    far version out to draw[1], nothing culled by the view direction (so a worst case: all round)."""
+    middle one to mid_to, far version out to draw[1], nothing culled by the view direction (so a worst case: all round)."""
     out = {}
     for name, (cx, cy) in spots.items():
         near = far = inst = 0
@@ -549,10 +551,11 @@ def budget(placements, tris, spots):
             d = np.hypot(v[:, 0] - cx, v[:, 1] - cy)
             nr, fr = KINDS[k]["draw"]
             a = int((d < nr).sum())
-            b = int(((d >= nr) & (d < fr)).sum())
-            near += a * tris[k][0]
-            far += b * tris[k][1]
-            inst += a + b
+            b = int(((d >= nr) & (d < KINDS[k].get("mid_to", nr))).sum())
+            c = int((d < fr).sum()) - a - b
+            near += a * tris[k][0] + b * (tris[k][1] or 0)
+            far += c * tris[k][2]
+            inst += a + b + c
         out[name] = (near, far, inst)
     return out
 
@@ -654,10 +657,10 @@ def checks(ctx, check):
         b = budget(p, tris, budget_spots(ctx))
         worst = max(b, key=lambda n: b[n][0] + b[n][1])
         for n, (a, f, i) in b.items():
-            print(f"        draw from {n}: near {a / 1e6:.2f} M + far {f / 1e6:.2f} M triangles, {i} instances")
+            print(f"        draw from {n}: near and middle {a / 1e6:.2f} M + far {f / 1e6:.2f} M triangles, {i} instances")
         a, f, i = b[worst]
         check(a + f < 2.5e6, f"scatter: worst view ({worst}) draws {(a + f) / 1e6:.2f} M scatter triangles (< 2.5 M)")
-    # Near and far versions the same size and on the same origin (from the model cache; skipped if not made).
+    # Near and far (for trees, middle) versions the same size and on the same origin (from the model cache; skipped if not made).
     from . import scatter_assets
     metas = {k: scatter_assets.cached(k, KINDS[k]) for k in KINDS}
     if all(metas.values()):
@@ -666,6 +669,11 @@ def checks(ctx, check):
         check(worst[k] <= 0.10, f"scatter: far versions match their near versions' boxes (worst {k}, {100 * worst[k]:.1f} %)")
         low = {k: m[1]["far_bbox"][0][2] - m[1]["near_bbox"][0][2] for k, m in metas.items()}
         check(all(abs(v) < 0.02 for v in low.values()), "scatter: far versions stand on the same base as near ones")
+        for what, key in (("middle versions", "mid_match"), ("far pictures", "far_match")):
+            off = {k: max(abs(v) for v in m[1][key]) for k, m in metas.items() if key in m[1]}
+            k = max(off, key=off.get)
+            check(off[k] <= 0.10, f"scatter: trees' {what} keep their near version's silhouette and brightness "
+                                  f"(worst {k}, {100 * off[k]:.1f} %)")
     else:
         print("  skip  scatter: near/far boxes (models not reduced yet: run build.py)")
     # Collision sizes for everything solid; draw distances for every kind.

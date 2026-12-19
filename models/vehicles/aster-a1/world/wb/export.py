@@ -5,7 +5,7 @@ world/export/
   surface.png               one surface id per 2 m cell (see surfaces.py), 8-bit grey, rows north to south
   roads.json                every road's centreline each metre: x, y, z, width, with its cross-section
   features.json             tyre-scale shapes the physics must know: kerbs, and every zone's features
-  atmosphere.json, ao.png   sun, sky, fog for the browser; baked terrain AO (atmosphere.py)
+  atmosphere.json, sky.webp  sun, sky, fog for the browser (atmosphere.py, sky.py)
   world.json, terrain/, textures/, objects.glb, scatter.glb, scatter.json   step 7 (bake.py): what is drawn
 
 Coordinates are the build's (Blender) axes: X east, Y north, Z up, metres. The game turns them into glTF
@@ -116,7 +116,7 @@ def write(out_dir, ground, roads, nodes, features, scatter=None):
         "encoding": "uint16 little-endian", "min": lo, "step": STEP,
         "note": "Under roads and pads the ground sits 0.12 m below their surface; roads.json gives the surface.",
     }
-    with open(os.path.join(out_dir, "height.json"), "w") as f:
+    with open(os.path.join(out_dir, "height.json"), "w", newline="\n") as f:
         json.dump(header, f, indent=1)
 
     # One key names what a feature is. Road kerbs were written with "type"; zone features use "kind" (and may
@@ -128,7 +128,7 @@ def write(out_dir, ground, roads, nodes, features, scatter=None):
     k = int(SURFACE_CELL / g.cell)
     coarse = sid[::k, ::k]
     _png_grey(os.path.join(out_dir, "surface.png"), coarse[::-1])  # image rows run north to south
-    with open(os.path.join(out_dir, "surface.json"), "w") as f:
+    with open(os.path.join(out_dir, "surface.json"), "w", newline="\n") as f:
         json.dump({"cell": SURFACE_CELL, "origin": [float(-g.half), float(-g.half)], "size": list(coarse.shape[::-1]),
                    "rows": "north to south", "ids": {k: v["id"] for k, v in surfaces.SURFACES.items()},
                    "surfaces": surfaces.SURFACES}, f, indent=1)
@@ -145,11 +145,11 @@ def write(out_dir, ground, roads, nodes, features, scatter=None):
             "length": round(r.length, 2),
             "points": np.round(np.column_stack([r.xy, r.z + lift.get(r.name, 0.0), r.width_at()]), 3).tolist(),
         })
-    with open(os.path.join(out_dir, "roads.json"), "w") as f:
+    with open(os.path.join(out_dir, "roads.json"), "w", newline="\n") as f:
         json.dump(data, f, separators=(",", ":"))
-    with open(os.path.join(out_dir, "features.json"), "w") as f:
+    with open(os.path.join(out_dir, "features.json"), "w", newline="\n") as f:
         json.dump({"axes": header["axes"], "features": features}, f, separators=(",", ":"))
-    atmosphere.write(out_dir)  # atmosphere.json (sun, sky, fog for the browser) and ao.png (baked terrain AO)
+    atmosphere.write(out_dir)  # atmosphere.json (sun, sky, fog for the browser) and the sky pictures
     try:
         import bpy  # noqa: F401  (step 7's bake reads the Blender scene)
     except ImportError:

@@ -3,7 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Color, PerspectiveCamera, Vector2, type Material, type Mesh, type Object3D } from 'three'
 import { isSystemCamera, useTestDrive } from '../sim/testDriveStore.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
-import { hidesInside, LENS, TestDriveCameras, type CameraContext, type InsideParts } from './testDriveCameras.ts'
+import { seeProxy } from './carProxy.ts'
+import { hidesInside, isOutside, LENS, TestDriveCameras, type CameraContext, type InsideParts } from './testDriveCameras.ts'
 
 /**
  * Picture in picture (TEST_DRIVE 5.3): a second viewport of the same scene in the top right corner, through a second
@@ -11,8 +12,9 @@ import { hidesInside, LENS, TestDriveCameras, type CameraContext, type InsidePar
  * is drawn twice. While mounted it takes over R3F's rendering (a priority-1 frame callback): the main camera first,
  * then the corner.
  *
- * The body is see-through for a system camera and solid for a driving one, whichever window it is in: for the corner's
- * draw the casings' materials are switched to the other state and back. The shadow map is drawn once a frame, by the
+ * The body is see-through for a system camera and solid for a driving one, whichever window it is in. A driving camera
+ * sees the car's cheap copy (carProxy.ts), which is always solid; when it has to draw the real parts instead, the
+ * casings' materials are switched to the other state for the corner's draw and back. The shadow map is drawn once a frame, by the
  * main draw.
  */
 
@@ -36,7 +38,15 @@ const GHOST = { transparent: true, opacity: 0.14, depthWrite: false }
 
 interface Look { transparent: boolean; opacity: number; depthWrite: boolean }
 
-export default function PictureInPicture({ root, main, inside }: { root: Object3D; main: CameraContext; inside: InsideParts }) {
+interface Props {
+  root: Object3D
+  main: CameraContext
+  inside: InsideParts
+  /** Whether driving cameras may draw the copy of the car (TestDriveRig decides, every frame). */
+  copy: { allowed: boolean }
+}
+
+export default function PictureInPicture({ root, main, inside, copy }: Props) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
@@ -85,7 +95,9 @@ export default function PictureInPicture({ root, main, inside }: { root: Object3
       }
     }
     const want = isSystemCamera(pip.inset.mode)
-    const flip = want !== xray && (want || casings.solid.size > 0)
+    const copied = copy.allowed && isOutside(pip.inset.mode, false)
+    seeProxy(inset, copied)
+    const flip = !copied && want !== xray && (want || casings.solid.size > 0)
     inside.set(hidesInside(pip.inset.mode, xray))
     if (flip) {
       for (const m of casings.materials) {

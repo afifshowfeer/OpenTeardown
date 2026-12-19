@@ -7,10 +7,10 @@ leaves and twigs, far too many to instance by the thousand, and decimating loose
 - foliage (any material with an alpha map) becomes cards: the crown's leaf or twig pieces are grouped into cells
   the size of a spray, and each cell gets two crossing cards textured with a large spray from the model's own
   atlas (picked by hand for the fir and the far broadleaf, else the largest part-transparent pieces); or, for
-  small plants and the bush, a share of the pieces is kept as they are (`keep_tris`), or decimated;
+  small plants, a share of the pieces is kept as they are (`keep_tris`), or decimated;
 - wood, rock and other solid parts are decimated (edge collapse) after dropping their smallest loose pieces;
-- far versions are the same with far fewer, bigger cards (trees), a lathe hull in the crown's flat colour
-  (island_tree_02, whose atlas has only single leaves, and the bush), a few pieces (small plants), or a heavier
+- trees and the bush also get a middle version (the same with fewer, bigger cards), and their far version is a set
+  of pictures of the near one (impostor.py); other far versions are a few crossed cards (small plants) or a heavier
   decimation (rocks, logs).
 
 `reduce_kind` needs bpy and runs once per kind; its result (arrays plus a material list) is cached as .npz/.json
@@ -25,6 +25,8 @@ import os
 import urllib.request
 
 import numpy as np
+
+from . import impostor
 
 API = "https://api.polyhaven.com"
 AGENT = "openteardown-world-build"
@@ -274,30 +276,6 @@ def quads_to_tris(quad, quv):
     return pos, uv
 
 
-def lathe(prof, sides, rng, wobble=0.12, phase=0.0):
-    """A closed hull round the Z axis: prof is [(z, r), ...] from the bottom up; r = 0 ends close to a point.
-    Returns triangle corner positions (T x 3 x 3)."""
-    ang = phase + np.arange(sides) * 2 * math.pi / sides
-    rings = []
-    for z, r in prof:
-        rr = r * (1 + wobble * rng.uniform(-1, 1, sides)) if r > 0 else np.zeros(sides)
-        rings.append(np.stack([rr * np.cos(ang), rr * np.sin(ang), np.full(sides, z)], 1))
-    tris = []
-    for i in range(len(rings) - 1):
-        a, b = rings[i], rings[i + 1]
-        for j in range(sides):
-            j2 = (j + 1) % sides
-            if prof[i][1] > 0:
-                tris.append([a[j], a[j2], b[j2]] if prof[i + 1][1] > 0 else [a[j], a[j2], b[0]])
-            if prof[i + 1][1] > 0:
-                tris.append([a[j], b[j2], b[j]] if prof[i][1] > 0 else [a[0], b[j2], b[j]])
-    if prof[0][1] > 0:  # bottom cap
-        z = prof[0][0]
-        for j in range(sides):
-            tris.append([np.array([0, 0, z]), rings[0][(j + 1) % sides], rings[0][j]])
-    return np.array(tris, float)
-
-
 # ---------------------------------------------------------------- reduction (bpy)
 
 def _mesh_from(pos, uv, mat, name):
@@ -361,7 +339,17 @@ def decimate(pos, uv, mat, target, drop_small=0.0):
         keep = area[lab] >= drop_small * area.max()
         bpy.data.objects.remove(obj)
         bpy.data.meshes.remove(me)
-        return decimate(p[keep], u[keep], m[keep], target)
+        p, u, m = p[keep], u[keep], m[keep]
+        p2, u2, m2 = decimate(p, u, m, target)
+        # Thin twigs collapse into long shards between branches: those lie away from the wood they came from.
+        from mathutils.kdtree import KDTree
+        pts = np.unique(p.reshape(-1, 3), axis=0)
+        tree = KDTree(len(pts))
+        for i, q in enumerate(pts):
+            tree.insert(q, i)
+        tree.balance()
+        near = np.array([tree.find(q)[2] <= STRAY for q in p2.mean(1)])
+        return p2[near], u2[near], m2[near]
     me.calc_loop_triangles()
     n = len(me.loop_triangles)
     if n > target:
@@ -437,11 +425,19 @@ def _cleanup():
 
 
 RECIPE_KEYS = ("model", "objects", "pivot", "base_scale", "sink", "near", "far")
+STRAY = 0.1  # metres: a decimated piece of wood further than this from the original is a shard, and dropped
 
 
 def _key(name, recipe):
     """Changes only when what the meshes are made from changes (not the placement settings)."""
     r = {k: recipe.get(k) for k in RECIPE_KEYS}
+    if "mid" in recipe:
+        r["mid"] = recipe["mid"]
+        r["dome"], r["tint"] = recipe.get("dome") and [*recipe["dome"], "mounds 2"], recipe.get("tint")
+        if "leaves" in recipe:
+            r["leaves"] = recipe["leaves"]
+        r["stray"] = STRAY
+        r["impostor"] = [impostor.VERSION, impostor.VIEWS, impostor.ROWS, impostor.SUPER]
     return hashlib.md5(json.dumps([VERSION, name, r], sort_keys=True).encode()).hexdigest()[:10]
 
 
@@ -492,6 +488,10 @@ def reduce_kind(name, recipe):
     pos = pos * recipe.get("base_scale", 1.0)
     height = float(pos[..., 2].max())
     pos[..., 2] -= recipe.get("sink", 0.0) * height
+    if "leaves" in recipe:
+        pos, uv, mat, lab = _regrown(pos, uv, mat, lab, recipe["leaves"], names, maps, rng)
+    if "dome" in recipe:
+        pos, uv, mat, lab, height = _dome(pos, uv, mat, lab, recipe, [("alpha" in maps.get(n, {})) for n in names], rng)
     foliage = np.array([("alpha" in maps.get(n, {})) and n not in recipe.get("solid_mats", []) for n in names])
     leafy = foliage[mat]
 
@@ -529,30 +529,140 @@ def reduce_kind(name, recipe):
     near = build_lod(recipe["near"])
     colours = {n: _mean_colour(maps.get(n, {})) for n in names}
     far_spec = recipe["far"]
-    if far_spec.get("hull"):
-        far = _hull(pos, leafy, mat, names, colours, far_spec, rng)
-    else:
-        far = build_lod(far_spec)
+    crowned = {}
+    # Trees and the bush: the far version is pictures of the near one, so "far" below is the middle one's mesh.
+    far = build_lod(recipe.get("mid", far_spec))
     far = (fit_box(far[0], near[0]),) + tuple(far[1:])
+    if "mid" in recipe:
+        if "grow" in recipe["mid"]:
+            far = (_grown(far[0], foliage[far[2]], recipe["mid"]["grow"]),) + tuple(far[1:])
+        crowned = _crowned(near, far, foliage, names, maps, far_spec["impostor"], recipe.get("tint"))
     arrays = {"near_pos": near[0].astype(np.float32), "near_uv": near[1].astype(np.float32),
               "near_mat": near[2].astype(np.int16),
               "far_pos": far[0].astype(np.float32), "far_uv": far[1].astype(np.float32),
-              "far_mat": far[2].astype(np.int16)}
+              "far_mat": far[2].astype(np.int16), **crowned.get("arrays", {})}
     meta = {"model": recipe["model"], "materials": names, "maps": {n: maps.get(n, {}) for n in names},
             "foliage": [n for n, f in zip(names, foliage) if f], "colours": colours,
-            "far_flat": bool(far_spec.get("hull")), "height": height,
+            "height": height, **crowned.get("meta", {}),
             "source": f"https://polyhaven.com/a/{recipe['model']}",
             "near_tris": int(len(near[0])), "far_tris": int(len(far[0])),
             "near_bbox": bbox(near[0]), "far_bbox": bbox(far[0])}
-    if far_spec.get("hull"):
-        meta["far_materials"] = far[3]
     base = os.path.join(CACHE, recipe["model"], f"scatter_{name}_{_key(name, recipe)}")
-    for old in glob.glob(os.path.join(CACHE, recipe["model"], f"scatter_{name}_*")):
+    text = json.dumps(meta, indent=1)  # before the old files go and the new ones open: a failure leaves no half file
+    for old in glob.glob(os.path.join(CACHE, recipe["model"], f"scatter_{name}_" + "[0-9a-f]" * 10 + ".*")):
         os.remove(old)
     np.savez_compressed(base + ".npz", **arrays)
     with open(base + ".json", "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=1)
+        f.write(text)
     return arrays, meta
+
+
+def _grown(pos, leafy, k):
+    """Every card made `k` times as big about its own middle: a few big cards squeezed into the near version's box come
+    out too small to fill its outline. `quads_to_tris` lists every card's first triangle, then every second one."""
+    cards = pos[leafy]
+    n = len(cards) // 2
+    middle = np.stack([cards[:n], cards[n:]], 1).reshape(n, 6, 3)
+    middle = (middle.min(1) + middle.max(1)) / 2
+    middle = np.concatenate([middle, middle])[:, None, :]
+    out = pos.copy()
+    out[leafy] = middle + (cards - middle) * k
+    out[..., 2] = np.maximum(out[..., 2], pos[..., 2].min())
+    return out
+
+
+def _regrown(pos, uv, mat, lab, source, names, maps, rng):
+    """A tree's wood with another tree's leaves, source = (model, object): a piece of that tree's foliage, picked at
+    random, on the middle of each of this one's. `names` and `maps` gain its materials."""
+    asset, oname = source
+    other = material_maps(fetch_model(asset))
+    me = _import(asset)[oname]
+    p, u, m, vi = _tris_of(me.data, me.matrix_world)
+    mnames = [s.name.split(".")[0] if s else "none" for s in me.data.materials]
+    leaf = np.array(["alpha" in other.get(x, {}) for x in mnames])[m]
+    for x in mnames:
+        if "alpha" in other.get(x, {}) and x not in names:
+            names.append(x)
+            maps[x] = other[x]
+    p, u, m = p[leaf], u[leaf], np.array([names.index(mnames[i]) for i in m[leaf]])
+    _, l = np.unique(islands(vi, len(me.data.vertices))[leaf], return_inverse=True)
+
+    def middles(q, k):
+        n = k.max() + 1
+        return np.stack([np.bincount(k, q[:, :, a].mean(1), n) for a in range(3)], 1) / np.bincount(k, None, n)[:, None]
+
+    own = np.array(["alpha" in maps.get(x, {}) for x in names])[mat]
+    _, places = np.unique(lab[own], return_inverse=True)
+    to = middles(pos[own], places)
+    pieces = l.max() + 1
+    to = to[rng.integers(0, len(to), pieces)]
+    p = p + (to - middles(p, l))[l][:, None, :]
+    wood = ~own
+    return (np.concatenate([pos[wood], p]), np.concatenate([uv[wood], u]), np.concatenate([mat[wood], m]),
+            np.concatenate([lab[wood], l + lab.max() + 1]))
+
+
+def _dome(pos, uv, mat, lab, recipe, foliage, rng):
+    """A bush out of a tree's leaves: its wood left out, every piece of foliage moved into a clump of overlapping mounds
+    standing on the ground, recipe["dome"] = (radius, height) metres of the whole. The mounds lean outwards and differ in
+    height, and a tenth of the leaves stick out past them: one smooth dome looked like clipped topiary.
+    Returns pos, uv, mat, lab, height."""
+    leaf = np.array(foliage)[mat]
+    pos, uv, mat = pos[leaf], uv[leaf], mat[leaf]
+    _, lab = np.unique(lab[leaf], return_inverse=True)
+    n = lab.max() + 1
+    c = np.stack([np.bincount(lab, pos[:, :, k].mean(1), n) for k in range(3)], 1) / np.bincount(lab, None, n)[:, None]
+    radius, height = recipe["dome"]
+    mounds = []  # x, y of the middle on the ground, width, height, lean x, y
+    for i in range(6):
+        a = i * 2.4 + rng.uniform(-0.4, 0.4)
+        out = radius * (0.0 if i == 0 else rng.uniform(0.42, 0.62))
+        wide = radius * (0.5 if i == 0 else rng.uniform(0.3, 0.44))
+        tall = height * (0.92 if i == 0 else rng.uniform(0.45, 0.8))
+        mounds.append((out * math.cos(a), out * math.sin(a), wide, tall, 0.3 * out * math.cos(a), 0.3 * out * math.sin(a)))
+    mounds = np.array(mounds)
+    size = mounds[:, 2] ** 2 * mounds[:, 3]
+    m = mounds[rng.choice(len(mounds), n, p=size / size.sum())]
+    d = rng.normal(0, 1, (n, 3))
+    d[:, 2] = np.abs(d[:, 2])
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    r = rng.uniform(0.3, 1.0, n) ** (1 / 3)
+    r = np.where(rng.random(n) < 0.1, r * rng.uniform(1.0, 1.15, n), r)
+    up = d[:, 2] * r
+    to = np.stack([m[:, 0] + d[:, 0] * r * m[:, 2] + m[:, 4] * up, m[:, 1] + d[:, 1] * r * m[:, 2] + m[:, 5] * up,
+                   0.05 * height + up * m[:, 3] * 0.9], 1)
+    return pos + (to - c)[lab][:, None, :], uv, mat, lab, height
+
+
+def _crowned(near, mid, foliage, names, maps, size, tint):
+    """The crown's rounded normals and inner shade for a tree's near and middle versions, and its far pictures."""
+    crown = impostor.Crown(near[0][foliage[near[2]]])
+    arrays, versions = {}, []
+    for lod, (pos, uv, mat) in (("near", near), ("far", mid)):
+        nrm = crown.normals(pos, impostor.smooth_normals(pos), foliage[mat])
+        shade = crown.shade(pos)
+        arrays[f"{lod}_nrm"], arrays[f"{lod}_shade"] = nrm.astype(np.float32), shade.astype(np.float32)
+        versions.append({"pos": pos, "uv": uv, "mat": mat, "nrm": nrm, "shade": shade})
+    textures = {i: impostor.Texture(_linear_array(maps[n]["diff"]) * (tint or 1.0), _alpha_array(maps[n]["alpha"]) if foliage[i] else None)
+                for i, n in enumerate(names) if "diff" in maps.get(n, {})}
+    # The middle version's fewer cards sit further out, so they are shaded less: brought to the near one's brightness.
+    for _ in range(2):
+        arrays["far_shade"] /= 1 + impostor.match(*versions, textures)[1]
+        versions[1]["shade"] = arrays["far_shade"]
+    colour, normal, info = impostor.atlas(versions[0], textures, size)
+    arrays.update(impostor_colour=colour, impostor_normal=normal)
+    return {"arrays": arrays, "meta": {"impostor": info, "mid_match": impostor.match(*versions, textures),
+                                       "far_match": impostor.atlas_match(versions[0], colour, info, textures)}}
+
+
+def _linear_array(path):
+    """A colour map's pixels, linear RGB, rows from the bottom."""
+    import bpy
+    img = bpy.data.images.load(path, check_existing=True)
+    px = np.empty(img.size[0] * img.size[1] * 4, np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(img.size[1], img.size[0], 4)[..., :3]
+    return np.where(px <= 0.04045, px / 12.92, ((px + 0.055) / 1.055) ** 2.4)
 
 
 def _alpha_array(path):
@@ -571,7 +681,7 @@ def bbox(pos):
 
 def fit_box(far, near):
     """Moves and stretches a far version, axis by axis, onto the near version's bounding box: the two then
-    share origin, base and size, so a placement looks the same size whichever is drawn (cards and hulls are
+    share origin, base and size, so a placement looks the same size whichever is drawn (cards are
     built from the crown's shape but their own reach is only approximate)."""
     f = np.asarray(far, float).reshape(-1, 3)
     n = np.asarray(near, float).reshape(-1, 3)
@@ -605,53 +715,6 @@ def keep_pieces(pos, uv, label, budget, scale, rng, outer=1.0):
     p = pos[sel]
     mid = c[label[sel]][:, None, :]
     return mid + (p - mid) * scale, uv[sel], sel
-
-
-def _hull(pos, leafy, mat, names, colours, spec, rng):
-    """Far version of a tree or bush: a lathe hull round its crown (flat crown colour) on a slim trunk."""
-    pts = pos[leafy].reshape(-1, 3) if leafy.any() else pos.reshape(-1, 3)
-    z0, z1 = np.percentile(pts[:, 2], 1), pts[:, 2].max()
-    r = np.hypot(pts[:, 0], pts[:, 1])
-    rings = spec.get("rings", 4)
-    zs = np.linspace(z0, z1, rings + 2)[:-1]
-    prof = []
-    for i, z in enumerate(zs):
-        band = np.abs(pts[:, 2] - z) < (z1 - z0) / (rings + 1)
-        rr = float(np.percentile(r[band], 80)) if band.sum() > 10 else 0.2
-        prof.append((float(z), max(rr, 0.15)))
-    top = spec.get("top", 0.0)  # 0: a point (conifer); >0: a rounded top of that share of the widest radius
-    if top > 0:
-        prof.append((float(z1 - 0.05 * (z1 - z0)), top * max(p[1] for p in prof)))
-    prof.append((float(z1), 0.0))
-    if spec.get("profile"):  # a given shape, (share of height, share of the widest reach); fitted to the box later
-        rmax = max(p[1] for p in prof)
-        prof = [(float(z0 + a * (z1 - z0)), b * rmax) for a, b in spec["profile"]]
-    crown = lathe(prof, spec.get("sides", 6), rng, spec.get("wobble", 0.12), rng.uniform(0, math.pi))
-    parts = [crown]
-    mats = [np.zeros(len(crown), int)]
-    trunk_r = spec.get("trunk", 0.0)
-    if trunk_r > 0 and z0 > 0.3:
-        t = lathe([(0.0, trunk_r), (float(z0) + 0.3, trunk_r * 0.7), (float(z0) + 0.31, 0.0)], 4, rng, 0.0)
-        parts.append(t)
-        mats.append(np.ones(len(t), int))
-    p = np.concatenate(parts)
-    m = np.concatenate(mats)
-    fol_c = np.mean([colours[n] for n, lf in zip(names, _leafy_names(names, leafy, mat)) if lf], 0) \
-        if leafy.any() else np.mean(list(colours.values()), 0)
-    wood = [colours[n] for n, lf in zip(names, _leafy_names(names, leafy, mat)) if not lf]
-    wood_c = np.mean(wood, 0) if wood else np.array([0.08, 0.06, 0.045])
-    shade = spec.get("shade", 0.8)  # a crown is darker than one leaf in full light: self-shadowing
-    if spec.get("colour"):  # the colour map's mean is off when the atlas is mostly twigs (the bush)
-        fol_c, shade = np.array(spec["colour"], float), 1.0
-    far_mats = [{"name": "crown", "colour": [round(float(x) * shade, 4) for x in fol_c]},
-                {"name": "trunk", "colour": [round(float(x), 4) for x in wood_c]}]
-    return p, np.zeros((len(p), 3, 2)), m, far_mats
-
-
-def _leafy_names(names, leafy, mat):
-    """Per material name: is it used by foliage triangles?"""
-    used = set(mat[leafy].tolist())
-    return [i in used for i in range(len(names))]
 
 
 if __name__ == "__main__":

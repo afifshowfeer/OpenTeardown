@@ -10,7 +10,8 @@ import { persist } from 'zustand/middleware'
  * - **Light** (phones and tablets): what mobile racing games give up first. The canvas sharpness follows the frame
  *   time between 1 and 1.5 device pixels per CSS pixel (dynamic resolution), the sun's shadow map is 1024, trees and
  *   rocks past 150 m thin out to a third by the far end (the fog and the distance hide which ones), and the far end
- *   and the grass come in a little. The near trees keep their full 60 m, so the forest near the car looks the same.
+ *   and the grass come in a little. The full trees are drawn to 22 m instead of 35, their middle version to 47. Small
+ *   things by the roads end at 300 m, and the car's outside copy is thinned to 8 mm (carProxy.ts).
  *
  * Both levels share what costs nothing to look at: every shader, texture and mesh is made ready while the island
  * loads (no stall the first time something comes into view), trees cross-fade from near to far version, and
@@ -27,17 +28,20 @@ export interface Graphics {
   minDpr: number
   /** The sun's shadow map, texels a side. */
   shadowMap: number
-  /** Scatter: the far end of every kind times this, small plants' distances times `plants`. */
+  /** Scatter: the near and middle versions' reach times `near`, the far end times `far` (small plants' `plants`). */
+  near: number
   far: number
   plants: number
   /** Past this distance (m) trees and rocks thin out, to `thinTo` of them at the far end (1 keeps them all). */
   thinFrom: number
   thinTo: number
+  /** How far small things on and by the roads are drawn (barriers, studs, markings, loose stones), m. */
+  details: number
 }
 
 export const GRAPHICS: Record<GraphicsLevel, Graphics> = {
-  full: { level: 'full', maxDpr: 2, minDpr: 1, shadowMap: 2048, far: 1, plants: 1, thinFrom: Infinity, thinTo: 1 },
-  light: { level: 'light', maxDpr: 1.5, minDpr: 1, shadowMap: 1024, far: 0.8, plants: 0.8, thinFrom: 150, thinTo: 0.35 },
+  full: { level: 'full', maxDpr: 2, minDpr: 1, shadowMap: 2048, near: 1, far: 1, plants: 1, thinFrom: Infinity, thinTo: 1, details: 1000 },
+  light: { level: 'light', maxDpr: 1.5, minDpr: 1, shadowMap: 1024, near: 0.63, far: 0.8, plants: 0.8, thinFrom: 150, thinTo: 0.35, details: 300 },
 }
 
 /** A touch screen with no mouse (as core's TOUCH_SCREEN), or a small, slow device. */
@@ -57,12 +61,20 @@ export function currentGraphics(choice: GraphicsChoice = useGraphicsPrefs.getSta
 
 interface GraphicsPrefs {
   graphics: GraphicsChoice
+  /** Whether the frame time, draw calls, triangles and resolution are shown over the drive. */
+  showPerformance: boolean
+  setShowPerformance: (show: boolean) => void
   setGraphics: (graphics: GraphicsChoice) => void
 }
 
 /** The player's choice, kept between visits. */
 export const useGraphicsPrefs = create<GraphicsPrefs>()(
-  persist((set) => ({ graphics: 'auto', setGraphics: (graphics) => set({ graphics }) }), { name: 'openteardown-graphics', version: 1 }),
+  persist((set) => ({
+    graphics: 'auto',
+    setGraphics: (graphics) => set({ graphics }),
+    showPerformance: false,
+    setShowPerformance: (showPerformance) => set({ showPerformance }),
+  }), { name: 'openteardown-graphics', version: 1 }),
 )
 
 /**

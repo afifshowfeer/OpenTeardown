@@ -25,14 +25,13 @@ def to_gltf(v):
 
 
 class Glb:
-    """Collects meshes, materials, images and nodes; `write(path)` makes one .glb with everything embedded."""
+    """Collects meshes, materials and nodes; `write(path)` makes one .glb. Textures stay outside (bake_objects.store)."""
 
     def __init__(self, generator="openteardown world bake"):
         self.json = {"asset": {"version": "2.0", "generator": generator}, "scene": 0, "scenes": [{"nodes": []}],
                      "nodes": [], "meshes": [], "accessors": [], "bufferViews": [], "buffers": []}
         self.blobs = []
         self.length = 0
-        self._images = {}
         self._materials = {}
 
     # ---------------------------------------------------------------- binary
@@ -64,24 +63,7 @@ class Glb:
         self.json["accessors"].append(acc)
         return len(self.json["accessors"]) - 1
 
-    # ---------------------------------------------------------------- textures and materials
-    def image(self, key, data, mime):
-        """An embedded image (bytes), shared by key; returns the texture index."""
-        if key in self._images:
-            return self._images[key]
-        j = self.json
-        j.setdefault("images", []).append({"name": key, "mimeType": mime, "bufferView": self._view(data)})
-        j.setdefault("samplers", [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}])
-        tex = {"sampler": 0, "source": len(j["images"]) - 1}
-        if mime == "image/webp":
-            tex = {"sampler": 0, "extensions": {"EXT_texture_webp": {"source": len(j["images"]) - 1}}}
-            for k in ("extensionsUsed", "extensionsRequired"):
-                if "EXT_texture_webp" not in j.setdefault(k, []):
-                    j[k].append("EXT_texture_webp")
-        j.setdefault("textures", []).append(tex)
-        self._images[key] = len(j["textures"]) - 1
-        return self._images[key]
-
+    # ---------------------------------------------------------------- materials
     def material(self, name, mat):
         """`mat` is a glTF material dict without its name; shared by name."""
         if name in self._materials:

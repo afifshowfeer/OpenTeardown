@@ -1,0 +1,462 @@
+import {
+  BatchedMesh,
+  BufferAttribute,
+  BufferGeometry,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Vector3,
+  Vector4,
+  type Camera,
+  type Material,
+  type Object3D,
+} from 'three'
+import { SHADOW_LAYER } from './worldScatter.ts'
+import { replace } from './shaderPatch.ts'
+
+/**
+ * The car as a handful of draws for the cameras outside it (docs/WORLD_REVAMP.md, phase 1). The model is some 580
+ * meshes with a material each, because every part can be picked, lit and moved; a chase camera shows it as one solid
+ * thing. So the same triangles are copied once into a few `BatchedMesh`es (one draw call each):
+ *
+ * - everything solid, coloured from a palette of the car's materials by a number on each vertex;
+ * - the parts under the bonnet and inside the shell, the same way, drawn only where a camera could see them (orbit);
+ * - the glass and fluids, sorted back to front;
+ * - the shadow casters, on the shadow layer, thinned to a 2.5 cm grid (a shadow map texel is 3 to 6 cm).
+ *
+ * The parts that do not move are one piece; each node a poser moves (wheels, knuckles, springs, the steering wheel...)
+ * is a piece of its own that takes that node's matrix every frame, so the copy follows the simulation exactly.
+ * Nothing about the real model changes. It sits on a layer of its own (`REAL_LAYER`), the copy on `PROXY_LAYER`, and
+ * each camera picks one (`seeProxy`): picture in picture can show the copy in one window and the real parts in the
+ * other without switching anything over. Pointer picking still works on the real parts.
+ *
+ * Meshes whose vertices are moved (the anti-roll bar and the twist beam) are not copied: `live` ones are drawn as
+ * they are for every camera.
+ */
+
+export const PROXY_LAYER = 2
+export const REAL_LAYER = 3
+
+/** Colours in the palette. */
+const MAX_SLOTS = 64
+
+/** The grid the solid parts are thinned to on the Light graphics level, m: under a pixel from the chase camera. */
+const LIGHT_GRID = 0.008
+
+/** The grid the shadow casters are thinned to, m. */
+const SHADOW_GRID = 0.025
+
+/** Makes a camera draw the copy (true) or the real parts (false). */
+export function seeProxy(camera: Camera, proxy: boolean) {
+  if (proxy) {
+    camera.layers.enable(PROXY_LAYER)
+    camera.layers.disable(REAL_LAYER)
+  } else {
+    camera.layers.enable(REAL_LAYER)
+    camera.layers.disable(PROXY_LAYER)
+  }
+}
+
+/** Takes both layers off a camera again (the view has closed and the model is back on the default layer). */
+export function seeNeither(camera: Camera) {
+  camera.layers.disable(REAL_LAYER)
+  camera.layers.disable(PROXY_LAYER)
+}
+
+/** A piece that moves as one: a node some poser moves, or the rest of the car (`node` null). */
+export interface Piece {
+  node: Object3D | null
+  /** The piece its node hangs from, and the still part of the way between them (its parent's frame in that piece's). */
+  parent: number
+  offset: Matrix4
+  /** The node's frame in the root's, at rest and now. */
+  rest: Matrix4
+  now: Matrix4
+}
+
+/**
+ * Splits the model into pieces, parents before children: piece 0 is everything still, then one for each moving node.
+ * `pieceOf` gives the piece a node belongs to. Call it with the model at rest.
+ */
+export function splitPieces(root: Object3D, moving: ReadonlySet<Object3D>) {
+  root.updateMatrixWorld(true)
+  const toRoot = root.matrixWorld.clone().invert()
+  const still: Piece = { node: null, parent: -1, offset: new Matrix4(), rest: new Matrix4(), now: new Matrix4() }
+  const pieces = [still]
+  const pieceOf = new Map<Object3D, number>()
+  const walk = (o: Object3D, inside: number) => {
+    let at = inside
+    if (moving.has(o) && o !== root) {
+      const parentFrame = toRoot.clone().multiply(o.parent!.matrixWorld)
+      const rest = toRoot.clone().multiply(o.matrixWorld)
+      pieces.push({ node: o, parent: inside, offset: pieces[inside].rest.clone().invert().multiply(parentFrame), rest, now: rest.clone() })
+      at = pieces.length - 1
+    }
+    pieceOf.set(o, at)
+    for (const c of o.children) walk(c, at)
+  }
+  walk(root, 0)
+  return { pieces, pieceOf }
+}
+
+const local = new Matrix4()
+
+/** Works out where every piece is now, from its node's own position, turn and scale. Allocates nothing. */
+export function movePieces(pieces: Piece[]) {
+  for (let i = 1; i < pieces.length; i++) {
+    const p = pieces[i]
+    const o = p.node!
+    local.compose(o.position, o.quaternion, o.scale)
+    p.now.multiplyMatrices(pieces[p.parent].now, p.offset).multiply(local)
+  }
+}
+
+/** Joins meshes into one geometry: positions, normals and a palette number per vertex, each moved by its matrix. */
+export function joinMeshes(list: { geometry: BufferGeometry; matrix: Matrix4; slot: number }[]) {
+  let vertices = 0
+  let indices = 0
+  for (const { geometry } of list) {
+    const n = geometry.getAttribute('position').count
+    vertices += n
+    indices += geometry.index ? geometry.index.count : n
+  }
+  const position = new Float32Array(vertices * 3)
+  const normal = new Float32Array(vertices * 3)
+  const slots = new Uint8Array(vertices)
+  const index = new Uint32Array(indices)
+  const v = new Vector3()
+  const normalMatrix = new Matrix3()
+  let at = 0
+  let i = 0
+  for (const { geometry, matrix, slot } of list) {
+    const p = geometry.getAttribute('position')
+    const n = geometry.getAttribute('normal')
+    normalMatrix.getNormalMatrix(matrix)
+    // A mirrored part's triangles wind the other way round.
+    const flip = matrix.determinant() < 0
+    for (let k = 0; k < p.count; k++) {
+      v.fromBufferAttribute(p, k).applyMatrix4(matrix).toArray(position, (at + k) * 3)
+      if (n) v.fromBufferAttribute(n, k).applyMatrix3(normalMatrix).normalize().toArray(normal, (at + k) * 3)
+    }
+    slots.fill(slot, at, at + p.count)
+    const count = geometry.index ? geometry.index.count : p.count
+    const get = (k: number) => at + (geometry.index ? geometry.index.getX(k) : k)
+    for (let k = 0; k < count; k += 3) {
+      index[i++] = get(k)
+      index[i++] = get(flip ? k + 2 : k + 1)
+      index[i++] = get(flip ? k + 1 : k + 2)
+    }
+    at += p.count
+  }
+  const out = new BufferGeometry()
+  out.setAttribute('position', new BufferAttribute(position, 3))
+  out.setAttribute('normal', new BufferAttribute(normal, 3))
+  out.setAttribute('slot', new BufferAttribute(slots, 1))
+  out.setIndex(new BufferAttribute(index, 1))
+  return out
+}
+
+/**
+ * Thins a geometry: vertices in the same `cell` m cube become one (their mean), and triangles that collapse or repeat
+ * go. For the shadow map the positions alone are kept; with `look`, vertices also have to share their colour and face
+ * roughly the same way to become one, so edges and panel gaps stay crisp, and normals and palette numbers are kept.
+ */
+export function thin(geometry: BufferGeometry, cell: number, look = false) {
+  const p = geometry.getAttribute('position')
+  const n = look ? geometry.getAttribute('normal') : null
+  const slot = look ? geometry.getAttribute('slot') : null
+  const index = geometry.index!
+  const cells = new Map<number, number>()
+  const sum: number[] = []
+  const facing: number[] = []
+  const slots: number[] = []
+  const count: number[] = []
+  const of = new Uint32Array(p.count)
+  for (let k = 0; k < p.count; k++) {
+    const x = p.getX(k), y = p.getY(k), z = p.getZ(k)
+    // One number for the cube (4096 a side, so up to 16 m at 4 mm) and, with `look`, the colour and the facing.
+    let key = ((Math.floor(x / cell) + 2048) * 4096 + Math.floor(y / cell) + 2048) * 4096 + Math.floor(z / cell) + 2048
+    if (n && slot) {
+      const way = (Math.round(n.getX(k) * 1.4) + 1) * 9 + (Math.round(n.getY(k) * 1.4) + 1) * 3 + Math.round(n.getZ(k) * 1.4) + 1
+      key = (key * 27 + way) * MAX_SLOTS + slot.getX(k)
+    }
+    let c = cells.get(key)
+    if (c === undefined) {
+      cells.set(key, (c = count.length))
+      sum.push(0, 0, 0)
+      facing.push(0, 0, 0)
+      slots.push(slot ? slot.getX(k) : 0)
+      count.push(0)
+    }
+    sum[c * 3] += x
+    sum[c * 3 + 1] += y
+    sum[c * 3 + 2] += z
+    if (n) {
+      facing[c * 3] += n.getX(k)
+      facing[c * 3 + 1] += n.getY(k)
+      facing[c * 3 + 2] += n.getZ(k)
+    }
+    count[c]++
+    of[k] = c
+  }
+  const kept: number[] = []
+  const seen = new Set<string>()
+  for (let k = 0; k < index.count; k += 3) {
+    const a = of[index.getX(k)], b = of[index.getX(k + 1)], c = of[index.getX(k + 2)]
+    if (a === b || b === c || a === c) continue
+    // Both sides are drawn, so a triangle and its back are the same.
+    const key = [a, b, c].sort((x, y) => x - y).join()
+    if (seen.has(key)) continue
+    seen.add(key)
+    kept.push(a, b, c)
+  }
+  const out = new BufferGeometry()
+  out.setAttribute('position', new BufferAttribute(Float32Array.from(sum, (s, k) => s / count[Math.floor(k / 3)]), 3))
+  if (look) {
+    out.setAttribute('normal', new BufferAttribute(Float32Array.from(facing, (f, k) => {
+      const c = k - (k % 3)
+      return f / (Math.hypot(facing[c], facing[c + 1], facing[c + 2]) || 1)
+    }), 3))
+    out.setAttribute('slot', new BufferAttribute(Uint8Array.from(slots), 1))
+  }
+  out.setIndex(new BufferAttribute(Uint32Array.from(kept), 1))
+  return out
+}
+
+/** A colour of the car: which material it copies, and whether that material's glow is followed while driving. */
+interface Slot {
+  material: MeshStandardMaterial
+  /** Glow and opacity as the model has them (the live material's may be a tint or a ghost's). */
+  emissive: [number, number, number]
+  opacity: number
+  live: boolean
+}
+
+export interface CarProxyOptions {
+  root: Object3D
+  /** Every node a poser moves. */
+  moving: ReadonlySet<Object3D>
+  /** Meshes whose vertices are moved: left as they are, drawn by every camera. */
+  live: ReadonlySet<Mesh>
+  /** Materials whose glow changes while driving (brake discs, the ABS unit). */
+  glowing: ReadonlySet<Material>
+  /** Whether a mesh sits where a camera outside the car can never see it (under the bonnet, inside the shell). */
+  inside: (mesh: Mesh) => boolean
+}
+
+export class CarProxy {
+  /** The copy's meshes, once `build` has run. */
+  readonly meshes: Mesh[] = []
+  private readonly root: Object3D
+  private readonly pieces: Piece[]
+  private readonly parts: { mesh: Mesh; piece: number; matrix: Matrix4; slot: number; inside: boolean; clear: boolean }[] = []
+  private readonly live: Mesh[]
+  private readonly slots: Slot[] = []
+  /** The palette the shaders read: colour and opacity; glow; roughness and metalness. */
+  private readonly colour = Array.from({ length: MAX_SLOTS }, () => new Vector4(1, 1, 1, 1))
+  private readonly glow = Array.from({ length: MAX_SLOTS }, () => new Vector3())
+  private readonly surface = Array.from({ length: MAX_SLOTS }, () => new Vector3(1, 0, 0))
+  private readonly batches: { mesh: BatchedMesh; pieces: number[] }[] = []
+  private insideMeshes: Mesh[] = []
+  private casters: BatchedMesh | null = null
+  private on = false
+
+  /** Reads the model as it stands: call it before anything has moved or tinted a part. */
+  constructor({ root, moving, live, glowing, inside }: CarProxyOptions) {
+    this.root = root
+    const { pieces, pieceOf } = splitPieces(root, moving)
+    this.pieces = pieces
+    this.live = [...live]
+    const toRoot = root.matrixWorld.clone().invert()
+    const named = new Map<string | Material, number>()
+    root.traverse((o) => {
+      const mesh = o as Mesh
+      if (!mesh.isMesh || live.has(mesh)) return
+      const material = mesh.material as MeshStandardMaterial
+      const glows = glowing.has(material)
+      const key = glows ? material : material.name
+      let slot = named.get(key)
+      if (slot === undefined) {
+        slot = this.slots.length
+        if (slot >= MAX_SLOTS) throw new Error(`The car has more than ${MAX_SLOTS} colours`)
+        const e = material.emissive
+        const k = material.emissiveIntensity
+        this.slots.push({ material, emissive: [e.r * k, e.g * k, e.b * k], opacity: material.opacity, live: glows })
+        named.set(key, slot)
+      }
+      const piece = pieceOf.get(mesh)!
+      const matrix = pieces[piece].rest.clone().invert().multiply(toRoot).multiply(mesh.matrixWorld)
+      this.parts.push({ mesh, piece, matrix, slot, inside: inside(mesh), clear: material.transparent })
+    })
+  }
+
+  /**
+   * Makes the copy (once), with a shadow from `casters`, and adds it to `parent` (the car's pose group). `light` thins
+   * the solid parts too.
+   */
+  build(parent: Object3D, casters: ReadonlySet<Mesh>, light = false) {
+    if (this.meshes.length) return
+    const solid = this.material(false)
+    const clear = this.material(true)
+    const pick = (inside: boolean, see: boolean) => this.parts.filter((p) => p.inside === inside && p.clear === see)
+    const outer = this.batch('Car_Solid', pick(false, false), solid, true, light ? LIGHT_GRID : 0)
+    const inner = this.batch('Car_Inside', pick(true, false), solid, true, light ? LIGHT_GRID : 0)
+    const glass = this.batch('Car_Glass', pick(false, true), clear, false)
+    const fluids = this.batch('Car_InsideFluids', pick(true, true), clear, false)
+    this.insideMeshes = [inner, fluids].filter((m) => m !== null)
+    for (const m of [glass, fluids]) if (m) m.sortObjects = true
+    // A material of its own: the casters have no normals, and sharing `solid` made three draw that flat-shaded too.
+    const shadow = new MeshBasicMaterial({ name: 'Car_Shadow', side: 2 })
+    this.casters = this.batch('Car_Shadow', this.parts.filter((p) => casters.has(p.mesh)), shadow, true, SHADOW_GRID)
+    if (this.casters) {
+      this.casters.layers.set(SHADOW_LAYER)
+      this.casters.castShadow = true
+    }
+    for (const m of [outer, inner, glass, fluids, this.casters]) {
+      if (!m) continue
+      m.visible = false
+      this.meshes.push(m)
+      parent.add(m)
+    }
+    this.refresh()
+  }
+
+  private batch(name: string, parts: CarProxy['parts'], material: Material, join: boolean, grid = 0) {
+    if (!parts.length) return null
+    // One geometry per piece; the glass keeps a geometry per pane, so panes can be sorted.
+    const groups = new Map<number | Mesh, CarProxy['parts']>()
+    for (const p of parts) {
+      const key = join ? p.piece : p.mesh
+      groups.set(key, [...(groups.get(key) ?? []), p])
+    }
+    const made = [...groups.values()].map((g) => {
+      const joined = joinMeshes(g.map((p) => ({ geometry: p.mesh.geometry, matrix: p.matrix, slot: p.slot })))
+      return { piece: g[0].piece, geometry: grid ? thin(joined, grid, grid !== SHADOW_GRID) : joined }
+    }).filter((g) => g.geometry.index!.count > 0)
+    const total = (f: (g: BufferGeometry) => number) => made.reduce((n, g) => n + f(g.geometry), 0)
+    const mesh = new BatchedMesh(made.length, total((g) => g.getAttribute('position').count), total((g) => g.index!.count), material)
+    const pieces = made.map(({ piece, geometry }) => {
+      mesh.addInstance(mesh.addGeometry(geometry))
+      geometry.dispose()
+      return piece
+    })
+    mesh.name = name
+    mesh.perObjectFrustumCulled = false
+    mesh.sortObjects = false
+    mesh.frustumCulled = false
+    mesh.matrixAutoUpdate = false
+    mesh.layers.set(PROXY_LAYER)
+    mesh.raycast = () => {}
+    this.batches.push({ mesh, pieces })
+    return mesh
+  }
+
+  /** The car's materials as one: three's own standard material, its numbers read from the palette by vertex. */
+  private material(clear: boolean) {
+    // Double-sided like the model's own.
+    const material = new MeshStandardMaterial({ name: clear ? 'Car_Clear' : 'Car_Solid', side: 2, transparent: clear, depthWrite: !clear })
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, { carColour: { value: this.colour }, carGlow: { value: this.glow }, carSurface: { value: this.surface } })
+      shader.vertexShader = replace(replace(shader.vertexShader, '#include <common>', `#include <common>
+attribute float slot;
+uniform vec4 carColour[ ${MAX_SLOTS} ];
+uniform vec3 carGlow[ ${MAX_SLOTS} ];
+uniform vec3 carSurface[ ${MAX_SLOTS} ];
+varying vec4 vCarColour;
+varying vec3 vCarGlow;
+varying vec3 vCarSurface;`), '#include <begin_vertex>', `#include <begin_vertex>
+{
+  int s = int( slot + 0.5 );
+  vCarColour = carColour[ s ];
+  vCarGlow = carGlow[ s ];
+  vCarSurface = carSurface[ s ];
+}`)
+      let f = replace(shader.fragmentShader, '#include <common>', `#include <common>
+varying vec4 vCarColour;
+varying vec3 vCarGlow;
+varying vec3 vCarSurface;`)
+      f = replace(f, '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor = vCarColour;')
+      f = replace(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vCarSurface.x;')
+      f = replace(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vCarSurface.y;')
+      f = replace(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = vCarGlow;')
+      shader.fragmentShader = f
+    }
+    material.customProgramCacheKey = () => 'car-proxy'
+    return material
+  }
+
+  /** The palette from the model's materials as they are now (the explorer may have repainted some). */
+  private refresh() {
+    this.slots.forEach((s, i) => {
+      const m = s.material
+      this.colour[i].set(m.color.r, m.color.g, m.color.b, s.opacity)
+      this.surface[i].set(m.roughness, m.metalness, 0)
+      if (s.live) this.glow[i].set(m.emissive.r, m.emissive.g, m.emissive.b).multiplyScalar(m.emissiveIntensity)
+      else this.glow[i].set(...s.emissive)
+    })
+  }
+
+  /** Puts the real parts on their own layer (true) or back on the default one; `live` meshes stay where they are. */
+  layer(own: boolean) {
+    for (const p of this.parts) p.mesh.layers.set(own ? REAL_LAYER : 0)
+  }
+
+  /**
+   * Once a frame after the posers: whether any window shows the copy (`shown`), whether it casts the car's shadow,
+   * and whether the parts inside the shell are wanted. Follows every piece; allocates nothing.
+   */
+  update(shown: boolean, casts: boolean, inside: boolean) {
+    this.on = shown || casts
+    const visible = this.root.visible
+    for (const m of this.meshes) m.visible = shown && visible
+    for (const m of this.insideMeshes) m.visible = shown && visible && inside
+    if (this.casters) this.casters.visible = casts && visible
+    if (!this.on) return
+    this.refresh()
+    movePieces(this.pieces)
+    for (const { mesh, pieces } of this.batches) {
+      if (!mesh.visible) continue
+      for (let i = 0; i < pieces.length; i++) mesh.setMatrixAt(i, this.pieces[pieces[i]].now)
+      mesh.matrix.copy(this.root.matrix)
+      mesh.matrixWorldNeedsUpdate = true
+    }
+  }
+
+  /**
+   * While no window shows the real parts, their world matrices (some 360 nodes, several times a frame) need not
+   * follow: only the root's own and the live meshes' are kept. `wake` brings them all up to date, for the pointer.
+   */
+  sleep(asleep: boolean) {
+    const root = this.root as Object3D & { updateMatrixWorld: Object3D['updateMatrixWorld'] }
+    if (asleep === Object.hasOwn(root, 'updateMatrixWorld')) return
+    if (!asleep) {
+      delete (root as Partial<Object3D>).updateMatrixWorld
+      root.updateMatrixWorld(true)
+      return
+    }
+    root.updateMatrixWorld = () => {
+      root.updateWorldMatrix(false, false)
+      for (const m of this.live) m.updateWorldMatrix(true, false)
+    }
+  }
+
+  wake() {
+    if (Object.hasOwn(this.root, 'updateMatrixWorld')) Object.getPrototypeOf(this.root).updateMatrixWorld.call(this.root, true)
+  }
+
+  dispose() {
+    this.sleep(false)
+    this.layer(false)
+    for (const m of this.meshes) {
+      m.removeFromParent()
+      ;(m as BatchedMesh).dispose()
+      ;(m.material as Material).dispose()
+    }
+    this.meshes.length = 0
+    this.batches.length = 0
+    this.insideMeshes = []
+    this.casters = null
+  }
+}
