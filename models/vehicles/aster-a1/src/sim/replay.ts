@@ -9,7 +9,7 @@ import type { TestDriveFrame } from './testDrive.ts'
  *
  * One sample is one row of `WIDTH` numbers (the layout below). Shaft and wheel angles in the frame are accumulated,
  * never wrapped, so they are interpolated linearly like everything else; the body's rotation is interpolated as a
- * quaternion, the compass heading the short way round; the gear and the ABS modes are taken from the earlier sample.
+ * quaternion, the compass heading the short way round; the gear, the ABS modes and the lamps are taken from the earlier sample.
  */
 
 export const REPLAY_SECONDS = 12
@@ -17,7 +17,15 @@ export const REPLAY_RATE = 120
 export const REPLAY_CAPACITY = REPLAY_SECONDS * REPLAY_RATE
 
 /** Where the car is drawn (the store's `car`, compass heading) and how far the body is drawn above it, m. */
-export interface ReplayCar { x: number; y: number; z: number; heading: number; lift: number }
+export interface ReplayCar {
+  x: number
+  y: number
+  z: number
+  heading: number
+  lift: number
+  /** The lamps that are on, as `packLamps` (lights.ts) keeps them. */
+  lights?: number
+}
 
 const ABS_MODES: AbsMode[] = ['off', 'hold', 'release', 'reapply']
 
@@ -51,7 +59,8 @@ const CLUTCH_TORQUE = 75
 const ENGINE_TORQUE = 76
 const SLIP = 77 // 4: slip ratio
 const SLIP_ANGLE = 81 // 4
-export const WIDTH = 85
+const LIGHTS = 85
+export const WIDTH = 86
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
@@ -112,6 +121,7 @@ export class Replay {
     d[o + CAR + 2] = car.z
     d[o + CAR + 3] = car.heading
     d[o + CAR + 4] = car.lift
+    d[o + LIGHTS] = car.lights ?? 0
     d[o + STEER] = f.steering.wheelAngle
     d[o + STEER + 1] = f.steering.rackShift
     d[o + STEER + 2] = f.steering.left
@@ -194,6 +204,7 @@ export class Replay {
     car.z = L(CAR + 2)
     car.heading = angleLerp(d[a + CAR + 3], d[b + CAR + 3], k)
     car.lift = L(CAR + 4)
+    car.lights = d[a + LIGHTS]
     out.steering.wheelAngle = L(STEER)
     out.steering.rackShift = L(STEER + 1)
     out.steering.left = L(STEER + 2)

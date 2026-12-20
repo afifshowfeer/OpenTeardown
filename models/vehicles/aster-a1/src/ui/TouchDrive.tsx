@@ -7,6 +7,7 @@ import SteeringWheel from './SteeringWheel.tsx'
 import TestDriveSettings from './TestDriveSettings.tsx'
 import TouchClutch from './TouchClutch.tsx'
 import TouchFoot from './TouchFoot.tsx'
+import { Cluster, LightSwitchPanel } from './TestDriveLights.tsx'
 import { askForTilt, useTilt } from './tilt.ts'
 import { useTouchPrefs } from './touchPrefs.ts'
 
@@ -45,6 +46,7 @@ export default function TouchDrive() {
   const coached = useTouchPrefs((s) => s.coached)
   const [sheet, setSheet] = useState(false)
   const [help, setHelp] = useState(false)
+  const [lamps, setLamps] = useState(false)
   useTilt(steerMode === 'tilt', reverse)
   const { setPointer } = td()
   const tilt = steerMode === 'tilt'
@@ -70,11 +72,13 @@ export default function TouchDrive() {
   return (
     <div className={`td-touch ${tilt ? 'tilt' : 'wheel'}`}>
       <div className="td-touch-top">
-        <span className="td-touch-hud">
-          <strong>{Math.abs(speed)}</strong> km/h
-          <strong>{rpm}</strong> rpm
-          <strong className="gear">{gear}</strong>
-        </span>
+        <Cluster touch>
+          <span className="td-touch-hud">
+            <strong>{Math.abs(speed)}</strong> km/h
+            <strong>{rpm}</strong> rpm
+            <strong className="gear">{gear}</strong>
+          </span>
+        </Cluster>
         <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
           {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop'}
         </button>
@@ -89,8 +93,9 @@ export default function TouchDrive() {
           </optgroup>
         </select>
         <PipButton />
+        <button aria-expanded={lamps} onClick={() => { setLamps(!lamps); setSheet(false) }}>Lights</button>
         <button onClick={() => setHelp(true)} aria-label="How to drive">?</button>
-        <button aria-expanded={sheet} onClick={() => setSheet(!sheet)} aria-label="Settings">⚙</button>
+        <button aria-expanded={sheet} onClick={() => { setSheet(!sheet); setLamps(false) }} aria-label="Settings">⚙</button>
       </div>
 
       <div className="td-touch-left">
@@ -119,6 +124,12 @@ export default function TouchDrive() {
         <div className="td-tilt" aria-live="off">
           <div className="td-tilt-bar"><span style={{ left: `${50 - steer * 50}%` }} /></div>
           Tilt to steer
+        </div>
+      )}
+
+      {lamps && (
+        <div className="td-lights" role="dialog" aria-label="Lights">
+          <LightSwitchPanel flash />
         </div>
       )}
 

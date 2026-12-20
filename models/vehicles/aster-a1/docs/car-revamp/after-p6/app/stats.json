@@ -1,0 +1,126 @@
+{
+ "home-front34": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "home-rear34": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "home-side": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "home-front": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "home-face": {
+  "calls": 645,
+  "triangles": 609284
+ },
+ "home-wheel": {
+  "calls": 584,
+  "triangles": 547790
+ },
+ "home-top": {
+  "calls": 611,
+  "triangles": 592408
+ },
+ "home-lamp": {
+  "calls": 606,
+  "triangles": 587526
+ },
+ "home-cabin": {
+  "calls": 249,
+  "triangles": 281720
+ },
+ "home-default": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "drive-yard": {
+  "all": {
+   "calls": 116,
+   "triangles": 1465354
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 448112
+  },
+  "frameMs": 16.7,
+  "busyMs": 2.9,
+  "dpr": 1,
+  "level": "full"
+ },
+ "drive-front": {
+  "all": {
+   "calls": 118,
+   "triangles": 1553371
+  },
+  "car": {
+   "calls": 9,
+   "triangles": 680138
+  },
+  "frameMs": 16.7,
+  "busyMs": 3.2,
+  "dpr": 1,
+  "level": "full"
+ },
+ "drive-side": {
+  "all": {
+   "calls": 98,
+   "triangles": 1492482
+  },
+  "car": {
+   "calls": 9,
+   "triangles": 680138
+  },
+  "frameMs": 16.7,
+  "busyMs": 3.2,
+  "dpr": 1,
+  "level": "full"
+ },
+ "drive-town": {
+  "all": {
+   "calls": 163,
+   "triangles": 1469085
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 448112
+  },
+  "frameMs": 16.7,
+  "busyMs": 3.6,
+  "dpr": 1,
+  "level": "full"
+ },
+ "drive-forest": {
+  "all": {
+   "calls": 92,
+   "triangles": 1498556
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 448112
+  },
+  "frameMs": 16.7,
+  "busyMs": 3.4,
+  "dpr": 1,
+  "level": "full"
+ },
+ "drive-straight": {
+  "all": {
+   "calls": 138,
+   "triangles": 1359774
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 448112
+  },
+  "frameMs": 16.7,
+  "busyMs": 3.7,
+  "dpr": 1,
+  "level": "full"
+ }
+}

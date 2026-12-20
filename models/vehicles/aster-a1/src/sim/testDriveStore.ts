@@ -12,6 +12,7 @@ import {
   type Held, type KeyControls, type Message, type MomentReplay, type PadControls, type PointerControls,
 } from './testDriveLogic.ts'
 import { Replay, copyFrame, type ReplayCar } from './replay.ts'
+import { Lights, newOutput, packLamps, unpackLamps, viewLights, type HeadSwitch, type LampOutput, type LightsView, type Side } from './lights.ts'
 
 /**
  * The test drive view's store (docs/TEST_DRIVE.md 8.1): opens the view, loads the island's ground for the physics,
@@ -208,6 +209,8 @@ interface TestDriveState {
   antiStall: boolean
   /** The car's sound (engine, tyres, road and wind) on or off. */
   sound: boolean
+  /** The lamps' switches and which are lit (lights.ts), for the controls; the rig reads `lampOutput()`. */
+  lights: LightsView
   open: () => void
   close: () => void
   /** Puts the car down at a named spot (and the simulation with it). */
@@ -236,6 +239,15 @@ interface TestDriveState {
   setAbs: (on: boolean) => void
   setAntiStall: (on: boolean) => void
   setSound: (on: boolean) => void
+  setHeadlamps: (head: HeadSwitch) => void
+  /** Main beam and the rear fog lamp need the dipped beam: without it a message says so. */
+  setMainBeam: (on: boolean) => void
+  setFogLamp: (on: boolean) => void
+  /** Main beam while held. */
+  flashMain: (down: boolean) => void
+  /** The indicator stalk to one side, or back if it is there already. */
+  indicate: (side: Side) => void
+  toggleHazards: () => void
   /** A short status message (a gamepad connected, say), as the events' own. */
   notify: (kind: string, text: string) => void
   setTimeScale: (scale: number) => void
@@ -308,8 +320,12 @@ const follow = newHeightFollow()
 const lastShown = new Map<string, number>()
 const recording = new Replay()
 let replayFrame: TestDriveFrame | null = null
-const replayCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
-const recordCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
+const replayCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0, lights: 0 }
+const recordCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0, lights: 0 }
+/** The lamps, and what a replay shows of them. */
+const lights = new Lights()
+const replayLamps = newOutput()
+const lightInputs = { time: 0, brake: 0, gear: 'N' as Gear, engine: 'off' as TestDriveFrame['engine'], steeringWheel: 0, speed: 0, night: false }
 /** Where a replay was started from, to go back to. */
 const beforeReplay = { camera: null as CameraState | null, timeScale: 1, paused: false }
 /** Zone visits, for showing each moment once per visit. */
@@ -382,12 +398,14 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   // Off by default: the clutch is the driver's own (2026-12-16); Settings turns the anti-stall's foot on.
   antiStall: false,
   sound: true,
+  lights: viewLights(lights, null),
   open: () => {
     const car = get().car
     Object.assign(car, atSpot('yard'))
     follow.ready = false
     Object.assign(session, newSession())
-    set({ active: true, look: 'chase', camera: CHASE, xray: false, messages: [], momentCount: 0, lastMoment: null, offCourse: null })
+    lights.reset()
+    set({ lights: viewLights(lights, null), active: true, look: 'chase', camera: CHASE, xray: false, messages: [], momentCount: 0, lastMoment: null, offCourse: null })
     startSim()
   },
   close: () => {
@@ -451,6 +469,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
     Object.assign(pad, newPad())
     Object.assign(padHeld, newHeld())
     tilt = tilt === null ? null : 0
+    lights.switches.flash = false
     // Let go without a press counted: the switch stays as it is.
     handbrakeSwitch.pressed = false
     set({ pointer: newPointer() })
@@ -473,6 +492,30 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   setAbs: (abs) => set({ abs }),
   setAntiStall: (antiStall) => set({ antiStall }),
   setSound: (sound) => set({ sound }),
+  setHeadlamps: (head) => {
+    lights.setHead(head)
+    publishLights()
+  },
+  setMainBeam: (on) => {
+    if (!lights.setMain(on)) get().notify('mainBeam', needsDipped('Main beam'))
+    publishLights()
+  },
+  setFogLamp: (on) => {
+    if (!lights.setFog(on)) get().notify('fogLamp', needsDipped('The rear fog lamp'))
+    publishLights()
+  },
+  flashMain: (down) => {
+    lights.switches.flash = down
+    publishLights()
+  },
+  indicate: (side) => {
+    lights.indicate(side)
+    publishLights()
+  },
+  toggleHazards: () => {
+    lights.toggleHazards()
+    publishLights()
+  },
   notify: (kind, text) =>
     set((s) => ({ messages: updateMessages(s.messages, simClock, { kind, text }, lastShown, () => ++messageId) })),
   setTimeScale: (timeScale) => set({ timeScale }),
@@ -567,8 +610,38 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   showCard: (index) => set((s) => ({ challenge: { ...s.challenge, card: s.challenge.results[index] ?? null } })),
 }))
 
+/** Why main beam or the fog lamp did not come on. */
+const needsDipped = (what: string) => lights.switches.head === 'dipped'
+  ? `${what} needs the engine running: the headlamps are off with the key.`
+  : `${what} needs the dipped headlamps: turn the headlamp switch to Dipped.`
+
+/** The switches and lit lamps, for the controls, when something in them changed. */
+function publishLights(bits?: number) {
+  const before = useTestDrive.getState().lights
+  const now = viewLights(lights, before, bits)
+  if (now !== before) useTestDrive.setState({ lights: now })
+}
+
+/** The lamps as they are now, or as the replay showing had them. */
+export const lampOutput = (): LampOutput => (useTestDrive.getState().replay ? replayLamps : lights.out)
+
+/** Works the lamps from the frame. They only read it: nothing here reaches the simulation. */
+function workLights(f: TestDriveFrame) {
+  const i = lightInputs
+  i.time = f.time
+  i.brake = f.pedals.brake
+  i.gear = f.gear
+  i.engine = f.engine
+  i.steeringWheel = f.steering.wheelAngle
+  i.speed = f.speed
+  lights.update(i)
+  recordCar.lights = packLamps(lights.out)
+  publishLights(recordCar.lights)
+}
+
 /** After the simulation was put somewhere new: the floating origin and the chase camera jump with it. */
 function afterReset() {
+  lights.moved()
   follow.ready = false
   live.jumps++
   live.parked = true
@@ -759,6 +832,7 @@ export function tick(dt: number): TestDriveFrame | null {
   recordCar.z = car.z
   recordCar.heading = car.heading
   recordCar.lift = f.position[2] - car.z
+  workLights(f)
   recording.record(f, recordCar)
 
   let messages = state.messages
@@ -805,6 +879,8 @@ function replayTick(dt: number, state: TestDriveState): TestDriveFrame | null {
   car.y = replayCar.y
   car.z = replayCar.z
   car.heading = replayCar.heading
+  unpackLamps(replayCar.lights ?? 0, replayLamps)
+  publishLights(replayCar.lights)
   simClock += dt
   if (t !== r.t) {
     r.t = t

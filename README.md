@@ -6,8 +6,8 @@ Open a model, click any part to see what it is and what it does, pull the whole 
 **working view** and run it: drive the car through its gears, push a wheel up into its arch, press the brake and
 watch the fluid move. Cars come first; bikes, electronics and other machines are meant to follow, and anyone can add one.
 
-The first model is the **Aster A1**, a fictional hatchback with eight working views: drive and gearbox, steering,
-suspension, brakes, wipers, AC and heater, and engine cooling. See [its README](models/vehicles/aster-a1/README.md).
+The first model is the **Aster A1**, a fictional hatchback with nine working views: drive and gearbox, steering,
+suspension, brakes, wipers, lights, AC and heater, engine cooling, and a test drive. See [its README](models/vehicles/aster-a1/README.md).
 
 ## Run it
 

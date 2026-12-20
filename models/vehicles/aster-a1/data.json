@@ -779,7 +779,7 @@
       "name": "Headlights",
       "category": "exterior",
       "meshName": "Headlights",
-      "description": "Lamps in two places. High up, an LED daytime running light runs round each corner, which is also the indicator. Lower down, in the bumper, each side has two projector lamps in a black housing under a clear cover: dipped beam on the outside, main beam on the inside.",
+      "description": "Lamps in two places. High up, an LED blade runs round each corner. It is the daytime running light, dims to a side lamp after dark, and turns amber when that side indicates. Lower down, in the bumper, each side has two projector lamps in a black housing under a clear cover: dipped beam on the outside, main beam on the inside. Open the Lights view to switch them.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -810,7 +810,7 @@
       "name": "Tail lights",
       "category": "exterior",
       "meshName": "Tail_Lights",
-      "description": "The lamps on the rear corners of the body. Under the lens are three parts: the tail light guide, an L on its side, the brake lamp, and the indicator, which runs round the corner so that it shows from the side too. The light band on the tailgate joins the two, and holds the reversing lamps.",
+      "description": "The lamps on the rear corners of the body. Under the lens are three parts: the tail light guide, an L on its side, the brake lamp, and the indicator, which runs round the corner so that it shows from the side too. The light band on the tailgate joins the two, and holds the reversing lamps. The brake lamps shine five times as bright as the tail lights, so that a driver behind can tell them apart.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -2849,7 +2849,7 @@
           "status": "illustrative"
         },
         {
-          "label": "F04 Headlights",
+          "label": "F04 Headlamps",
           "value": 20,
           "unit": "A",
           "sourceId": "design",
@@ -2858,6 +2858,48 @@
         {
           "label": "F05 Horn",
           "value": 10,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F06 Side and daytime lamps",
+          "value": 10,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F07 Indicators",
+          "value": 10,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F08 Brake lamps",
+          "value": 10,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F09 Reversing lamps",
+          "value": 5,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F10 Rear fog lamp",
+          "value": 5,
+          "unit": "A",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "F11 Cabin lamp",
+          "value": 5,
           "unit": "A",
           "sourceId": "design",
           "status": "illustrative"

@@ -35,6 +35,11 @@ import CoolControls from './ui/CoolControls.tsx'
 import CoolReadouts from './ui/CoolReadouts.tsx'
 import { useCool } from './sim/coolStore.ts'
 import { coolRole, COOL_LOOKS } from './sim/coolView.ts'
+import LightRig from './scene/LightRig.tsx'
+import LightControls from './ui/LightControls.tsx'
+import LightReadouts from './ui/LightReadouts.tsx'
+import { useLights } from './sim/lightStore.ts'
+import { lightRole, LIGHT_LOOKS } from './sim/lightView.ts'
 import TestDriveRig from './scene/TestDriveRig.tsx'
 import TestDriveControls from './ui/TestDriveControls.tsx'
 import TestDriveReadouts from './ui/TestDriveReadouts.tsx'
@@ -53,6 +58,9 @@ export const views: WorkingView[] = [
     wide: ['all', 'above'], Rig: BrakeRig, Controls: BrakeControls, Readouts: BrakeReadouts },
   { id: 'wipers', label: 'Wipers', leave: 'Leave wipers view', store: useWipers, role: wiperRole, looks: WIPER_LOOKS,
     wide: ['all', 'front'], Rig: WiperRig, Controls: WiperControls, Readouts: WiperReadouts },
+  // The garage and its beams are loaded only when the view opens.
+  { id: 'lights', label: 'Lights', leave: 'Leave lights view', store: useLights, role: lightRole, looks: LIGHT_LOOKS,
+    wide: ['all', 'wall'], Rig: LightRig, Controls: LightControls, Readouts: LightReadouts, World: lazy(() => import('./scene/LightGarage.tsx')) },
   { id: 'climate', label: 'AC & Heater', leave: 'Leave AC & heater view', store: useAc, role: acRole, looks: AC_LOOKS,
     wide: ['all'], Rig: AcRig, Controls: AcControls, Readouts: AcReadouts },
   { id: 'cooling', label: 'Engine Cooling', leave: 'Leave engine cooling view', store: useCool, role: coolRole,

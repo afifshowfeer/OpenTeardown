@@ -1,6 +1,6 @@
 # Car revamp: the Aster A1's body, paint, cabin and lights
 
-Status: **phases 0 to 5 built** (2026-12-20): the outside of the car is finished. Next is phase 6, working lights. Tracker task 8. This is the brief for the sessions that do the work.
+Status: **phases 0 to 6 built** (2026-12-20): the outside of the car is finished and its lamps work. Next is phase 7, beams and night. Tracker task 8. This is the brief for the sessions that do the work.
 
 The user's request: take the look, feel and realism of the Aster A1 up a level. The exterior body, the colour quality and the
 interior, with much more detail, taking inspiration from cars like the Chevrolet Trax. **Not the physics and not how anything works**, with one addition the
@@ -596,7 +596,7 @@ Then, in the browser (full size, desktop and phone emulation):
 - [ ] Home view, all six paints, black roof on and off. Drawing style still clean.
 - [ ] Explode the whole car, then the interior and the engine bay. No part left behind, none without a name.
 - [ ] Body structure opened on its own: steel grades in their colours. Closed: no gloss paint underneath.
-- [ ] All eight of today's working views: the system is as easy to see as before.
+- [ ] All eight of the older working views: the system is as easy to see as before.
 - [ ] From phase 6: every row of 8.1, in the Lights view, in the test drive (chase, orbit, trackside, a system camera, the corner window) and in a replay. Left and right are not swapped.
 - [ ] From phase 6: unlit lamps look like lamps, red stays red and amber stays amber when lit, and no glare shows through the body.
 - [ ] From phase 7: switching headlamps or night never freezes the picture. Day looks exactly as before.
@@ -634,7 +634,7 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 3 Face | **done 2026-12-20** | 607,900, 2.1 MB; chase 449,332 in 6 calls, orbit 681,358 in 9; 16.7 ms a frame as before | 215 tests pass, types and build clean. Same 363 node names, none moved. Pictures in [after-p3/](car-revamp/after-p3/). Notes below |
 | 4 Sides and wheels | **done 2026-12-20** | 626,800, 2.1 MB; chase 472,972 in 6 calls, orbit 704,998 in 9; 16.7 ms a frame as before | 217 tests pass, types and build clean. Same 363 node names, none moved. Tyres checked at full lock and full bump by the build. Pictures in [after-p4/](car-revamp/after-p4/). Notes below |
 | 5 Rear, roof, underside | **done 2026-12-20** | 600,200, 2.1 MB; chase 448,112 in 6 calls, orbit 680,138 in 9; 16.7 ms a frame as before | 217 tests pass, types and build clean. Same 363 node names, none moved. Pictures in [after-p5/](car-revamp/after-p5/). Notes below |
-| 6 Working lights | not started | | |
+| 6 Working lights | **done 2026-12-20** | Model unchanged (600,200, 2.1 MB); chase 448,112 in 6 calls, orbit 680,138 in 9, and 1 call more for the glare when lamps are lit; 16.7 ms a frame as before | 238 tests pass (21 new), types and build clean. Pictures in [after-p6/](car-revamp/after-p6/), the lamps themselves in `lights/`. Notes below |
 | 7 Beams and night | not started | | |
 | 8 Cabin shell | not started | | |
 | 9 Cabin detail | not started | | |
@@ -722,6 +722,30 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 - If the dev server shows an empty page with "Invalid hook call", its cache is stale after a merge: start it once with `--force`.
 - Still wrong: grey seats and bare metal inside (8, 9). A little of the springs and dampers shows over the tyres from the side, as on a real car.
 - Not checked: a real phone. Phone emulation shows 18 to 20 ms a frame, like phase 4's 18 to 21.
+
+**Phase 6, what to know for the next phases**
+
+- `src/sim/lights.ts` is the car's lamps and their rules, with no 3D in it. `Lights.update()` takes the pedal, gear, engine, steering wheel, speed and time and gives a brightness for each circuit. The test drive
+  (`testDriveStore.ts`) and the Lights view (`lightStore.ts`) each have one. Nothing in the simulation reads it; a test drives the same route with the lamps on and off and ends in the same place to the last digit.
+- `src/scene/pose/lamps.ts` sets the lamp faces, `src/scene/lampGlare.ts` the glare: one draw call on layer 4, which a camera sees only after `seeGlare(camera, true)`. X-ray and the drawing style leave it off.
+- **For phase 7:** `lampOutput()` gives the lamps as driven, or as the replay showing recorded them. `src/sim/beams.ts` draws the beams' pictures (dipped, main, both added) for a `SpotLight.map`; the garage uses them as they are.
+  A spot's `map` works with no shadow and no extra pass. The picture must cover the whole cone (square, same angle), or the light outside it is not shaped at all. `Lights` already takes `night`, so Auto needs only the
+  switch. Faces and glare are tuned for an exposure of 1.
+- Colours: the test drive and the garage share a tone curve (AgX) that washes strong red and amber to pink and cream. So the coloured lamps glow at 1.5 (tail 0.45), not the 3 in 8.5, with purer colours and a darker base while lit. Unlit
+  lamps have dark faces, or a bright day makes them look switched on.
+- The replay file grew by one number a step, the lamps as bits. The cabin lamp, telltales and stalk are not in it.
+- Checked against UN Regulation 48 (06 series), as published in [Australian Design Rule 13/00](https://legislation.gov.au/F2017L01493/asmade/2017-11-17/text/original/word): 90 ± 30 flashes a minute; a failed indicator must show in
+  the telltale; a daytime lamp shared with an indicator stays dark for the whole time it flashes, both halves; tail, side and plate lamps switch together, but a flash of main beam does not need them; the rear fog lamp goes off with the headlamps and
+  stays off until asked for again; the emergency stop signal works above 50 km/h at 4 ± 1 Hz and ends when the hazards start. The deceleration that starts it (6 m/s²) and ends it (2.5) is from Regulation 13-H.
+- **Decided without asking, easy to change:** main beam and the flash need the key on; side lamps stay on with the key off if their switch is on; switching the dipped beam off also clears the main and fog switches; with the key off the
+  indicator stalk keeps its place but nothing flashes; new controller buttons are given to people with a saved layout only where the button is free. On phones up to 920 px wide the test drive's top row breaks into two.
+- The Lights view has the looks All, Front, Rear and Beam on the wall. **"Dashboard" waits for phase 9**, as do the roof lamps and telltales: the model has no `LitCabin` or `LitTelltale` yet. The cabin lamp's switch already lights
+  the cabin, and its faces will follow by name. The faults (pull a fuse, fail an indicator lamp) are in.
+- The garage has no shadows, so light from the corner lamps passes through the car's body. It does not show in the pictures, but do not look for it to be right under the car.
+- The toolbar now holds nine views: its buttons are a little smaller on windows under 1440 px, and it breaks into two rows rather than run over the side panel (`packages/core/src/styles.css`).
+- Checked in the browser: every row of 8.1 except the telltales, in the Lights view (desktop, phone upright and sideways) and in the test drive by day from outside; a drive to 64 km/h and a full stop (brake lamps at 4 Hz, then the hazards by themselves);
+  its replay from the chase, trackside, orbit, bonnet and brake cameras; the corner window; drawing style; the eight older views. Leaving the Lights view gives the home view back as it was.
+- Not checked: the relay's sound by ear, a real phone, a real controller.
 
 Open for the user (carry on with the recommendation meanwhile):
 

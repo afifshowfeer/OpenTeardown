@@ -1,4 +1,5 @@
 import type { Action } from '@openteardown/core/controls'
+import { HEAD_SWITCH } from '../sim/lights.ts'
 import { SPOTS, useTestDrive, type Held } from '../sim/testDriveStore.ts'
 
 /**
@@ -29,6 +30,13 @@ export const ACTIONS: Action[] = [
   { id: 'neutral', label: 'Neutral', keys: ['KeyN', 'Digit0'], press: () => td().selectGear('N') },
   { id: 'release', label: 'Let go of all pedals', keys: ['KeyX'], press: () => td().releaseAll() },
   { id: 'abs', label: 'ABS on or off', keys: ['KeyL'], press: () => td().setAbs(!td().abs) },
+  { id: 'headlamps', label: 'Headlamp switch (Auto, Off, Side, Dipped)', keys: ['KeyH'],
+    press: () => td().setHeadlamps(HEAD_SWITCH[(HEAD_SWITCH.indexOf(td().lights.head) + 1) % HEAD_SWITCH.length]) },
+  { id: 'mainBeam', label: 'Main beam', keys: ['KeyF'], press: () => td().setMainBeam(!td().lights.main) },
+  { id: 'flash', label: 'Flash the main beam (while held)', keys: ['KeyG'], hold: (down) => td().flashMain(down) },
+  { id: 'indicateLeft', label: 'Indicate left (again to cancel)', keys: ['Comma'], press: () => td().indicate('left') },
+  { id: 'indicateRight', label: 'Indicate right (again to cancel)', keys: ['Period'], press: () => td().indicate('right') },
+  { id: 'hazards', label: 'Hazard lamps', keys: ['KeyK'], press: () => td().toggleHazards() },
   { id: 'sound', label: 'Sound on or off', keys: ['KeyM'], press: () => td().setSound(!td().sound) },
   { id: 'driving', label: 'Driving camera (chase, bonnet, orbit, trackside)', keys: ['KeyV'], press: () => td().cycleDriving() },
   { id: 'system', label: 'System camera (next)', keys: ['KeyC'], press: () => td().cycleSystem() },

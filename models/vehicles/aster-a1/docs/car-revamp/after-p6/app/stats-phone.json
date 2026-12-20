@@ -1,0 +1,34 @@
+{
+ "home-front34": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "drive-yard": {
+  "all": {
+   "calls": 105,
+   "triangles": 708798
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 353788
+  },
+  "frameMs": 17.8,
+  "busyMs": 15.8,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "drive-town": {
+  "all": {
+   "calls": 140,
+   "triangles": 694265
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 353788
+  },
+  "frameMs": 22.8,
+  "busyMs": 20.9,
+  "dpr": 1.5,
+  "level": "light"
+ }
+}
