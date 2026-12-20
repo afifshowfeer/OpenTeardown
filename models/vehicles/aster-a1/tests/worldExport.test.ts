@@ -7,6 +7,7 @@ import type { ImpostorSpec } from '../src/scene/worldImpostor.ts'
 import { noiseTile } from '../src/scene/groundNoise.ts'
 import { standOff } from '../src/scene/worldScatter.ts'
 import { LAYERS, type GroundLayer } from '../src/scene/worldGround.ts'
+import { REACH, seen, unpack, type StonesSpec } from '../src/scene/worldStones.ts'
 import { textureFile, type MaterialMaps } from '../src/scene/worldTextures.ts'
 
 // WB_EXPORT points at a trial build.
@@ -15,7 +16,11 @@ const path = (file: string) => fileURLToPath(new URL(file, EXPORT))
 const manifest = JSON.parse(readFileSync(path('world.json'), 'utf8'))
 const scatter = JSON.parse(readFileSync(path('scatter.json'), 'utf8'))
 
-interface Gltf { materials: { name: string; extras?: { maps?: MaterialMaps } }[]; images?: unknown[] }
+interface Gltf {
+  materials: { name: string; extras?: { maps?: MaterialMaps } }[]
+  meshes: { primitives: { material: number; attributes: Record<string, number> }[] }[]
+  images?: unknown[]
+}
 /** The JSON part of a .glb. */
 function glb(file: string): Gltf {
   const b = readFileSync(path(file))
@@ -67,11 +72,42 @@ test("the ground's layers are the shader's, in its order, and all one size: they
 })
 
 test('what lies on the land says where on its road it is and what it is made of', () => {
-  for (const name of ['WB_ground', 'WB_ground_standing']) {
-    assert.ok(glb('objects.glb').materials.some((m) => m.name === name), name)
+  const all = glb('objects.glb')
+  for (const name of ['WB_ground', 'WB_ground_rough', 'WB_ground_standing']) {
+    const made = all.materials.findIndex((m) => m.name === name)
+    assert.ok(made >= 0, name)
+    const parts = all.meshes.flatMap((m) => m.primitives).filter((p) => p.material === made)
+    assert.ok(parts.length > 0, name)
+    for (const p of parts) {
+      for (const a of ['_ROAD', '_ALONG', '_KIND']) assert.ok(a in p.attributes, `${name}: ${a}`)
+      // The rough roads' shader reads water, hollows, rims and the wheels' line as well.
+      assert.equal('_DETAIL' in p.attributes, name !== 'WB_ground', name)
+    }
   }
   // The roads' surfaces are the shader's business, not materials of their own.
   for (const m of glb('objects.glb').materials) assert.ok(!/^WB_(asphalt|gravel|dirt|mud)$/.test(m.name), m.name)
+})
+
+test('the loose stones lie beside the roads or in them, the largest first in every chunk, and few reach far', () => {
+  const spec = manifest.stones as StonesSpec
+  const { place, look } = unpack(spec, readFileSync(path(spec.file)))
+  assert.ok(spec.count > 50_000 && spec.count < 160_000, `${spec.count}`)
+  assert.equal(spec.chunks.reduce((n, c) => n + c[4], 0), spec.count)
+  for (const [west, south, low, first, count] of spec.chunks) {
+    for (let i = first; i < first + count; i++) {
+      const [x, y, z, r] = place.subarray(i * 4, i * 4 + 4)
+      assert.ok(x >= west - 1e-3 && x <= west + spec.chunk_m + 1e-3 && -z >= south - 1e-3 && -z <= south + spec.chunk_m + 1e-3 && y >= low - 1e-3)
+      assert.ok(r >= 0.004 && r < 0.1)
+      assert.ok(i === first || r <= place[i * 4 - 1], 'largest first')
+      assert.ok(look[i * 4 + 1] >> 5 < spec.kinds.length)
+    }
+    // Near by all of them are drawn, further off the larger ones, past the limit none.
+    const { per, most } = REACH.full
+    assert.equal(seen(place, first, count, 0, per, most), count)
+    const n = seen(place, first, count, 30, per, most)
+    for (let i = 0; i < count; i++) assert.equal(i < n, place[(first + i) * 4 + 3] > 30 / per)
+    assert.equal(seen(place, first, count, most, per, most), 0)
+  }
 })
 
 test('the noise the ground is mixed with covers 0 to 1 evenly, so a threshold is a share of the land', () => {

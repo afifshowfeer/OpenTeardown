@@ -25,9 +25,12 @@ import math
 
 import numpy as np
 
-from . import potholes_surface as ps
+from .. import ruts as rut_shape, terrain
+from . import potholes_surface as ps, rock_sculpt
 
 importlib.reload(ps)
+importlib.reload(rock_sculpt)
+importlib.reload(rut_shape)
 from . import challenge_kit as ck  # noqa: E402
 
 importlib.reload(ck)
@@ -36,9 +39,9 @@ NAME = "rock_garden"
 ZONE = 4
 ROAD = "rock_garden"
 SEED = 4404
+# Height of the land under each rock beside the track (features.json), m.
+STAND_AT = {44: 23.3404, 45: 25.8297, 46: 25.489, 47: 24.208, 48: 24.8901, 49: 25.8118, 50: 22.5282, 51: 23.0742}
 DS = 0.5
-RING = 40  # points round each rock
-RHO = [0.0, 0.15, 0.3, 0.43, 0.55, 0.65, 0.74, 0.81, 0.87, 0.915, 0.95, 0.975, 0.99, 0.998, 1.0]
 EXP = 0.6
 
 # The car (docs/TEST_DRIVE.md section 3.6): track, wheelbase, tyre width, clearance.
@@ -52,8 +55,9 @@ LOW = 0.11  # nothing taller passes under them on the line (4 cm under the clear
 CAR_HALF_WIDTH = 0.86
 
 ROCKS = (24.0, 24.0)  # metres free of rocks at each end (ruts, junctions, the gauge)
-RUT = {"width": 0.36, "depth": 0.06, "fade": 3.0, "offsets": (-TRACK / 2, TRACK / 2)}
-APRON = {"s": (40.0, 110.0), "inner": 3.2, "outer": 9.0, "blend": 4.0, "drop": 0.13}
+RUT = {"width": 0.62, "depth": 0.06, "fade": 5.5, "lip": 0.015, "sway": 0.07, "offsets": (-TRACK / 2, TRACK / 2)}
+# "from": where the levelling starts, at the shoulder's edge; "inner": the rocks beside the track are placed from here.
+APRON = {"s": (40.0, 110.0), "from": 2.75, "inner": 3.2, "outer": 9.0, "blend": 4.0, "drop": 0.13}
 
 
 def _smooth(t):
@@ -104,34 +108,9 @@ def to_local(r, x, y):
     return dx * ca + dy * sa, -dx * sa + dy * ca
 
 
-def rock_rings(r, rng=None):
-    """The drawn rock: world xy and height above base of every vertex on its rings (RHO x RING, then the centre),
-    with drawn-only chips of up to `chip` metres on the inner rings."""
-    phi = np.linspace(0, 2 * math.pi, RING, endpoint=False)
-    lobe = 1.0 + sum(amp * np.cos(k * phi + ph) for k, amp, ph in r["lobes"])
-    loops = []
-    hts = []
-    tau, psi = r["tilt"]
-    for rho in RHO[:0:-1]:  # outermost first, centre last
-        u = r["a"] * rho * lobe * np.cos(phi)
-        v = r["b"] * rho * lobe * np.sin(phi)
-        loops.append((u, v))
-        hts.append(r["h"] * max(1 - rho * rho, 0) ** EXP * (1 + tau * rho * np.cos(phi - psi)))
-    u = np.concatenate([l[0] for l in loops] + [[0.0]])
-    v = np.concatenate([l[1] for l in loops] + [[0.0]])
-    z = np.concatenate(hts + [[r["h"]]])
-    if rng is not None:
-        # Chipped facets: inner vertices nudged up or down by up to 4 mm (drawn only; within the 1 cm budget).
-        n_rim = RING * 2
-        z[n_rim:] += rng.uniform(-0.004, 0.004, len(z) - n_rim) * (z[n_rim:] > 0.02)
-    ca, sa = math.cos(r["yaw"]), math.sin(r["yaw"])
-    x = r["x"] + u * ca - v * sa
-    y = r["y"] + u * sa + v * ca
-    return x, y, z
-
-
-def rock_tris():
-    return ps.rings_mesh(len(RHO) - 1, RING, centre=True)
+def drawn_rock(r):
+    """The rock as it is drawn (rock_sculpt.py), the same every time."""
+    return rock_sculpt.mesh(r, rock_height, np.random.default_rng([SEED, r["id"]]))
 
 
 def _make_rock(rng, h_range, ab_range, x, y, yaw=None):
@@ -289,21 +268,17 @@ def _posts(F, rocks, line, L):
 # ---------------------------------------------------------------- the track's surface with its ruts
 
 def ruts(frame):
-    """The approach ruts at each end, where cars wait their turn and spin their wheels: (s0, s1, offset)."""
+    """The approach ruts at each end, where cars wait their turn and spin their wheels (wb/ruts.py). They end short of the
+    rocks, whose feet stand on the track as it was."""
     L = frame.length
-    return [(7.0, 21.0, o) for o in RUT["offsets"]] + [(L - 21.0, L - 7.0, o) for o in RUT["offsets"]]
+    return [rut_shape.rut(a, b, o, RUT["width"], RUT["depth"], RUT["fade"], RUT["lip"], RUT["sway"], phase)
+            for a, b, o, phase in ((5.5, 21.0, RUT["offsets"][0], 0.4), (6.5, 22.0, RUT["offsets"][1], 1.9),
+                                   (L - 22.0, L - 6.5, RUT["offsets"][0], 3.1), (L - 21.0, L - 5.5, RUT["offsets"][1], 4.6))]
 
 
 def rut_depth(frame, s, o):
-    """How far below the track's surface the ruts are at (s, o): the exported profile."""
-    s, o = np.asarray(s, float), np.asarray(o, float)
-    d = np.zeros(np.broadcast(s, o).shape)
-    w, D, fade = RUT["width"], RUT["depth"], RUT["fade"]
-    for s0, s1, off in ruts(frame):
-        e = np.abs(o - off)
-        f = _smooth((s - s0) / fade) * _smooth((s1 - s) / fade)
-        d = np.maximum(d, np.where(e < w / 2, D * f * 0.5 * (1 + np.cos(2 * math.pi * e / w)), 0.0))
-    return d
+    """How far below the track's surface the ruts are at (s, o) (their banks lie above it: less than nothing)."""
+    return -rut_shape.total(ruts(frame), s, o)
 
 
 def track_z(frame, s, o):
@@ -312,10 +287,10 @@ def track_z(frame, s, o):
 
 def _units(frame):
     half = float(frame.half[0])
-    base = list(np.linspace(-1, 1, 13))
-    for off in RUT["offsets"]:
-        base += list((off + np.arange(-0.2, 0.2001, 0.05)) / half)
-    return np.unique(np.round(base, 6))
+    close = rut_shape.columns(ruts(frame)) / half
+    close = close[np.concatenate([[True], np.diff(close) > 0.02])]
+    plain = np.array([u for u in np.linspace(-1, 1, 13) if np.abs(close - u).min() > 0.06 or abs(u) in (0.0, 1.0)])
+    return np.unique(np.round(np.concatenate([plain, close]), 6))
 
 
 # ---------------------------------------------------------------- ground: the apron and its bypass ruts
@@ -327,15 +302,16 @@ def bypass_offset(s):
 
 def shape_ground(ctx):
     """Levels a packed-dirt apron 3-9 m out from the track's centre, beside the rocks, a little below the
-    track's shoulder; then wears a pair of bypass ruts into it on one side, 12 cm deep."""
+    track's shoulder; then wears a pair of bypass ruts into it on one side, 12 cm deep. Elsewhere the track runs on a
+    bank of dug earth: wide in one place, slumped in the next, never a straight edge."""
     road = ctx.by_name[ROAD]
     frame = ps.Frame(road)
     g = ctx.ground.grid
     c0, _, t, left, _ = frame.at(0.0)
     s_lo, s_hi = APRON["s"]
     # Only the cells near the track (it is straight: a box round it).
-    pts = np.array([frame.point(s_lo - 8, 0), frame.point(s_hi + 8, 0)])
-    pad = APRON["outer"] + APRON["blend"] + 2
+    pts = np.array([frame.point(0, 0), frame.point(frame.length, 0)])
+    pad = APRON["outer"] + APRON["blend"] + 4
     r0, c0i = g.index(pts[:, 0].min() - pad, pts[:, 1].min() - pad)
     r1, c1i = g.index(pts[:, 0].max() + pad, pts[:, 1].max() + pad)
     rs = slice(max(int(r0), 0), min(int(r1) + 2, g.n))
@@ -346,9 +322,19 @@ def shape_ground(ctx):
     o = d @ left
     ao = np.abs(o)
     target = frame.z(np.clip(s, 0, frame.length), frame.half[0] + frame.sh) - APRON["drop"]
-    w = (_smooth((ao - APRON["inner"]) / 0.6) * _smooth((APRON["outer"] + APRON["blend"] - ao) / APRON["blend"])
+    w = (_smooth((ao - APRON["from"]) / 0.6) * _smooth((APRON["outer"] + APRON["blend"] - ao) / APRON["blend"])
          * _smooth((s - s_lo) / 6.0) * _smooth((s_hi - s) / 6.0))
     h = g.height[rs, cs]
+    past = ao - frame.half[0] - frame.sh
+    rag = terrain.fbm(X / 7.0, Y / 7.0, SEED + 9, octaves=3)
+    shelf = 1.6 + 3.4 * np.clip(rag + 0.35, 0, 1)  # how far out the bank stays near the track's height
+    fall = 0.1 * np.minimum(past, shelf) + 0.55 * np.maximum(past - shelf, 0)
+    ends = _smooth((s - 2.0) / 6.0) * _smooth((frame.length - 2.0 - s) / 6.0)
+    bank = frame.z(np.clip(s, 0, frame.length), frame.half[0] + frame.sh) - 0.07 - fall + 0.16 * rag * _smooth(past / 1.5)
+    # Broken: washed into runnels and lumps once it is clear of the track.
+    lumps = terrain.fbm(X / 3.6, Y / 3.6, SEED + 10, octaves=3)
+    bank += (0.75 * lumps - 0.5 * np.maximum(0.12 - np.abs(rag), 0) / 0.12) * _smooth((past - 1.3) / 2.2)
+    h = np.where(past > 0, h + np.maximum(bank - h, 0) * ends, h)
     new = h * (1 - w) + target * w
     # Bypass ruts: 0.9 m wide, 1.6 m apart (a car's track), 12 cm deep, on the right side.
     bo = bypass_offset(s)
@@ -356,6 +342,44 @@ def shape_ground(ctx):
         e = np.abs(o - (bo + k))
         new -= w * np.where(e < 0.9, 0.12 * 0.5 * (1 + np.cos(math.pi * e / 0.9)), 0.0)
     g.height[rs, cs] = new
+    # The rocks beside the track stand where they always stood: the land comes to them.
+    for r in design(frame)[0]:
+        if r["id"] not in STAND_AT:
+            continue
+        d = np.hypot(g.x[rs, cs] - r["x"], g.y[rs, cs] - r["y"])
+        for _ in range(3):
+            g.height[rs, cs] += (STAND_AT[r["id"]] - float(g.sample(g.height, r["x"], r["y"]))) * _smooth((3.2 - d) / 1.7)
+
+
+def boulders(ctx):
+    """{kind: rows of x, y, size} for wb/scatter.py: what was cleared off the track lies beside it, in heaps of a block or two
+    with smaller ones round them. On the open side from the shoulder out, on the other beyond the way round."""
+    frame = ps.Frame(ctx.by_name[ROAD])
+    rng = np.random.default_rng(SEED + 70)
+    edge = frame.half[0] + frame.sh
+    out = {"rock_m": [], "rock_s": []}
+
+    def add(kind, s, o, size):
+        wide = size * (1.0 if kind == "rock_m" else 0.5)  # metres it reaches from its middle
+        if not 6.0 < s < frame.length - 9.0:
+            return
+        if o > 0:
+            o = max(o, edge + (1.75 if kind == "rock_m" else 1.35) + 0.5 * wide)
+        else:
+            o = min(o, float(bypass_offset(s)) - 1.9 - wide)
+        out[kind].append((*frame.point(s, o), size))
+
+    for side, near, far in ((1, edge + 1.6, 9.5), (-1, 8.6, 14.5)):
+        s = 9.0 + 4.0 * rng.random()
+        while s < frame.length - 10.0:
+            o = side * (near + (far - near) * rng.random() ** 1.5)
+            for k in range(int(rng.integers(1, 3))):
+                add("rock_m", s + 1.5 * k + rng.normal(0, 0.3), o + rng.normal(0, 0.9) * k, 0.6 + 0.65 * rng.random() ** 1.6)
+            for _ in range(int(rng.integers(4, 9))):
+                a, d = rng.uniform(0, 2 * math.pi), 0.9 + 1.9 * rng.random() ** 1.4
+                add("rock_s", s + d * 1.5 * math.cos(a), o + d * math.sin(a), 0.5 + 0.9 * rng.random() ** 1.8)
+            s += rng.uniform(5.0, 11.5)
+    return {k: np.array(v) for k, v in out.items()}
 
 
 # ---------------------------------------------------------------- the challenge (TEST_DRIVE 6.4)
@@ -481,15 +505,10 @@ def rock_features(frame, ground, rocks):
 
 def rut_features(frame):
     out = []
-    for s0, s1, off in ruts(frame):
-        ss = np.arange(s0, s1 + 0.01, 1.0)
-        p = frame.point(ss, np.full_like(ss, off))
-        z = frame.z(ss, np.full_like(ss, off))
-        out.append({"kind": "rut", "zone": ZONE, "road": ROAD, "s": [s0, s1], "offset": round(off, 3),
-                    "width": RUT["width"], "depth": RUT["depth"], "fade": RUT["fade"],
-                    "points": np.round(np.column_stack([p, z]), 3).tolist(),
-                    "profile": "below the road surface: depth*f(s)*0.5*(1+cos(2*pi*e/width)) for |e| < width/2, "
-                               "e = |o - offset|, f = smoothstep((s-s0)/fade)*smoothstep((s1-s)/fade)"})
+    for r in ruts(frame):
+        ss = np.arange(r["s0"], r["s1"] + 0.01, 1.0)
+        oc = rut_shape.middle(r, ss)
+        out.append(rut_shape.feature(r, ROAD, ZONE, np.column_stack([frame.point(ss, oc), frame.z(ss, oc)])))
     return out
 
 
@@ -501,10 +520,8 @@ def build(ctx):
     rocks, line, posts, F = design(frame)
     coll = ctx.coll("RockGarden")
     mats = ctx.mats
-    rng = np.random.default_rng(SEED + 1)
 
     dirt = ps.tinted(mats, "dirt", "WB_rock_garden_dirt", 1.0, 0.05)
-    rut = ps.tinted(mats, "dirt", "WB_rock_garden_rut", 0.75, 0.0)
     shoulder = ps.tinted(mats, "dirt", "WB_rock_garden_shoulder", 1.0, 0.05)
     rock_mat = ps.tinted(mats, "rock", "WB_rock_garden_rock", 0.85, 0.0, box=True)
     white = materials.flat("WB_rock_garden_white", (0.8, 0.8, 0.78), 0.5)
@@ -515,50 +532,49 @@ def build(ctx):
     black = materials.flat("WB_rock_garden_black", (0.02, 0.02, 0.02), 0.5)
 
     # The track, rebuilt with its ruts.
-    rows = np.append(np.arange(0.0, frame.length, DS), frame.length)
+    rows = np.append(np.arange(0.0, frame.length - 0.25 * DS, DS), frame.length)
     rib = ps.Ribbon(frame, rows, _units(frame))
     S = np.repeat(rows[:, None], rib.m, 1)
     dz = rut_depth(frame, S, rib.offsets)
-    dz[:, [0, -1]] = 0
     rib.verts[:, 2] -= dz.ravel()
-    cm = rib.cell_materials(0, 1)
-    cell_rut = np.maximum.reduce([dz[:-1, :-1], dz[1:, :-1], dz[:-1, 1:], dz[1:, 1:]]) > 0.012
-    cm[cell_rut] = 2
-    tris, mi = rib.triangles(cm)
+    tris, mi = rib.triangles(rib.cell_materials(0, 1))
     verts = rib.all_verts()
     tris = ps.orient_up(verts, tris)
     me = scene.make_mesh(f"road_{ROAD}", verts, tris, scene.loop_values(rib.all_uv(), tris), mi)
+    # For the game's ground shader (bake_ground.py _DETAIL): how worn, and where the wheels run.
+    detail = np.zeros((len(verts), 4))
+    detail[:, 0], detail[:, 2] = -0.1, 0.6
+    detail[:, 1] = rut_shape.worn(ruts(frame), S, rib.offsets).ravel()
+    detail[:, 3] = np.repeat(line(rows), rib.m)
+    scene.point_color(me, "wb_detail", detail)
     obj = bpy.data.objects.get(f"Road_{ROAD}")
     if obj is not None:
-        ps.replace_mesh(obj, me, [dirt, shoulder, rut])
+        ps.replace_mesh(obj, me, [dirt, shoulder])
     else:
-        obj = scene.add_object(f"Road_{ROAD}", me, coll, [dirt, shoulder, rut])
+        obj = scene.add_object(f"Road_{ROAD}", me, coll, [dirt, shoulder])
         obj["road"], obj["surface"], obj["zone"] = ROAD, road.surface, ZONE
 
-    # The rocks: one mesh, flat-shaded facets, the rock texture box-mapped.
+    # The rocks: one mesh, the rock texture box-mapped, lit by their breaks (rock_sculpt.py).
     rp = ps.Parts()
-    tri = rock_tris()
     g = ctx.ground.grid
+    light, detail = [], []
     for r in rocks:
-        x, y, z = rock_rings(r, rng)
-        if r["on"] == "road":
-            s, o = _so_many(F, x, y)
-            base = track_z(frame, s, o)
-        else:
-            base = g.sample(g.height, x, y)
-        top = np.column_stack([x, y, base + z])
-        # A skirt under the rim, so no gap shows where the rock meets the ground.
-        skirt = top[:RING].copy()
-        skirt[:, 2] -= 0.06
-        v = np.vstack([top, skirt])
-        n = len(top)
-        st = []
-        for k in range(RING):
-            k1 = (k + 1) % RING
-            st += [[k, n + k, n + k1], [k, n + k1, k1]]
-        allt = np.vstack([tri, np.array(st)])
-        rp.add(v, ps.orient_out(v, allt, np.array([r["x"], r["y"], float(base.min()) - 0.2])))
-    robj = rp.make("RockGarden_rocks", coll, [rock_mat], smooth=False)
+        m = drawn_rock(r)
+        x, y = rock_sculpt.to_world(r, m["u"], m["v"])
+        s, o = _so_many(F, x, y)
+        base = track_z(frame, s, o) if r["on"] == "road" else g.sample(g.height, x, y)
+        v = np.column_stack([x, y, base + m["z"]])
+        t = ps.orient_out(v, m["tris"], np.array([r["x"], r["y"], float(base.min()) - 0.2]))
+        rp.add(v, t)
+        light.append(np.repeat(rock_sculpt.turned(r, m["face"]), 3, 0))
+        # Rubber where the line's wheels climb it.
+        wheel = np.abs(np.abs(o - line(s)) - TRACK / 2)
+        top = m["z"] / r["h"]
+        scuff = _smooth((0.2 - wheel) / 0.14) * _smooth((top - 0.3) / 0.4) * (r["on"] == "road")
+        detail.append(np.column_stack([np.full(len(x), -0.1), np.zeros(len(x)), m["z"], scuff]))
+    robj = rp.make("RockGarden_rocks", coll, [rock_mat])
+    robj.data.normals_split_custom_set(np.concatenate(light).tolist())
+    scene.point_color(robj.data, "wb_detail", np.concatenate(detail))
     robj["surface"] = "rock"
 
     # Marker posts.
@@ -631,13 +647,13 @@ def find_line(F, H, posts, max_slope=0.3):
 def rock_fit(r):
     """Largest difference (m) between the drawn rock and its formula: vertically where the surface is no
     steeper than 2:1 (a tyre's contact), horizontally on the steep fringe; at points across every triangle."""
-    x, y, z = rock_rings(r, np.random.default_rng(r["id"]))
-    v = np.column_stack([x, y, z])
-    t = rock_tris()
+    m = drawn_rock(r)
+    v = np.column_stack([m["u"], m["v"], m["z"]])
+    t = m["tris"][:-m["skirt"]]  # without the skirt
     rng = np.random.default_rng(7)
     w = rng.dirichlet((1, 1, 1), size=(len(t), 6))
     p = np.einsum("tkj,tjc->tkc", w, v[t]).reshape(-1, 3)
-    u, vv = to_local(r, p[:, 0], p[:, 1])
+    u, vv = p[:, 0], p[:, 1]
     zf = rock_height(r, u, vv)
     eps = 1e-3
     gx = (rock_height(r, u + eps, vv) - rock_height(r, u - eps, vv)) / (2 * eps)
@@ -693,8 +709,11 @@ def checks(ctx, check):
     gap = min(min(abs(q["o"] - float(line(q["s"]))) for q in posts), 9)
     check(gap >= CAR_HALF_WIDTH + 0.3, f"rock garden: marker posts {gap:.2f} m from the line ({len(posts)} posts)")
     # The ruts and apron.
-    d = rut_depth(frame, np.array([14.0]), np.array([TRACK / 2]))
-    check(abs(float(d[0]) - RUT["depth"]) < 1e-6, f"rock garden: approach ruts {100 * RUT['depth']:.0f} cm deep in the wheel tracks")
+    s, o = np.arange(12.0, 16.0, 0.05)[:, None], TRACK / 2 + np.arange(-0.15, 0.15, 0.01)[None]
+    d = rut_depth(frame, s, o).max()
+    check(0.8 * RUT["depth"] < d <= RUT["depth"] + 1e-6, f"rock garden: approach ruts {100 * d:.0f} cm deep in the wheel tracks")
+    clear = np.abs(rut_depth(frame, np.arange(ROCKS[0] - 1.5, frame.length - ROCKS[1] + 1.5, 0.1)[:, None], np.arange(-2.3, 2.3, 0.1)[None])).max()
+    check(clear < 1e-9, "rock garden: no rut reaches the rocks")
     g = ctx.ground.grid
     s = np.arange(APRON["s"][0] + 8, APRON["s"][1] - 8, 2.0)
     for side in (1, -1):

@@ -190,10 +190,10 @@ export const BOUNCE = 0.35
 
 /**
  * Sets up objects.glb (roads, zones, the sea) once it is loaded. `env` is the sky map, `turn` its rotation (shared: it
- * follows the island), `sea` the sea's material, `pieces` the ground's, for what lies on the land (worldGround.ts).
+ * follows the island), `sea` the sea's material, `pieces` and `rough` the ground's, for what lies on the land (worldGround.ts).
  */
-export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: IslandMap, sea: Material, pieces: MeshStandardMaterial) {
-  Object.assign(pieces, { envMap: env, envMapRotation: turn, envMapIntensity: BOUNCE })
+export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: IslandMap, sea: Material, pieces: MeshStandardMaterial, rough: MeshStandardMaterial) {
+  for (const m of [pieces, rough]) Object.assign(m, { envMap: env, envMapRotation: turn, envMapIntensity: BOUNCE })
   root.traverse((o) => {
     const mesh = o as Mesh
     if (!mesh.isMesh) return
@@ -207,7 +207,7 @@ export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: 
     mesh.receiveShadow = true
     if (material.name.startsWith('WB_ground')) {
       mesh.castShadow = material.name === 'WB_ground_standing'
-      mesh.material = pieces
+      mesh.material = material.name === 'WB_ground' ? pieces : rough
       material.dispose()
       return
     }

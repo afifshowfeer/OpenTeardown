@@ -116,8 +116,9 @@ def unpacked(data, rows, columns):
     return np.cumsum(np.cumsum(d, 0), 1) & 0xFFFF
 
 
-def write(out_dir, ground, roads, nodes, features, scatter=None):
-    """`scatter`: step 5's placements, {kind: [[x, y, z, yaw, scale], ...]}; written by step 7's export."""
+def write(out_dir, ground, roads, nodes, features, scatter=None, stones=None):
+    """`scatter`: step 5's placements, {kind: [[x, y, z, yaw, scale], ...]}; written by step 7's export. `stones`: the
+    loose stones (wb/stones.py)."""
     os.makedirs(out_dir, exist_ok=True)
     g = ground.grid
     h = g.height
@@ -171,7 +172,7 @@ def write(out_dir, ground, roads, nodes, features, scatter=None):
     except ImportError:
         bpy = None
     if bpy is not None:
-        bake.run(out_dir, ground, roads, nodes, features, scatter)
+        bake.run(out_dir, ground, roads, nodes, features, scatter, stones)
         from . import probes
         importlib.reload(probes)
         probes.write(out_dir)  # probes.json: drawn heights for tests/terrain.test.ts (test data, not downloaded)

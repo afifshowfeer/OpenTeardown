@@ -1,5 +1,6 @@
 import { BatchedMesh, Group, Matrix4, Mesh, type BufferGeometry, type Material } from 'three'
 import { loadGlb, type Chunk, type WorldManifest } from './worldData.ts'
+import { inView, type View } from './worldScatter.ts'
 
 /**
  * The island's ground: 576 chunks of 64 m, each drawn at one of five levels of detail by its distance from the
@@ -152,6 +153,7 @@ export class Terrain {
     this.at.x = x
     this.at.y = y
     this.stale = false
+    this.culled.stale = true
     this.frame++
     const bands = this.bands
     const neededPages: Set<string>[] = [new Set(), new Set()]
@@ -200,6 +202,36 @@ export class Terrain {
       chunksPerLevel: tris,
       pagesLoaded: [...this.pages[0].values(), ...this.pages[1].values()].filter((p) => p.state === 'ready').length,
       pagesLoading: this.loading + this.queue.length,
+    }
+  }
+
+  private culled = { x: Infinity, y: Infinity, view: null as View | null, stale: true }
+
+  /**
+   * Leaves out the chunks that a camera at build (x, y) cannot see. `view`: what it sees, with viewOf's margin; null for all
+   * round. three.js would test every chunk in every frame; with the margin this holds until the camera has turned or moved
+   * a little, and so does the order three.js sorted them in (nearest first).
+   */
+  cull(x: number, y: number, view: View | null) {
+    if (!this.ready) return
+    const last = this.culled, was = last.view
+    const same = !last.stale && (view && was ? was.x * view.x + was.y * view.y > 0.97 && view.sin < was.sin + 0.02 : view === was)
+      && Math.hypot(x - last.x, y - last.y) < STEP * 2
+    for (const b of this.batches) {
+      if (!b) continue
+      b.perObjectFrustumCulled = !view
+      b.sortObjects = !view || !same
+    }
+    if (same) return
+    this.culled = { x, y, view, stale: false }
+    const half = this.manifest.terrain.chunk_m / 2
+    for (const c of this.chunks) {
+      if (!c.drawn) continue
+      const { batch, node } = c.drawn
+      const [x0, y0, x1, y1] = c.chunk.bounds
+      const on = !view || inView(view, (x0 + x1) / 2 - x, (y0 + y1) / 2 - y, half * Math.SQRT2 + STEP * 2)
+      const id = batch >= 2 ? this.instances.get(node) : this.slots[batch].find((s) => s.node === node)?.instance
+      if (id !== undefined) this.batches[batch]!.setVisibleAt(id, on)
     }
   }
 

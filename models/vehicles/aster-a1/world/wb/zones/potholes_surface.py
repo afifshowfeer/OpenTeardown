@@ -90,7 +90,7 @@ class Ribbon:
         lo_cols, hi_cols = roads.verge_offsets((half + sh)[:, None])
         self.offsets = np.hstack(lo_cols + cols + hi_cols)
         self.n, self.m = self.offsets.shape
-        self.first = 3 if sh > 0 else 2  # column index of the carriageway's right edge
+        self.first = roads.SIDE + (1 if sh > 0 else 0)  # column index of the carriageway's right edge
         self.last = self.m - 1 - self.first  # and its left edge
         z = roads.verge_z(frame.z(np.repeat(self.rows[:, None], self.m, 1), self.offsets))
         xy = c[:, None, :] + left[:, None, :] * self.offsets[..., None]
@@ -222,11 +222,14 @@ class Parts:
     """Triangles collected from many small parts, made into one mesh (one object per kind of thing)."""
 
     def __init__(self):
-        self.v, self.t, self.m = [], [], []
+        self.v, self.t, self.m, self.uv, self.bright = [], [], [], [], []
         self.count = 0
 
-    def add(self, verts, tris, material=0):
+    def add(self, verts, tris, material=0, uv=None, bright=1.0):
+        """`uv`: N x 2, else world xy; `bright`: per vertex, how bright the game draws it there (bake_ground.py)."""
         verts = np.asarray(verts, float)
+        self.uv.append(verts[:, :2] if uv is None else np.asarray(uv, float))
+        self.bright.append(np.broadcast_to(np.asarray(bright, float), (len(verts),)))
         tris = np.asarray(tris, np.int64).reshape(-1, 3)
         self.v.append(verts)
         self.t.append(tris + self.count)
@@ -252,11 +255,14 @@ class Parts:
         return np.vstack(self.v), np.vstack(self.t), np.concatenate(self.m)
 
     def make(self, name, coll, materials, smooth=False, uv=None):
-        """The object (uses bpy). UVs in metres: world xy unless `uv` (N x 2 per vertex) is given."""
+        """The object (uses bpy). UVs in metres: those given with each part unless `uv` (N x 2 per vertex) is."""
         from .. import scene
         v, t, m = self.arrays()
-        uvv = v[:, :2] if uv is None else uv
+        uvv = np.vstack(self.uv) if uv is None else uv
         me = scene.make_mesh(name.lower(), v, t, scene.loop_values(uvv, t), m, smooth=smooth)
+        b = np.concatenate(self.bright)
+        if (b != 1).any():
+            scene.point_color(me, "wb_bright", np.repeat(b[:, None], 4, 1))
         return scene.add_object(name, me, coll, materials)
 
 

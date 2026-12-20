@@ -15,7 +15,7 @@ import tempfile
 import numpy as np
 
 # Material: share of the triangles kept, and the tiles too small to bother with.
-KEEP = {"WB_ground": 0.11, "WB_ground_standing": 0.18, "WB_plain": 0.33, "WB_plain_metal": 0.33}
+KEEP = {"WB_ground": 0.11, "WB_ground_rough": 0.11, "WB_ground_standing": 0.18, "WB_plain": 0.33, "WB_plain_metal": 0.33}
 LEAST = 400
 
 

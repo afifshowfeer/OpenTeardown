@@ -8,6 +8,10 @@
                  _ROAD   across the road from its middle (m, + left); past the carriageway's edge (m, negative on it);
                          past the shoulder's outer edge (m, negative inside); how much traffic marks it (0 at a junction)
                  _ALONG  metres along the road, less a multiple of FOLD
+                 _DETAIL on the rough roads (surfaces.ROUGH) and the rocks, from the mesh's colour attribute wb_detail: metres
+                         under standing water (negative: dry); how worn or hollow (0..1); on broken asphalt, metres outside
+                         a hole's rim, on a track outside the mud, on a rock above its foot; on a track, the middle of
+                         the wheels' two lines (m, + left), on a rock, rubber (0..1)
                  _KIND   the layer it is made of and the layer beside it (indices in surfaces.GROUND), how much mud
                          lies on it (0..1), and its brightness
 """
@@ -175,7 +179,7 @@ class Pieces:
         return out
 
     def attributes(self, obj, c):
-        """(_ROAD, _ALONG, _KIND) for every corner of mesh_corners' `c`; corners of other materials get zeros."""
+        """(_ROAD, _ALONG, _KIND, _DETAIL) for every corner of mesh_corners' `c`; corners of other materials get zeros."""
         n = len(c["pos"])
         road_at = np.tile([NONE, NONE, NONE, 0.0], (n, 1))
         along = np.zeros(n)
@@ -196,7 +200,7 @@ class Pieces:
                 self._meet(c["pos"], road_at, (road.spec["from"], road.spec["to"]), road)
             base, beside = self.layer(self._drawn(road)), self.layer(surfaces.SHOULDER.get(road.surface, "dirt"))
             # A triangle of the shoulder's material still belongs to the carriageway's side of the edge.
-            own = {i for i, name in enumerate(names) if name.endswith(("_edge", "_wall", "_floor"))}
+            own = {i for i, name in enumerate(names) if name.endswith(("_edge", "_patch", "_tar"))}
             kind[~np.isin(slot, list(own)), 0] = base
             kind[:, 1] = beside
             self._soften(c["pos"], kind, slot, names)
@@ -213,7 +217,9 @@ class Pieces:
                 kind[:, 1] = self.layer("gravel")
             else:
                 road_at[:, 2] = r - (r.max() - 0.5)
-        return road_at, along, kind
+        if "wb_bright" in c["cols"]:
+            kind[:, 3] *= c["cols"]["wb_bright"][:, 0]
+        return road_at, along, kind, c["cols"].get("wb_detail", np.tile([-0.1, 0.0, 0.6, 0.0], (n, 1)))
 
     @staticmethod
     def _drawn(road):
@@ -236,7 +242,7 @@ class Pieces:
 def primitive(parts):
     """One indexed primitive from [{"pos", "nrm", "road", "along", "kind"}] corner arrays (glTF axes)."""
     from .bake_gltf import to_gltf
-    keys = ("pos", "nrm", "road", "along", "kind")
+    keys = ("pos", "nrm", "road", "along", "kind") + (("detail",) if "detail" in parts[0] else ())
     for p in parts:
         p["along"] = p["along"] - FOLD * np.floor(p["along"].min() / FOLD)
     flat = np.concatenate([np.column_stack([p[k] for k in keys]) for p in parts]).astype(np.float32)
@@ -245,5 +251,6 @@ def primitive(parts):
     _, first, inverse = np.unique(keyed, return_index=True, return_inverse=True)
     v = flat[first]
     return ({"POSITION": to_gltf(v[:, 0:3]).astype(np.float32), "NORMAL": to_gltf(v[:, 3:6]).astype(np.float32),
-             "_ROAD": v[:, 6:10], "_ALONG": v[:, 10:11].copy().ravel(), "_KIND": v[:, 11:15]},
+             "_ROAD": v[:, 6:10], "_ALONG": v[:, 10:11].copy().ravel(), "_KIND": v[:, 11:15],
+             **({"_DETAIL": v[:, 15:19]} if v.shape[1] > 15 else {})},
             inverse.reshape(-1, 3).astype(np.uint32))

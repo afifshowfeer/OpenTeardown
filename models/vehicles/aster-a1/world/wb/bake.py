@@ -135,7 +135,8 @@ def _objects(out_dir, pieces):
                     key, plain = d["name"], False
                 lies = d["name"] in surfaces.PIECES
                 if lies:
-                    key, plain = "WB_ground_standing" if d["name"] in surfaces.STANDING else "WB_ground", False
+                    rough = "WB_ground_rough" if obj.name.startswith(surfaces.ROUGH) else "WB_ground"
+                    key, plain = "WB_ground_standing" if d["name"] in surfaces.STANDING else rough, False
                 px, py = (np.floor((cen[:, :2] + bake_terrain.HALF) / GROUND_TILE).astype(int).T if lies or key == "WB_plain" else (tx, ty))
                 for t in set(zip(px[c["mat"] == mi].tolist(), py[c["mat"] == mi].tolist())):
                     sel = (c["mat"] == mi) & (px == t[0]) & (py == t[1])
@@ -149,6 +150,8 @@ def _objects(out_dir, pieces):
                             "uv": None if c["uv"] is None else c["uv"][corner], "cols": cols}
                     if lies:
                         part.update(zip(("road", "along", "kind"), (a[corner] for a in on_ground)))
+                        if key != "WB_ground":
+                            part["detail"] = on_ground[3][corner]
                     g = groups.setdefault((key, t), {"parts": [], "objects": set(), "collections": set(),
                                                      "materials": set(), "d": d, "plain": plain, "ground": lies})
                     g["parts"].append(part)
@@ -392,7 +395,7 @@ def heights(q, head):
     return head["min"] + q * head["step"]
 
 
-def run(out_dir, ground, roads, nodes, features, scatter):
+def run(out_dir, ground, roads, nodes, features, scatter, stones=None):
     t0 = time.time()
     from . import atmosphere, bake_ground, bake_objects, cover, island_map
     importlib.reload(bake_gltf)
@@ -428,7 +431,8 @@ def run(out_dir, ground, roads, nodes, features, scatter):
         for n in ("scatter.json", "scatter.glb"):
             os.remove(os.path.join(out_dir, n))
 
-    from . import bake_sights, zones
+    from . import bake_sights, stones as loose, zones
+    stone_info = loose.write(out_dir, stones)[0] if stones is not None else None
     sight_jobs, sight_info = bake_sights.write(out_dir, zones.context(roads, nodes, ground))
     jobs += sight_jobs
     _log(f"sights: {sight_info['things']} things of {sight_info['geometries']} kinds, {sight_info['triangles']} triangles ({time.time() - t0:.1f} s)")
@@ -484,7 +488,8 @@ def run(out_dir, ground, roads, nodes, features, scatter):
     small = ("textures/half/", "sky_half", "island_half", "ground_half")  # phones load these instead of the whole ones
     half = sum(v for k, v in files.items() if k.startswith(small))
     whole = sum(v for k, v in files.items() if k.startswith(("textures/", "sky", "island", "ground"))) - half
-    later = tuple(n for n in bake_sights.FILES if n not in bake_sights.FIRST)  # fetched after the first view
+    later = (*(n for n in bake_sights.FILES if n not in bake_sights.FIRST), loose.FILE)  # fetched after the first view
+    later = tuple(n for n in later if n in files)
     first = sum(v for k, v in files.items() if not k.startswith((*paged, FAR_FILE, *later))) - half
     levels = [{"lod": k, "step_m": s, "band_m": bake_terrain.BANDS[k], "triangles_per_chunk": bake_terrain.triangles(s),
                "triangles_all_chunks": int(tris[..., k].sum()),
@@ -534,6 +539,7 @@ def run(out_dir, ground, roads, nodes, features, scatter):
                                   for k, v in kinds.items()}},
         "atmosphere": {"file": "atmosphere.json", "fog": atm.get("fog")},
         "sights": sight_info,
+        "stones": stone_info,
         "island_map": island,
         "cover_map": covered,
         "ground": {"layers": layers,
