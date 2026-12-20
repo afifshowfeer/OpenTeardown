@@ -10,12 +10,15 @@ interface TouchPrefs {
   steer: 'wheel' | 'tilt'
   /** Tilt the other way round (a few phones report it mirrored). */
   reverse: boolean
+  /** A short buzz when the car hits its bump stops or its underside (src/sim/feel.ts), where the browser can. */
+  buzz: boolean
   /** The how-to-drive card has been closed once. */
   coached: boolean
   /** The corner window has been opened once. */
   pipUsed: boolean
   setSteer: (steer: 'wheel' | 'tilt') => void
   setReverse: (reverse: boolean) => void
+  setBuzz: (buzz: boolean) => void
   setCoached: (coached: boolean) => void
   setPipUsed: () => void
 }
@@ -25,16 +28,21 @@ export const useTouchPrefs = create<TouchPrefs>()(
     (set) => ({
       steer: 'wheel',
       reverse: false,
+      buzz: true,
       coached: false,
       pipUsed: false,
       setSteer: (steer) => set({ steer }),
       setReverse: (reverse) => set({ reverse }),
+      setBuzz: (buzz) => set({ buzz }),
       setCoached: (coached) => set({ coached }),
       setPipUsed: () => set({ pipUsed: true }),
     }),
     { name: 'openteardown-touch', version: 1 },
   ),
 )
+
+/** Whether this browser can make the phone buzz (Safari on iPhones cannot). */
+export const CAN_BUZZ = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function'
 
 /** A touch screen with no mouse: phones and tablets get the touch layout. */
 export const TOUCH = '(hover: none) and (pointer: coarse)'

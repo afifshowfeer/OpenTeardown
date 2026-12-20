@@ -188,7 +188,7 @@ test('terrain: surface.png decodes to one id per 2 m cell', { skip }, () => {
   for (let k = 0; k < img.pixels.length; k += 97) assert.ok(ids.has(img.pixels[k]), `id ${img.pixels[k]}`)
 })
 
-test('terrain: height() is fast (1e6 random lookups well under 1.5 s)', { skip }, () => {
+test('terrain: height() is fast (1e6 random lookups under 0.8 s)', { skip }, (t) => {
   const T = terrain()
   let seed = 7
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -204,9 +204,14 @@ test('terrain: height() is fast (1e6 random lookups well under 1.5 s)', { skip }
   }
   let acc = 0
   for (let k = 0; k < 20000; k++) acc += T.height(xs[k], ys[k])
-  const t0 = performance.now()
-  for (let k = 0; k < N; k++) acc += T.height(xs[k], ys[k])
-  const ms = performance.now() - t0
+  // The best of several rounds: the other test files run at the same time, and their load is not this code's.
+  let ms = Infinity
+  for (let round = 0; round < 12 && (round < 3 || ms >= 800); round++) {
+    const t0 = performance.now()
+    for (let k = 0; k < N; k++) acc += T.height(xs[k], ys[k])
+    ms = Math.min(ms, performance.now() - t0)
+  }
+  t.diagnostic(`${ms.toFixed(0)} ms for 1e6 lookups`)
   assert.ok(Number.isFinite(acc))
-  assert.ok(ms < 1500, `${ms.toFixed(0)} ms for 1e6 lookups`)
+  assert.ok(ms < 800, `${ms.toFixed(0)} ms for 1e6 lookups`)
 })

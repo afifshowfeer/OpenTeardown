@@ -7,7 +7,9 @@
  */
 
 import { Vehicle, VEHICLE, type VehicleGeometry, type VehicleOptions, type VehicleEventKind } from './vehicle.ts'
-import { newTyreForce, tyreForces, TYRE, type Patch, type TyreForce } from './tyre.ts'
+import { looseRolling } from './looseGround.ts'
+import { Movables } from './movables.ts'
+import { isLoose, newTyreForce, slideShare, tyreForces, TYRE, type Patch, type Slip, type TyreForce } from './tyre.ts'
 import { DEFAULT_SPEC, DRIVELINE_STEP, Drivetrain, type ClutchState, type DrivetrainSpec, type EngineState, type Gear, type Pedals } from './drivetrain.ts'
 import { BrakeSystem, BRAKE_SPEC, frontBrake, masterPressure, rearBrake, rearPressure, type AbsMode } from './braking.ts'
 import { steer, type SteeringState } from './steering.ts'
@@ -177,6 +179,8 @@ export class TestDrive {
   readonly brakes: BrakeSystem
   readonly cooling: EngineCooling
   ground: Ground
+  /** Cones and light props, where they stand or lie. */
+  readonly movables: Movables
   readonly inputs: DriveInputs = { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0, abs: true }
   readonly frame: TestDriveFrame
   /** 1 real time, 0.25 or 0.1 slow motion: the whole world slows together. */
@@ -192,6 +196,7 @@ export class TestDrive {
   private wheelAngle = 0
   private readonly tyre: TyreForce[] = [newTyreForce(), newTyreForce(), newTyreForce(), newTyreForce()]
   private readonly patch: Patch[] = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]
+  private readonly slip: Slip[] = [{ kappa: 0, tan: 0 }, { kappa: 0, tan: 0 }, { kappa: 0, tan: 0 }, { kappa: 0, tan: 0 }]
   private readonly sumFx = new Float64Array(4)
   private readonly sumFy = new Float64Array(4)
   private readonly brakeTorque = new Float64Array(4)
@@ -212,6 +217,7 @@ export class TestDrive {
 
   constructor(geometry: VehicleGeometry, ground: Ground, options: TestDriveOptions = {}) {
     this.ground = ground
+    this.movables = new Movables(ground.movables ?? [])
     this.vehicle = new Vehicle(geometry, options)
     const spec: DrivetrainSpec = geometry.gearbox ? { ...DEFAULT_SPEC, ...geometry.gearbox } : DEFAULT_SPEC
     this.drivetrain = new Drivetrain(spec, { differential: true })
@@ -225,9 +231,10 @@ export class TestDrive {
     this.reset(options.x ?? 0, options.y ?? 0, options.heading ?? Math.PI / 2)
   }
 
-  /** Puts the car at rest at (x, y) facing `heading`; the engine and temperatures keep their state. */
+  /** Puts the car at rest at (x, y) facing `heading`, and whatever it has knocked over back up; the engine and temperatures keep their state. */
   reset(x: number, y: number, heading: number) {
     this.vehicle.reset(this.ground, x, y, heading)
+    this.movables.reset()
     this.stopWheels()
     this.publish()
   }
@@ -238,6 +245,7 @@ export class TestDrive {
     d.wheelL = d.wheelR = d.wheel = 0
     if (d.reduction !== null) d.input = 0
     for (const p of this.patch) p.x = p.y = 0
+    for (const s of this.slip) s.kappa = s.tan = 0
   }
 
   /**
@@ -260,6 +268,7 @@ export class TestDrive {
       if (this.pedals.clutch < 0.5 && d.state === 'running') d.engine = d.input
     }
     for (const p of this.patch) p.x = p.y = 0
+    for (const s of this.slip) s.kappa = s.tan = 0
     this.publish()
   }
 
@@ -378,6 +387,7 @@ export class TestDrive {
     const resets = v.resets
     v.integrate(h, this.ground)
     if (v.resets !== resets) this.stopWheels()
+    this.movables.step(h, v, this.ground)
 
     // Engine heat into the coolant: about as much as the useful work (TEST_DRIVE 4.8), so the combustion power.
     this.fuelUsed += d.fuelFlow * h
@@ -413,13 +423,14 @@ export class TestDrive {
    */
   private wheelTorque(i: number, omega: number, brakeTorque: number, hd: number) {
     const v = this.vehicle
-    const t = tyreForces(this.tyre[i], v.load[i], v.vx[i], v.vy[i], omega, v.surface[i], this.patch[i], hd)
+    const t = tyreForces(this.tyre[i], v.load[i], v.vx[i], v.vy[i], omega, v.surface[i], this.patch[i], hd, this.slip[i], v.grip[i])
     this.sumFx[i] += t.fx
     this.sumFy[i] += t.fy
     const r = TYRE.radius
     const braking = brakeTorque * fade(this.brakeTemp[i])
     this.brakeTorque[i] = braking
-    const rolling = v.surface[i].rolling * v.load[i] * r
+    const surface = v.surface[i]
+    const rolling = (isLoose(surface) ? looseRolling(surface.rolling, v.load[i], slideShare(v.vx[i], v.vy[i], omega)) : surface.rolling) * v.load[i] * r
     // Rolling resistance holds at rest like a brake (it once faded out below 1 rad/s, which made it a damper: a car
     // in neutral rolled down any slope, 13 cm/s on the yard's 0.5 %, where a real one stands until the slope passes
     // the surface's rolling coefficient, 1.2 % on asphalt).

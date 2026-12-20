@@ -20,11 +20,12 @@ import math
 
 import numpy as np
 
-from .. import roads, ruts as rut_shape, terrain
+from .. import roads, roughness, ruts as rut_shape, terrain
 from . import town_kit
 
 importlib.reload(town_kit)
 importlib.reload(rut_shape)
+importlib.reload(roughness)
 from . import challenge_kit as ck  # noqa: E402
 
 importlib.reload(ck)
@@ -43,6 +44,11 @@ WAVES = [(850.0, 0.4), (880.0, -0.4), (910.0, 0.4), (940.0, -0.4), (970.0, 0.4)]
 # Rebuilt stretches of the trail: (name, s from, s to, row spacing along, columns across the carriageway).
 SECTIONS = [("upper", 100.0, 190.0, 0.25, 36), ("washboard", 420.0, 500.0, 0.0875, 9), ("mid", 555.0, 605.0, 0.5, 18),
             ("bend", 686.0, 722.0, 0.25, 36), ("lower", 1100.0, 1170.0, 0.25, 36)]
+# Gravel you can feel (wb/roughness.py) between them, clear of the junctions, the gates, every feature above and the
+# run-up to the washboard, where the car must arrive settled. Rows 0.5 m apart, so the mesh shows it within 1 cm.
+ROUGH = [(34.0, 100.0), (190.0, 372.0), (510.0, 555.0), (605.0, 686.0), (722.0, 838.0), (982.0, 1100.0), (1170.0, 1193.0)]
+ROUGH_FADE = 8.0
+SECTIONS += [(f"rough {k + 1}", a, b, 0.5, 9) for k, (a, b) in enumerate(ROUGH)]
 TRACK = 1.53  # the car's track: ruts are worn where its wheels run
 # Ruts (wb/ruts.py): one under each wheel; the two of a pair neither start nor end together.
 RUTS = [rut_shape.rut(s0 + (0.0 if side < 0 else 2.5), s1 - (3.5 if side < 0 else 0.0), side * TRACK / 2, w, d, fade, lip, 0.06,
@@ -137,6 +143,17 @@ def detail(road, p, s, o, x, y, z):
     return out
 
 
+_rough = {}
+
+
+def rough(road):
+    """The gravel's roughness (wb/roughness.py), the same every time."""
+    key = round(road.length, 3)
+    if key not in _rough:
+        _rough[key] = roughness.make("C", 8008, road.length, float(road.width_at().max()) / 2, ROUGH, ROUGH_FADE)
+    return _rough[key]
+
+
 def _ellipse(road, s, offset, a, b):
     xy, z, t, left, half = frame_at(road, s)
     c = xy[0] + left[0] * offset
@@ -213,7 +230,8 @@ def height(road, s, o, x, y, pshapes=None):
     sh = road.kind["shoulder"]
     on = np.clip((half + sh - np.abs(o)) / sh, 0.0, 1.0)
     base = surface_z(road, np.ravel(s), np.ravel(o)).reshape(np.shape(s))
-    return base + waves(s) + washboard(s) * on + ruts(s, o) + puddles(road, x, y, pshapes)
+    return (base + waves(s) + washboard(s) * on + ruts(s, o) + puddles(road, x, y, pshapes)
+            + roughness.drawn(rough(road), s, o, half, sh))
 
 
 def water_level(road, p):
@@ -283,6 +301,7 @@ def features(ctx, p=None):
                     "depth": q["depth"], "profile": "raised_cosine",
                     "formula": "dz = -depth * (1 + cos(pi*rho))/2, rho = elliptic distance from centre (1 at the rim)",
                     "water_level": round(water_level(road, q), 4), "floor_surface": "mud"})
+    out.append(roughness.feature(rough(road), ROAD, ZONE))
     return out
 
 
@@ -419,7 +438,7 @@ def _retrofit_trail(road, cuts):
     at = np.tile([-0.1, 0.0, 0.6, 0.0], (len(me.vertices), 1))
     at[:, 3] = np.repeat(line(road.s), cols)
     scene.point_color(me, "wb_detail", at)
-    obj["features"] = "dips/crests applied; washboard, rut, mud and puddle stretches cut out (Forest_TrailDetail)"
+    obj["features"] = "dips/crests applied; washboard, rut, mud, puddle and rough stretches cut out (Forest_TrailDetail)"
     return True
 
 
@@ -510,6 +529,15 @@ def checks(ctx, check):
     ok &= all(inside(m[0] - m[2] * 1.3, m[0] + m[2] * 1.3) for m in MUD)
     ok &= all(inside(q[0] - q[2], q[0] + q[2]) for q in PUDDLES)
     check(ok, "forest: every washboard, rut, mud patch and puddle lies in a rebuilt stretch")
+    r = rough(road)
+    ss, oo = np.meshgrid(np.arange(0, road.length, 0.1), np.linspace(-2.2, 2.2, 23), indexing="ij")
+    full = roughness.strength(r, ss, oo, 2.25, 0.5) > 0.999
+    rms = roughness.felt(r, ss, oo, 2.25, 0.5)[full].std()
+    check(0.004 < rms < 0.006, f"forest: rough gravel is class C ({1000 * rms:.1f} mm rms over {full[:, 11].mean() * road.length:.0f} m of trail)")
+    quiet = [(0, 32), (road.length - 32, road.length), (380, 505)] + [(a, b) for n, a, b, _, _ in SECTIONS if not n.startswith("rough")]
+    quiet += [(c - 11, c + 11) for c, _ in WAVES]
+    check(all(roughness.strength(r, ss[(ss[:, 0] >= a) & (ss[:, 0] <= b)], 0.0, 2.25, 0.5).max() < 1e-9 for a, b in quiet),
+          "forest: none of it at the junctions, the gates, the features or before the washboard")
     check(all(not any(a - 1 <= c <= b + 1 for _, a, b, _, _ in SECTIONS) for c, _ in WAVES),
           "forest: dips and crests are clear of the rebuilt stretches")
     # The ground follows the dips and crests (shape_ground has run): still 0.25 m under the surface.

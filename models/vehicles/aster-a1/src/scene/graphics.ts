@@ -79,7 +79,10 @@ interface GraphicsPrefs {
   graphics: GraphicsChoice
   /** Whether the frame time, draw calls, triangles and resolution are shown over the drive. */
   showPerformance: boolean
+  /** Whether the driving cameras shake with the body (src/sim/feel.ts); off at first for who asks for less motion. */
+  cameraShake: boolean
   setShowPerformance: (show: boolean) => void
+  setCameraShake: (shake: boolean) => void
   setGraphics: (graphics: GraphicsChoice) => void
 }
 
@@ -90,6 +93,8 @@ export const useGraphicsPrefs = create<GraphicsPrefs>()(
     setGraphics: (graphics) => set({ graphics }),
     showPerformance: false,
     setShowPerformance: (showPerformance) => set({ showPerformance }),
+    cameraShake: !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches),
+    setCameraShake: (cameraShake) => set({ cameraShake }),
   }), { name: 'openteardown-graphics', version: 1 }),
 )
 

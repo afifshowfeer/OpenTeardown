@@ -5,16 +5,18 @@ import { useStore } from '@openteardown/core/store'
 import type { RigProps } from '@openteardown/core/views'
 import { BAR, contact } from '../sim/braking.ts'
 import { vehicleGeometry } from '../sim/vehicle.ts'
+import { Buzz, CameraShake } from '../sim/feel.ts'
+import { CAN_BUZZ, useTouchPrefs } from '../ui/touchPrefs.ts'
 import {
-  attachGeometry, bodyLift, CHASE, groundHeight, roadAt, isSystemCamera, jumps, openFromUrl, reportPoseMs, tick, useTestDrive,
+  attachGeometry, bodyLift, CHASE, groundHeight, roadAt, isSystemCamera, jumps, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,
 } from '../sim/testDriveStore.ts'
 import { DrivelinePoser } from './pose/driveline.ts'
 import { SteeringPoser } from './pose/steering.ts'
 import { SuspensionPoser, type SteeringInput } from './pose/suspension.ts'
 import { BrakePoser, type BrakePose } from './pose/brakes.ts'
 import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
-import { currentGraphics } from './graphics.ts'
-import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
+import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
+import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, shake, shakes, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
 import { CarSound } from './carSound.ts'
 import { pollGamepad } from '../ui/gamepad.ts'
 import { simFromCompass } from '../sim/testDriveLogic.ts'
@@ -352,6 +354,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   )
   const lastJump = useRef(-1)
   const copy = useMemo(() => ({ allowed: false }), [])
+  const feel = useMemo(() => ({ shake: new CameraShake(), buzz: new Buzz() }), [])
 
   // The parts under the bonnet, left out where the solid body hides them; all shown again when the view closes.
   const inside = rig.inside
@@ -364,6 +367,8 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   // touch or click (browsers allow audio only after one). The listeners capture, so a control that stops its press
   // from bubbling (the pedals, the wheel) still starts it; iOS Safari unlocks audio on touchend and click.
   const sound = useRef<CarSound | null>(null)
+  /** Cones and props knocked over so far, already heard. */
+  const heard = useRef(0)
   useEffect(() => {
     if (!active || typeof AudioContext === 'undefined') return
     let made: CarSound | null = null
@@ -407,6 +412,10 @@ export default function TestDriveRig({ root, pose }: RigProps) {
             if (e.kind === 'solid') sound.current.knock(1)
             else if (e.kind === 'bumpStop' || e.kind === 'underbody') sound.current.knock(0.5)
           }
+          // A cone or a stand knocked over.
+          const hits = testDrive()?.movables.hits ?? 0
+          if (hits > heard.current) sound.current.knock(0.3)
+          heard.current = hits
         }
       } else sound.current.update(SILENT, 1, true)
     }
@@ -478,7 +487,8 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     pose.updateMatrixWorld()
 
     // A jump (a spot, the yard, recovery) puts the chase camera back behind the car.
-    if (jumps() !== lastJump.current) rig.cameras.snap()
+    const jumped = jumps() !== lastJump.current
+    if (jumped) rig.cameras.snap()
     lastJump.current = jumps()
     context.heading = state.car.heading
     context.speed = f ? f.speed : 0
@@ -492,6 +502,16 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     wp.vy = f ? f.velocity[1] : 0
     context.dt = dt
     rig.cameras.update(state.camera, context)
+    // A small shake from the body's own acceleration: not in the system cameras, not in a replay.
+    if (f && !state.replay && shakes(mode) && useGraphicsPrefs.getState().cameraShake) {
+      if (jumped) feel.shake.reset()
+      feel.shake.update(f.time, f.velocity, f.heading)
+      shake(camera, feel.shake)
+    } else feel.shake.reset()
+    if (f && CAN_BUZZ && !state.replay && !state.paused && useTouchPrefs.getState().buzz) {
+      const ms = feel.buzz.next(f.events, performance.now())
+      if (ms) navigator.vibrate(ms)
+    }
     inside.set(hidesInside(state.camera.mode, state.xray))
 
     // Which windows draw the copy: every camera outside the car, unless a part is lit under the mouse or the drawing

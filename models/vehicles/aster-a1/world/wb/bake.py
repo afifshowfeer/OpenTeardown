@@ -232,7 +232,8 @@ def _standing(kinds, hp, grids, step, lo):
 
 def _scatter(out_dir, placements):
     import bpy
-    from . import bake_objects as bo
+    from . import bake_objects as bo, low_things
+    importlib.reload(low_things)
     scatter = importlib.import_module("wb.scatter")
     from . import scatter_assets
     glb = bake_gltf.Glb()
@@ -277,6 +278,9 @@ def _scatter(out_dir, placements):
         entry["placements"] = [[round(float(r[0]), 2), round(float(r[1]), 2), round(float(r[2]), 2),
                                 round(float(r[3]), 2), round(float(r[4]), 2),
                                 *(round(float(v), 2) for v in r[5:] if abs(r[5]) + abs(r[6]) > 1e-3)] for r in rows]
+        top = low_things.top(k, bpy.data.objects[f"Scatter_{k}"])
+        if top:
+            entry["top"] = top
         kinds[k] = entry
     path = os.path.join(out_dir, "scatter.glb")
     glb.write(path)
@@ -295,6 +299,9 @@ def _scatter(out_dir, placements):
                     "horizon); normals are object space, glTF axes (wb/impostor.py)",
         "solid": "collision shape at scale 1 (multiply by the placement's scale), build axes, rotated by yaw; None: "
                  "drive through it (docs/TEST_DRIVE.md 4.7)",
+        "top": "kinds some of which are under low_m high: those are ground to a tyre, not solids. mm: the near mesh's height "
+               "over its origin at scale 1, size[0] points along its x by size[1] along y, step metres apart from origin "
+               "(wb/low_things.py)",
         "materials": "foliage is alpha-tested (alphaMode MASK, cutoff 0.5, double-sided); extras.crown: leaves whose "
                      "normals are the crown's, the same from both sides, with the inner shade in COLOR_0",
         "kinds": kinds,

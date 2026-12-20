@@ -5,8 +5,9 @@
  *   Y up, Z forward), its origin at the centre of mass; the world is the export's build axes (X east, Y north, Z up).
  * - Each corner (unsprung mass) moves only along the body's up axis, by its suspension travel (0 at the static ride
  *   height, positive in bump), along the path the real geometry gives (`cornerPose`, read once into tables).
- * - Each tyre is a circle in its wheel plane, sampled at 7 angles × 3 points across the tread; the deepest sample
- *   sets the deflection and the contact normal, so a pothole's far wall pushes the wheel back as well as up.
+ * - Each tyre is a circle in its wheel plane, with the ground sampled at 7 angles × 3 points across the tread. All
+ *   the ground inside the circle shares the load (contactPatch.ts): the tyre wraps round a rock, and a pothole's
+ *   far wall pushes the wheel back as well as up.
  * - Spring (with the geometry's motion ratio), damper (`damperForce` through the damper's own ratio), bump and
  *   rebound stops, anti-roll bar and twist beam (rates from `loads`) act between corner and body.
  * - Solids (walls, trees, boxes) push the body back with a stiff, heavily damped spring: it stops without bouncing.
@@ -19,9 +20,12 @@
 
 import { CORNERS, cornerPose, damperForce, loads, barAngle, RATES, type CornerId, type CornerPose, type StrutCorner, type SuspRigData } from './suspension.ts'
 import { geometryFrom, type SteeringGeometry } from './steering.ts'
-import { TYRE } from './tyre.ts'
+import { ACROSS, ANGLES, COS, LINES, press, Pressed, SIN } from './contactPatch.ts'
+import { patchyGrip } from './looseGround.ts'
+import { isLoose, TYRE } from './tyre.ts'
 import type { Ground, Solid, SurfaceGrip } from '../world/ground.ts'
 import { ASPHALT } from '../world/ground.ts'
+import { length2, length3 } from '../world/lengths.ts'
 
 const G = 9.81
 
@@ -39,8 +43,8 @@ export const VEHICLE = {
   stop: { k1: 40_000, d1: 0.005, k2: 400_000, d2: 0.015 },
   /** Solids: a soft spring with a lot of damping (TEST_DRIVE 4.7), N/m and N·s/m per touching point. */
   solid: { stiffness: 400_000, damping: 150_000, friction: 0.4 },
-  /** Underbody points on the ground: N/m, N·s/m, and the sliding friction. */
-  underbody: { stiffness: 300_000, damping: 15_000, friction: 0.6 },
+  /** Underbody points on the ground: N/m, N·s/m, the sliding friction, and the most a point carries before the floor gives, N. */
+  underbody: { stiffness: 300_000, damping: 15_000, friction: 0.6, most: 40_000 },
   /** Tipped past this (radians) for `rightAfter` seconds, the car is set back on its wheels over `rightTime`. */
   rightAngle: (60 * Math.PI) / 180,
   rightAfter: 1,
@@ -223,20 +227,11 @@ function quatToMat(m: Float64Array, q: Float64Array) {
   m[6] = 2 * (x * z - y * w); m[7] = 2 * (y * z + x * w); m[8] = 1 - 2 * (x * x + y * y)
 }
 
-/** Seven angles across the bottom of the tyre, −35° to +35° from the lowest point. */
-const ANGLES = 7
-const ANGLE_STEP = ((70 / (ANGLES - 1)) * Math.PI) / 180
-const SIN = new Float64Array(ANGLES)
-const COS = new Float64Array(ANGLES)
-for (let j = 0; j < ANGLES; j++) {
-  const a = (j - (ANGLES - 1) / 2) * ANGLE_STEP
-  SIN[j] = Math.sin(a)
-  COS[j] = Math.cos(a)
-}
-const SIN_STEP = Math.sin(ANGLE_STEP)
-const COS_STEP = Math.cos(ANGLE_STEP)
-/** Three points across the tread. */
-const ACROSS = [-0.075, 0, 0.075]
+/** The ground under one tyre, in its wheel's plane (contactPatch.ts): filled afresh for each wheel. */
+const groundP = new Float64Array(ANGLES * LINES)
+const groundQ = new Float64Array(ANGLES * LINES)
+/** See `contact`: how much of a sample's height is moved onto its ray, m. */
+const LEVEL = 0.03
 
 export type VehicleEventKind = 'bumpStop' | 'reboundStop' | 'underbody' | 'solid' | 'sea' | 'righted'
 
@@ -292,6 +287,8 @@ export class Vehicle {
   readonly along = new Float64Array(12)
   readonly across = new Float64Array(12)
   readonly surface: SurfaceGrip[] = [ASPHALT, ASPHALT, ASPHALT, ASPHALT]
+  /** How well the very spot under each tyre grips (looseGround.ts patchyGrip; 1 on a road). */
+  readonly grip = new Float64Array([1, 1, 1, 1])
   /** Spring + damper + stop + bar force on each corner, N; and whether a stop is touched (1 bump, −1 rebound). */
   readonly suspForce = new Float64Array(4)
   readonly atStop = new Int8Array(4)
@@ -492,67 +489,39 @@ export class Vehicle {
       const fx = R[0] * sd + R[2] * cd, fy = R[3] * sd + R[5] * cd, fz = R[6] * sd + R[8] * cd
       const ax = R[0] * cd - R[2] * sd, ay = R[3] * cd - R[5] * sd, az = R[6] * cd - R[8] * sd
 
-      // Sample the ground: for each angle, the deepest of the three points across the tread.
-      let best = -1
-      let bestDepth = -Infinity
-      let d0 = 0, dm = 0, dp = 0
-      let prev = -Infinity
+      // Sample the ground under the circle, and how it leans across the tread where it presses.
       let slope = 0
-      for (let j = 0; j < ANGLES; j++) {
-        const dx = SIN[j] * fx - COS[j] * ux
-        const dy = SIN[j] * fy - COS[j] * uy
-        const dz = SIN[j] * fz - COS[j] * uz
-        const down = -dz
-        let depth = -Infinity
-        // Depth under the left and right edges of the tread: how the ground leans across the wheel.
-        let hl = 0, hr = 0
-        if (down > 0.1) {
-          for (let k = 0; k < 3; k++) {
+      let pressed = 0
+      const standing = uz > 0.1
+      if (standing) {
+        for (let j = 0; j < ANGLES; j++) {
+          const dx = SIN[j] * fx - COS[j] * ux
+          const dy = SIN[j] * fy - COS[j] * uy
+          const dz = SIN[j] * fz - COS[j] * uz
+          // The height found above the rim is taken at the same height on the ray from the wheel's centre (as if level
+          // in between; by at most LEVEL). On a hill this makes the slope 2 to 3 % steeper for the car than it is:
+          // the climbs and descents of TEST_DRIVE 3.2 have been tuned with it since the first version.
+          const lean = (SIN[j] * uz + COS[j] * fz) / Math.max(0.2, -dz)
+          let weight = 0
+          let right = 0, left = 0
+          for (let k = 0; k < LINES; k++) {
             const w = ACROSS[k]
-            const h = ground.height(cx + r * dx + w * ax, cy + r * dy + w * ay)
-            const tt = (cz + w * az - h) / down
-            const dep = r - tt
-            if (dep > depth) depth = dep
-            if (k === 0) hr = dep
-            else if (k === 2) hl = dep
+            // How far the ground stands above the circle here, straight up.
+            const e = ground.height(cx + r * dx + w * ax, cy + r * dy + w * ay) - (cz + w * az + r * dz)
+            const n = k * ANGLES + j
+            const shift = -lean * (e > LEVEL ? LEVEL : e < -LEVEL ? -LEVEL : e)
+            groundP[n] = r * SIN[j] + e * fz + shift * uz
+            groundQ[n] = r * COS[j] - e * uz + shift * fz
+            if (e > -0.002) weight += e + 0.002
+            if (k === 0) right = e
+            else left = e
           }
-        }
-        if (depth > bestDepth) {
-          bestDepth = depth
-          best = j
-          dm = prev
-          d0 = depth
-          slope = (hl - hr) / (ACROSS[2] - ACROSS[0])
-        }
-        if (j === best + 1) dp = depth
-        prev = depth
-      }
-      // Refine the deepest angle from its neighbours. Against a plane, the ray to the ground from the wheel centre is
-      // h(θ) = D / cos(θ − θ0), so 1/h is a sinusoid of θ and two neighbours give θ0 and D exactly. (A parabola
-      // through the depths misses θ0 by about 2 %: on the flat, with the nose down by the front tyres' larger
-      // deflection, that tilted every normal back by 0.05 mrad and rolled a car in neutral backwards, 1 mm/s.)
-      // Off a plane (a pothole's rim) the parabola is kept.
-      let angle = (best - (ANGLES - 1) / 2) * ANGLE_STEP
-      let depth = d0
-      if (best > 0 && best < ANGLES - 1 && Number.isFinite(dm) && Number.isFinite(dp)) {
-        const den = dm - 2 * d0 + dp
-        const hm = r - dm, hp = r - dp
-        const sc = hm > 1e-6 && hp > 1e-6 ? (1 / hm + 1 / hp) / (2 * COS_STEP) : 0
-        const ss = hm > 1e-6 && hp > 1e-6 ? (1 / hp - 1 / hm) / (2 * SIN_STEP) : 0
-        const off = sc > 0 ? Math.atan2(ss, sc) : Infinity
-        // Near enough a plane when the middle sample lies on its neighbours' sinusoid to 0.1 mm.
-        const plane = Math.abs(off) <= 0.5 * ANGLE_STEP && r - d0 > 1e-6 && Math.abs(1 / (r - d0) - sc) < 1e-4 * sc * sc
-        if (plane) {
-          angle += off
-          depth = Math.max(d0, r - 1 / Math.hypot(sc, ss))
-        } else if (den < -1e-12) {
-          const off = Math.max(-0.5, Math.min(0.5, (0.5 * (dm - dp)) / den))
-          angle += off * ANGLE_STEP
-          depth = d0 - 0.25 * (dm - dp) * off
+          slope += (weight * (left - right)) / (ACROSS[LINES - 1] - ACROSS[0])
+          pressed += weight
         }
       }
       const o = 3 * i
-      if (!(depth > 0)) {
+      if (!standing || !press(groundP, groundQ)) {
         this.deflection[i] = 0
         this.load[i] = 0
         this.contactPoint[o] = cx
@@ -565,20 +534,20 @@ export class Vehicle {
         this.vy[i] = 0
         continue
       }
-      // Normal: from the contact towards the wheel centre, tipped by the ground's slope across the tread.
-      const sa = Math.sin(angle)
-      const ca = Math.cos(angle)
-      slope = Math.max(-0.3, Math.min(0.3, slope))
-      let nx = ca * ux - sa * fx - slope * ax
-      let ny = ca * uy - sa * fy - slope * ay
-      let nz = ca * uz - sa * fz - slope * az
-      const nl = Math.hypot(nx, ny, nz)
+      const depth = Pressed.deflection
+      // Normal: the way the ground pushes in the wheel's plane, tipped by its slope across the tread.
+      const nf = Pressed.forward, nu = Pressed.up, off = Pressed.across
+      slope = pressed > 0 ? Math.max(-0.3, Math.min(0.3, slope / pressed)) : 0
+      let nx = nu * ux + nf * fx - slope * ax
+      let ny = nu * uy + nf * fy - slope * ay
+      let nz = nu * uz + nf * fz - slope * az
+      const nl = length3(nx, ny, nz)
       nx /= nl
       ny /= nl
       nz /= nl
-      const px = cx - (r - depth) * nx
-      const py = cy - (r - depth) * ny
-      const pz = cz - (r - depth) * nz
+      const px = cx - (r - depth) * nx + off * ax
+      const py = cy - (r - depth) * ny + off * ay
+      const pz = cz - (r - depth) * nz + off * az
       // Velocity of the contact patch: the body's point there, plus the corner's own travel.
       const qx = px - this.pos[0], qy = py - this.pos[1], qz = pz - this.pos[2]
       const tr = this.travelRate[i]
@@ -588,14 +557,15 @@ export class Vehicle {
       // Along: the wheel's heading in the contact plane; across: normal × along (to the wheel's left).
       const fn = fx * nx + fy * ny + fz * nz
       let ex = fx - fn * nx, ey = fy - fn * ny, ez = fz - fn * nz
-      const el = Math.hypot(ex, ey, ez)
+      const el = length3(ex, ey, ez)
       ex /= el
       ey /= el
       ez /= el
       const lx = ny * ez - nz * ey, ly = nz * ex - nx * ez, lz = nx * ey - ny * ex
       const closing = -(vpx * nx + vpy * ny + vpz * nz)
       this.deflection[i] = depth
-      this.load[i] = Math.max(0, TYRE.stiffness * depth + TYRE.damping * closing)
+      // The damping comes in with the first 5 mm, so a tyre coming down does not land with a step.
+      this.load[i] = Math.max(0, (TYRE.stiffness * depth + TYRE.damping * closing * Math.min(1, depth / 0.005)) * Pressed.share)
       this.contactPoint[o] = px
       this.contactPoint[o + 1] = py
       this.contactPoint[o + 2] = pz
@@ -611,6 +581,7 @@ export class Vehicle {
       this.vx[i] = vpx * ex + vpy * ey + vpz * ez
       this.vy[i] = vpx * lx + vpy * ly + vpz * lz
       this.surface[i] = ground.surface(px, py)
+      this.grip[i] = isLoose(this.surface[i]) ? patchyGrip(px, py) : 1
     }
   }
 
@@ -682,7 +653,7 @@ export class Vehicle {
       Tz += cx * iy - cy * ix
     }
     // Air drag, at the centre of mass: what makes top speed in each gear (zone 10).
-    const drag = 0.5 * VEHICLE.air.density * VEHICLE.air.cda * Math.hypot(this.vel[0], this.vel[1], this.vel[2])
+    const drag = 0.5 * VEHICLE.air.density * VEHICLE.air.cda * length3(this.vel[0], this.vel[1], this.vel[2])
     Fx -= drag * this.vel[0]
     Fy -= drag * this.vel[1]
     Fz -= drag * this.vel[2]
@@ -702,9 +673,9 @@ export class Vehicle {
         const vx = this.vel[0] + wy * az - wz * ay
         const vy = this.vel[1] + wz * ax - wx * az
         const vz = this.vel[2] + wx * ay - wy * ax
-        const { stiffness, damping, friction } = VEHICLE.underbody
-        fn = Math.max(0, stiffness * pen - damping * vz)
-        const vh = Math.hypot(vx, vy)
+        const { stiffness, damping, friction, most } = VEHICLE.underbody
+        fn = Math.min(most, Math.max(0, stiffness * pen - damping * vz))
+        const vh = length2(vx, vy)
         const slide = (friction * fn * Math.tanh(vh / 0.05)) / Math.max(vh, 1e-6)
         gx = -slide * vx
         gy = -slide * vy
@@ -746,7 +717,7 @@ export class Vehicle {
           if (fn <= 0) continue
           // Friction along the face takes speed away too.
           const tx = vx - vn * push[0], ty = vy - vn * push[1]
-          const tl = Math.hypot(tx, ty, vz)
+          const tl = length3(tx, ty, vz)
           const slide = (friction * fn * Math.tanh(tl / 0.1)) / Math.max(tl, 1e-6)
           const gx = fn * push[0] - slide * tx
           const gy = fn * push[1] - slide * ty
@@ -884,6 +855,9 @@ export class Vehicle {
   }
 }
 
+/** How far down from the hull's points the body's sides reach, m: what a boulder or a stump shorter than the bumper meets. */
+const BODY_SIDE = 0.3
+
 /** Shared result of `solidPush`: outward direction (x, y) and penetration depth. */
 const push = new Float64Array(3)
 
@@ -892,15 +866,43 @@ const push = new Float64Array(3)
  * centre (cx, cy) is on, so a fast car cannot be pushed through a thin wall). Fills `push`; false if outside.
  */
 function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy: number): boolean {
+  if (s.shape === 'ellipsoid') {
+    const [ex, ey, ez] = s.centre
+    const [a, b, c] = s.radii
+    if ((px - ex) * (px - ex) + (py - ey) * (py - ey) > Math.max(a * a, b * b) || pz < ez - c) return false
+    // The body's side reaches down from the point: it meets the boulder where that is widest within reach.
+    const up = Math.max(pz - BODY_SIDE, Math.min(pz, ez)) - ez
+    const wide = 1 - (up * up) / (c * c)
+    if (wide <= 0) return false
+    const c0 = Math.cos(s.yaw), s0 = Math.sin(s.yaw)
+    const w = Math.sqrt(wide), hx = a * w, hy = b * w
+    const lx = c0 * (px - ex) + s0 * (py - ey), ly = -s0 * (px - ex) + c0 * (py - ey)
+    const rho = length2(lx / hx, ly / hy)
+    if (rho >= 1) return false
+    // Out along the way its side faces there; from a point past its middle, out towards the car.
+    const ox = c0 * (cx - ex) + s0 * (cy - ey), oy = -s0 * (cx - ex) + c0 * (cy - ey)
+    const past = rho < 1e-6 || lx * ox + ly * oy < 0
+    const qx = past ? ox : lx, qy = past ? oy : ly
+    const ro = length2(qx / hx, qy / hy) || 1
+    let nx = qx / (hx * hx), ny = qy / (hy * hy)
+    const nl = length2(nx, ny) || 1
+    nx /= nl
+    ny /= nl
+    // How far inside: from its outline in that direction, measured along the way out.
+    push[2] = ((qx / ro - lx) * nx + (qy / ro - ly) * ny)
+    push[0] = c0 * nx - s0 * ny
+    push[1] = s0 * nx + c0 * ny
+    return push[2] > 0
+  }
   if (s.shape === 'cylinder') {
-    if (pz < s.z0 || pz > s.z1) return false
+    if (pz < s.z0 || pz - (s.low ? BODY_SIDE : 0) > s.z1) return false
     let dx = px - s.x
     let dy = py - s.y
-    const d = Math.hypot(dx, dy)
+    const d = length2(dx, dy)
     if (d >= s.radius) return false
     // Push out on the car's side of the trunk.
     const ox = cx - s.x, oy = cy - s.y
-    const ol = Math.hypot(ox, oy) || 1
+    const ol = length2(ox, oy) || 1
     if (d < 1e-6 || dx * ox + dy * oy < 0) {
       dx = ox / ol
       dy = oy / ol
@@ -989,10 +991,10 @@ function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy:
 
 /** q = q ⊗ (small rotation by the body-frame vector (x, y, z)), normalised. */
 function mulAxisAngleSmall(q: Float64Array, x: number, y: number, z: number) {
-  const angle = Math.hypot(x, y, z)
+  const angle = length3(x, y, z)
   if (angle < 1e-15) return
   mulAxisAngle(q, x / angle, y / angle, z / angle, angle)
-  const l = Math.hypot(q[0], q[1], q[2], q[3])
+  const l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3])
   q[0] /= l
   q[1] /= l
   q[2] /= l
@@ -1016,7 +1018,7 @@ function slerp(q: Float64Array, a: Float64Array, b: Float64Array, t: number) {
     kb = (Math.sin(t * th) / sn) * s
   }
   for (let k = 0; k < 4; k++) q[k] = ka * a[3 + k] + kb * b[3 + k]
-  const l = Math.hypot(q[0], q[1], q[2], q[3])
+  const l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3])
   for (let k = 0; k < 4; k++) q[k] /= l
 }
 

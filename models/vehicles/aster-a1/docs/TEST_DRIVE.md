@@ -84,12 +84,15 @@ and small-scale noise is added by a fixed seed, so every visit is the same world
 | 5 | **Hill climb** | Asphalt, rising 8 % to 22 % over 1 km (10 m to 140 m) | Engine load: revs falling, full throttle, changing down, lugging, the stall. Coolant warming, thermostat opening, fans. Weight moving back so the front (driven) wheels lose grip |
 | 6 | **Switchbacks** | Asphalt, 7 hairpins of 12 m radius (widened up to 2.5 m), legs 13 %, hairpins 7 % | Full steering lock, rack at its stops, low-speed clutch work uphill and downhill |
 | 7 | **Ridge descent** | Asphalt, 840 m from the summit (140 m) to 29 m; 760 m of it at 14 % | Brake heat and fade, engine braking in a low gear, the difference between them |
-| 8 | **Forest trail** | Gravel and mud, 1.2 km, washboard section | Low grip (wheelspin, slides), washboard ripples (damper working fast), long-wave dips (body pitch and heave) |
-| 9 | **Town block** | Asphalt grid, 4 junctions, 6 speed bumps | Stop and go: clutch, first and second, braking to a line. Speed bumps taken at 10, 30 and 50 km/h show the damper's job: the strut reaches its bump stop at all three, and the damper speed rises (about 1.5, 2.5 and 3 m/s, step 8 zone drives); the 3.6 m speed table shows travel instead |
+| 8 | **Forest trail** | Gravel and mud, 1.2 km, washboard section | Low grip (wheelspin, slides), a surface that never lets the dampers rest (0.11 m/s at 40 km/h, nothing on asphalt), washboard ripples (damper working fast), long-wave dips (body pitch and heave) |
+| 9 | **Town block** | Asphalt grid, 4 junctions, 6 speed bumps | Stop and go: clutch, first and second, braking to a line. Speed bumps taken at 10, 30 and 50 km/h show the damper's job: the damper speed rises (0.9, 2.0 and 2.4 m/s) and the strut reaches its bump stop at 30 and 50, not at 10 (50 mm of its 60); the 3.6 m speed table shows travel instead |
 | 10 | **Long straight** | Flat asphalt, 1 km | Top speed in each gear, gear ratios, air drag growing with speed, braking distance from 100 km/h |
 | 11 | **Suspension road** | The town link, 60–220 m from the town: six rollers (4 m, 6 cm, 7 m apart), eight one-side humps (1 m, 6 cm) alternating under each lane's wheel tracks, 51 ripples (35 cm, 2 cm, every 0.8 m) | The suspension at an ordinary 30 km/h, between the pothole lane's sharp edges and the rock garden's crawl: body pitch and heave near its own bounce (rollers), roll with the anti-roll bar and rear beam twisting (one side), fast damper work with a calm body (ripples). At 30 km/h in either lane: travel up to 52 mm, roll 2°, no bump stop, nothing under the car touches (added 2026-12-16, `wb/zones/suspension.py`) |
 
 The car is a front-wheel-drive road hatchback, so it is *meant* to struggle in zones 4 and 8. Finding out why is the lesson.
+
+Zone 9's figures are those since world revamp phase 6, measured by `tests/zones.test.ts`; the tyre that came down on one point gave 1.2, 2.4 and 3.0 m/s.
+Cones on the skid pad and the slalom fall over when hit and stand again after a reset (4.7).
 
 Why these numbers (worked out from the car's own data):
 
@@ -124,6 +127,15 @@ Each point of the ground has a surface. The surface sets the tyre's grip, its ro
 | Grass | 0.5 | 0.4 | 0.05 | Off-road everywhere else |
 | Rock | 0.8 | 0.6 | 0.012 | Rock tops |
 
+On the loose surfaces (gravel, dirt, mud, grass, sand) the table stands for a wheel carrying 3 kN and rolling without slip
+(world revamp 6.5, `src/sim/looseGround.ts`; all *illustrative*):
+
+- The part of the rolling resistance above 0.012 is the tyre sinking in. It goes with the cube root of the load, and rises
+  up to 2.5 times as the wheel slips: spinning digs in.
+- A tyre sliding past its peak ploughs up a bank and gets back 60 % of the grip it would lose. A locked wheel keeps 96 % of
+  its grip on gravel, 79 % on asphalt, so locked wheels stop the car *sooner* than ABS on gravel (24.8 m against 27.2 m from 60 km/h).
+- Grip differs by up to 8 % from place to place, in patches about 1.7 m across.
+
 A surface map is stored as a small image (one texel = 2 m) plus the zones' own shapes, which override it.
 
 ### 3.4 The ground's shape: made in Blender, read by the physics
@@ -151,6 +163,13 @@ The tyre-scale features and their physics shapes:
 - *Kerb:* 12 cm step with a 45° chamfer, painted red and white on the switchbacks.
 - *Washboard:* `0.018 · sin(2π s / 0.7)` along the trail, faded in and out over 5 m.
 - *Dip and crest:* long-wave cosine bumps 20 m long, ± 0.4 m, on the forest trail.
+
+- *Rough ground* (world revamp 6.3, `world/wb/roughness.py`, `src/world/roughness.ts`): the same sine waves in both, by
+  ISO 8608: class C on the forest trail's gravel (4.9 mm rms), class D on the rock garden's dirt (9.7 mm), fading out
+  within 15 cm of a rock, at junctions, gates and the washboard. Waves of 1 to 10 m are drawn and felt; those of 0.5 to
+  1 m, at most 3 mm, are felt only. On the shoulders of the other roads only those short ones. None on asphalt.
+- *Low things* (world revamp 6.4, `world/wb/low_things.py`, `src/world/lowThings.ts`): the 2,745 stones, logs and stumps
+  lower than 0.45 m are ground to climb, each with its model's own shape on a 2 cm grid (`top` in `scatter.json`).
 
 Detail smaller than a tyre can feel (cracks, patch seams, gravel texture, tyre marks) is drawn only: in the mesh's
 normal map and materials, not in the physics. The rule for any new detail: if a tyre would feel it, it is a feature
@@ -292,13 +311,15 @@ Seven moving things:
 ### 4.2 Where each tyre touches the ground
 
 Each tyre is a circle of 0.31 m radius in its wheel plane. The ground is sampled at **7 points** across the bottom of
-the circle (from −35° to +35° about the lowest point) and at **3 points** across the tread width. The tyre is
-pushed by the highest of them, so it rides over a sharp pothole edge as a real tyre does and does not fall
-into gaps narrower than its footprint. The angle of that point gives the contact normal: hitting the far wall of a
-pothole pushes the wheel backwards as well as up, which is what makes a pothole jolt.
+the circle (from −35° to +35° about the lowest point) and at **3 points** across the tread width. Every bit of ground
+between them that lies inside the circle presses towards the hub, harder the deeper it is (world revamp 6.1,
+`src/sim/contactPatch.ts`; until then the highest point alone pushed). So the tyre wraps round a stone, rides over a sharp
+pothole edge as a real one does, and does not fall into gaps narrower than its footprint. The middle of all that pressure
+gives the contact normal: hitting the far wall of a pothole pushes the wheel backwards as well as up, which is what makes
+a pothole jolt.
 
-Tyre deflection (how far the ground pushes into the circle) times the tyre's vertical stiffness (200 kN/m), plus a
-little damping, is the tyre's load. If the ground is below the circle the tyre is in the air and has no load.
+Tyre deflection (what flat ground would need for the same pressure) times the tyre's vertical stiffness (200 kN/m, exact
+on flat ground), plus a little damping, is the tyre's load. If the ground is below the circle the tyre is in the air and has no load.
 
 ### 4.3 Suspension forces
 
@@ -327,7 +348,11 @@ the **friction circle** of radius `μ·Fz`: a tyre that is braking hard cannot a
 are replaced by a stiff spring and damper on contact patch movement so the car stands still on a hill without
 creeping. The existing brake model's `tyreGrip()` uses the same peak, so ABS behaves as in the Brake view.
 
-Rolling resistance (from the surface) and the tyre's self-aligning torque (shown only as a readout) are added.
+Both slips take some rolling to build up (the *relaxation length*, world revamp 6.2): 0.35 m sideways and 0.15 m lengthways
+on roads, 0.5 and 0.25 m on loose ground. At 30 km/h a flick of the wheel reaches half its cornering force after 26 ms.
+Below 8 m/s more and more of the slip counts at once, so nothing shakes at walking pace.
+
+Rolling resistance (from the surface, 3.3) and the tyre's self-aligning torque (shown only as a readout) are added.
 
 ### 4.5 Driveline: engine to the front wheels
 
@@ -363,12 +388,17 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
 
 ### 4.7 Solid things, and keeping it upright
 
-- **Walls, trees, the workshop:** simple shapes (boxes, cylinders) the body cannot pass through. Contact pushes
+- **Walls, trees, the workshop, boulders:** simple shapes (boxes, cylinders; boulders over 0.45 m are ellipsoids) the body
+  cannot pass through. Contact pushes
   the body back with a soft spring and lots of damping and takes away its speed into the wall: the car stops, it does
   not bounce, nothing breaks.
 - **The underbody:** six points under the floor (the sump, the gearbox, the rear beam, the sills) are checked against the
   ground. When one touches, it slides with high friction and the touching part flashes: grounding out on a rock is
-  a lesson about ground clearance, not a crash.
+  a lesson about ground clearance, not a crash. Each point carries at most 40 kN (the floor gives), or a stump under the
+  car would throw it.
+- **Cones and photocell stands** (world revamp 6.6, `src/sim/movables.ts`): 28 light things on the skid pad and the slalom that the
+  car knocks over. Each is one simple body (3 to 4 kg) pushed by the bumper and the wheels, at most 16 moving at once. The car
+  feels nothing of them, so no challenge changes. Any reset of the car stands them up; a replay shows them as they were.
 - **Rolling over:** if the body tips past 60° for a second, it is turned gently back upright on its wheels (the
   message says so).
 - **Water:** the sea is a hard edge; driving into the shallows stops the car and puts it back at the last road it was on.
@@ -411,6 +441,12 @@ seconds ahead along the way the car is going (22–70 m), 1.7 m above the ground
 follow the car past it, and once the car is 18 m past (or 110 m away) it hops ahead to the other side of the road.
 The lens narrows with distance (55° to 14°), so the car keeps about the same size (`tracksideStep` in
 `testDriveLogic.ts`).
+
+**Shake** (world revamp 6.7, `src/sim/feel.ts`): the chase, bonnet and orbit cameras shake a little, like a head on a neck,
+driven only by the body's own acceleration: nothing on asphalt, about 0.1° on gravel at 40 km/h, at most 0.7° (a speed bump).
+Off in the trackside and system cameras and in replays. Settings, Sound and display; off at first where the system asks for less
+motion. On phones that can (not iPhones), bump stops and knocks on the underside also give a buzz of 18 or 35 ms, with a
+switch beside it.
 
 ### 5.2 System cameras
 
@@ -644,6 +680,7 @@ other things, so the test drive moves the clutch to `Shift`. That difference is 
 | `src/world/terrain.ts` | `height()`, `surface()`: baked land + roads + features, and the feature grid. No 3D code; tested |
 | `src/sim/vehicle.ts` | The body, corners, tyres and contact: section 4. No 3D code; tested |
 | `src/sim/tyre.ts` | The tyre force model and the surfaces' grip |
+| `src/sim/contactPatch.ts`, `looseGround.ts`, `movables.ts`, `feel.ts` | The tyre on uneven ground, loose surfaces, cones, camera shake and buzz (world revamp phase 6) |
 | `src/sim/testDrive.ts` | Joins `vehicle`, the extended `Drivetrain`, `BrakeSystem`, `steer()` and `EngineCooling`; the fixed-step loop; time scale; the replay buffer |
 | `src/sim/moments.ts` | The event watcher, section 6.3 |
 | `src/sim/challenges.ts` | Gates, scoring, the result cards' figures |
@@ -735,6 +772,9 @@ The simulation has no 3D code, so it is tested like the other systems (`node --t
   and a stick; and in the store, pulling away on an analogue clutch pedal with anti-stall off, and a controller
   button letting go without letting go of a key held on the keyboard.
 - **Engine sound (`tests/engineSound.test.ts`):** see 11, *Sound*.
+- **World revamp phase 6:** `contactPatch`, `relaxation`, `roughGround`, `lowThings`, `looseGround`, `movables`, `feel` and `cost`
+  (`tests/*.test.ts`), one for each step: the tyre over a rock, slip building up, gravel against asphalt, stones and stumps, loose
+  ground, cones, camera shake, and what the physics costs (at most 95 ground lookups a millisecond).
 - **Existing tests** all still pass with the `Drivetrain` extension switched off.
 
 ## 10. Building order

@@ -28,7 +28,7 @@ for _m in [m for m in sys.modules if m == "wb" or m.startswith("wb.")]:
     del sys.modules[_m]
 
 import wb  # noqa: E402
-from wb import export, geom, land, layout, materials, network, reference, roads, scene, surfaces, terrain  # noqa: E402
+from wb import export, geom, land, layout, materials, network, reference, roads, roughness, scene, surfaces, terrain  # noqa: E402
 from wb import zones  # noqa: E402
 
 # Pick up edits to the modules when re-run inside the same Blender session.
@@ -123,6 +123,7 @@ def main():
     stage("sea, sun and sky", lambda: (land.sea(mats), land.sun_and_sky()))
     features = stage("roads", lambda: roads.build(built, nodes, mats))
     features = features + stage("zones", lambda: zones.build(zctx, opts["zones"]))
+    features.append(roughness.grit())  # the loose shoulders' unevenness: felt, not drawn
     # Step 5: nature and scatter (wb/scatter.py, when present). Returns {kind: [[x, y, z, yaw, scale], ...]}.
     scatter_mod = _optional("wb.scatter")
     placements = stage("scatter", lambda: scatter_mod.build(zctx, features)) if scatter_mod and not opts["no_scatter"] else {}

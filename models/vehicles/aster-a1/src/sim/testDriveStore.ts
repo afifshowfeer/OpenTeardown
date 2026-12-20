@@ -308,6 +308,7 @@ const follow = newHeightFollow()
 const lastShown = new Map<string, number>()
 const recording = new Replay()
 let replayFrame: TestDriveFrame | null = null
+let replayPlaces: Float64Array | null = null
 const replayCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
 const recordCar: ReplayCar = { x: 0, y: 0, z: 0, heading: 0, lift: 0 }
 /** Where a replay was started from, to go back to. */
@@ -723,6 +724,15 @@ export function bodyLift() {
   return sim ? sim.frame.position[2] - useTestDrive.getState().car.z : 0
 }
 
+/** Where the cones and light props are drawn (movables.ts), replays included; null when there are none. */
+export function movablePlaces(): Float64Array | null {
+  if (!sim?.movables.count) return null
+  const r = useTestDrive.getState().replay
+  if (!r) return sim.movables.place
+  replayPlaces ??= sim.movables.home.slice()
+  return recording.samplePlaces(r.t, replayPlaces) ? replayPlaces : sim.movables.place
+}
+
 /** The recording replays play from (for tests and the timeline). */
 export const replayRecording = () => recording
 
@@ -759,7 +769,7 @@ export function tick(dt: number): TestDriveFrame | null {
   recordCar.z = car.z
   recordCar.heading = car.heading
   recordCar.lift = f.position[2] - car.z
-  recording.record(f, recordCar)
+  recording.record(f, recordCar, sim.movables)
 
   let messages = state.messages
   for (const e of f.events) {

@@ -2,7 +2,7 @@
  * The roads as the tyre meets them: each road of world/export/roads.json rebuilt as the ribbon wb/roads.py draws
  * (one row per 1 m sample, columns across at fractions of the half width, a shoulder, a 5 cm skirt), with the
  * kerbs, pavements and the zone features cut into or laid on the road surface (potholes, ruts, bumps, tables,
- * washboard, puddles). Pure numbers, no allocation per query: results land in `RoadHit`.
+ * washboard, puddles, rough gravel and dirt). Pure numbers, no allocation per query: results land in `RoadHit`.
  *
  * How a point finds its place on a ribbon: between rows i and i+1 the mesh's vertices are P + L·half·u (u from -1
  * to 1 across the carriageway) and P + L·(half + e)·side beyond it (e from 0 out over the shoulder), with P, L and
@@ -10,7 +10,9 @@
  * the drawn mesh has, so the height is the mesh's own (to the quad's tiny twist).
  */
 
+import { gritAt, roughAt, type Rough } from './roughness.ts'
 import type { Feature, RoadJson } from './terrainTypes.ts'
+import { length2 } from './lengths.ts'
 
 export const SKIRT = 0.35 // wb/roads.py SKIRT: the ribbon's edge drops this far, 5 cm beyond the verge apron
 /**
@@ -46,7 +48,7 @@ const SECTIONS: Record<string, [number, number, number][]> = {
 const HAIRPIN_KERB = [0, 0, 0.12, 0.12, 0.30, 0.12]
 const STREET_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168, 2.55 + BACK[0], 0.168 - BACK[1]]
 
-export const ModKind = { Pothole: 0, Rut: 1, Bump: 2, Table: 3, Washboard: 4, Puddle: 5, Mud: 6 } as const
+export const ModKind = { Pothole: 0, Rut: 1, Bump: 2, Table: 3, Washboard: 4, Puddle: 5, Mud: 6, Rough: 7 } as const
 
 export interface Mod {
   kind: number
@@ -57,6 +59,7 @@ export interface Mod {
   depth: number; k: number; off: number; width: number; fade: number; length: number; height: number
   ramp: number; amp: number; wave: number; lip: number; sway: number; phase: number; sStart: number; sEnd: number
   poly: Float64Array | null
+  rough: Rough | null
   surface: number
 }
 
@@ -79,6 +82,8 @@ export interface RoadModel {
   chop: Float64Array
   kerbs: Kerb[]
   mods: Mod[]
+  /** What its loose shoulders feel like (null: smooth). */
+  grit: Rough | null
   from: string
   to: string
   /** The zone the road belongs to (roads.json), or null for the linking roads. */
@@ -185,7 +190,7 @@ export function insidePoly(p: Float64Array, x: number, y: number): boolean {
 function emptyMod(kind: number, s0: number, s1: number): Mod {
   return {
     kind, s0, s1, cx: 0, cy: 0, ca: 1, sa: 0, a: 1, b: 1, depth: 0, k: 0, off: 0, width: 0, fade: 1, length: 0,
-    height: 0, ramp: 0, amp: 0, wave: 1, lip: 0, sway: 0, phase: 0, sStart: 0, sEnd: 0, poly: null, surface: -1,
+    height: 0, ramp: 0, amp: 0, wave: 1, lip: 0, sway: 0, phase: 0, sStart: 0, sEnd: 0, poly: null, rough: null, surface: -1,
   }
 }
 
@@ -227,7 +232,7 @@ export function buildRoad(json: RoadJson, index: number, surfaceId: (name: strin
   return {
     name: json.name, kind: json.kind, index, surface: surfaceId(json.surface),
     shoulderSurface: surfaceId(SHOULDER[json.surface] ?? 'dirt'), cam: num(json.camber), sh: num(json.shoulder), n,
-    x, y, z, h, s, lx, ly, chop, kerbs: [], mods: [], from: json.from, to: json.to,
+    x, y, z, h, s, lx, ly, chop, kerbs: [], mods: [], grit: null, from: json.from, to: json.to,
     zone: json.zone === null || json.zone === undefined || json.zone === '' ? null : Number(json.zone),
   }
 }
@@ -307,6 +312,13 @@ export function roadMod(r: RoadModel, f: Feature, surfaceId: (name: string) => n
   return null
 }
 
+/** A stretch of rough ground on the road (roughness.ts). */
+export function roughMod(r: Rough): Mod {
+  const m = emptyMod(ModKind.Rough, r.s0, r.s1)
+  m.rough = r
+  return m
+}
+
 const bump = (t: number) => (t > -1 && t < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * t) : 0)
 
 /** A rut's change of height at (s, o): wb/ruts.py `dz`, a soft groove about a wandering middle, a low bank each side. */
@@ -332,7 +344,7 @@ function applyMods(r: RoadModel, s: number, o: number, half: number, px: number,
       case ModKind.Pothole: {
         const dx = px - m.cx, dy = py - m.cy
         const u = dx * m.ca + dy * m.sa, v = -dx * m.sa + dy * m.ca
-        const rho = Math.hypot(u / m.a, v / m.b)
+        const rho = length2(u / m.a, v / m.b)
         if (rho < 1) {
           const q = (1 - rho) / (1 - m.k)
           RoadHit.z -= m.depth * (q > 1 ? 1 : q)
@@ -365,10 +377,15 @@ function applyMods(r: RoadModel, s: number, o: number, half: number, px: number,
         }
         break
       }
+      case ModKind.Rough: {
+        const g = (half + r.sh - Math.abs(o)) / r.sh
+        if (g > 0) RoadHit.z += roughAt(m.rough!, s, o) * (g < 1 ? g : 1)
+        break
+      }
       case ModKind.Puddle: {
         const dx = px - m.cx, dy = py - m.cy
         const u = dx * m.ca + dy * m.sa, v = -dx * m.sa + dy * m.ca
-        const rho = Math.hypot(u / m.a, v / m.b)
+        const rho = length2(u / m.a, v / m.b)
         if (rho < 1) {
           RoadHit.z -= (m.depth * (1 + Math.cos(Math.PI * rho))) / 2
           RoadHit.surface = m.surface
@@ -461,6 +478,7 @@ export function evalSegment(r: RoadModel, i: number, px: number, py: number): bo
   }
   const s = r.s[i] + t * (r.s[i + 1] - r.s[i])
   const o = side === 0 ? u * half : side * (half + e)
+  if (side !== 0 && r.grit && e < r.sh && surf === r.shoulderSurface) z += gritAt(r.grit, s, r.s[r.n - 1], side, e, r.sh)
   RoadHit.z = z
   RoadHit.surface = surf
   RoadHit.s = s
@@ -483,7 +501,7 @@ export function roadFormula(r: RoadModel, i: number, px: number, py: number): vo
   let t = ((px - x0) * bx + (py - y0) * by) / L2
   t = t < 0 ? 0 : t > 1 ? 1 : t
   const lx = r.lx[i] + t * (r.lx[i + 1] - r.lx[i]), ly = r.ly[i] + t * (r.ly[i + 1] - r.ly[i])
-  const ll = Math.hypot(lx, ly)
+  const ll = length2(lx, ly)
   const o = ((px - x0 - t * bx) * lx + (py - y0 - t * by) * ly) / ll
   const half = r.h[i] + t * (r.h[i + 1] - r.h[i])
   const zc = r.z[i] + t * (r.z[i + 1] - r.z[i])

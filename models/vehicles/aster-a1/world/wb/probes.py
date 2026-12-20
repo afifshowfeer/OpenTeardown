@@ -303,13 +303,27 @@ def write(out_dir, objs=None):
     tree, owner = _tree(objs)
     down = Vector((0.0, 0.0, -1.0))
     probes, missed = [], 0
+    kinds = {}
+    if os.path.exists(os.path.join(out_dir, "scatter.json")):
+        with open(os.path.join(out_dir, "scatter.json"), encoding="utf-8") as f:
+            kinds = json.load(f)["kinds"]
+    from . import low_things
+    lying = low_things.Lying(kinds)
     for x, y, what in pts:
         loc, _, idx, _ = tree.ray_cast(Vector((x, y, TOP)), down, 2 * TOP)
         if loc is None:
             missed += 1
             continue
-        probes.append({"x": round(x, 4), "y": round(y, 4), "z": round(loc.z, 4),
-                       "object": objs[int(owner[idx])].name, "what": what})
+        # A small stone, log or stump may lie there, which a wheel climbs.
+        z, name = lying.over(x, y, loc.z) or (loc.z, objs[int(owner[idx])].name)
+        probes.append({"x": round(x, 4), "y": round(y, 4), "z": round(z, 4), "object": name, "what": what})
+    # And points on many of those themselves.
+    low = []
+    for x, y, z, kind in low_things.probes(kinds, np.random.default_rng(SEED + 1)):
+        under = tree.ray_cast(Vector((x, y, TOP)), down, 2 * TOP)[0]
+        if under is not None and z > under.z + 0.01:
+            z, name = lying.over(x, y, z + 1e-6) or (z, f"Scatter_{kind}")
+            low.append({"x": round(x, 4), "y": round(y, 4), "z": round(z, 4), "object": name, "what": "low_thing"})
     header = {
         "note": "World step 8b (wb/probes.py): heights of the drawn, drivable meshes, ray-cast straight down in "
                 "Blender. Test data for src/world/terrain.ts (tests/terrain.test.ts).",
@@ -321,7 +335,7 @@ def write(out_dir, objs=None):
     }
     path = os.path.join(out_dir, "probes.json")
     with open(path, "w", encoding="utf-8") as f:
-        json.dump({"header": header, "probes": probes}, f, separators=(",", ":"))
+        json.dump({"header": header, "probes": probes, "low_things": low}, f, separators=(",", ":"))
     print(f"[world]   probes: {len(probes)} points on {len(objs)} objects ({missed} missed) "
           f"in {time.time() - t0:.1f} s", flush=True)
     return path
