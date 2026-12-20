@@ -195,11 +195,11 @@ Taken while building phase 4 (2026-12-19), provisional:
 
 Taken while building phase 4b (2026-12-19), provisional:
 
-- **One story** (phase 4b, section 5): every find is what the weather did, what came off the ship, or what the islanders made of it.
-- **A quarter to a half larger than life.** At true size the fair's things were specks from a moving car (`BIG` in `sights.py`).
-- **No textures.** Colour and shade are in the points, one material for all, so all 120 pieces are one draw call and 2.1 MB.
-- **Movement is done in the vertex shader** (spin, hang, rock, bob, round): nothing is worked out per frame on the processor.
-- **Far versions load with the island, near and middle ones after the first view** (1.9 MB), so they are not part of the first load.
+- **One story** (phase 4b, section 5): every find is what people built and left, what the sea and the weather did, or what lives there now.
+- **A quarter to a half larger than life.** At true size most things were specks from a moving car (`BIG` in `sights.py`).
+- **No textures.** Colour and shade are in the points, one material for all, so all 97 pieces are one draw call and 3.6 MB.
+- **Movement is done in the vertex shader** (spin, rock, round): nothing is worked out per frame on the processor.
+- **Far versions load with the island, near and middle ones after the first view** (3.2 MB), so they are not part of the first load.
 - **`height.bin` is packed without loss** (3.0 to 1.1 MB): differences between neighbours, then deflate. It is what made room on both levels.
 - **Two large sights may be in one picture, but not side by side:** the check allows only one at a time to look
   larger than a seventh of its distance.
@@ -307,47 +307,49 @@ Scenery only. Every road, zone and challenge stays where it is.
 The user's request: the land is mostly barren with a few trees. Put interesting things along the drive, **not just buildings**,
 and use your own creativity. You are the designer here: the list below is a starting point, not an order. Better ideas win.
 
-**The story** (2026-12-19, provisional). *In the autumn of 1961 the sea cliff fell in a gale and took the lighthouse with it, and within the
-hour the coaster* Marigold, *carrying the Marlowe family's travelling fair to its winter quarters, broke in two on the rocks below. For
-weeks the fair came ashore with the tide, and the islanders, who never throw anything away, stood each piece where it would be
-of use, or simply where it looked happiest: the horses on the heath, the swans on the pond, the big wheel up where a ship could see it.
-The fair's people stayed and are gone now; the wind still turns the wheel, and moss and heather are slowly taking the rest.*
+**The story** (2026-12-20, provisional; the first one had a travelling fair aboard the ship, and the user found that a fair did not belong in this
+landscape). *People have lived on the island for longer than anyone wrote down, and each lot left something standing: rows of stones on the
+heath, a chapel in the wood, a keep on the cliff where every ship could be seen, then a mill, crofts and field walls. In the autumn of 1961 the
+sea cliff fell in a gale and took the lighthouse with it, and within the hour the coaster* Marigold *broke in two on the rocks below with
+seven of her crew; the families left soon after. Nobody has mended anything since: ivy, heather, sheep and deer have it now.*
 
-So every find is one of three things: what the sea and the weather did, what came off the ship, or what the islanders made of it. The
-drive can be read in any order, and pieces answer each other: the bow on the west shore and the stern on the south beach; the
-carousel in the wood with no horses, and the horses loose on the heath.
+So every find is one of three things: what people built and left, what the sea and the weather did, or what lives here now. Everything is
+stone, weathered timber, rust or fur; nothing is painted but the ship, her boats and the lighthouse. Pieces answer each other: the bow on the west shore and
+the stern on the south beach; the cross where the path to the chapel began, the chapel, and its headstones; the mill and the millstones
+that never reached it; the seven crosses above the sea and the bell that was rung for boats in fog.
 
-**What was made** (2026-12-19, provisional). Twelve large sights and 35 finds, all from code (`wb/zones/sights.py` says what stands where;
-`sights_fair.py`, `sights_ship.py`, `sights_land.py` make it). Buildings are 3 of the 12 (lighthouse, helter-skelter, carousel) and 3 of the 35 (pay booth, boat shed, fair's arch). All are drawn together: one material, one call, and one
-more for their shadows; the falling water is a third. "Triangles" is the whole sight, near / far. "Seen from" is the best place, which is also its
+**What was made** (2026-12-19, the ruins 2026-12-20, provisional). Twelve large sights and 35 finds, all from code (`wb/zones/sights.py` says what stands where;
+`sights_ruins.py`, `sights_ship.py`, `sights_land.py` make it). Buildings are 4 of the 12 (lighthouse, keep, mill, chapel), all of them ruins. All are drawn
+together: one material, one call, and one more for their shadows; the falling water is a third. Walls are laid stone by stone, broken off along a
+line, bent a little out of true and grown over with ivy. "Triangles" is the whole sight, near / far. "Seen from" is the best place, which is also its
 `sight-` view in `capture.mjs`.
 
 | Large sight | Seen from | What it is for | What moves | Triangles |
 |---|---|---|---|---|
-| Big wheel | Ridge descent 495 m; also hill climb, west link | The landmark to steer by, up on the red cliff's brow where a ship could see it | Wheel and cars | 7.6 k / 1.9 k |
-| Runaway horses (8) | Hill climb 530 m | They race the car along the brow of the cutting | They rise and fall | 114 k / 7 k |
+| Keep | Ridge descent 495 m; also hill climb, west link | The landmark to steer by, up on the red cliff's brow where it could see every ship | | 24 k / 2.9 k |
+| Standing stones (8) | Hill climb 530 m | A row along the brow of the cutting, older than any road | | 29 k / 2.7 k |
 | Broken lighthouse | Ridge descent 100 m | Marks the cliff and the way down: the stump first, then its top lying in the heather | Its lens | 3.9 k / 0.8 k |
 | Sea arch and stack | Ridge descent 765 m | Frames the sea at the end of the descent | Gulls | 31 k / 2.7 k |
 | Waterfall | West link 30 m | A white line down the cliff that ends the view from the yard | The water | 2 calls |
 | Bow of the *Marigold* | Straight link W 95 m | Fills the end of the road from the town to the sea | Gulls | 4.1 k / 1.1 k |
-| Swan pond | Long straight 318 m | The calm half way: the fair's swans, led by the hook-a-duck stall's giant duck | Swans, duck | 63 k / 5.9 k |
+| Swan pond | Long straight 318 m | The calm half way along | Five swans | 59 k / 4.9 k |
 | Whale | Long straight 480 m | Older than the story: something white on the beach turns out to be ribs | | 5.9 k / 0.7 k |
 | Stern of the *Marigold* | Long straight 675 m | Grows on the right for half the straight, and answers the bow | Gulls | 4.5 k / 1.1 k |
-| Helter-skelter | Long straight 985 m | The mark to aim at, dead ahead where the straight ends | | 1.9 k / 0.5 k |
-| Carousel with no horses | Forest trail 515 m | A red roof between the trunks: the reason to look into the wood | | 2.7 k / 0.9 k |
-| HOME | Slalom 84 m | Four of the fair's big letters greet the car turning for the yard | | 1.4 k / 0.5 k |
+| Windmill | Long straight 985 m | The mark to aim at, dead ahead where the straight ends | What is left of the sails, in the wind | 12 k / 1.7 k |
+| Chapel | Forest trail 515 m | A gable and its window between the trunks, a tree where the roof was: the reason to look into the wood | | 22 k / 2.5 k |
+| Arches | Slalom 84 m | What is left of a bridge, ahead of the car turning for the yard | | 9.4 k / 1.1 k |
 
 | Road | The small finds, in order |
 |---|---|
-| Hill climb | Fair's arch with nothing behind it; pay booth; three dodgems climbing the hill; crooked mirrors; thorn tied with ribbons; rocking stone |
-| Switchbacks | Cairn with a pinwheel; the last horse, looking back; sheep asleep in a teacup; strongman's barbell |
-| Ridge descent | Beacon; the keeper's front door, still swinging; swing boat; seven pinwheels for the seven lost |
-| Forest trail | High striker; giant deckchair; hollow trunk; toadstools; fairground organ; a lost dodgem; a horse grazing; beehives in fair colours |
-| West link, pothole lane | Teacup among the sheep; big wheel's gondola as a bus stop; ammonite. Showman's engine with a wheel off, and the wheel further on |
-| Town and east links, slalom | Scarecrow in the ringmaster's coat; upturned boat as a shed; rowing boat; giant ice cream; bunting |
-| Long straight | Crates with the fun house's laughing face; dodgems washed ashore; anchor |
+| Hill climb | Gateway with no house behind it; well; dolmen; three carved stones; thorn bent by the wind; rocking stone |
+| Switchbacks | Cairn; leaning stone; sheepfold; two walls of the lookout's hut |
+| Ridge descent | Beacon; the keeper's front door, still swinging; the fog bell, still rocking; seven crosses for the seven lost |
+| Forest trail | High cross; stair to nowhere; hollow trunk; headstones; lime kiln; a wall and its window; a stag and two hinds; beehives |
+| West link, pothole lane | Sheep; a hermit's hut of stones; ammonite. Croft without a roof; two millstones |
+| Town and east links, slalom | Scarecrow; upturned boat as a shed; rowing boat; tall lone stone; broken field wall |
+| Long straight | The *Marigold*'s cargo; ribs of an old boat; anchor |
 
-Blocked out, looked at and dropped as weak: a bell buoy, more sea stacks, sheep on the cliff and in the east, a second teacup, bunting on the ridge.
+Blocked out, looked at and dropped as weak: a bell buoy, more sea stacks, sheep on the cliff and in the east. Made, and taken out at the user's wish: the fair.
 
 **What to make**
 
@@ -502,14 +504,15 @@ If something has to go, cut from the bottom: phase 7.4, 6.6, 4.2's extra kinds, 
 | 4 Land | **done 2026-12-19** | Rock garden (orbit): 87 / 1.59 M, Light 78 / 0.81 M. Town (chase): 171 / 1.63 M, Light 146 / 0.81 M. Yard (chase): 117 / 1.52 M, Light 101 / 0.73 M. Forest: 90 / 1.50 M, Light 75 / 0.42 M. Heaviest, the trail's glade: 196 / 2.44 M, Light 149 / 0.86 M | 4.1 `wb/areas.py`, `wb/terrain.py`: gullies, terraces, outcrops, hummocks and dunes from 12 m past the road's edge; steepest 346 %. 4.2 each area its own cover: flower meadow round the yard, gorse, heather and boulders on the climb, turf and wind-bent firs near the summit, ferns, moss and fallen trunks on the trail, fields with hedges and drystone walls round the town (`wb/fields.py`), dunes behind the straight. 4.3 `worldGrass.ts` + `wb/cover.py`: blades in the wind, pressed flat by the wheels; about 21,000 tufts of 5 blades to 45 m on Full, 3,000 of 4 to 18 m on Light. 4.4 `wb/scatter.py` plans by area: woods with edges and glades, undergrowth, stones lying below outcrops; nothing hangs in the air any more where far ground is drawn coarsely (`scatter_ground.bin`). **Light is under 0.9 M triangles in all 23 views** (most 0.86 M, 149 calls), Full at most 2.44 M and 196 calls; a picture every 150 m of every road was looked at. First load 29.7 MB, Light 17.7 MB. Full 16.7 ms a frame. Phone emulation is a little slower than before this phase: measured in turn with the last commit, four times each on a quiet PC, yard 27.6 ms against 25.9 and heath 44.1 against 39.3 (about 7 and 12 % more); the extra time is on the main thread, not yet traced, so the next session should look there first. A real phone is still to be tried. Map, roads, zones and challenges unchanged (`roads.json` identical). Built headless: Blender was not open, so `world.blend` was written by the build, not live. Pictures: `revamp/after-p4/`, `revamp/before-after-p4.jpg` (the last commit on the left) |
 | 4b Sights along the way | **done 2026-12-19** | Rock garden (orbit): 88 / 1.61 M, Light 79 / 0.81 M. Town (chase): 172 / 1.63 M, Light 147 / 0.81 M. Yard (chase): 120 / 1.54 M, Light 104 / 0.75 M. Forest: 91 / 1.49 M, Light 76 / 0.42 M. Heaviest, the trail: 200 / 2.48 M, Light 158 / 0.87 M | Twelve large sights and 35 finds from one story (section 5, phase 4b, with the table); 12 of them move. **Their cost in any view:** at most 4 calls and 138 k triangles on Full, 4 and 45 k on Light. **First the phone's lost time, found by profile and won back:** three.js worked out the places of 370 island meshes twice a frame though none ever moves (`rideOn`, `World.tsx`), the ground's levels were chosen again every frame (now each metre driven), twenty sound settings were sent every frame, changed or not (`glide`, `carSound.ts`), and the closed Readouts drawer kept redrawing (`Explorer.tsx`). Also older: the car was tested against every piece of a long barrier in each physics step (`solidPush`; a distance check first gives the same answer, compared over 4 million random cases). Phone emulation, phase 4 and now in turn: yard 18.4 to 16.7 ms, heath 22.4 to 16.7, ridge descent 29.0 to 16.7, and 95th percentile 33 to 42 down to 18 to 19; it is also faster than before phase 4. (The PC was quicker that day than when phase 4 was measured: only compare pairs.) Full: worst frame on the move 22 ms. **Room:** `height.bin` packed without loss; first load 28.0 MB (was 29.7), Light 16.0 (was 17.7); 1.9 MB more after the first view. 213 tests and 412 world checks pass; `roads.json` identical, no older feature changed. On Light the first half second after loading has one frame of 60 to 100 ms (70 before phase 4). A real phone is still to be tried. Built headless: Blender could not be reached, so `world.blend` was written by the build, not live. The texture downloader now names itself only `asset-downloader/1.0`. Pictures: `revamp/after-p4b/`, `revamp/before-after-p4b.jpg` (phase 4 on the left), `revamp/sights-p4b.jpg`, `revamp/finds-p4b.jpg` |
 | 5 Rocky roads | **done 2026-12-20** | Rock garden (orbit): 76 / 1.50 M, Light 76 / 0.82 M. Town (chase): 163 / 1.47 M, Light 140 / 0.71 M. Yard (chase): 116 / 1.47 M, Light 105 / 0.72 M. Forest: 87 / 1.06 M, Light 78 / 0.35 M. Heaviest, the trail's glade: 200 / 2.05 M, Light 159 / 0.78 M | `wb/stones.py` + `worldStones.ts`: loose stones beside and in the rough roads, the near ones only. `wb/ruts.py`: ruts that wander, with banks. `wb/zones/rock_sculpt.py`: the 52 rocks as broken rock, within 0.8 cm of their formula at every probe. Blocks and rubble beside the rock garden, wet mud and packed wheel lines on the trail, layered holes, crumbled edges and patches on the pothole lane, gravel shoulders that roll over into the land. **All 35 standard views are within budget** (Full at most 2.05 M, Light 0.82 M), and all but `rocks2` on Full, `rocks`, `rocks2` and `sight-stern` on Light draw fewer triangles than in phase 4b; the most seen on Light is 0.895 M, driving into the rock garden. **Phone emulation, the last commit and now in turn, four times each:** standing still level or faster (main thread busy, ms a frame: yard 12.4 to 12.3, rock garden 15.8 and 15.8, trail 14.1 to 11.9, heath 15.8 to 13.5, lane 15.5 to 12.4); at 10 m/s the same (yard 12.1 to 11.0, trail 10.5 to 10.1, heath 11.8 to 11.7, lane 10.7 to 9.9, rock garden 13.3 to 12.1), so the 0.7 ms lost before `Terrain.cull` is won back. Both hold 60 pictures a second nearly everywhere, so the busy time is what tells them apart; a few runs of both had spikes from other programs. **The last checks found three things, put right:** the bank left of the rock garden came up level with the shoulder (the levelling now starts at the shoulder's edge); two probes at the foot of small rocks were 1.1 and 1.3 cm off (more points round each rock, 18,000 triangles more); and `check.py` took the blocks laid beside the rock garden for strays (they have a check of their own now: 1.15 m free beside the shoulder). `roads.json` identical, the 52 rocks and 25 potholes the same; signs, posts and boards follow the new verge by a few centimetres. 415 world checks and 227 tests pass, typecheck and build pass. First load 28.4 MB (was 28.0), Light 16.5 (was 16.0). A real phone is still to be tried. Built headless. Pictures: `revamp/after-p5/`, `revamp/before-after-p5.jpg` (phase 4b on the left) |
+| 4b again: ruins instead of the fair | **done 2026-12-20** | Rock garden (orbit): 76 / 1.50 M, Light 76 / 0.82 M. Town (chase): 163 / 1.47 M, Light 140 / 0.71 M. Yard (chase): 116 / 1.47 M, Light 105 / 0.72 M. Forest: 87 / 1.06 M, Light 78 / 0.35 M. Heaviest, the trail's glade: 200 / 2.06 M, Light 159 / 0.79 M | The user liked the shipwreck and the lighthouse but not the fair, which does not suit this landscape. Every piece of it is gone and a ruin, a stone or an animal stands in its place (tables in section 5, phase 4b). New `wb/zones/sights_ruins.py`; `sights_fair.py` deleted, and with it the `hang` and `bob` movements. **Cost of all sights in any view:** at most 4 calls and 91 k triangles on Full (the fair: 138 k), 4 and 33 k on Light (45 k). Download 3.6 MB, all but the far versions (0.36 MB) after the first view. `roads.json` and every feature that is not a sight are identical. 415 world checks and 227 tests pass. Pictures: `revamp/after-ruins/`, `revamp/before-after-ruins.jpg` |
 | 6 Physics | not started | | |
 | 7 Effects | not started | | |
 | 8 Phones and proof | not started | | |
 
 **Left over from phase 5:**
 
-- **`world/world.blend` is still phase 4b's:** the user's Blender was open, so the new scene was saved beside it as `world/world-p5.blend` (neither is in git). With Blender closed, put it in place of
-  `world.blend`, or build with `--save`. Without `--save`, `build.py` writes the export only.
+- **`world/world.blend` is still phase 4b's, with the fair:** the user's Blender was open, so the new scene was saved beside it as `world/world-ruins.blend` (neither is in git; it replaces `world-p5.blend`). With Blender closed, put it
+  in place of `world.blend`, or build with `--save`. Without `--save`, `build.py` writes the export only.
 
 Open for the user (carry on with the recommendation meanwhile):
 

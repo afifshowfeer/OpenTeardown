@@ -17,17 +17,17 @@ const read = (m: Matrix4) => {
   return { at, turn, size, nose: new Vector3(1, 0, 0).applyQuaternion(turn), up: new Vector3(0, 1, 0).applyQuaternion(turn) }
 }
 
-test("the wheel's cars hang upright and keep to its rim", () => {
-  const move: Move = { kind: 'hang', at: [0, 12, 0], r: 10, phase: 1, rate: 0.1, by: 0.09, period: 3 }
-  const rim: Move = { kind: 'spin', at: [0, 12, 0], axis: [0, 0, -1], rate: 0.1 }
-  for (let t = 0; t < 70; t += 3.3) {
-    const { at, up } = read(moveAt(move, t, new Matrix4()))
-    assert.ok(Math.abs(at.distanceTo(new Vector3(0, 12, 0)) - 10) < 1e-6)
-    assert.ok(up.y > 0.99)
-    // The same place as a point fixed to the rim.
-    const pin = new Vector3(10 * Math.sin(1), 10 * Math.cos(1), 0).applyMatrix4(moveAt(rim, t, new Matrix4()))
-    assert.ok(pin.distanceTo(at) < 1e-6)
+test('what rocks swings as far one way as the other, about its own place', () => {
+  const move: Move = { kind: 'rock', at: [0, 8.6, 3], axis: [0, 0, 1], by: 0.11, period: 7.5, rest: 0.2 }
+  let least = 9, most = -9
+  for (let t = 0; t < 7.5; t += 0.05) {
+    const { at, nose } = read(moveAt(move, t, new Matrix4()))
+    assert.ok(at.distanceTo(new Vector3(0, 8.6, 3)) < 1e-6)
+    const a = Math.atan2(nose.y, nose.x)
+    least = Math.min(least, a)
+    most = Math.max(most, a)
   }
+  assert.ok(Math.abs(least - 0.09) < 1e-3 && Math.abs(most - 0.31) < 1e-3)
 })
 
 test('gulls fly nose first, either way round', () => {

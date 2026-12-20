@@ -1,8 +1,9 @@
-"""Sights along the roads: scenery only, one story (docs/WORLD_REVAMP.md, phase 4b). In the gale of 1961 the cliff took the
-lighthouse and the coaster Marigold broke in two on the rocks, with a travelling fair aboard; the islanders set up what came
-ashore. This module says what stands where (`PLAN`), shapes the ground to meet it, keeps plants off it, gives it its solids
-and checks it. The models are made from code in sights_fair.py, sights_ship.py and sights_land.py (sights_kit.py is what
-they are made of); bake_sights.py writes them for the game, which draws them all in one call (src/scene/worldSights.ts).
+"""Sights along the roads: scenery only, one story (docs/WORLD_REVAMP.md, phase 4b). People have lived on the island since
+before anyone wrote, and left it: standing stones, a keep, a chapel, a mill, crofts, all gone back to the ivy. In the gale of
+1961 the cliff took the lighthouse and the coaster Marigold broke in two on the rocks. This module says what stands where
+(`PLAN`), shapes the ground to meet it, keeps plants off it, gives it its solids and checks it. The models are made from code in
+sights_ruins.py, sights_ship.py and sights_land.py (sights_kit.py is what they are made of); bake_sights.py writes them for the
+game, which draws them all in one call (src/scene/worldSights.ts).
 
 A sight is placed `at` (x, y), or `by` a road: (road, metres along it, metres past its shoulder; + right, - left), and then
 faces the road. `yaw` turns it (degrees). What moves is a part of its own with a `move` (see MOVES).
@@ -14,8 +15,8 @@ import numpy as np
 
 from .. import layout
 from . import sights_kit as kit
-from . import sights_fair as fair
 from . import sights_land as land
+from . import sights_ruins as ruins
 from . import sights_ship as ship
 
 NAME = "sights"
@@ -27,19 +28,17 @@ SOLID_FROM = 0.45  # taller than this near a road, a car must hit it
 
 # How a part moves, for worldSights.ts; places and axes are the sight's own (X right, Y back, Z up).
 #   spin    about `axis` through `at`, `rate` rad/s
-#   hang    carried round `at` on a circle of radius r in the X-Z plane from `phase`, staying upright (the wheel's cars)
 #   rock    to and fro about `axis` through `at`, by `by` rad in `period` s, either side of `rest`
-#   bob     up and down by `lift` m, tilting by `by` rad
-#   round   along a ring of `r` (two radii) about `at`, once in `period` s, nose first, leaning in by `lean`; `lift` as bob
-WHEEL_RATE = 0.085
+#   round   along a ring of `r` (two radii) about `at`, once in `period` s, nose first, leaning in by `lean`, up and down
+#           by `lift` m, tilting by `by` rad
 
 
-# How much larger than life: the fair's things were made to be seen from the other end of a field, and a driver passes at 15 m/s.
-BIG = {"fair_horse": 1.4, "horse": 1.4, "lighthouse_stump": 1.35, "lighthouse_top": 1.25, "ship_bow": 1.25, "ship_stern": 1.25, "sea_arch": 2.0,
-       "sea_stack": 1.5, "helter_skelter": 1.35, "carousel": 1.2, "whale": 1.3, "showmans_engine": 1.25, "lost_wheel": 1.25, "fair_arch": 1.2,
-       "booth": 1.25, "dodgem": 1.3, "crooked_mirror": 1.25, "ribbon_thorn": 1.5, "beacon": 1.2, "cairn": 1.5, "teacup": 1.4, "sheep": 1.3,
-       "high_striker": 1.35, "toadstools": 2.2, "hollow_trunk": 1.2, "organ": 1.35, "hives": 1.4, "keepers_door": 1.45, "soul": 1.2,
-       "ammonite": 1.3, "gondola_stop": 1.3, "scarecrow": 1.5, "barbell": 1.25, "deckchair": 1.15, "boat_shed": 1.2, "boat": 1.35, "piece_heap": 1.4, "swan": 1.35, "gull": 1.5}
+# How much larger than life: a driver passes at 15 m/s, and has to see what it is.
+BIG = {"lighthouse_stump": 1.35, "lighthouse_top": 1.25, "ship_bow": 1.25, "ship_stern": 1.25, "sea_arch": 2.0, "sea_stack": 1.5, "whale": 1.3,
+       "windmill": 1.35, "chapel": 1.1, "keep": 1.15, "arches": 1.1, "dolmen": 1.35, "carved_stone": 1.35, "gateway": 1.15, "well": 1.35, "high_cross": 1.3,
+       "stair": 1.15, "headstones": 1.3, "millstones": 1.35, "watch_corner": 1.15, "bellcote": 1.1, "sea_cross": 1.15, "wind_thorn": 1.4, "beacon": 1.2,
+       "cairn": 1.5, "sheep": 1.3, "deer": 1.25, "hollow_trunk": 1.2, "hives": 1.4, "keepers_door": 1.45, "ammonite": 1.3, "scarecrow": 1.5,
+       "cargo": 1.4, "boat_shed": 1.2, "boat": 1.35, "boat_ribs": 1.15, "swan": 1.5, "gull": 1.5}
 
 
 def cyl(x, y, r, h, z=0.0):
@@ -50,27 +49,10 @@ def slab(x, y, sx, sy, h, turn=0.0, z=0.0):
     return {"shape": "box", "x": x, "y": y, "sx": sx, "sy": sy, "h": h, "turn": math.radians(turn), "z": z}
 
 
-def _wheel_parts():
-    W = fair.WHEEL
-    top = (0.0, 0.0, W["H"])
-    out = [("rotor", top, {"kind": "spin", "at": top, "axis": (0, 1, 0), "rate": WHEEL_RATE})]
-    for i in range(W["cars"]):
-        if i not in W["lost"]:
-            out.append((("car_a", "car_b")[i % 2], (0, 0, 0), {"kind": "hang", "at": top, "r": W["R"], "phase": i / W["cars"] * 2 * math.pi,
-                                                               "rate": WHEEL_RATE, "by": 0.09, "period": 3.1 + 0.37 * (i % 4)}))
-    return out
-
-
-def _herd():
-    """The runaways: a long string of them, strung out in the order of their courage."""
-    rows = [(598, 9.5, "grey", "red"), (589, 13, "bay", "teal"), (583, 8, "cream", "blue"), (573, 11, "black", "gold"), (561, 14.5, "dapple", "red"),
-            (556, 9, "bay", "blue"), (541, 12, "grey", "teal"), (522, 10, "cream", "red")]
-    return [{"make": (land.fair_horse, coat, tack), "by": ("hill_climb", s, off), "ride": True, "yaw": 7 * math.sin(i * 2.3), "solid": [slab(0, 0, 2.8, .7, 2.6)],
-             "move": {"kind": "bob", "lift": 0.16, "by": 0.07, "period": 2.6 + 0.23 * (i % 5), "phase": i * 1.7}} for i, (s, off, coat, tack) in enumerate(rows)]
-
-
-def _mill(i):
-    return [("", (0, 0, 0), None), ("mill", land.SOUL_MILL, {"kind": "spin", "at": land.SOUL_MILL, "axis": (0, 1, 0), "rate": 2.1 + 0.5 * math.sin(i * 2.7)})]
+def _stones():
+    """The long row on the heath: (metres along the climb, past its shoulder, which stone, how large, turned)."""
+    rows = [(598, 9.5, 0, 1.15, 8), (589, 11.5, 3, 1.0, -14), (580, 9, 2, 1.3, 5), (571, 11, 1, 1.1, 20), (561, 10, 4, 1.35, -6), (551, 9, 0, 0.95, 12), (541, 11, 2, 1.1, -18), (526, 10, 1, 1.4, 4)]
+    return [{"make": (ruins.menhir, kind), "by": ("hill_climb", s, off), "yaw": a, "k": k, "solid": [slab(0.05, 0, 1.5, .9, 3)]} for s, off, kind, k, a in rows]
 
 
 def _flock(*rows):
@@ -94,11 +76,10 @@ def _gulls(n, r, high, seed):
 # its own axes; solid: what a car hits.
 PLAN = [
     # ---- the large ones
-    dict(name="big_wheel", large=True, make=(fair.big_wheel,), at=(-285, 137), glimpse=[("hill_climb", 655, 760), ("ridge_descent", 440, 530), ("west_link", 20, 180)], yaw=28, pad=(9, 12), keep=13, sink=0.15, moves=_wheel_parts(),
-         view="Landmark of the whole island, on the brow of the red cliff where a ship could see it",
-         solid=[slab(-5.6, 0, 1.6, 6.4, 1.6), slab(5.6, 0, 1.6, 6.4, 1.6), slab(0, 0, 3.6, 2.8, 1.1), cyl(-6.2, -2.5, .5, 3), cyl(6.2, -2.5, .5, 3)]),
-    dict(name="runaway_horses", large=True, make=None, by=("hill_climb", 560, 11), keep=4, more=_herd(), glimpse=[("hill_climb", 455, 580)],
-         view="Race the car along the brow of the cutting on the heath"),
+    dict(name="keep", large=True, make=(ruins.keep,), at=(-285, 137), glimpse=[("hill_climb", 655, 760), ("ridge_descent", 440, 530), ("west_link", 20, 180)], yaw=28, pad=(9, 12), keep=13, sink=0.15,
+         view="Landmark of the whole island, on the brow of the red cliff where it could see every ship", solid=[slab(0, 0, 12, 10.4, 12), slab(10, -2.9, 9.2, 1.6, 3, 14)]),
+    dict(name="standing_stones", large=True, make=None, by=("hill_climb", 560, 11), keep=4, more=_stones(), glimpse=[("hill_climb", 455, 580)],
+         view="A row of stones along the brow of the cutting on the heath, older than any road"),
     dict(name="lighthouse", large=True, make=(ship.lighthouse_stump,), at=(-441, 498), glimpse=[("ridge_descent", 10, 110)], yaw=-20, keep=9, sink=-0.5,
          view="Marks the top of the sea cliff and where the road turns down",
          solid=[cyl(0, 0, 5.5, 8)],
@@ -109,71 +90,66 @@ PLAN = [
     dict(name="sea_arch", large=True, make=(land.sea_arch,), at=(-628, -102), glimpse=[("ridge_descent", 655, 790)], yaw=158, sink=3.0, water=True,
          view="Frames the sea on the last mile of the descent", more=[{"make": (land.sea_stack, 2, 15.0, 3.6), "dx": 46, "dy": 12, "yaw": 40, "sink": 2.5, "water": True}] + _gulls(5, 30, 30, 5)),
     dict(name="waterfall", large=True, make=None, at=(-181, 62), keep=0, view="The white line down the red cliff that ends the view from the yard and up the west link", fall=True, glimpse=[("west_link", 0, 90)]),
-    dict(name="swan_pond", large=True, make=None, at=(-118, -445), glimpse=[("long_straight", 190, 360)], keep=0, view="The calm half way along the straight: the fair's swans, led by the duck off the roof of the hook-a-duck stall", pond=(26, 11, 0.03),
-         more=[{"make": (fair.swan,), "dx": 0, "dy": 0, "water": True, "move": {"kind": "round", "at": (x, y, 0.0), "r": (rx, ry), "period": p, "phase": a, "lean": 0.0, "lift": 0.05, "by": 0.02}} if i else
-               {"make": (fair.duck,), "dx": 0, "dy": 0, "water": True, "yaw": 0, "move": {"kind": "round", "at": (0, -1, 0.0), "r": (9, 2.2), "period": 210, "phase": 3.4, "lean": 0.0, "lift": 0.12, "by": 0.03}}
-               for i, (x, y, rx, ry, p, a) in enumerate( ((0, 0, 0, 0, 0, 0), (-11, 0, 3, 3, 95, 0.3), (10, -1, 4, 3.5, -120, 2.2), (2, 4, 10, 1.6, 180, 4.0), (-1, -5, 9, 1.2, -160, 5.2)))]),
+    dict(name="swan_pond", large=True, make=None, at=(-118, -445), glimpse=[("long_straight", 190, 360)], keep=0, view="The calm half way along the straight, and five swans on it", pond=(26, 11, 0.03),
+         more=[{"make": (land.swan,), "dx": 0, "dy": 0, "water": True, "move": {"kind": "round", "at": (x, y, 0.0), "r": (rx, ry), "period": p, "phase": a, "lean": 0.0, "lift": 0.03, "by": 0.02}}
+               for x, y, rx, ry, p, a in ((-7, 0, 3, 2.4, 110, 0.3), (6, -0.7, 3.4, 2.2, -130, 2.2), (1.4, 2, 6, 1.1, 200, 4.0), (-0.7, -2.7, 6, 0.8, -170, 5.2), (0.6, 2.6, 6, 1.1, 200, 3.7))]),
     dict(name="ship_stern", large=True, make=(ship.ship_stern,), at=(268, -540), glimpse=[("long_straight", 420, 730)], yaw=158, keep=10, sink=1.0, lean=(-0.13, 0.02),
          view="Grows on the right for half the straight", solid=[slab(8, 0, 20, 8, 6)], more=_gulls(4, 20, 17, 9)),
-    dict(name="helter_skelter", large=True, make=(fair.helter_skelter,), at=(566, -489), glimpse=[("long_straight", 700, 990)], yaw=-90, pad=(5, 8), keep=8, sink=0.2,
-         view="The mark to aim at: it stands dead ahead at the end of the straight, where the road turns", solid=[cyl(0, 0, 3.2, 11)]),
-    dict(name="carousel", large=True, make=(fair.carousel,), at=(380, 391), glimpse=[("forest_trail", 415, 535)], yaw=30, pad=(7, 8), keep=8.5, sink=0.1,
-         view="A red roof between the trunks: the reason to look into the wood", solid=[cyl(0, 0, 6.1, 4)]),
-    dict(name="traction_engine", make=(fair.showmans_engine,), by=("pothole_lane", 92, 8), yaw=105, pad=(4, 5), keep=5, sink=0.12,
-         view="Shows what these lanes do to wheels", solid=[slab(0.2, 0, 6.4, 2.7, 3)]),
-    dict(name="home_letters", large=True, make=None, at=(151.4, -210.4), glimpse=[("slalom", 0, 110)], yaw=62, keep=3, view="Greets the car turning for the yard from the skid pad",
-         more=[{"make": (fair.big_letter, ch, m), "dx": x, "dy": y, "yaw": a, "pitch": t, "sink": 0.1, "solid": [slab(0, 0.4, 3.6, 1.6, 4.4)]}
-               for ch, m, x, y, a, t in (("H", kit.RED, -8.2, 0, 4, 0), ("O", kit.TEAL, -2.6, .5, -3, 2), ("M", kit.GOLD, 3.2, 0, 3, -2), ("E", kit.RED, 9.0, .8, -8, 4))]),
+    dict(name="windmill", large=True, make=(ruins.windmill,), at=(566, -489), glimpse=[("long_straight", 700, 990)], yaw=-72, pad=(5, 8), keep=8, sink=0.2,
+         view="The mark to aim at: it stands dead ahead at the end of the straight, where the road turns", solid=[cyl(0, 0, 3.7, 10)],
+         moves=[("", (0, 0, 0), None), ("sails", ruins.MILL_AXLE, {"kind": "rock", "at": ruins.MILL_AXLE, "axis": (0, 1, 0), "by": 0.11, "period": 7.5})]),
+    dict(name="chapel", large=True, make=(ruins.chapel,), at=(380, 391), glimpse=[("forest_trail", 415, 535)], yaw=207, pad=(7, 8), keep=8.5, sink=0.1,
+         view="A gable and its window between the trunks: the reason to look into the wood", solid=[slab(0, 0, 13, 8.2, 8)]),
+    dict(name="croft", make=(ruins.croft,), by=("pothole_lane", 92, 9), yaw=12, pad=(4, 5), keep=5, sink=0.12,
+         view="Somebody lived beside these lanes", solid=[slab(0, 0, 7.4, 5, 4)]),
+    dict(name="arches", large=True, make=(ruins.arches,), at=(153.4, -208.7), glimpse=[("slalom", 0, 110)], yaw=62, keep=10, sink=0.1, view="What is left of a bridge, ahead of the car turning for the yard from the skid pad",
+         solid=[slab(-10.5, 0, 2.2, 2.2, 7)] + [slab(-11.5 + x, 0, 1.9, 2.2, 7) for x in (7.05, 12.85, 18.65)]),
     dict(name="whale", large=True, make=(ship.whale,), at=(44, -523), glimpse=[("long_straight", 300, 510)], yaw=12, keep=7, sink=0.25,
          view="Older than the story: something white on the beach that turns out to be ribs", solid=[slab(5.5, 0, 6, 3, 2), slab(-1, 0, 7, 3.6, 3)]),
 
     # ---- the small finds, road by road
-    dict(name="fair_arch", make=(fair.fair_arch,), by=("hill_climb", 62, 6.6), yaw=28, solid=[cyl(-2.3, 0, .3, 3.6), cyl(2.3, 0, .3, 3.6)]),
-    dict(name="pay_booth", make=(fair.booth,), by=("hill_climb", 150, -6.5), yaw=20, keep=3, solid=[cyl(0, 0, 1, 2.9)]),
-    dict(name="dodgems_uphill", make=(fair.dodgem, kit.RED), by=("hill_climb", 262, -12.5), yaw=80, keep=1.8, sink=0.14, solid=[slab(0, 0, 2.1, 1.4, .9)],
-         more=[{"make": (fair.dodgem, kit.GOLD), "dx": -3.4, "dy": 0.7, "yaw": -9, "sink": .14, "solid": [slab(0, 0, 2.1, 1.4, .9)]},
-               {"make": (fair.dodgem, kit.TEAL), "dx": -7.6, "dy": -0.2, "yaw": 12, "sink": .2, "solid": [slab(0, 0, 2.1, 1.4, .9)]}]),
-    dict(name="crooked_mirrors", make=(fair.crooked_mirror, 0), by=("hill_climb", 392, 7), yaw=20, keep=2.5, solid=[slab(0, 0, 1.4, .6, 2.6)],
-         more=[{"make": (fair.crooked_mirror, 1), "dx": 3.2, "dy": 0.9, "yaw": -14, "solid": [slab(0, 0, 1.4, .6, 2.6)]},
-               {"make": (fair.crooked_mirror, 2), "dx": -3.0, "dy": 1.2, "yaw": 17, "solid": [slab(0, 0, 1.4, .6, 2.6)]}]),
-    dict(name="ribbon_thorn", make=(land.ribbon_thorn,), by=("hill_climb", 655, -8.5), keep=3.5, solid=[cyl(0, 0, .45, 3)]),
+    dict(name="gateway", make=(ruins.gateway,), by=("hill_climb", 62, 7.2), yaw=28, solid=[slab(-2, 0, 1.7, .9, 4), slab(2, 0, 1.7, .9, 3)]),
+    dict(name="well", make=(ruins.well,), by=("hill_climb", 150, -6.5), yaw=20, keep=3, solid=[cyl(0, 0, 1.2, 2.4)]),
+    dict(name="dolmen", make=(ruins.dolmen,), by=("hill_climb", 262, -10.5), yaw=20, keep=3.5, solid=[slab(0, 0, 3.8, 2.6, 2.2)]),
+    dict(name="carved_stones", make=(ruins.carved_stone, 0), by=("hill_climb", 392, 7), yaw=20, keep=2.5, solid=[slab(0, 0, 1.4, .6, 2.6)],
+         more=[{"make": (ruins.carved_stone, 1), "dx": 3.2, "dy": 0.9, "yaw": -14, "solid": [slab(0, 0, 1.4, .6, 2.1)]},
+               {"make": (ruins.carved_stone, 2), "dx": -3.0, "dy": 1.2, "yaw": 17, "solid": [slab(0, 0, 1.4, .6, 2.3)]}]),
+    dict(name="wind_thorn", make=(land.wind_thorn,), by=("hill_climb", 655, -9.5), keep=3.5, solid=[cyl(0, 0, .45, 3)]),
     dict(name="rocking_stone", make=(land.rocking_stone,), by=("hill_climb", 852, -11), yaw=30, keep=5, sink=0.3, solid=[cyl(0, 0, 4.6, 9)]),
     dict(name="beacon", make=(land.beacon,), by=("ridge_descent", 52, -9), keep=4, solid=[cyl(0, 0, 2.1, 3)]),
-    dict(name="last_horse", make=(land.horse, "dapple", "red", 1), by=("switchbacks", 288, 7.5), yaw=80, keep=2.5, solid=[slab(-.5, 0, 3.2, .8, 2)]),
-    dict(name="cairn", make=(land.cairn,), by=("switchbacks", 213, -6.5), keep=3, solid=[cyl(0, 0, 1.2, 2.2)],
-         moves=[("mill", land.CAIRN_MILL, {"kind": "spin", "at": land.CAIRN_MILL, "axis": (0, 1, 0), "rate": 2.6})]),
-    dict(name="sheep_in_teacup", make=(fair.teacup, kit.TEAL), by=("switchbacks", 405, 8), keep=2.2, solid=[cyl(0, 0, 1.3, 1)],
-         more=[{"make": (land.sheep, 1, False), "dx": 0.05, "dy": 0, "yaw": 150, "sink": -0.93, "solid": []}, *_flock((2.4, -.8, 200, 0, False), (-2.2, -1.6, 60, 0, True))]),
-    dict(name="barbell", make=(fair.barbell,), by=("switchbacks", 452, 6.5), yaw=15, keep=2.5, solid=[slab(0, 0, 5, 1.9, 2)]),
-    dict(name="high_striker", make=(fair.high_striker,), by=("forest_trail", 112, -6), yaw=25, keep=3, solid=[slab(0, .1, 1.6, 2.8, 5)]),
-    dict(name="deckchair", make=(fair.deckchair,), by=("forest_trail", 214, 6.5), yaw=20, keep=3, solid=[slab(0, 0, 2.5, 2.9, 1.9)]),
-    dict(name="toadstools", make=(land.toadstools,), by=("forest_trail", 442, 10.5), keep=4, solid=[cyl(0, 0, 2.5, .6)]),
+    dict(name="leaning_stone", make=(ruins.menhir, 3), by=("switchbacks", 288, 7.5), yaw=20, keep=2.5, k=1.3, solid=[slab(0.2, 0, 1.6, 1, 2.6)]),
+    dict(name="cairn", make=(land.cairn,), by=("switchbacks", 213, -6.5), keep=3, solid=[cyl(0, 0, 1.2, 2.2)]),
+    dict(name="sheepfold", make=(ruins.sheepfold,), by=("switchbacks", 405, 8.5), pad=(3.0, 3), keep=3.6, solid=[cyl(0, 0, 3, 1.2)],
+         more=_flock((0.5, 0.4, 150, 1, False), (-0.8, 0.9, 60, 0, False), (3.4, -1.6, 200, 0, True))),
+    dict(name="watch_corner", make=(ruins.watch_corner,), by=("switchbacks", 452, 7), yaw=15, keep=3, solid=[slab(0.2, -.8, 4.4, .8, 3), slab(-1.8, .6, .8, 3, 3)]),
+    dict(name="high_cross", make=(ruins.high_cross,), by=("forest_trail", 112, -6), yaw=25, keep=3, solid=[slab(0, 0, 1.7, 1.3, 4.5)]),
+    dict(name="stair", make=(ruins.stair,), by=("forest_trail", 214, 6.5), yaw=20, keep=3, solid=[slab(0, 0, 5, 2.6, 3.5)]),
+    dict(name="headstones", make=(ruins.headstones,), by=("forest_trail", 442, 8.5), yaw=10, keep=3.5, solid=[slab(0, .7, 5, 2.4, 1.1)]),
     dict(name="hollow_trunk", make=(land.hollow_trunk,), by=("forest_trail", 345, -9.5), yaw=65, keep=4.5, sink=0.25, solid=[slab(0, 0, 9.4, 2.4, 2)]),
-    dict(name="organ", make=(land.organ,), by=("forest_trail", 686, -7), yaw=15, pad=(2.6, 3), keep=3.5, solid=[slab(0, .2, 4, 1.6, 3)]),
-    dict(name="lost_dodgem", make=(fair.dodgem, kit.TEAL), by=("forest_trail", 800, 6), yaw=60, keep=2, sink=0.16, solid=[slab(0, 0, 2.1, 1.4, .9)]),
-    dict(name="grazing_horse", make=(land.horse, "cream", "teal", 2), by=("forest_trail", 905, -6.5), yaw=70, keep=3, solid=[cyl(0, 0, .9, 1.5)]),
+    dict(name="lime_kiln", make=(ruins.lime_kiln,), by=("forest_trail", 686, -7), yaw=15, pad=(2.6, 3), keep=3.5, solid=[slab(0, .2, 4.4, 2.8, 3.3)]),
+    dict(name="window_wall", make=(ruins.window_wall,), by=("forest_trail", 800, 6.5), yaw=15, keep=3, solid=[slab(0, 0, 5, .8, 3.5)]),
+    dict(name="deer", make=(land.deer, 0, True), by=("forest_trail", 905, -7), yaw=70, keep=3, solid=[cyl(0, 0, .8, 1.6)],
+         more=[{"make": (land.deer, 1, False), "dx": 2.1, "dy": 1.8, "yaw": -35, "solid": [cyl(0, 0, .8, 1.3)]}, {"make": (land.deer, 0, False), "dx": -1.6, "dy": 3.0, "yaw": 25, "solid": [cyl(0, 0, .8, 1.5)]}]),
     dict(name="hives", make=(land.hives,), by=("forest_trail", 1085, -7), keep=3.5, solid=[slab(2.2, .2, 5, 1, 1.1)]),
     dict(name="keepers_door", make=(ship.keepers_door,), by=("ridge_descent", 222, 6.5), yaw=0, keep=3, solid=[slab(0, 0, 2.6, .7, 2.9), slab(0, 0, 5, .7, .7)],
          moves=[("", (0, 0, 0), None), ("leaf", ship.KEEPERS_HINGE, {"kind": "rock", "at": ship.KEEPERS_HINGE, "axis": (0, 0, 1), "by": 0.5, "rest": 0.85, "period": 5.5})]),
-    dict(name="swing_boat", make=(fair.swing_boat,), by=("ridge_descent", 425, 7), yaw=15, keep=3, solid=[slab(0, 0, 2.2, 2.2, 3)],
-         moves=[("boat", (0, 0, 3.1), {"kind": "rock", "at": (0, 0, 3.1), "axis": (0, 1, 0), "by": 0.42, "period": 3.3})]),
-    dict(name="seven_souls", make=(land.soul,), by=("ridge_descent", 611, 6), keep=1.2, moves=_mill(0), solid=[cyl(0, 0, .14, 2.4)],
-         more=[{"make": (land.soul,), "by": ("ridge_descent", 611 + 6.5 * i, 6 + 0.8 * math.sin(i * 2.1)), "yaw": 14 * math.sin(i * 1.7), "parts": _mill(i), "solid": [cyl(0, 0, .14, 2.4)]} for i in range(1, 7)]),
+    dict(name="bellcote", make=(ruins.bellcote,), by=("ridge_descent", 425, 7), yaw=15, keep=3, solid=[slab(0, 0, 3.4, 1.2, 5)],
+         moves=[("", (0, 0, 0), None), ("bell", ruins.BELL, {"kind": "rock", "at": ruins.BELL, "axis": (1, 0, 0), "by": 0.28, "period": 2.6})]),
+    dict(name="seven_crosses", make=(ruins.sea_cross, 0), by=("ridge_descent", 611, 6), keep=1.2, solid=[cyl(0, 0, .25, 2.2)],
+         more=[{"make": (ruins.sea_cross, i % 3), "by": ("ridge_descent", 611 + 6.5 * i, 6 + 0.8 * math.sin(i * 2.1)), "yaw": 14 * math.sin(i * 1.7), "solid": [cyl(0, 0, .25, 2.2)]} for i in range(1, 7)]),
     dict(name="ammonite", make=(land.ammonite,), by=("west_link", 322, 7), yaw=20, keep=3, sink=0.2, solid=[slab(0, 0, 3.4, .9, 3)]),
-    dict(name="gondola_stop", make=(fair.gondola_stop,), by=("west_link", 208, 6.2), keep=2.5, solid=[cyl(0, 0, 1.3, 2.3)]),
-    dict(name="west_flock", make=(fair.teacup, kit.TEAL), by=("west_link", 92, -11), keep=2, solid=[cyl(0, 0, 1.3, 1)],
+    dict(name="hut", make=(ruins.hut,), by=("west_link", 208, 7), keep=3, solid=[cyl(0, 0, 1.9, 2.7)]),
+    dict(name="west_flock", make=(land.sheep, 0, False), by=("west_link", 92, -11), keep=2, solid=[cyl(0, 0, .45, .9)],
          more=_flock((1.9, .6, 190, 0, False), (-2.2, -1.0, 20, 0, False), (3.8, -2.8, 70, 1, False), (-4.6, 2.2, 130, 0, True), (6.2, 2.4, -20, 2, False))),
-    dict(name="lost_wheel", make=(fair.lost_wheel,), by=("pothole_lane", 212, -5.5), yaw=20, keep=2, solid=[slab(0, 0, 2.0, .7, 1.9)]),
-    dict(name="scarecrow", make=(fair.scarecrow,), by=("town_link", 92, 9), yaw=25, keep=1.5, solid=[cyl(0, 0, .3, 1.9)]),
+    dict(name="millstones", make=(ruins.millstones,), by=("pothole_lane", 212, -6), yaw=20, keep=2.4, solid=[slab(0, .3, 2.2, 1.2, 1.8), cyl(1.5, -.3, .9, .5)]),
+    dict(name="scarecrow", make=(land.scarecrow,), by=("town_link", 92, 9), yaw=25, keep=1.5, solid=[cyl(0, 0, .3, 1.9)]),
     dict(name="boat_shed", make=(ship.boat_shed,), by=("town_link", 236, 8), yaw=90, keep=3.5, solid=[slab(0, 0, 4.6, 2.2, 2)]),
-    dict(name="crates", make=(fair.piece_heap,), by=("long_straight", 205, 8), yaw=15, keep=3, solid=[slab(.3, .6, 6.2, 3.2, 1.6)]),
-    dict(name="dodgems_ashore", make=(fair.dodgem, kit.RED), by=("long_straight", 655, 11), yaw=40, keep=1.5, sink=0.2, solid=[slab(0, 0, 2.1, 1.4, .9)],
-         more=[{"make": (fair.dodgem, kit.BLUE), "dx": 3.4, "dy": 1.6, "yaw": 70, "sink": .3, "pitch": 9, "solid": [slab(0, 0, 2.1, 1.4, .9)]},
-               {"make": (fair.dodgem, kit.GOLD), "dx": -2.6, "dy": 3.0, "yaw": -35, "sink": .34, "solid": [slab(0, 0, 2.1, 1.4, .8)]}]),
+    dict(name="cargo", make=(ship.cargo,), by=("long_straight", 205, 8.5), yaw=15, keep=3, solid=[slab(.1, .7, 6.8, 3.2, 1.6)]),
+    dict(name="old_boat", make=(ship.boat_ribs,), by=("long_straight", 655, 10), yaw=20, keep=3.5, sink=0.2, solid=[slab(0.1, 0, 8.4, 2.6, 1.5)]),
     dict(name="anchor", make=(ship.big_anchor,), by=("long_straight", 885, -8), yaw=20, keep=2.5, solid=[cyl(0, .2, 1.1, 2), slab(0, -1.5, 2.8, .9, 1.2)]),
     dict(name="boats", make=(ship.boat,), by=("straight_link_E", 150, 7.5), yaw=60, keep=2.5, sink=0.12, pitch=0, solid=[slab(0, 0, 4.4, 1.6, .8)]),
-    dict(name="ice_cream", make=(fair.ice_cream,), by=("straight_link_E", 258, -8), yaw=-25, keep=2.5, solid=[cyl(-.2, 0, 1.0, 4.5)]),
-    dict(name="slalom_bunting", make=(fair.bunting,), by=("slalom", 215, -10), keep=1.5, solid=[cyl(6 * i, 0, .15, 2.8) for i in range(4)]),
+    dict(name="tall_stone", make=(ruins.menhir, 2), by=("straight_link_E", 258, -8), yaw=-25, keep=2.5, k=1.5, solid=[slab(0.05, 0, 1.2, .95, 3.8)]),
+    dict(name="field_wall", make=(ruins.field_wall,), by=("slalom", 215, -10), keep=2, solid=[slab(3.9, 0, 8, .8, 1.3), slab(13.6, 0, 7.2, .8, 1.3)]),
 ]
 
 
@@ -246,7 +222,7 @@ def things(ctx):
                                 ground=base, offset=(0, 0, 0)))
             for part, offset, move in parts:
                 out.append(dict(sight=s["name"], large=s.get("large", False), make=one["make"], part=part, place=place, turn=R, move=move, solid=one.get("solid", []) if part == "" else [],
-                                yaw=yaw, k=k, ground=base, offset=(0, 0, 0) if move and move["kind"] in ("spin", "rock", "hang") else offset))
+                                yaw=yaw, k=k, ground=base, offset=(0, 0, 0) if move and move["kind"] in ("spin", "rock") else offset))
     ctx._sights_things = out
     return out
 
@@ -282,12 +258,12 @@ def reach(ctx):
 
 
 def trees(ctx):
-    """[(x, y, yaw, scale)] of broadleaves that belong to a sight: the one that came up through the carousel's roof."""
-    s = next(p for p in PLAN if p["name"] == "carousel")
+    """[(x, y, yaw, scale)] of broadleaves that belong to a sight: the one that came up inside the chapel."""
+    s = next(p for p in PLAN if p["name"] == "chapel")
     x, y, yaw = spot(ctx, s)
-    dx, dy = fair.CAROUSEL_TREE
+    dx, dy = ruins.CHAPEL_TREE
     c, n = math.cos(yaw), math.sin(yaw)
-    return [(x + BIG["carousel"] * (c * dx - n * dy), y + BIG["carousel"] * (n * dx + c * dy), 1.1, 1.2)]
+    return [(x + BIG["chapel"] * (c * dx - n * dy), y + BIG["chapel"] * (n * dx + c * dy), 1.1, 1.2)]
 
 
 def blocks(ctx, x, y):
@@ -461,8 +437,6 @@ def _rest(move, offset):
     if not move:
         return np.array(offset, float)
     at = np.array(move.get("at", (0, 0, 0)), float)
-    if move["kind"] == "hang":
-        return at + move["r"] * np.array([math.sin(move["phase"]), 0, math.cos(move["phase"])])
     if move["kind"] == "round":
         return at + np.array([move["r"][0] * math.cos(move["phase"]), move["r"][1] * math.sin(move["phase"]), 0])
     return at if move["kind"] in ("spin", "rock") else np.array(offset, float)
@@ -669,7 +643,7 @@ def checks(ctx, check):
             own = (left - t["place"]) @ t["turn"] / t["k"] ** 2
             bare.append(f"{t['sight']} {t['part']} {len(left)} from {own.min(0).round(1).tolist()} to {own.max(0).round(1).tolist()}")
         bend += [f"{t['sight']} at {h}" for h in _hides_road(ctx, p[over > 0.6])]
-        if not t["move"] and t["ground"] > 0.5 and over.min() > 0.05 and t["place"][2] < t["ground"] + 0.1:  # (one sheep sits in a cup)
+        if not t["move"] and t["ground"] > 0.5 and over.min() > 0.05 and t["place"][2] < t["ground"] + 0.1:
             low.append(f"{t['sight']} {over.min():.2f} m")
     tell = lambda rows: f" ({', '.join(sorted(set(rows)))})" if rows else ""
     check(not close, f"sights: everything {CLEAR:.0f} m or more beyond every shoulder{tell(close)}")

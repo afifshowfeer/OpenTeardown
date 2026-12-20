@@ -37,9 +37,9 @@ const VIEWS = [
   ['descent', 'ridge_descent@520'], ['trail', 'forest_trail@560'], ['glade', 'forest_trail@900'], ['fields', 'town_link@60'],
   ['grass', 'at&at=60,-130,40&cam=215,9,6'], ['lane', 'pothole_lane@190'], ['dunes', 'long_straight@620'], ['copse', 'straight_link_E@150'],
   // The large sights, each from where it is seen best (phase 4b).
-  ['sight-horses', 'hill_climb@530'], ['sight-wheel', 'ridge_descent@495'], ['sight-lighthouse', 'ridge_descent@100'], ['sight-arch', 'ridge_descent@765'],
+  ['sight-stones', 'hill_climb@530'], ['sight-keep', 'ridge_descent@495'], ['sight-lighthouse', 'ridge_descent@100'], ['sight-arch', 'ridge_descent@765'],
   ['sight-waterfall', 'west_link@30'], ['sight-bow', 'straight_link_W@95'], ['sight-pond', 'long_straight@318'], ['sight-whale', 'long_straight@480'],
-  ['sight-stern', 'long_straight@675'], ['sight-skelter', 'long_straight@985'], ['sight-carousel', 'forest_trail@515'], ['sight-letters', 'slalom@84'],
+  ['sight-stern', 'long_straight@675'], ['sight-mill', 'long_straight@985'], ['sight-chapel', 'forest_trail@515'], ['sight-arches', 'slalom@84'],
 ].filter(([n]) => !only || only.some((o) => n === o || (o.endsWith('-') && n.startsWith(o))))
 if (args.includes('--views')) VIEWS.splice(0, VIEWS.length, ...args[args.indexOf('--views') + 1].split(/,(?=[\w-]+=[a-z_A-Z]+[@&])/).map((v) => [v.slice(0, v.indexOf('=')), v.slice(v.indexOf('=') + 1)]))
 

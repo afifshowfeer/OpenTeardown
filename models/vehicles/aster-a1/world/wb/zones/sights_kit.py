@@ -39,7 +39,7 @@ class M:
         return m
 
 
-# The fair's paint, thirty winters old, and what the islanders had to hand.
+# Paint that has seen thirty winters, and what the islanders had to hand.
 RED = M((0.36, 0.035, 0.022), 0.5, wear=0.45)
 CREAM = M((0.62, 0.53, 0.37), 0.55, wear=0.4)
 GOLD = M((0.50, 0.27, 0.045), 0.42, wear=0.4)
@@ -295,6 +295,19 @@ def plate(outline, thick, m, edge=None):
 def cloth(P, m, back=None):
     """A sheet seen from both sides."""
     return grid(P, m, smooth=60.0) + grid(P, back or m, smooth=60.0, flip=True)
+
+
+THICK = (1.0, 1.25, 1.9)  # thin bars grow with distance, or they break up into dots
+
+
+def turned(n):
+    return [k / n * 2 * math.pi for k in range(n)]
+
+
+def bead(p, r, m):
+    v = np.array([[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float) * r + p
+    f = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5), (0, 3, 5)]
+    return soup(v[np.array(f)], None, m.rgb, m.surf, 89)
 
 
 # ---------------------------------------------------------------- grown shapes: fields of distances

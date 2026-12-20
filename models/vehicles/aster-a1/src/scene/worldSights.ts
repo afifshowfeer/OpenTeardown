@@ -18,9 +18,7 @@ import { BOUNCE } from './worldSky.ts'
 
 export type Move =
   | { kind: 'spin'; at: number[]; axis: number[]; rate: number }
-  | { kind: 'hang'; at: number[]; r: number; phase: number; rate: number; by: number; period: number }
   | { kind: 'rock'; at: number[]; axis: number[]; by: number; period: number; rest?: number }
-  | { kind: 'bob'; lift: number; by: number; period: number; phase?: number }
   | { kind: 'round'; at: number[]; r: [number, number]; period: number; phase: number; lean: number; lift: number; by: number }
 
 interface Thing { g: string; sight: string; m: number[]; p: number[]; move?: Move }
@@ -46,7 +44,6 @@ const axis = new Vector3()
 const ONE = new Vector3(1, 1, 1)
 const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
-const Z = new Vector3(0, 0, 1)
 
 /** Where a moving part is at `t` seconds, in its sight's own axes (X right, Y up, Z to the front). */
 export function moveAt(move: Move, t: number, out: Matrix4): Matrix4 {
@@ -56,22 +53,9 @@ export function moveAt(move: Move, t: number, out: Matrix4): Matrix4 {
       place.fromArray(move.at)
       turn.setFromAxisAngle(axis.fromArray(move.axis), (move.rate * t) % (2 * Math.PI))
       break
-    case 'hang': {
-      const a = move.phase + move.rate * t
-      place.fromArray(move.at)
-      place.x += move.r * Math.sin(a)
-      place.y += move.r * Math.cos(a)
-      turn.setFromAxisAngle(Z, move.by * wave(move.period, move.phase))
-      break
-    }
     case 'rock':
       place.fromArray(move.at)
       turn.setFromAxisAngle(axis.fromArray(move.axis), (move.rest ?? 0) + move.by * wave(move.period))
-      break
-    case 'bob':
-      place.set(0, move.lift * wave(move.period, move.phase), 0)
-      turn.setFromAxisAngle(Z, move.by * wave(move.period, (move.phase ?? 0) + 1.2))
-      turn.multiply(tilt.setFromAxisAngle(X, move.by * 0.6 * wave(move.period * 1.37, move.phase)))
       break
     case 'round': {
       const a = move.phase + (2 * Math.PI * t) / move.period
