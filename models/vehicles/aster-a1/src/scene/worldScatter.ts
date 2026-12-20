@@ -87,6 +87,41 @@ export function inShadowBox(b: ShadowBox, x: number, y: number, z: number, heigh
   return !(Math.min(v, v1) > reach || Math.max(v, v1) < -reach)
 }
 
+/**
+ * What a camera sees, from above: the way it looks (unit, build axes) and the sine and cosine of the half angle that
+ * holds every ray of its picture. Null where it looks so far up or down that it sees all round it.
+ */
+export interface View { x: number; y: number; sin: number; cos: number }
+
+/** The lists are made for this much more than the camera sees, rad: it may turn so far before they are made again. */
+export const TURN = 0.26
+/** Whatever stands this near the camera is always in the lists, m. */
+const ROUND = 10
+
+/**
+ * The view of a camera that looks along (fx, fy, fz) with its right hand along (rx, ry, rz), unit and in build axes, and
+ * sees tanH to each side and tanV up and down; `more`: how much wider to make it, rad.
+ */
+export function viewOf(f: ArrayLike<number>, r: ArrayLike<number>, tanH: number, tanV: number, more = TURN): View | null {
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2]]
+  const l = Math.hypot(f[0], f[1])
+  if (l < 0.2) return null
+  const x = f[0] / l, y = f[1] / l
+  let half = 0
+  for (const h of [-tanH, tanH]) {
+    for (const v of [-tanV, tanV]) {
+      const px = f[0] + h * r[0] + v * u[0], py = f[1] + h * r[1] + v * u[1]
+      half = Math.max(half, Math.abs(Math.atan2(x * py - y * px, x * px + y * py)))
+    }
+  }
+  half += more
+  return half < 1.5 ? { x, y, sin: Math.sin(half), cos: Math.cos(half) } : null
+}
+
+/** Whether something `r` m round at (dx, dy) from the camera can be in the view. */
+export const inView = (w: View, dx: number, dy: number, r: number) =>
+  Math.abs(w.x * dy - w.y * dx) * w.cos - (w.x * dx + w.y * dy) * w.sin < r
+
 /** How far the car may move between scatter updates (MOVE) and more: the shadow lists' margin, m. */
 const SHADOW_MARGIN = 3
 /** Nothing further than this from the camera can shadow the box round the car, m. */
@@ -196,6 +231,8 @@ export class Scatter {
   readonly group = new Group()
   private kinds: Kind[] = []
   private last = { x: Infinity, y: Infinity }
+  /** The view the lists were made for; null: all round. */
+  private view: View | null = null
   /** The ground's count of changes at the last update. */
   private seen = -1
   private readonly matrix = new Float32Array(16)
@@ -326,10 +363,17 @@ export class Scatter {
    * shadow box (round the car), whose near trees get shadow-only copies. Instanced meshes are drawn whole, so
    * without the box every near tree within 60 m of the camera went through the shadow pass, most of them with
    * their shadow nowhere near the box.
+   *
+   * `view` is what the camera sees (viewOf, with its margin): what stands outside it is left out, for the same reason. The
+   * shadow lists are whole. Null draws all round.
    */
-  update(x: number, y: number, force = false, shadow?: ShadowBox) {
-    if (!force && this.ground.changes === this.seen && Math.hypot(x - this.last.x, y - this.last.y) < MOVE) return
+  update(x: number, y: number, force = false, shadow?: ShadowBox, view: View | null = null) {
+    const was = this.view
+    // Still inside what the lists were made for: turned by less than the margin.
+    const turned = was !== null && (view === null || was.x * view.x + was.y * view.y < Math.cos(TURN) || view.sin > was.sin + 0.02)
+    if (!force && !turned && this.ground.changes === this.seen && Math.hypot(x - this.last.x, y - this.last.y) < MOVE) return
     this.last = { x, y }
+    this.view = view
     this.seen = this.ground.changes
     const m = this.matrix
     const g = this.graphics
@@ -368,6 +412,16 @@ export class Scatter {
             for (let e = 0; e < 16; e++) m[e] = k.matrices[i * 16 + e]
             // On the ground as it is drawn there (glTF y is build z).
             m[13] += standOff(this.standing, k.first + i, this.ground.levelAt(k.xy[i * 2], k.xy[i * 2 + 1]))
+            // The placement's scale (the matrix's up axis).
+            const sc = k.matrices[i * 16 + 5]
+            if (casts && d < SHADOW_REACH) {
+              // The placement's height is the matrix's glTF y (build z).
+              if (inShadowBox(shadow!, k.xy[i * 2], k.xy[i * 2 + 1], k.matrices[i * 16 + 13], k.height * sc, k.crown * sc, SHADOW_MARGIN)) {
+                for (const a of shadowArrays) a.set(m, nShadow * 16)
+                nShadow++
+              }
+            }
+            if (view && d > ROUND + k.crown * sc && !inView(view, dx, dy, k.crown * sc + MOVE)) continue
             if (d < nearR + h) {
               for (const a of nearArrays) a.set(m, nNear * 16)
               const w = nearWeight(d, nearR)
@@ -385,14 +439,6 @@ export class Scatter {
               const w = -farWeight(d, midR)
               for (const f of k.far.fades) f[nFar] = w
               nFar++
-            }
-            if (casts && d < SHADOW_REACH) {
-              // The placement's height is the matrix's glTF y (build z).
-              const sc = k.matrices[i * 16 + 5] // the placement's scale (the matrix's up axis)
-              if (inShadowBox(shadow!, k.xy[i * 2], k.xy[i * 2 + 1], k.matrices[i * 16 + 13], k.height * sc, k.crown * sc, SHADOW_MARGIN)) {
-                for (const a of shadowArrays) a.set(m, nShadow * 16)
-                nShadow++
-              }
             }
           }
         }

@@ -555,6 +555,10 @@ def plan(ctx):
     scatter("rock_s", 4.2, lambda x, y: 0.3 * strewn(x, y) * _smooth((noise(x, y, 14, 14.0) + 0.05) / 0.15)
             + 0.04 * at("heath", x, y) + 0.12 * at("alpine", x, y) + 0.012 * roadside(x, y, 3.0, 12.0) + 0.03 * at("wood", x, y),
             14, occupy_r=0.6, also=below, size=1.4)
+    for kind, (x, y, sc) in ((k, v.T) for k, v in _zones()[2].boulders(ctx).items()):
+        rows = np.column_stack([x, y, g.sample(f["h"], x, y), np.random.default_rng(seed + 40).uniform(-math.pi, math.pi, len(x)), sc])
+        out[kind] = np.vstack([out[kind], np.round(rows, 3)])
+        occupy(x, y, 0.9)
     scatter("driftwood", 9.0, lambda x, y: 0.28 * _smooth((_mask(f, "sand", x, y) - 0.5) / 0.3)
             * (_sample(f, "coast", x, y) > -30), 15, occupy_r=2.0)
     scatter("stump", 9.0, lambda x, y: 0.2 * _smooth((_mask(f, "forest", x, y) - 0.3) / 0.4)
@@ -723,6 +727,15 @@ def checks(ctx, check):
     kind = np.array(names)[kind_i]
     edges = road_edges(ctx, x, y)
     nearest = np.min(np.stack(list(edges.values())), axis=0)
+    # The blocks cleared off the rock garden's track lie close beside it on purpose; every other road keeps its distance.
+    garden = _zones()[2]
+    heaps = np.concatenate(list(garden.boulders(ctx).values()))
+    cleared = np.hypot(x[:, None] - heaps[:, 0], y[:, None] - heaps[:, 1]).min(1) < 0.01
+    reach = np.array([max(KINDS[k]["solid"]["radii"][:2]) if k in ("rock_m", "rock_s") else 0.0 for k in names])[kind_i] * sc
+    free = (edges[garden.ROAD] - reach)[cleared].min()
+    check(cleared.sum() == len(heaps) and free >= 1.0,
+          f"scatter: the rock garden's {len(heaps)} blocks leave {free:.2f} m free beside its shoulder")
+    edges[garden.ROAD] = np.where(cleared, np.inf, edges[garden.ROAD])
     check(nearest.min() > 0, f"scatter: nothing on a carriageway, shoulder or pad ({nearest.min():.2f} m from the nearest edge)")
     worst = []
     for k in names:
@@ -739,6 +752,12 @@ def checks(ctx, check):
     for tx, ty, *_ in along.trees(ctx):  # the tree through the carousel's roof is meant to stand there
         own = np.hypot(x - tx, y - ty) < 0.05
         block, tall = block & ~own, tall & ~own
+    # And so are the blocks cleared off the rock garden's track.
+    frame = garden.ps.Frame(ctx.by_name[garden.ROAD])
+    s, o = ((heaps[:, :2] - frame.point(0, 0)) @ np.column_stack([frame.at(0.0)[2], frame.at(0.0)[3]])).T
+    check((np.abs(o - garden.bypass_offset(s)) > 1.9).all(),
+          f"scatter: the rock garden's {len(heaps)} blocks stand beside the way round it")
+    block &= ~cleared
     check(not block.any(), f"scatter: nothing in the yard, apron, skid pad, rock garden, lookout, escape lane, "
                            f"buildings or posts ({block.sum()} in)")
     is_tall = np.array([KINDS[k]["tall"] for k in kind])

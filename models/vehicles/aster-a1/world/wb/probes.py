@@ -116,7 +116,8 @@ def samples(roads_json, features_json, rng=None):
             if rd.sh > 0:
                 add(*rd.at(s, side * (h + rd.sh * 0.85)), "shoulder")
             # The verge apron past the shoulder (roads.APRON): the higher of it and the land.
-            add(*rd.at(s, side * (h + rd.sh + 0.4)), "verge")
+            for past in (0.15, 0.5, 0.95):
+                add(*rd.at(s, side * (h + rd.sh + past)), "verge")
             add(*rd.at(s, side * h * rng.uniform(0, 1, len(s))), "road")
 
     nodes = roads_json["nodes"]
@@ -150,9 +151,9 @@ def samples(roads_json, features_json, rng=None):
                 add(p[:, 0], p[:, 1], k)
         elif k == "rut":
             rd = roads[f["road"]]
-            s0, s1 = (f["s"] if "s" in f else (f["s_start"], f["s_end"]))
+            s0, s1 = f["s"]
             for s in np.linspace(s0 + 0.4, s1 - 0.4, 12):
-                o = f["offset"] + np.linspace(-f["width"] / 2, f["width"] / 2, 7)
+                o = f["offset"] + np.linspace(-1, 1, 11) * (0.95 * f["width"] + f["sway"])  # the groove and its banks
                 add(*rd.at(np.full(len(o), s), o), "rut")
         elif k == "washboard":
             rd = roads[f["road"]]

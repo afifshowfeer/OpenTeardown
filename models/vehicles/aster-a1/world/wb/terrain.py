@@ -17,6 +17,7 @@ COARSE = 8.0  # cell of the smooth "where the land wants to be" field
 BLEND_MAX = 45.0  # widest cut or fill bank beside a road, metres
 SLOPE = 1.6  # banks fall 1 m for every 1.6 m out (about 32°), steeper only where there is no room
 UNDER = 0.25  # the ground under a road surface sits this far below it, out of sight
+VERGE_STEP = 0.07  # metres the land beside a road lies below its shoulder's edge
 CLIFF = 2.2  # steepest ground anywhere, rise over run (about 65°): sea cliffs below the ridge road
 SHEER = 3.2  # steepest rock face once it is broken up (about 73°)
 RELIEF_FROM = 12.0  # metres beyond a road's edge where the land's own shape begins; nearer, the verge stays clean
@@ -260,7 +261,9 @@ def build(roads, nodes, seed=layout.SEED, cell=CELL):
     off = dist - edge  # metres beyond the road's edge (negative on the road)
     # The ground meets most roads just below their shoulder; beside a street it comes up to the pavement's top
     # ("verge"), while under the carriageway it always stays out of sight.
-    verge = np.array([r.kind.get("verge", -UNDER) for r in roads] + [-UNDER])
+    # Past the shoulder's edge, which lies lower than the road's middle by its camber, the land is there at once.
+    edge_fall = lambda k: k["camber"] * k["width"] / 2 + 0.02 + 0.04 * k["shoulder"]
+    verge = np.array([r.kind.get("verge", -max(edge_fall(r.kind) + VERGE_STEP, 0.16)) for r in roads] + [-UNDER])
     idx = np.where(which >= 0, which, len(roads))
     under = rz - UNDER  # beneath the road, its shoulder or pavement: out of sight
     target = rz + verge[idx]  # at the outer edge, where the ground takes over

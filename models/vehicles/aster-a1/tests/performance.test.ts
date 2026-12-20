@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { Frustum, Matrix4, PerspectiveCamera, Sphere, Vector3 } from 'three'
 import { fileURLToPath } from 'node:url'
 import { autoLevel, CPU_SHARE, DynamicResolution, GRAPHICS } from '../src/scene/graphics.ts'
-import { bayer4, drawDistances, FADE, farWeight, inShadowBox, keptFraction, nearWeight, shadowBox } from '../src/scene/worldScatter.ts'
+import { bayer4, drawDistances, FADE, farWeight, inShadowBox, inView, keptFraction, nearWeight, shadowBox, TURN, viewOf } from '../src/scene/worldScatter.ts'
 import { impostorViews } from '../src/scene/worldImpostor.ts'
 import { evalSegment, segmentBoxes } from '../src/world/terrainRoads.ts'
 import type { Terrain } from '../src/world/terrain.ts'
@@ -142,6 +143,42 @@ const EXPORT = process.env.WB_EXPORT ?? fileURLToPath(new URL('../world/export',
 const HAVE = existsSync(join(EXPORT, 'height.bin')) && existsSync(join(EXPORT, 'roads.json'))
 let cached: Terrain | null = null
 const terrain = (): Terrain => (cached ??= loadTerrainFromDir(EXPORT, false))
+
+test('scatter: nothing that a camera can see is left out of its view, also after it has turned by the margin', () => {
+  let seed = 11
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  let seen = 0, left = 0, views = 0
+  for (let n = 0; n < 60; n++) {
+    const camera = new PerspectiveCamera(35 + 40 * rnd(), 0.6 + 1.6 * rnd(), 0.1, 2000)
+    // z up here, as in the build's axes.
+    camera.up.set(0, 0, 1)
+    const yaw = rnd() * 2 * Math.PI, pitch = (rnd() - 0.6) * 1.1
+    const look = (a: number) => {
+      camera.lookAt(Math.cos(a) * Math.cos(pitch), Math.sin(a) * Math.cos(pitch), Math.sin(pitch))
+      camera.updateMatrixWorld()
+      camera.updateProjectionMatrix()
+    }
+    look(yaw)
+    const p = camera.projectionMatrix.elements
+    const view = viewOf(camera.getWorldDirection(new Vector3()).toArray(), new Vector3().setFromMatrixColumn(camera.matrixWorld, 0).toArray(), 1 / p[0], 1 / p[5])
+    if (!view) continue
+    views++
+    look(yaw + (rnd() - 0.5) * 1.98 * TURN)
+    const frustum = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+    for (let i = 0; i < 400; i++) {
+      const d = 10 + 300 * rnd(), a = rnd() * 2 * Math.PI, r = 4 * rnd()
+      const at = new Vector3(Math.cos(a) * d, Math.sin(a) * d, (rnd() - 0.5) * 60)
+      const kept = inView(view, at.x, at.y, r)
+      if (frustum.intersectsSphere(new Sphere(at, r * 0.7))) {
+        seen++
+        assert.ok(kept, `${at.toArray()} is in the picture`)
+      } else if (!kept) left++
+    }
+  }
+  assert.ok(views > 40 && seen > 1000 && left > 5000, `${views} views, ${seen} seen, ${left} left out`)
+  // Looking straight down there is no way it looks: all round.
+  assert.equal(viewOf([0, 0.05, -1], [1, 0, 0], 0.8, 0.5), null)
+})
 
 test('road segment boxes: every point a segment takes is inside its box', { skip: HAVE ? false : `no world export at ${EXPORT}` }, () => {
   const roads = (terrain() as unknown as { roads: Parameters<typeof segmentBoxes>[0][] }).roads

@@ -126,11 +126,14 @@ def main():
     # Step 5: nature and scatter (wb/scatter.py, when present). Returns {kind: [[x, y, z, yaw, scale], ...]}.
     scatter_mod = _optional("wb.scatter")
     placements = stage("scatter", lambda: scatter_mod.build(zctx, features)) if scatter_mod and not opts["no_scatter"] else {}
+    from wb import stones as loose
+    importlib.reload(loose)
+    stones = stage("loose stones", lambda: loose.build(zctx))
     if opts["car"]:
         stage("reference car", lambda: reference.place_car(at=(0.0, -60.0, layout.PADS[0]["z"] + roads.LIFT)))
     if opts["export"]:
         out = opts["out"] or os.path.join(HERE, "export")
-        sizes = stage("export", lambda: export.write(out, ground, built, nodes, features, scatter=placements))
+        sizes = stage("export", lambda: export.write(out, ground, built, nodes, features, scatter=placements, stones=stones))
         for name, size in sorted(sizes.items()):
             print(f"[world]   {out}/{name}: {size / 1024:.0f} KB")
     if opts["export"] and not opts["out"]:

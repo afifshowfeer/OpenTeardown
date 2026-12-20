@@ -15,28 +15,34 @@ from . import geom, layout, scene, surfaces
 
 LIFT = 0.004  # paint sits this far above the surface
 SKIRT = 0.35  # the edge skirt drops this far, out of sight under the ground
-# Past the shoulder a verge apron slopes down (1 in 3) before the skirt, so a car that has left the road drives back
+# Past the shoulder a verge apron rolls over and slopes down before the skirt, so a car that has left the road drives back
 # up a short ramp: the ground beside a road sits up to 15 cm under the shoulder's edge, and a vertical lip that high
 # stops a tyre. Where the land is higher the apron is under it (the surface is the higher of the two).
-APRON = 0.8
-VERGE_FALL = 0.35
+# (metres past the shoulder's edge, fall from it): src/world/terrainRoads.ts VERGE is the same.
+VERGE = ((0.3, 0.045), (0.7, 0.17), (1.1, 0.33))
+APRON = VERGE[-1][0]
 SKIRT_W = 0.05
+# A pavement's back edge slopes down straight.
+BACK = (0.8, 0.28)
+SIDE = len(VERGE) + 1  # columns of a ribbon past the edge of its shoulder, each side
 
 
 def verge_offsets(edge):
-    """The apron's and skirt's offsets outside a road edge (the shoulder's, or the carriageway's with none):
-    ([-skirt, -apron], [apron, skirt]) as columns."""
-    a = edge + APRON
-    return [-(a + SKIRT_W), -a], [a, a + SKIRT_W]
+    """The apron's and skirt's offsets outside a road edge (the shoulder's, or the carriageway's with none), as columns
+    from right to left: (the right side's, the left side's)."""
+    out = [edge + d for d, _ in VERGE] + [edge + APRON + SKIRT_W]
+    return [-a for a in reversed(out)], out
 
 
 def verge_z(z):
-    """Heights of the apron and skirt columns (the outer two each side) from the edge columns next to them."""
-    z[:, 1] = z[:, 2] - VERGE_FALL * APRON
-    z[:, 0] = z[:, 1] - SKIRT
-    z[:, -2] = z[:, -3] - VERGE_FALL * APRON
-    z[:, -1] = z[:, -2] - SKIRT
+    """Heights of the apron and skirt columns (the outer SIDE each side) from the edge columns next to them."""
+    falls = [f for _, f in VERGE] + [VERGE[-1][1] + SKIRT]
+    for k, f in enumerate(falls):
+        z[:, SIDE - 1 - k] = z[:, SIDE] - f
+        z[:, k - SIDE] = z[:, -SIDE - 1] - f
     return z
+
+
 PAD_NODES = ("yard_", "pad_")
 # Breaks in an edge line, where traffic leaves the road: road name -> [(side, s from, s to)], side +1 = left of
 # the road's direction. The ridge descent's escape lane (zone 7, wb/zones/mountain.py LANE_S) opens on the left.
@@ -98,14 +104,18 @@ def carriageway(road, mats, coll, sink=()):
     _, left = _frame(road)
     xy = road.xy[:, None, :] + left[:, None, :] * offsets[..., None]
     for jx, jy, jr in sink:
-        z[np.hypot(xy[..., 0] - jx, xy[..., 1] - jy) < jr - SINK_INSIDE] -= SINK
+        inside = jr - np.hypot(xy[..., 0] - jx, xy[..., 1] - jy)
+        # The verge of one road runs under the disc where another road leaves it: gently down from the rim on.
+        z[:, :SIDE] -= 0.08 * np.maximum(inside[:, :SIDE], 0)
+        z[:, -SIDE:] -= 0.08 * np.maximum(inside[:, -SIDE:], 0)
+        z[inside > SINK_INSIDE] -= SINK
     verts = np.concatenate([xy, z[..., None]], axis=2).reshape(-1, 3)
     cols = offsets.shape[1]
     faces = scene.grid_faces(n, cols, flip=True)
     uv = np.column_stack([offsets.ravel(), np.repeat(road.s, cols)])
     # Material per face: carriageway between the carriageway edges, shoulder outside them.
     col = np.tile(np.arange(cols - 1), n - 1)
-    lo, hi = (2, cols - 3) if sh == 0 else (3, cols - 4)
+    lo, hi = (SIDE, cols - 1 - SIDE) if sh == 0 else (SIDE + 1, cols - 2 - SIDE)
     on_road = (col >= lo) & (col < hi)
     mat_index = np.where(on_road, 0, 1)
     surface = road.surface
@@ -321,8 +331,8 @@ def _kerb_mesh(road, rows, side, half, height, width, chamfer, extra_top=0.0):
     zc = road.z[rows] - road.kind["camber"] * half[rows]
     prof = [(0.0, 0.0), (chamfer, height), (width, height), (width + extra_top, height)]
     if extra_top > 0:  # a pavement: its back edge slopes down like a road's verge
-        prof.append((width + extra_top + APRON, height - VERGE_FALL * APRON))
-        prof.append((width + extra_top + APRON, height - VERGE_FALL * APRON - SKIRT))
+        prof.append((width + extra_top + BACK[0], height - BACK[1]))
+        prof.append((width + extra_top + BACK[0], height - BACK[1] - SKIRT))
     else:
         prof.append((width + extra_top, -SKIRT))
     verts = np.zeros((len(rows), len(prof), 3))

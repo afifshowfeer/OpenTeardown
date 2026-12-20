@@ -25,19 +25,15 @@ interface Probe { x: number; y: number; z: number; object: string; what: string 
  * Where the drawn mesh is known not to be the feature's formula (the physics follows the formula), and by how much:
  * - the escape lane's bed is drawn with random raked furrows (±1.5 cm, drawing only); the physics lets the tyre sink
  *   (features.json "sink"), so the probe is compared with height + sink;
- * - the forest trail's rebuilt stretches have columns 12-19 cm apart across, too coarse for its 40 cm wide ruts and
- *   puddle hollows (the cosine is cut by straight segments: up to 1.6 cm in the bend);
- * - the rock garden's rocks are drawn on 40-point rings with ±4 mm chips: near their steep rims the rings' chords
- *   fall up to 1.7 cm inside the formula;
  * - a junction disc is drawn on 144 x 12 vertices and the roads' ribbons sink under it only 1.2 m inside its rim:
  *   where two roads leave at a narrow angle (the long straight's west end, the town's north-west corner) a ribbon's
  *   last rows stand up to 1.8 cm above the disc's blend between them.
+ * Everything else holds 1 cm, the forest trail's ruts and puddles and the rock garden's rocks included: since phase 5 of
+ * the world revamp their meshes are fine enough (they were up to 1.7 cm out before).
  */
 function tolerance(p: Probe, T: Terrain): number {
   if (T.inJunction(p.x, p.y, 0.5)) return 0.02
   if (p.object === 'Mountain_EscapeLane_Bed') return 0.025
-  if (p.object === 'Forest_TrailDetail') return 0.02
-  if (p.object === 'RockGarden_rocks') return 0.02
   return 0.01
 }
 

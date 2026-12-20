@@ -4,6 +4,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { worldFetch } from './worldFetch.ts'
 import type { ImpostorSpec } from './worldImpostor.ts'
 import type { GroundLayer } from './worldGround.ts'
+import type { StonesSpec } from './worldStones.ts'
 
 /**
  * The world export as the game reads it: where it is served, its manifest's shape (world/export/world.json,
@@ -40,6 +41,8 @@ export interface WorldManifest {
   scatter: { ground: { file: string; step_m: number; levels: number } }
   /** What stands along the roads (worldSights.ts). */
   sights: { file: string }
+  /** Loose stones on and beside the roads (worldStones.ts). */
+  stones: StonesSpec
   budget: { terrain_triangles_max: number }
 }
 

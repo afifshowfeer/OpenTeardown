@@ -21,8 +21,7 @@
 import type { Ground, Solid, SurfaceGrip } from './ground.ts'
 import { decodeGreyPngAsync, inflateAsync, unpackHeights } from './terrainPng.ts'
 import {
-  addKerb, APRON, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod,
-  VERGE_FALL,
+  addKerb, Ask, BACK, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod, segmentBoxes,
   type RoadModel,
 } from './terrainRoads.ts'
 import type { Feature, HeightHeader, RoadsJson, ScatterJson, SurfaceHeader, TerrainData } from './terrainTypes.ts'
@@ -41,9 +40,10 @@ const PAD_NODES = ['yard_', 'pad_']
 export const SEA_DEPTH = 0.25
 const CELL = 4 // metres: the shape grid
 const NEAR_CELL = 8
+const SLACK = 1e-3 // m
 const NEAR_REACH = 15 // nearestRoad answers within this far beyond a road's edge
 // Town corner kerbs and pavements (wb/zones/town.PROFILE): (offset, height over the carriageway edge).
-const TOWN_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168, 2.55 + APRON, 0.168 - VERGE_FALL * APRON]
+const TOWN_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168, 2.55 + BACK[0], 0.168 - BACK[1]]
 const RUNOFF = { inner: 45.05, outer: 56.55, lift: 0.03, tuck: 0.08 } // wb/zones/skid_pad_build.runoff
 
 const T_SEG = 1, T_DISC = 2, T_RECT = 3, T_POLY = 4, T_RAMP = 5, T_BED = 6, T_CKERB = 7, T_FAN = 8, T_ROCK = 9, T_RUNOFF = 10
@@ -114,7 +114,7 @@ interface Bed {
 }
 interface CornerSeg { x0: number; y0: number; x1: number; y1: number; nx0: number; ny0: number; nx1: number; ny1: number; z0: number; z1: number; kerb: number; pave: number }
 interface Fan { ax: number; ay: number; az: number; bx: number; by: number; bz: number; cx: number; cy: number; cz: number; surface: number }
-interface Rock { cx: number; cy: number; ca: number; sa: number; a: number; b: number; h: number; exp: number; lobes: number[]; tau: number; psi: number; road: number; row: number; baseZ: number; surface: number }
+interface Rock { cx: number; cy: number; ca: number; sa: number; a: number; b: number; h: number; exp: number; lobes: number[]; tau: number; psi: number; road: number; row: number; baseZ: number; surface: number; /** No part of it is further out than this, in its radii. */ wide: number }
 interface Box { x0: number; y0: number; x1: number; y1: number }
 
 /** Where a query point is on the road network. */
@@ -221,6 +221,9 @@ export class Terrain implements Ground {
   private solidGrid: CellGrid
   private segRoad: Int32Array = new Int32Array(0)
   private segRow: Int32Array = new Int32Array(0)
+  /** Per piece of road: the box round it (min x, max x, min y, max y), then the lines along its two rows, as
+   * a·x + b·y, at least c past the first and at most c past the second (SLACK m to spare). */
+  private segCut: Float64Array = new Float64Array(0)
   private discs: Disc[] = []
   private rects: RectPad[] = []
   private polys: PolyPad[] = []
@@ -289,7 +292,9 @@ export class Terrain implements Ground {
   // ---------------------------------------------------------------- Ground
 
   height(x: number, y: number): number {
+    Ask.surface = false
     this.query(x, y)
+    Ask.surface = true
     return this.qz
   }
 
@@ -418,9 +423,14 @@ export class Terrain implements Ground {
         switch (type) {
           case T_SEG: {
             // Inside a junction disc the disc is the surface (wb/roads.carriageway sinks the road under it).
-            const jd = this.roads[this.segRoad[idx]].junctionDiscs
+            // Most pieces of road in a cell end here: the point is outside the box round it, or not between its two rows.
+            const c = this.segCut, b = idx * 10
+            if (x < c[b] || x > c[b + 1] || y < c[b + 2] || y > c[b + 3]
+              || c[b + 4] * x + c[b + 5] * y < c[b + 6] || c[b + 7] * x + c[b + 8] * y > c[b + 9]) break
+            const road = this.roads[this.segRoad[idx]]
+            const jd = road.junctionDiscs
             if (jd && insideDisc(this.discs, jd, x, y)) break
-            if (evalSegment(this.roads[this.segRoad[idx]], this.segRow[idx], x, y)) {
+            if (evalSegment(road, this.segRow[idx], x, y)) {
               z = RoadHit.z
               s = RoadHit.surface
               if (!RoadHit.verge) this.qroad = true
@@ -585,10 +595,12 @@ export class Terrain implements Ground {
   private evalRock(k: Rock, x: number, y: number): number {
     const dx = x - k.cx, dy = y - k.cy
     const u = dx * k.ca + dy * k.sa, v = -dx * k.sa + dy * k.ca
+    const round = Math.hypot(u / k.a, v / k.b)
+    if (round >= k.wide) return -Infinity
     const phi = Math.atan2(v / k.b, u / k.a)
     let lobe = 1
     for (let j = 0; j < k.lobes.length; j += 3) lobe += k.lobes[j + 1] * Math.cos(k.lobes[j] * phi + k.lobes[j + 2])
-    const rho = Math.hypot(u / k.a, v / k.b) / lobe
+    const rho = round / lobe
     if (rho >= 1) return -Infinity
     let base: number
     if (k.road >= 0) {
@@ -668,6 +680,17 @@ export class Terrain implements Ground {
     }
     this.segRoad = Int32Array.from(segRoad)
     this.segRow = Int32Array.from(segRow)
+    this.segCut = new Float64Array(segRoad.length * 10)
+    segRoad.forEach((at, seg) => {
+      const r = this.roads[at], i = segRow[seg], c = this.segCut, b = seg * 10
+      c.set((r.box ??= segmentBoxes(r)).subarray(i * 4, i * 4 + 4), b)
+      // A row lies along the road's left vector; a quarter turn to the right of that is along the road.
+      for (const [k, j, more] of [[4, i, -SLACK], [7, i + 1, SLACK]]) {
+        c[b + k] = r.ly[j]
+        c[b + k + 1] = -r.lx[j]
+        c[b + k + 2] = r.ly[j] * r.x[j] - r.lx[j] * r.y[j] + more
+      }
+    })
   }
 
   private addDisc(d: Disc): void {
@@ -865,6 +888,7 @@ export class Terrain implements Ground {
       cx: f.centre[0], cy: f.centre[1], ca: Math.cos(f.yaw), sa: Math.sin(f.yaw), a: f.radii[0], b: f.radii[1], h: f.h,
       exp: f.exponent ?? 0.6, lobes: (f.lobes as number[][]).flat(), tau: f.tilt[0], psi: f.tilt[1], road, row,
       baseZ: f.centre[2], surface: this.idOf(f.surface ?? 'rock'),
+      wide: 1 + (f.lobes as number[][]).reduce((sum, l) => sum + Math.abs(l[1]), 0),
     }
     const reach = f.reach ?? Math.max(k.a, k.b) * 1.5
     this.grid.add((T_ROCK << SHIFT) | this.rocks.length, k.cx - reach, k.cy - reach, k.cx + reach, k.cy + reach)
