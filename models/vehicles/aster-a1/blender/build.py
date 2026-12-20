@@ -25,7 +25,18 @@ WHEEL_Z = 0.31
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def material(name, color, metallic=0.0, roughness=0.5, alpha=1.0, emission=0.0):
+def srgb(code):
+    """A colour as seen on screen ("#12406F") in the linear values materials take."""
+    channels = (int(code[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+
+
+# Materials that carry a texture: only meshes with one of them get texture coordinates (see `unwrap`).
+TEXTURED = set()
+
+
+def material(name, color, metallic=0.0, roughness=0.5, alpha=1.0, emission=0.0, coat=0.0, textured=False):
+    """`coat` is a clear lacquer over the colour, as on car paint: smooth and shiny whatever lies under it."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
@@ -33,6 +44,11 @@ def material(name, color, metallic=0.0, roughness=0.5, alpha=1.0, emission=0.0):
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Alpha"].default_value = alpha
+    if coat:
+        bsdf.inputs["Coat Weight"].default_value = coat
+        bsdf.inputs["Coat Roughness"].default_value = 0.03
+    if textured:
+        TEXTURED.add(name)
     if emission:
         bsdf.inputs["Emission Color"].default_value = (*color, 1.0)
         bsdf.inputs["Emission Strength"].default_value = emission
@@ -42,9 +58,12 @@ def material(name, color, metallic=0.0, roughness=0.5, alpha=1.0, emission=0.0):
     return mat
 
 
-PAINT = material("Paint", (0.03, 0.17, 0.40), metallic=0.55, roughness=0.26)
-GLASS = material("Glass", (0.012, 0.02, 0.03), metallic=0.3, roughness=0.05, alpha=0.55)
-RUBBER = material("Rubber", (0.012, 0.012, 0.013), roughness=0.85)
+# Meridian Blue: metallic base coat under a clear coat.
+PAINT = material("Paint", srgb("#12406F"), metallic=0.85, roughness=0.38, coat=1.0)
+# What the app paints the body structure with under the panels (paintOver in index.ts).
+UNDERSEAL = material("Underseal", srgb("#1B1D1F"), roughness=0.9)
+GLASS = material("Glass", srgb("#1E2B27"), roughness=0.04, alpha=0.28)
+RUBBER = material("Rubber", srgb("#232426"), roughness=0.82)
 ALLOY = material("Alloy", (0.62, 0.64, 0.67), metallic=0.85, roughness=0.3)
 STEEL = material("Steel", (0.3, 0.31, 0.32), metallic=0.8, roughness=0.45)
 DARK_STEEL = material("DarkSteel", (0.1, 0.1, 0.11), metallic=0.7, roughness=0.5)
@@ -58,7 +77,7 @@ RESERVOIR = material("Reservoir", (0.75, 0.75, 0.68), roughness=0.35)
 YELLOW = material("CapYellow", (0.85, 0.5, 0.01), roughness=0.4)
 BLUE = material("CapBlue", (0.02, 0.18, 0.7), roughness=0.4)
 FRAME = material("Primer", (0.22, 0.24, 0.27), metallic=0.4, roughness=0.5)
-SEAT = material("SeatLeather", (0.16, 0.09, 0.05), roughness=0.6)
+SEAT = material("SeatLeather", srgb("#45484C"), roughness=0.65)
 SCREEN = material("Screen", (0.02, 0.09, 0.16), roughness=0.2, emission=0.4)
 GASKET = material("Gasket", (0.10, 0.24, 0.18), metallic=0.5, roughness=0.55)
 FRICTION = material("Friction", (0.10, 0.055, 0.03), roughness=0.9)
@@ -83,7 +102,8 @@ HSS = material("SteelHighStrength", (0.16, 0.50, 0.24), metallic=0.4, roughness=
 AHSS = material("SteelAdvanced", (0.85, 0.62, 0.06), metallic=0.4, roughness=0.5)
 UHSS = material("SteelPressHardened", (0.72, 0.08, 0.06), metallic=0.4, roughness=0.5)
 ALU = material("AluminiumStructure", (0.78, 0.80, 0.83), metallic=0.85, roughness=0.32)
-LENS = material("ClearLens", (0.80, 0.85, 0.90), metallic=0.1, roughness=0.03, alpha=0.28)
+LENS = material("ClearLens", (0.80, 0.85, 0.90), roughness=0.03, alpha=0.10)
+GLOSS_BLACK = material("GlossBlack", srgb("#0B0C0D"), roughness=0.4, coat=1.0)  # window frames, the screens' edges
 DRL = material("DaytimeLight", (0.92, 0.96, 1.0), roughness=0.1, emission=2.0)
 CHROME = material("Chrome", (0.80, 0.81, 0.83), metallic=1.0, roughness=0.12)
 MIRROR = material("MirrorGlass", (0.55, 0.60, 0.66), metallic=1.0, roughness=0.04)
@@ -141,10 +161,30 @@ def cylinder(bm, x0, x1, radius, y=0.0, z=0.0, segments=32, mat_index=0):
     prism(bm, circle, x0, x1, mat_index)
 
 
+def unwrap(mesh):
+    """Texture coordinates in metres: each face is seen from the axis it faces most, so every texture lies at its
+    real size (a texture's own repeat says how many metres wide it is)."""
+    layer = mesh.uv_layers.new(name="UVMap")
+    for polygon in mesh.polygons:
+        n = polygon.normal
+        axis = max(range(3), key=lambda i: abs(n[i]))
+        u, v = ((1, 2), (0, 2), (0, 1))[axis]
+        for loop in polygon.loop_indices:
+            co = mesh.vertices[mesh.loops[loop].vertex_index].co
+            layer.data[loop].uv = (co[u], co[v])
+
+
+# Meshes built once and used by several parts (the wheels), so the file holds them once.
+SHARED = {}
+
+
 def make(name, builder, materials, parent=None, location=(0, 0, 0), bevel=0.0, pivot=None, rotation=None,
-         props=None):
+         props=None, shared=None):
     """A mesh object. With pivot, the geometry is built in world space and the object's origin
-    is moved to pivot, so the part turns about it; props become glTF extras."""
+    is moved to pivot, so the part turns about it; props become glTF extras. Parts given the same `shared` name use
+    one mesh."""
+    if shared in SHARED:
+        return place(name, SHARED[shared], parent, location, rotation, props)
     bm = bmesh.new()
     builder(bm)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -154,7 +194,7 @@ def make(name, builder, materials, parent=None, location=(0, 0, 0), bevel=0.0, p
     if pivot is not None:
         bmesh.ops.translate(bm, vec=-Vector(pivot), verts=bm.verts)
         location = pivot
-    mesh = bpy.data.meshes.new(name)
+    mesh = bpy.data.meshes.new(shared or name)
     bm.to_mesh(mesh)
     bm.free()
     for mat in materials:
@@ -162,6 +202,14 @@ def make(name, builder, materials, parent=None, location=(0, 0, 0), bevel=0.0, p
     for polygon in mesh.polygons:
         polygon.use_smooth = True
     mesh.set_sharp_from_angle(angle=math.radians(35))
+    if any(mat.name in TEXTURED for mat in materials):
+        unwrap(mesh)
+    if shared:
+        SHARED[shared] = mesh
+    return place(name, mesh, parent, location, rotation, props)
+
+
+def place(name, mesh, parent, location, rotation, props):
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     obj.parent = parent
@@ -283,10 +331,10 @@ def detailed_wheel():
     centre = (TRACK_X, -AXLE_Y, WHEEL_Z)
     group = empty("FL_WheelAssembly", centre)
     roll = {"motion": "rotate", "shaft": "wheel", "axis": [1.0, 0.0, 0.0], "ratio": 1.0}
-    make("FL_Tyre", tyre, [RUBBER], group, props=roll)
-    make("FL_Rim", rim, [ALLOY], group, bevel=0.0015, props=roll)
-    make("FL_WheelBolts", bolts, [STEEL], group, bevel=0.0008, props=roll)
-    make("FL_Hub", hub, [DARK_STEEL, STEEL], group, bevel=0.001, props=roll)
+    make("FL_Tyre", tyre, [RUBBER], group, shared="Wheel_Tyre", props=roll)
+    make("FL_Rim", rim, [ALLOY], group, bevel=0.0015, shared="Wheel_Rim", props=roll)
+    make("FL_WheelBolts", bolts, [STEEL], group, bevel=0.0008, shared="Wheel_Bolts", props=roll)
+    make("FL_Hub", hub, [DARK_STEEL, STEEL], group, bevel=0.001, shared="Wheel_Hub", props=roll)
     make("FL_BrakeDisc", brake_disc, [STEEL, DARK_STEEL], group, bevel=0.001, props=roll)
     # Floating caliper: the piston pushes the inboard pad out onto the disc, and the reaction slides
     # the caliper body inboard, pulling the outboard pad onto the other face.
@@ -303,10 +351,10 @@ def corner_wheel(prefix, x, y):
     group = empty(f"{prefix}_Wheel", (x, y, WHEEL_Z))
     roll = {"motion": "rotate", "shaft": "wheel", "axis": [1.0, 0.0, 0.0], "ratio": 1.0}
     turned = (0, 0, math.pi) if x < 0 else None
-    make(f"{prefix}_Tyre", tyre, [RUBBER], group, rotation=turned, props=roll)
-    make(f"{prefix}_Rim", rim, [ALLOY], group, bevel=0.0015, rotation=turned, props=roll)
-    make(f"{prefix}_WheelBolts", bolts, [STEEL], group, bevel=0.0008, rotation=turned, props=roll)
-    make(f"{prefix}_Hub", hub, [DARK_STEEL, STEEL], group, bevel=0.001, rotation=turned, props=roll)
+    make(f"{prefix}_Tyre", tyre, [RUBBER], group, shared="Wheel_Tyre", rotation=turned, props=roll)
+    make(f"{prefix}_Rim", rim, [ALLOY], group, bevel=0.0015, shared="Wheel_Rim", rotation=turned, props=roll)
+    make(f"{prefix}_WheelBolts", bolts, [STEEL], group, bevel=0.0008, shared="Wheel_Bolts", rotation=turned, props=roll)
+    make(f"{prefix}_Hub", hub, [DARK_STEEL, STEEL], group, bevel=0.001, shared="Wheel_Hub", rotation=turned, props=roll)
 
 
 # --- body ----------------------------------------------------------------------
@@ -355,8 +403,11 @@ def body_section(y):
 
 
 def sample(points, v):
-    """A point at parameter v on a section given by its control points."""
+    """A point at parameter v on a section given by its control points. The section ends at the car's centre line;
+    the next point across it is the last but one mirrored, so the surface arrives level and has no crease there."""
+    points = [*points, (-points[-2][0], points[-2][1])]
     index = range(len(points))
+    v = min(v, len(points) - 2)
     return spline(index, [p[0] for p in points], v), spline(index, [p[1] for p in points], v)
 
 
@@ -440,9 +491,19 @@ def panel(bm, point, us, vs, offset=0.004, thickness=0.012, mat_index=0):
         face.material_index = mat_index
 
 
-def body_panel(bm, y0, y1, v0, v1, side, mat_index=0, offset=0.004, count=(14, 8)):
+def across(bm, point, y0, y1, lower, centre, mat_index=0, count=(14, 48), offset=0.0, thickness=0.012):
+    """One panel right over the car from the left side to the right: section parameter lower(y) on each side, `centre`
+    on the centre line. Two halves would meet in a seam that every reflection breaks at."""
+    def at(y, t):
+        a = lower(y)
+        return point(y, centre - abs(t) * (centre - a), 1 if t >= 0 else -1)
+
+    panel(bm, at, steps(y0, y1, count[0]), steps(-1, 1, count[1]), offset=offset, thickness=thickness, mat_index=mat_index)
+
+
+def body_panel(bm, y0, y1, v0, v1, side, mat_index=0, offset=0.004, count=(14, 8), thickness=0.012):
     panel(bm, lambda y, v: body_point(y, v, side), steps(y0, y1, count[0]), steps(v0, v1, count[1]),
-          offset=offset, mat_index=mat_index)
+          offset=offset, thickness=thickness, mat_index=mat_index)
 
 
 # --- cabin ---------------------------------------------------------------------
@@ -561,6 +622,11 @@ def glass_part(*regions):
     return build
 
 
+def screen_part(y0, y1, v0):
+    """The windscreen or the rear glass: one pane across the car."""
+    return lambda bm: across(bm, cabin_point, y0, y1, lambda y: v0, CABIN_V, count=(24, 32), offset=0.002)
+
+
 def build_panels():
     for side, lr in ((1, "L"), (-1, "R")):
         front, rear = f"F{lr}", f"R{lr}"
@@ -591,12 +657,12 @@ def build_panels():
             return build
 
         group(f"Panel_Door{front}", [
-            ("Skin", door(-0.815, 0.388, -0.86, 0.33, 0.22, keyhole=side < 0), [PAINT, PLASTIC, CHROME], 0),
+            ("Skin", door(-0.815, 0.388, -0.86, 0.33, 0.22, keyhole=side < 0), [PAINT, GLOSS_BLACK, CHROME], 0),
             ("Glass", glass_part((-0.86, 0.335, 0.1, 1.76, side)), [GLASS], 0),
         ])
         group(f"Panel_Door{rear}", [
             ("Skin", door(0.388, 0.915, 0.445, REAR_DOOR_REACH - 0.026, 0.78, reach=REAR_DOOR_REACH),
-             [PAINT, PLASTIC, CHROME], 0),
+             [PAINT, GLOSS_BLACK, CHROME], 0),
             ("Glass", glass_part((0.44, REAR_DOOR_REACH - 0.028, 0.1, 1.76, side)), [GLASS], 0),
         ])
 
@@ -605,7 +671,7 @@ def build_panels():
                  lambda y: v_at_z(y, REAR_DOOR_STEP), side, count=(8, 10))
             skin(bm, REAR_DOOR_REACH, 1.82, lambda y: v_at_z(y, arch_z(y)), deck_v, side, count=(44, 18))
             arch_moulding(bm, AXLE_Y, side, 1)
-            cabin_panel(bm, REAR_DOOR_REACH, 1.075, 0.0, 1.85, side, mat_index=1, count=(4, 12), offset=0.006)
+            cabin_panel(bm, REAR_DOOR_REACH, 1.075, 0.0, 1.85, side, mat_index=2, count=(4, 12), offset=0.006)
             cabin_panel(bm, 1.27, 1.975, 0.0, 1.85, side, count=(28, 12))  # C pillar, closed down to the tail
             if side < 0:  # fuel flap, over the filler cap, with its shut line
                 v0, v1 = v_at_z(FILLER_Y, FILLER_Z - 0.048), v_at_z(FILLER_Y, FILLER_Z + 0.048)
@@ -614,7 +680,7 @@ def build_panels():
                 body_panel(bm, FILLER_Y - 0.052, FILLER_Y + 0.052, v0, v1, side, offset=0.006, count=(8, 6))
 
         group(f"Panel_Quarter{lr}", [
-            ("Skin", quarter, [PAINT, PLASTIC], 0),
+            ("Skin", quarter, [PAINT, PLASTIC, GLOSS_BLACK], 0),
             ("Glass", glass_part((1.075, 1.275, 0.1, 1.74, side)), [GLASS], 0),
         ])
 
@@ -626,8 +692,8 @@ def build_panels():
 
     def front_bumper(bm):
         """0 paint, 1 black plastic, 2 chrome, 3 number plate, 4 fog lamps."""
+        across(bm, body_point, -2.04, -1.922 - GAP, lambda y: v_at_z(y, 0.27), BODY_V, count=(12, 60), thickness=0.014)
         for side in (1, -1):
-            skin(bm, -2.04 - GAP, -1.922, lambda y: v_at_z(y, 0.27), lambda y: BODY_V - 0.001, side, count=(12, 30))
             skin(bm, -1.926, -1.72, lambda y: v_at_z(y, 0.27), lambda y: v_at_x(y, 0.608), side, count=(10, 20))
             body_panel(bm, -2.005, -1.73, 1.3, 2.5, side, mat_index=1, offset=0.003)  # lower lip
             # Corner inlet with a fog lamp, and a vertical air curtain slot beside it.
@@ -669,10 +735,10 @@ def build_panels():
     group("Panel_RearBumper", [("Skin", rear_bumper, [PAINT, PLASTIC, PLATE, TAIL], 0)])
 
     def tailgate(bm):
+        across(bm, body_point, 1.82 + GAP, 2.01, lambda y: 4.45, BODY_V, count=(14, 48), thickness=0.014)
+        across(bm, cabin_point, 1.36, 1.52, lambda y: 2.0, CABIN_V, offset=0.022, count=(8, 20))  # roof spoiler
         for side in (1, -1):
-            skin(bm, 1.82, 2.01 + GAP, lambda y: 4.45, lambda y: BODY_V - 0.001, side, count=(14, 24))
             cabin_panel(bm, 1.40, 1.975, 1.86, 2.2, side)  # frame of the rear window
-            cabin_panel(bm, 1.36, 1.52, 2.0, CABIN_V - 0.001, side, offset=0.022, count=(8, 10))  # roof spoiler
         end_cap(bm, 2.01, 4.45, BODY_V)
         box(bm, (-0.30, 2.010, 0.762), (0.30, 2.022, 0.784), 1)  # garnish strip with the opening switch
         box(bm, (-0.035, 2.018, 0.752), (0.035, 2.026, 0.762), 3)  # reversing camera
@@ -691,12 +757,11 @@ def build_panels():
 
     group("Panel_Tailgate", [
         ("Skin", tailgate, [PAINT, CHROME, TAIL, PLASTIC, TAIL_LED], 0),
-        ("Glass", glass_part((1.42, 1.96, 2.18, CABIN_V - 0.001, 1), (1.42, 1.96, 2.18, CABIN_V - 0.001, -1)), [GLASS], 0),
+        ("Glass", screen_part(1.42, 1.96, 2.18), [GLASS], 0),
     ])
 
     def roof(bm):
-        for side in (1, -1):
-            cabin_panel(bm, -0.22, 1.40, 1.85, CABIN_V - 0.001, side, count=(36, 14), offset=0.006)
+        across(bm, cabin_point, -0.22, 1.40, lambda y: 1.85, CABIN_V, count=(36, 36), offset=0.006)
         z = cabin_point(1.24, CABIN_V, 1).z + 0.004  # shark-fin aerial
         prism(bm, [(1.17, z), (1.31, z), (1.30, z + 0.05), (1.262, z + 0.062), (1.25, z + 0.06)], -0.021, 0.021, 1)
 
@@ -706,12 +771,12 @@ def build_panels():
         """The black ceramic band round the windscreen's edge, hiding the adhesive."""
         for side in (1, -1):
             cabin_panel(bm, -0.89, -0.23, 2.12, 2.26, side, count=(24, 2), offset=0.0028)
-            cabin_panel(bm, -0.31, -0.23, 2.26, CABIN_V - 0.001, side, count=(3, 8), offset=0.0028)
-            cabin_panel(bm, -0.89, -0.86, 2.26, CABIN_V - 0.001, side, count=(2, 8), offset=0.0028)
+        across(bm, cabin_point, -0.31, -0.23, lambda y: 2.26, CABIN_V, count=(3, 24), offset=0.0028)
+        across(bm, cabin_point, -0.89, -0.86, lambda y: 2.26, CABIN_V, count=(2, 24), offset=0.0028)
 
     group("Panel_Windscreen", [
-        ("Glass", glass_part((-0.89, -0.23, 2.12, CABIN_V - 0.001, 1), (-0.89, -0.23, 2.12, CABIN_V - 0.001, -1)), [GLASS], 0),
-        ("Frit", frit, [PLASTIC], 0),
+        ("Glass", screen_part(-0.89, -0.23, 2.12), [GLASS], 0),
+        ("Frit", frit, [GLOSS_BLACK], 0),
     ])
 
 
@@ -1059,7 +1124,7 @@ def build_structure():
         ("Body_Sides", body_sides, [UHSS, HSS]),
         ("Body_Rear", rear_structure, [MILD, AHSS, ALU]),
         ("Body_ArchLiners", arch_liners, [PLASTIC]),
-        ("Body_Undertray", undertray, [PLASTIC]),
+        ("Body_Undertray", undertray, [UNDERSEAL]),
     ]:
         make(name, builder, materials, body)
     return body
@@ -1176,9 +1241,10 @@ def build_body():
                 n = (body_point(y, v + 0.02, side) - body_point(y, v - 0.02, side)).cross(Vector((0, 1, 0))).normalized()
                 if n.x * side < 0:
                     n.negate()
-                blob(bm, p + n * 0.002, (0.028, 0.028, 0.022), mat_index=2)
-                blob(bm, p + n * 0.012, (0.016, 0.016, 0.013), power=2.0, mat_index=3)
-            body_panel(bm, y0, y1, v0, v1, side, mat_index=5, offset=0.016, count=(16, 10))
+                blob(bm, p + n * 0.001, (0.022, 0.022, 0.012), mat_index=2)
+                blob(bm, p + n * 0.006, (0.013, 0.013, 0.009), power=2.0, mat_index=3)
+            # A thin cover, its inner face 14 mm clear of the housing: on the same face, the two flickered.
+            body_panel(bm, y0, y1, v0, v1, side, mat_index=5, offset=0.021, count=(16, 10), thickness=0.003)
 
         make(f"Headlight_{label}", headlamp, [PLASTIC, DRL, CHROME, LAMP, AMBER, LENS], lights)
 

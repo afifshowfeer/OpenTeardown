@@ -202,7 +202,10 @@ export default function World() {
         showSky(dome, picture)
         const seaSky = skyEnvironment(gl, atmo, picture)
         const landSky = skyEnvironment(gl, atmo, picture, true)
+        // The car's own, with the woods along the horizon; phones make do with the land's.
+        const carSky = currentGraphics().level === 'light' ? landSky : skyEnvironment(gl, atmo, picture, true, true)
         made.push(picture, seaSky, landSky)
+        if (carSky !== landSky) made.push(carSky)
         const turn = new Euler()
         const islandMap = IslandMap.load(manifest, half)
         const ground = islandMap.then((m) => groundMaterials(manifest, atmo, textures, m, !half))
@@ -235,7 +238,7 @@ export default function World() {
         const sea = seaMaterial(seaNormals, map, seaSky, turn, !half)
         made.push(map, sea.material, grass, sights)
         setUpObjects(objects.scene, landSky, turn, map, sea.material, pieces)
-        undress = mirrorSky(scene, island, landSky, turn)
+        undress = mirrorSky(scene, island, carSky, turn)
         const objectNodes: Loaded['objectNodes'] = []
         objects.scene.traverse((o) => {
           const mesh = o as Mesh
