@@ -1,6 +1,6 @@
 # Car revamp: the Aster A1's body, paint, cabin and lights
 
-Status: **phases 0 to 3 built** (2026-12-20). Next is phase 4. Tracker task 8. This is the brief for the sessions that do the work.
+Status: **phases 0 to 4 built** (2026-12-20). Next is phase 5. Tracker task 8. This is the brief for the sessions that do the work.
 
 The user's request: take the look, feel and realism of the Aster A1 up a level. The exterior body, the colour quality and the
 interior, with much more detail, taking inspiration from cars like the Chevrolet Trax. **Not the physics and not how anything works**, with one addition the
@@ -632,7 +632,7 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 1 Light and paint | **done 2026-12-19** | 604,700, 2.0 MB; chase 456,436 in 6 calls, orbit 688,462 in 9; 16.7 ms a frame as before | 215 tests pass (2 new), types and build clean. Same 363 node names, parents and positions as before. Pictures in [after-p1/](car-revamp/after-p1/). Notes below |
 | 2 Shape | **done 2026-12-20** | 603,800, 2.1 MB; chase 445,010 in 6 calls, orbit 677,036 in 9; 16.7 ms a frame as before | 215 tests pass, types and build clean. Same 363 node names; only the wiper parts moved, with the glass. Pictures in [after-p2/](car-revamp/after-p2/), plain grey in `clay/`, stripes in `zebra/`. Notes below |
 | 3 Face | **done 2026-12-20** | 607,900, 2.1 MB; chase 449,332 in 6 calls, orbit 681,358 in 9; 16.7 ms a frame as before | 215 tests pass, types and build clean. Same 363 node names, none moved. Pictures in [after-p3/](car-revamp/after-p3/). Notes below |
-| 4 Sides and wheels | not started | | |
+| 4 Sides and wheels | **done 2026-12-20** | 626,800, 2.1 MB; chase 472,972 in 6 calls, orbit 704,998 in 9; 16.7 ms a frame as before | 217 tests pass, types and build clean. Same 363 node names, none moved. Tyres checked at full lock and full bump by the build. Pictures in [after-p4/](car-revamp/after-p4/). Notes below |
 | 5 Rear, roof, underside | not started | | |
 | 6 Working lights | not started | | |
 | 7 Beams and night | not started | | |
@@ -685,6 +685,23 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 - The undertray rises at the front to meet the skid plate. Before, it showed from the front as a loose plate.
 - Still wrong: the strut top shows through the open arch, mirrors on sticks, small-looking wheels (4); brown silencer, blank rear plate and flat tail lamps (5). In drawing style the grille goes dark at a distance, as its bars are fine.
 - Not checked: a real phone, steering at full lock and suspension at full bump (nothing near the wheels changed).
+
+**Phase 4, what to know for the next phases**
+
+- `main` was merged in first (the rocky roads); one conflict, in `World.tsx`, where the car's own sky had to stay.
+- The cladding is one sheet round each arch with its feet (`arch_cladding`), in line with the sill's and the bumpers'. Its outer edge is a circle with squared shoulders (`CLAD_RADIUS`, `CLAD_POWER`), and the rear door's
+  shut line and the painted edge behind it follow the same curve through `arch_z`.
+- `skin(..., hole=(p0, p1, z0, z1))` leaves an opening in a side panel. The finger pockets and the fuel flap use it.
+- The build now also fails if a tyre touches its arch at full lock, pushed up 60 mm or hanging 75 mm (`check_tyres`). It found an old fault: the front tyre went up to 26 mm into the liner and the steel behind it. The front
+  wheelhouses now bulge where the tyre's shoulders swing. If the steering's lock changes, change `LOCKS`.
+- Wheels: 17 x 6.5J with five double spokes, 205/45 R17, still 0.310 m in radius and 0.195 m wide, so the physics is untouched. All four corners share each mesh.
+- New circuits `LitTurnL` and `LitTurnR` in the mirrors, pale when off. New material `GlassPrivacy` on the rear doors and quarters; the tail glass follows in phase 5.
+- **Triangles are getting tight:** the chase camera draws 472,972 of 492,000. Phases 5, 8 and 9 have 19,000 between them, shadow included, so they must save as they add. The engine (155,000) is the place to look: it is drawn
+  with the bonnet shut.
+- Phone emulation now shows 18 to 21 ms a frame. Phase 3's car on the same code shows the same, so it is not the car but the merged world or a busy computer. Look at it again on a quiet one.
+- Differs from 5.3: the sill's cladding ends at z 0.351, to run level into the front bumper's corners, not 0.36.
+- Still wrong: brown silencer, blank rear plate, flat tail lamps (5); a little of the blue spring shows over the front tyre from the side, as on a real car; the seats and bare metal inside (8, 9).
+- Not checked: a real phone.
 
 Open for the user (carry on with the recommendation meanwhile):
 

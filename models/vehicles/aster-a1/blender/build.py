@@ -17,12 +17,13 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 PACK = Path(__file__).resolve().parent.parent  # models/vehicles/aster-a1
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from surface import (BODY_SHOULDER, BODY_W, CABIN_BASE_W, CABIN_END, CABIN_V, NOSE_END, ROUND, TAIL_END, TAIL_CREASE, body_point,  # noqa: E402
                      body_section, bonnet_crease_x, cabin_point, crease_z, ease, face_half, face_point, face_rim, face_top, face_y,
-                     rim_levels, side_x, solve, top_z, v_at_x, v_at_z)
+                     rim_levels, side_x, solve, station_at, top_z, v_at_x, v_at_z)
 
 TRACK_X = 0.765
 AXLE_Y = 1.275
@@ -69,6 +70,7 @@ PAINT = material("Paint", srgb("#12406F"), metallic=0.85, roughness=0.38, coat=1
 # What the app paints the body structure with under the panels (paintOver in index.ts).
 UNDERSEAL = material("Underseal", srgb("#1B1D1F"), roughness=0.9)
 GLASS = material("Glass", srgb("#1E2B27"), roughness=0.04, alpha=0.28)
+GLASS_PRIVACY = material("GlassPrivacy", srgb("#0E1211"), roughness=0.04, alpha=0.7)  # rear doors and quarters
 RUBBER = material("Rubber", srgb("#232426"), roughness=0.82)
 ALLOY = material("Alloy", (0.62, 0.64, 0.67), metallic=0.85, roughness=0.3)
 STEEL = material("Steel", (0.3, 0.31, 0.32), metallic=0.8, roughness=0.45)
@@ -116,6 +118,7 @@ CLADDING = material("Cladding", srgb("#1C1D1F"), roughness=0.7)
 # the daytime blades glow in the model itself.
 BLADES = {side: material(f"LitBlade{side}", (0.92, 0.96, 1.0), roughness=0.1, emission=2.0) for side in "LR"}
 LIT_DIPPED = material("LitDipped", (0.78, 0.82, 0.86), metallic=0.3, roughness=0.06)
+TURNS = {side: material(f"LitTurn{side}", (0.74, 0.70, 0.62), roughness=0.15) for side in "LR"}  # pale when off
 LIT_MAIN = material("LitMain", (0.78, 0.82, 0.86), metallic=0.3, roughness=0.06)
 CHROME = material("Chrome", (0.80, 0.81, 0.83), metallic=1.0, roughness=0.12)
 MIRROR = material("MirrorGlass", (0.55, 0.60, 0.66), metallic=1.0, roughness=0.04)
@@ -271,42 +274,109 @@ def empty(name, location=(0, 0, 0)):
 
 # --- wheel parts, modelled around the wheel centre, outboard = +X --------------
 
-def tyre(bm, mat_index=0):
-    revolve(bm, [
-        (-0.075, 0.206), (-0.095, 0.235), (-0.0975, 0.270), (-0.089, 0.298), (-0.072, 0.309),
-        (-0.046, 0.310), (-0.042, 0.301), (-0.034, 0.301), (-0.030, 0.310),
-        (-0.006, 0.310), (-0.003, 0.301), (0.003, 0.301), (0.006, 0.310),
-        (0.030, 0.310), (0.034, 0.301), (0.042, 0.301), (0.046, 0.310),
-        (0.072, 0.309), (0.089, 0.298), (0.0975, 0.270), (0.095, 0.235), (0.075, 0.206),
-        (0.068, 0.214), (0.082, 0.255), (0.068, 0.292), (-0.068, 0.292), (-0.082, 0.255), (-0.068, 0.214),
-    ], segments=96, mat_index=mat_index)
+def tyre(bm):
+    """205/45 R17, drawn at the radius (0.310) and the width (0.195) the physics uses. The casing carries three grooves,
+    two ribs and, lower, the shoulders; the shoulders' blocks, the ribs' sipes and the lettering are laid on it."""
+    half = [(0.0, 0.3025), (0.0045, 0.3025), (0.0060, 0.3100), (0.0290, 0.3100), (0.0305, 0.3020), (0.0385, 0.3020), (0.0400, 0.3045),
+            (0.0720, 0.3035), (0.0850, 0.2975), (0.0920, 0.2895), (0.0956, 0.2812), (0.0972, 0.2780),
+            (0.0956, 0.2748), (0.0950, 0.2560), (0.0938, 0.2490), (0.0960, 0.2455), (0.0960, 0.2415),
+            (0.0925, 0.2365), (0.0870, 0.2330), (0.0800, 0.2190)]  # raised ring at 0.278, rim protector at 0.2435
+    inner = [(0.0730, 0.2190), (0.0790, 0.2500), (0.0700, 0.2900)]
+    outline = [(-x, y) for x, y in reversed(half[1:])] + half[1:] + inner + [(-x, y) for x, y in reversed(inner)]
+    revolve(bm, outline, segments=80)
+
+    def block(x0, x1, top, low, a0, a1, lean=0.0):
+        """A tread block between two widths and two angles; `top` and `low` give its radius across, lean slants it."""
+        def ring_at(x, radius, shrink):
+            return [bm.verts.new((x, radius * math.cos(a), radius * math.sin(a)))
+                    for a in (a0 + shrink + lean * (x - x0), a1 - shrink + lean * (x - x0))]
+
+        xs = steps(x0, x1, len(top) - 1)
+        tops = [ring_at(x, t, 0.0016) for x, t in zip(xs, top)]
+        feet = [ring_at(x, t, 0.0) for x, t in zip(xs, low)]
+        for i in range(len(xs) - 1):
+            bm.faces.new((tops[i][0], tops[i + 1][0], tops[i + 1][1], tops[i][1]))
+            for e in (0, 1):
+                bm.faces.new((feet[i][e], feet[i + 1][e], tops[i + 1][e], tops[i][e]))
+        bm.faces.new((feet[0][0], feet[0][1], tops[0][1], tops[0][0]))
+        bm.faces.new((feet[-1][0], feet[-1][1], tops[-1][1], tops[-1][0]))
+
+    count = 56
+    for k in range(count):
+        a = math.tau * k / count
+        for side in (1, -1):
+            block(side * 0.0405, side * 0.0880, (0.3098, 0.3085, 0.2990), (0.3030, 0.3015, 0.2930), a, a + 0.80 * math.tau / count, lean=side * 0.6)
+
+    def on_wall(middle, radius):
+        """Places flat lettering round the outer sidewall, its feet towards the wheel's centre."""
+        def place_at(x, y):
+            a = middle - x / radius
+            d = radius + y
+            outer = 0.0952 + 0.0006 * (1 - abs(d - 0.265) / 0.012)
+            return Vector((outer - 0.0006, d * math.cos(a), d * math.sin(a))), Vector((1, 0, 0))
+
+        return place_at
+
+    # Seen from outside with +Y to the right hand or the left, the wheel's front is at the same side for both: text runs clockwise.
+    lettering(bm, "ASTER  TOURING", 0.0185, on_wall(math.pi / 2, 0.2640), 0.0012)
+    lettering(bm, "205/45 R17", 0.0165, on_wall(-math.pi / 2, 0.2640), 0.0012)
 
 
-def rim(bm, mat_index=0):
-    # Barrel and flanges (16 inch, 6J).
-    revolve(bm, [
-        (-0.078, 0.222), (-0.070, 0.222), (-0.066, 0.206), (-0.045, 0.192), (0.045, 0.192),
-        (0.066, 0.206), (0.070, 0.222), (0.078, 0.222), (0.076, 0.198), (0.064, 0.190),
-        (0.045, 0.180), (-0.045, 0.180), (-0.064, 0.190), (-0.076, 0.198),
-    ], segments=96, mat_index=mat_index)
-    # Centre disc; its inboard face is the mounting face (offset 45 mm).
-    ring(bm, 0.045, 0.062, 0.027, 0.078, mat_index=mat_index)
-    # Eight spokes, between the bolt positions.
-    for i in range(8):
-        angle = math.tau * (i + 0.5) / 8
-        turn = Matrix.Rotation(angle, 4, "X")
-        before = set(bm.verts)
-        prism(bm, [(0.072, -0.017), (0.185, -0.012), (0.185, 0.012), (0.072, 0.017)], 0.048, 0.064, mat_index)
-        bmesh.ops.transform(bm, matrix=turn, verts=[v for v in bm.verts if v not in before])
+SPOKES = 5  # pairs
+
+
+def rim(bm):
+    """17 x 6.5J: 0 bright metal, 1 dark grey pockets, 2 gloss black cap, 3 its star, 4 rubber valve."""
+    revolve(bm, [  # flanges, bead seats, the well, and inside a lip and a stepped barrel
+        (-0.0862, 0.2325), (-0.0820, 0.2335), (-0.0790, 0.2200), (-0.0580, 0.2160), (-0.0480, 0.2060), (0.0250, 0.2060),
+        (0.0480, 0.2160), (0.0790, 0.2200), (0.0820, 0.2335), (0.0862, 0.2325), (0.0868, 0.2270), (0.0835, 0.2150), (0.0740, 0.2110),
+        (0.0725, 0.2060), (0.0640, 0.2040), (0.0560, 0.2000), (-0.0560, 0.1995), (-0.0780, 0.2110), (-0.0868, 0.2270),
+    ], segments=80)
+    # The centre: its inboard face is the mounting face (offset 45 mm), the bolts sit in a sunk ring.
+    revolve(bm, [(0.0450, 0.0270), (0.0600, 0.0270), (0.0610, 0.0330), (0.0610, 0.0360), (0.0530, 0.0370), (0.0530, 0.0630),
+                 (0.0600, 0.0640), (0.0600, 0.0740), (0.0560, 0.0780), (0.0450, 0.0780)], segments=64, mat_index=1)
+
+    def spoke(middle, side):
+        """One of a pair, from the hub out to the barrel. Its outer face is machined bright, its sides are dark."""
+        rows = []
+        for t in steps(0, 1, 5):
+            radius = 0.0705 + (0.2035 - 0.0705) * t
+            off = side * (0.0125 + 0.0235 * t**1.2)  # the pair parts towards the rim
+            face_ = 0.0108 - 0.0024 * t
+            x = 0.0624 - 0.0030 * math.sin(math.pi * t) + 0.0040 * t
+            deep = 0.018 + 0.003 * (1 - t)
+            section = [(-face_, x), (face_, x), (face_ + 0.0012, x - 0.0014), (face_ + 0.0045, x - deep), (-face_ - 0.0045, x - deep),
+                       (-face_ - 0.0012, x - 0.0014)]
+            row = []
+            for w, out in section:
+                y, z = math.sqrt(max(radius**2 - (off + w) ** 2, 0.0)), off + w
+                row.append(bm.verts.new((out, y * math.cos(middle) - z * math.sin(middle), y * math.sin(middle) + z * math.cos(middle))))
+            rows.append(row)
+        for a, b in zip(rows, rows[1:]):
+            for j in range(6):
+                bm.faces.new((a[j], b[j], b[(j + 1) % 6], a[(j + 1) % 6])).material_index = 0 if j == 0 else 1
+        bm.faces.new(rows[0]).material_index = 1
+        bm.faces.new(list(reversed(rows[-1]))).material_index = 1
+
+    for k in range(SPOKES):
+        middle = math.pi / 2 + math.tau * k / SPOKES
+        for side in (1, -1):
+            spoke(middle, side)
+    ring(bm, 0.0590, 0.0625, 0.0640, 0.0735, segments=64)  # a bright ring round the bolts, where the spokes meet
+    revolve(bm, [(0.0580, 0.0), (0.0660, 0.0), (0.0655, 0.0220), (0.0635, 0.0285), (0.0580, 0.0290)], segments=48, mat_index=2)  # cap
+    badge(bm, (0.0655, 0.0, 0.0), (1, 0, 0), 0.0185, mat_index=3, height=0.0016)
+    a = math.pi / 2 + math.pi / SPOKES  # the valve, between two pairs
+    at = Vector((0.0600, 0.1990 * math.cos(a), 0.1990 * math.sin(a)))
+    rod(bm, at, at + Vector((0.022, -0.012 * math.cos(a), -0.012 * math.sin(a))), 0.0042, segments=12, mat_index=4)
 
 
 def bolts(bm):
-    for i in range(4):  # 4 x 100 mm PCD
+    for i in range(4):  # 4 x 100 mm PCD, sunk below the wheel's face
         angle = math.tau * i / 4
         y, z = 0.05 * math.cos(angle), 0.05 * math.sin(angle)
-        cylinder(bm, 0.022, 0.064, 0.006, y, z, segments=16)
-        cylinder(bm, 0.062, 0.067, 0.013, y, z, segments=24)
-        cylinder(bm, 0.067, 0.082, 0.010, y, z, segments=6)
+        cylinder(bm, 0.022, 0.055, 0.006, y, z, segments=16)
+        cylinder(bm, 0.0525, 0.0555, 0.0118, y, z, segments=24)
+        cylinder(bm, 0.0555, 0.0660, 0.0092, y, z, segments=6)
 
 
 def hub(bm):
@@ -373,7 +443,7 @@ def detailed_wheel():
     group = empty("FL_WheelAssembly", centre)
     roll = {"motion": "rotate", "shaft": "wheel", "axis": [1.0, 0.0, 0.0], "ratio": 1.0}
     make("FL_Tyre", tyre, [RUBBER], group, shared="Wheel_Tyre", props=roll)
-    make("FL_Rim", rim, [ALLOY], group, bevel=0.0015, shared="Wheel_Rim", props=roll)
+    make("FL_Rim", rim, [ALLOY, DARK_STEEL, GLOSS_BLACK, SILVER, RUBBER], group, shared="Wheel_Rim", props=roll)
     make("FL_WheelBolts", bolts, [STEEL], group, bevel=0.0008, shared="Wheel_Bolts", props=roll)
     make("FL_Hub", hub, [DARK_STEEL, STEEL], group, bevel=0.001, shared="Wheel_Hub", props=roll)
     make("FL_BrakeDisc", brake_disc, [STEEL, DARK_STEEL], group, bevel=0.001, props=roll)
@@ -393,7 +463,7 @@ def corner_wheel(prefix, x, y):
     roll = {"motion": "rotate", "shaft": "wheel", "axis": [1.0, 0.0, 0.0], "ratio": 1.0}
     turned = (0, 0, math.pi) if x < 0 else None
     make(f"{prefix}_Tyre", tyre, [RUBBER], group, shared="Wheel_Tyre", rotation=turned, props=roll)
-    make(f"{prefix}_Rim", rim, [ALLOY], group, bevel=0.0015, shared="Wheel_Rim", rotation=turned, props=roll)
+    make(f"{prefix}_Rim", rim, [ALLOY, DARK_STEEL, GLOSS_BLACK, SILVER, RUBBER], group, shared="Wheel_Rim", rotation=turned, props=roll)
     make(f"{prefix}_WheelBolts", bolts, [STEEL], group, bevel=0.0008, shared="Wheel_Bolts", rotation=turned, props=roll)
     make(f"{prefix}_Hub", hub, [DARK_STEEL, STEEL], group, bevel=0.001, shared="Wheel_Hub", rotation=turned, props=roll)
 
@@ -424,10 +494,15 @@ def steps(a, b, count):
     return [a + (b - a) * i / count for i in range(count + 1)]
 
 
-ARCH_RADIUS = 0.362
-DOOR_ARCH_RADIUS = 0.427  # the rear door's shut line runs round the wheel arch at this distance
+ARCH_RADIUS = 0.362  # the cladding's inner edge, the arch that is seen
+PAINT_ARCH = 0.374  # the painted panels end here, under the cladding
+CLAD_RADIUS, CLAD_POWER, CLAD_TOP = 0.422, 2.5, 0.351  # the cladding's outer edge, a circle with squared shoulders; the sill's top
+FILLER_Y, FILLER_Z = 1.22, 0.82  # the fuel filler, on the right rear quarter above the wheel arch
+FLAP = (FILLER_Y - 0.055, FILLER_Y + 0.055, FILLER_Z - 0.048, FILLER_Z + 0.048)  # the opening its flap sits in
+CLAD = 0.007  # how far the cladding stands out
+DOOR_ARCH_RADIUS = 0.427  # the rear door's shut line runs round the cladding
 REAR_DOOR_REACH = 1.035  # the rear door's window frame runs back over the wheel arch to here
-SILL_Z = 0.30
+SILL_Z = CLAD_TOP + 0.004  # the doors end above the sill's cladding
 GAP = 0.004  # shut line between neighbouring panels
 EDGE_RADIUS = 0.0015  # panels turn in at a shut line with this radius, so the gap catches a highlight
 HOOD_X = 0.606  # the bonnet's half width
@@ -551,7 +626,7 @@ def stations(p0, p1, count):
     """Stations from p0 to p1: evenly spaced, closer round the wheel arches and over the rounded ends."""
     extra = []
     for axle in (-AXLE_Y, AXLE_Y):
-        for radius, sweep in ((ARCH_RADIUS, 32), (DOOR_ARCH_RADIUS, 32)):
+        for radius, sweep in ((PAINT_ARCH, 24), (DOOR_ARCH_RADIUS, 32)):
             if radius == DOOR_ARCH_RADIUS and (axle < 0 or p0 > 0.95):
                 continue
             extra += [axle - radius * math.cos(a) for a in steps(0, math.pi, sweep)]
@@ -602,30 +677,45 @@ def cabin_panel(bm, y0, y1, v0, v1, side, mat_index=0, count=(16, 6), offset=0.0
           offset=offset, mat_index=mat_index, edges=edges)
 
 
-def arch_z(y, floor=0.27, radius=ARCH_RADIUS):
-    """Lower edge of a body side panel: the sill, or the wheel arch."""
+def arch_z(y, floor=0.27, radius=PAINT_ARCH, power=2.0):
+    """Lower edge of a body side panel: the sill, or the wheel arch. Above a power of 2 the arch has squared shoulders."""
     for axle in (-AXLE_Y, AXLE_Y):
         if abs(y - axle) <= radius:
-            return max(floor, WHEEL_Z + math.sqrt(max(radius**2 - (y - axle) ** 2, 0.0)))
+            return max(floor, WHEEL_Z + radius * max(1 - (abs(y - axle) / radius) ** power, 0.0) ** (1 / power))
     return floor
 
 
 CREASE_ROWS = (-0.013, -0.004, 0.004, 0.013)  # rows of the mesh either side of the shoulder crease
 
 
-def skin(bm, p0, p1, lower, upper, side, mat_index=0, count=(30, 13), offset=0.0, edges="", crease=False, thickness=0.014):
+def skin(bm, p0, p1, lower, upper, side, mat_index=0, count=(30, 13), offset=0.0, edges="", crease=False, thickness=0.014,
+         hole=None):
     """A piece of the body's side between two section parameters that may vary along it. Edges named in `edges` stand
-    half a shut line back. With crease, rows of the mesh follow the shoulder crease."""
+    half a shut line back. With crease, rows of the mesh follow the shoulder crease. A hole (p0, p1, z0, z1) below the
+    crease is left open."""
     p0, p1 = p0 + (GAP / 2 if "u" in edges else 0), p1 - (GAP / 2 if "U" in edges else 0)
+    low = [] if hole is None else [hole[2], hole[3]]
 
     def point(p, t):
         if not crease:
             return body_point(p, lower(p) + (upper(p) - lower(p)) * t, side)
         z = crease_z(p)
-        return body_point(p, knots([lower(p), *(v_at_z(p, z + d) for d in CREASE_ROWS), upper(p)], t), side)
+        return body_point(p, knots([lower(p), *(v_at_z(p, h) for h in low), *(v_at_z(p, z + d) for d in CREASE_ROWS), upper(p)], t),
+                          side)
 
-    rows = steps(0, 1, count[1]) if not crease else steps(0, 1, count[1]) + [2, 3, 4] + steps(4, 5, 6)[1:]
-    panel(bm, point, stations(p0, p1, count[0]), rows, offset=offset, thickness=thickness, mat_index=mat_index, edges=edges)
+    along_, keep = stations(p0, p1, count[0]), None
+    if not crease:
+        rows = steps(0, 1, count[1])
+    elif hole is None:
+        rows = steps(0, 1, count[1]) + [2, 3, 4] + steps(4, 5, 6)[1:]
+    else:
+        rows = steps(0, 1, count[1] - 3) + [1.5, 2, 2.5, 3, 4, 5, 6] + steps(6, 7, 6)[1:]
+        along_ = sorted([p for p in along_ if min(abs(p - hole[0]), abs(p - hole[1])) > 0.008] + [hole[0], hole[1]])
+
+        def keep(p, t):
+            return not (hole[0] < p < hole[1] and 1 < t < 2)
+
+    panel(bm, point, along_, rows, offset=offset, thickness=thickness, mat_index=mat_index, edges=edges, keep=keep)
 
 
 def deck(bm, p0, p1, half, mat_index=0, count=10, offset=0.0, edges="", thickness=0.014):
@@ -693,26 +783,80 @@ def deck_v(p):
     return v_at_x(p, deck_x(p))
 
 
-def arch_moulding(bm, axle, side, mat_index):
-    points = []
-    for i in range(33):
-        angle = math.radians(-8 + 196 * i / 32)
-        y, z = axle + 0.370 * math.cos(angle), WHEEL_Z + 0.370 * math.sin(angle)
-        points.append((side * (side_x(y, z) - 0.007), y, z))
-    tube(bm, points, 0.013, segments=8, mat_index=mat_index)
+def clad_point(p, v, side, height=CLAD):
+    """A point of the cladding, standing out sideways from the body."""
+    return body_point(p, v, side) + Vector((side * height, 0, 0))
+
+
+def arch_cladding(bm, axle, side, end, end_top, mat_index):
+    """The satin black band round a wheel arch in one piece with its feet: one runs down to the sill's cladding, the other
+    on to the bumper at `end`, below the height end_top."""
+    away = 1 if end > axle else -1  # from the wheel towards the bumper
+
+    def foot(y):
+        return body_section(y, 1.15)[1]
+
+    def outer(a):
+        c, t = abs(math.cos(a)), abs(math.sin(a))
+        r = CLAD_RADIUS * (c**CLAD_POWER + t**CLAD_POWER) ** (-1 / CLAD_POWER)
+        return axle - away * r * math.cos(a), WHEEL_Z + r * math.sin(a)
+
+    def inner(a):
+        return axle - away * ARCH_RADIUS * math.cos(a), WHEEL_Z + ARCH_RADIUS * math.sin(a)
+
+    lines = []  # from the arch's edge out to the cladding's, all the way round: ((y, z), (y, z))
+    near, far = axle - away * ARCH_RADIUS, axle - away * CLAD_RADIUS
+    lines += [((near, foot(near) + (WHEEL_Z - foot(near)) * t), (far, foot(far) + (WHEEL_Z - foot(far)) * t)) for t in steps(0, 1, 4)[:-1]]
+    start = math.asin(min((end_top + 0.014 - WHEEL_Z) / CLAD_RADIUS, 1.0))
+    lines += [(inner(a), outer(a)) for a in steps(0, math.pi - start, 40)]
+    near, top = axle + away * ARCH_RADIUS, inner(math.pi - start)[1]
+    for t in steps(1, 0, 5):
+        z0, z1 = foot(near) + (top - 0.008 - foot(near)) * t, foot(end) + (end_top - foot(end)) * t
+        y = axle + away * math.sqrt(ARCH_RADIUS**2 - max(z0 - WHEEL_Z, 0.0) ** 2)
+        lines.append(((y, z0), (end, z1)))
+
+    def point(i, t):
+        k = max(0, min(int(i), len(lines) - 2))
+        (a, b), (c, d) = lines[k], lines[k + 1]
+        f = i - k
+        at = [(a[j] + (c[j] - a[j]) * f) * (1 - t) + (b[j] + (d[j] - b[j]) * f) * t for j in (0, 1)]
+        low = away * (at[0] - axle) < 0 and at[1] < WHEEL_Z + 0.06  # it runs on level into the sill's cladding
+        edge = ease(WHEEL_Z + 0.02, WHEEL_Z + 0.06, at[1]) if low else 1.0
+        p = station_at(*at)
+        return clad_point(p, v_at_z(p, at[1]), side, 0.0012 + (CLAD - 0.0012) * (1 - edge * ease(0.86, 0.99, t)))
+
+    panel(bm, point, range(len(lines)), [0, 0.35, 0.86, 0.90, 0.95, 1.0], offset=0.0, thickness=0.016, mat_index=mat_index,
+          edges="uUvV")
 
 
 HANDLE_Z = 0.80
+POCKET = (0.050, HANDLE_Z - 0.021, HANDLE_Z + 0.010)  # half length, bottom and top
 
 
-def handle(bm, side, y, keyhole=False):
-    """A body-coloured pull handle (0) over a dark finger pocket (1), and the key barrel (2) if asked."""
+def pocket(y):
+    """The opening in a door's skin for the fingers."""
+    return y - POCKET[0], y + POCKET[0], POCKET[1], POCKET[2]
+
+
+def handle(bm, side, y, keyhole=False, button=False):
+    """A body-coloured pull handle (0) over a finger pocket sunk into the door (1). The key barrel (2) and the keyless
+    button if asked."""
+    def point(p, z):
+        return body_point(p, v_at_z(p, z), side)
+
+    well(bm, point, steps(y - POCKET[0] + 0.0005, y + POCKET[0] - 0.0005, 6), steps(POCKET[1] + 0.0005, POCKET[2] - 0.0005, 3), 0.001, 0.020,
+         mat_index=1)
     x = side_x(y, HANDLE_Z)
-    blob(bm, (side * (x - 0.001), y, HANDLE_Z - 0.002), (0.005, 0.058, 0.021), power=3.0, mat_index=1)
-    blob(bm, (side * (x + 0.007), y, HANDLE_Z + 0.004), (0.007, 0.072, 0.0125), power=3.0)
+    blob(bm, (side * (x + 0.0078), y, HANDLE_Z + 0.004), (0.0056, 0.084, 0.0120), power=3.2)
+    for d in (-0.069, 0.069):  # the feet it stands on
+        blob(bm, (side * (side_x(y + d, HANDLE_Z) + 0.001), y + d, HANDLE_Z + 0.004), (0.008, 0.011, 0.0095), power=3.0)
+    if button:
+        blob(bm, (side * (x + 0.0126), y - 0.060, HANDLE_Z + 0.004), (0.0014, 0.0075, 0.0050), power=2.4, segments=20, rings=8, mat_index=1)
     if keyhole:
-        blob(bm, (side * (side_x(y - 0.05, HANDLE_Z + 0.004) + 0.014), y - 0.05, HANDLE_Z + 0.004),
-             (0.003, 0.009, 0.009), power=2.0, mat_index=2)
+        k = y + 0.104
+        at = side_x(k, HANDLE_Z + 0.004)
+        rod(bm, (side * (at - 0.004), k, HANDLE_Z + 0.004), (side * (at + 0.0022), k, HANDLE_Z + 0.004), 0.0085, mat_index=2)
+        rod(bm, (side * (at - 0.004), k, HANDLE_Z + 0.004), (side * (at + 0.0026), k, HANDLE_Z + 0.004), 0.0030, segments=12, mat_index=1)
 
 
 def group(name, parts):
@@ -721,6 +865,11 @@ def group(name, parts):
     for suffix, builder, materials, bevel in parts:
         make(f"{name}_{suffix}", builder, materials, node, bevel=bevel)
     return node
+
+
+def belt_strip(bm, y0, y1, side, mat_index):
+    """The bright strip along the foot of the side windows, 10 mm high."""
+    cabin_panel(bm, y0, y1, 0.066, 0.103, side, mat_index=mat_index, count=(20, 1), offset=0.0102)
 
 
 def glass_part(*regions):
@@ -803,11 +952,12 @@ def bumper_point(a, r):
 
 
 def offset_point(point, u, v, out):
-    """A point off a surface by `out`, along its normal (outwards at the front of the car)."""
+    """A point off a surface by `out`, along its normal, away from the car."""
+    p = point(u, v)
     n = (point(u + 1e-3, v) - point(u - 1e-3, v)).cross(point(u, v + 1e-3) - point(u, v - 1e-3)).normalized()
-    if n.y > 0:
+    if n.dot(p - Vector((0, min(max(p.y, -1.5), 1.5), 0.55))) < 0:
         n.negate()
-    return point(u, v) + n * out
+    return p + n * out
 
 
 def well(bm, point, us, vs, front, back, mat_index=0, floor=True, wall=0.002):
@@ -824,7 +974,7 @@ def well(bm, point, us, vs, front, back, mat_index=0, floor=True, wall=0.002):
         for k in range(n):
             bm.faces.new((a[k], b[k], b[(k + 1) % n], a[(k + 1) % n])).material_index = mat_index
     if floor:
-        panel(bm, point, us, vs, offset=-back, thickness=0.003, mat_index=mat_index, outward=Vector((0, -1, 0)))
+        panel(bm, point, us, vs, offset=-back, thickness=0.003, mat_index=mat_index)
 
 
 def slat(bm, point, a, b, half, front, back, mat_index=0, parts=2):
@@ -939,47 +1089,65 @@ def build_panels():
             rows = steps(0, 1, 11) + [1.5, 2, 3, 4, 5] + steps(5, 6, 6)[1:]
             panel(bm, lambda u, r: wing_point(u, r, side), us, rows, offset=0.0, thickness=0.014, edges="UvV",
                   keep=lambda u, r: r > 1 or u > front_end - NOSE_END)
-            arch_moulding(bm, -AXLE_Y, side, 1)
+            seam = NOSE_Q + BUMPER_FRONT - NOSE_END  # a strip behind the bumper's shut line, or daylight shows through it
+            panel(bm, lambda q, z: nose_point(side * q, z), steps(seam - 0.014, seam + 0.014, 2), steps(0.28, band_low(seam), 10),
+                  offset=-0.0150, thickness=0.002, mat_index=1)
+            arch_cladding(bm, -AXLE_Y, side, BUMPER_FRONT + GAP / 2, CLAD_TOP, 1)
 
-        group(f"Panel_Fender{lr}", [("Skin", fender, [PAINT, PLASTIC], 0)])
+        group(f"Panel_Fender{lr}", [("Skin", fender, [PAINT, CLADDING], 0)])
 
         def door(y0, y1, glass_from, glass_to, handle_y, side=side, keyhole=False):
-            """A door skin with its black window frame. A rear door's lower edge runs up round the wheel arch."""
+            """A door skin with its black window frame (1), a bright strip along the belt (3) and rubber round the glass (4).
+            A rear door's lower edge runs up round the wheel arch's cladding."""
             def build(bm):
-                skin(bm, y0, y1, lambda p: v_at_z(p, arch_z(p, SILL_Z, DOOR_ARCH_RADIUS) if p > 0 else SILL_Z), deck_v, side,
-                     count=(26, 13), edges="uUvV", crease=True)
+                skin(bm, y0, y1, lambda p: v_at_z(p, arch_z(p, SILL_Z, DOOR_ARCH_RADIUS, CLAD_POWER) if p > 0 else SILL_Z), deck_v,
+                     side, count=(26, 13), edges="uUvV", crease=True, hole=pocket(handle_y))
                 end = y1 - 0.01
                 cabin_panel(bm, y0 + 0.01, end, 0.0, 0.14, side, mat_index=1, count=(24, 2), offset=0.008)  # belt
                 cabin_panel(bm, y0 + 0.03, end, 1.70, 1.80, side, mat_index=1, count=(24, 2), offset=0.006)  # top frame
                 if glass_from > y0 + 0.04:  # black B pillar trim at the front of a rear door
                     cabin_panel(bm, y0 + 0.004, glass_from, 0.10, 1.78, side, mat_index=1, count=(2, 10), offset=0.006)
                 cabin_panel(bm, glass_to, end, 0.10, 1.78, side, mat_index=1, count=(2, 10), offset=0.006)
-                handle(bm, side, handle_y, keyhole)
+                belt_strip(bm, y0 + 0.01, end, side, 3)
+                rubber = dict(side=side, mat_index=4, offset=0.0042)
+                cabin_panel(bm, max(glass_from, y0 + 0.03), glass_to, 0.138, 0.158, count=(8, 1), **rubber)
+                cabin_panel(bm, max(glass_from, y0 + 0.03), glass_to, 1.682, 1.702, count=(14, 1), **rubber)
+                cabin_panel(bm, glass_to - 0.006, glass_to + 0.001, 0.14, 1.70, count=(1, 5), **rubber)
+                if glass_from > y0 + 0.04:
+                    cabin_panel(bm, glass_from - 0.001, glass_from + 0.006, 0.14, 1.70, count=(1, 5), **rubber)
+                handle(bm, side, handle_y, keyhole, button=y0 < 0)
 
             return build
 
         group(f"Panel_Door{front}", [
-            ("Skin", door(-0.815, 0.388, -0.86, 0.33, 0.22, keyhole=side < 0), [PAINT, GLOSS_BLACK, CHROME], 0),
+            ("Skin", door(-0.815, 0.388, -0.86, 0.33, 0.22, keyhole=side < 0), [PAINT, GLOSS_BLACK, CHROME, SILVER, RUBBER], 0),
             ("Glass", glass_part((-0.86, 0.335, 0.1, 1.76, side)), [GLASS], 0),
         ])
         group(f"Panel_Door{rear}", [
-            ("Skin", door(0.388, REAR_DOOR_REACH, 0.445, REAR_DOOR_REACH - 0.026, 0.86), [PAINT, GLOSS_BLACK, CHROME], 0),
-            ("Glass", glass_part((0.44, REAR_DOOR_REACH - 0.028, 0.1, 1.76, side)), [GLASS], 0),
+            ("Skin", door(0.388, REAR_DOOR_REACH, 0.445, REAR_DOOR_REACH - 0.026, 0.86), [PAINT, GLOSS_BLACK, CHROME, SILVER, RUBBER], 0),
+            ("Glass", glass_part((0.44, REAR_DOOR_REACH - 0.028, 0.1, 1.76, side)), [GLASS_PRIVACY], 0),
         ])
 
         def quarter(bm, side=side):
             back = REAR_DOOR_REACH + GAP / 2
             radius = DOOR_ARCH_RADIUS - GAP
             skin(bm, AXLE_Y - radius + 0.0005, back, lambda p: v_at_z(p, arch_z(p)),  # between the rear door and the arch
-                 lambda p: v_at_z(p, arch_z(p, 0.30, radius)), side, count=(8, 6), edges="vV")
-            skin(bm, back, BUMPER_REAR, lambda p: v_at_z(p, arch_z(p)), deck_v, side, count=(18, 13), edges="vV", crease=True)
+                 lambda p: v_at_z(p, arch_z(p, 0.30, radius, CLAD_POWER)), side, count=(8, 6), edges="vV")
+            skin(bm, back, BUMPER_REAR, lambda p: v_at_z(p, arch_z(p)), deck_v, side, count=(18, 13), edges="vV", crease=True,
+                 hole=FLAP if side < 0 else None)
             skin(bm, BUMPER_REAR, TAIL_END, lambda p: v_at_z(p, TAILGATE_Z + GAP / 2), deck_v, side, count=(8, 8), edges="vV",
                  crease=True)
             x0, x1 = (TAILGATE_X, None) if side > 0 else (None, -TAILGATE_X)
             face(bm, 1, TAILGATE_Z + GAP / 2, TAIL_CREASE, x0, x1, count=(10, 8), edges="uv" if side > 0 else "Uv")
             face(bm, 1, TAIL_CREASE, None, x0, x1, count=(10, 10), edges="u" if side > 0 else "U")
-            arch_moulding(bm, AXLE_Y, side, 1)
+            arch_cladding(bm, AXLE_Y, side, BUMPER_REAR, body_section(BUMPER_REAR, 2.6)[1], 1)
             cabin_panel(bm, REAR_DOOR_REACH, 1.075, 0.0, 1.85, side, mat_index=2, count=(4, 12), offset=0.006)
+            cabin_panel(bm, 1.070, 1.272, 0.0, 0.14, side, mat_index=2, count=(6, 2), offset=0.006)  # under the quarter glass
+            cabin_panel(bm, 1.070, 1.272, 1.70, 1.85, side, mat_index=2, count=(6, 2), offset=0.006)  # and over it
+            belt_strip(bm, REAR_DOOR_REACH + GAP / 2, 1.262, side, 3)
+            for y0, y1, v0, v1, count in ((1.07, 1.272, 0.138, 0.158, (3, 1)), (1.07, 1.272, 1.682, 1.702, (3, 1)),
+                                          (1.074, 1.081, 0.14, 1.70, (1, 5)), (1.262, 1.269, 0.14, 1.70, (1, 5))):
+                cabin_panel(bm, y0, y1, v0, v1, side, mat_index=4, count=count, offset=0.0042)
             cabin_panel(bm, 1.27, CABIN_END, 0.0, 1.85, side, count=(28, 12), edges="V")  # rear pillar, down to the tail
 
             def float_panel(y, t):
@@ -989,22 +1157,34 @@ def build_panels():
                 return cabin_point(y, low + (1.85 - low) * t, side)
 
             panel(bm, float_panel, steps(1.268, 1.84, 28), steps(0, 1, 10), offset=0.0075, thickness=0.004, mat_index=2)
-            if side < 0:  # fuel flap, over the filler cap, with its shut line
-                v0, v1 = v_at_z(FILLER_Y, FILLER_Z - 0.048), v_at_z(FILLER_Y, FILLER_Z + 0.048)
-                body_panel(bm, FILLER_Y - 0.058, FILLER_Y + 0.058, v0 - 0.03, v1 + 0.03, side, mat_index=1, offset=0.0035,
-                           count=(8, 6))
-                body_panel(bm, FILLER_Y - 0.052, FILLER_Y + 0.052, v0, v1, side, offset=0.006, count=(8, 6), edges="uUvV")
+            if side < 0:  # the fuel flap, flush in its opening, with a notch for a finger
+                def flap(p, z):
+                    return body_point(p, v_at_z(p, z), side)
+
+                y0, y1, z0, z1 = FLAP
+                panel(bm, flap, steps(y0 - 0.006, y1 + 0.006, 6), steps(z0 - 0.006, z1 + 0.006, 5), offset=-0.0145, thickness=0.002, mat_index=1)
+                panel(bm, flap, steps(y0 + 0.003, y1 - 0.003, 8), steps(z0 + 0.003, z1 - 0.003, 6), offset=0.0, thickness=0.006, edges="uUvV")
+                z = (z0 + z1) / 2
+                blob(bm, offset_point(flap, y1 - 0.010, z, -0.0035), (0.0045, 0.0085, 0.013), power=2.2, segments=20, rings=10, mat_index=1)
 
         group(f"Panel_Quarter{lr}", [
-            ("Skin", quarter, [PAINT, PLASTIC, GLOSS_BLACK], 0),
-            ("Glass", glass_part((1.075, 1.275, 0.1, 1.74, side)), [GLASS], 0),
+            ("Skin", quarter, [PAINT, CLADDING, GLOSS_BLACK, SILVER, RUBBER], 0),
+            ("Glass", glass_part((1.075, 1.275, 0.1, 1.74, side)), [GLASS_PRIVACY], 0),
         ])
 
     def side_skirts(bm):
+        """0 cladding along the sills, in line with that round the arches, 1 a bright strip."""
+        reach = AXLE_Y - CLAD_RADIUS - GAP
         for side in (1, -1):
-            skin(bm, -0.905, 0.905, lambda y: 1.12, lambda y: v_at_z(y, SILL_Z), side, count=(30, 4), offset=0.004)
+            def sill(y, t, side=side):
+                v = 1.12 + (v_at_z(y, CLAD_TOP) - 1.12) * t
+                return clad_point(y, v, side, 0.0012 + (CLAD - 0.0012) * (1 - ease(0.86, 0.99, t)))
 
-    group("Panel_SideSkirts", [("Trim", side_skirts, [PLASTIC], 0)])
+            panel(bm, sill, steps(-reach, reach, 24), [0, 0.2, 0.45, 0.86, 0.90, 0.95, 1.0], offset=0.0, thickness=0.014, edges="uUvV")
+            panel(bm, lambda y, z: clad_point(y, v_at_z(y, z), side, CLAD), steps(-reach + 0.02, reach - 0.02, 24), [0.292, 0.302],
+                  offset=0.002, thickness=0.004, mat_index=1, edges="uUvV")
+
+    group("Panel_SideSkirts", [("Trim", side_skirts, [CLADDING, SILVER], 0)])
 
     def front_bumper(bm):
         """0 paint, 1 black plastic, 2 satin silver, 3 number plate, 4 gloss black, 5 cladding."""
@@ -1110,7 +1290,7 @@ def build_panels():
         face(bm, 1, None, top, count=(60, 20), edges="V")
         face(bm, 1, None, face_rim(1, 2.6)[1], count=(48, 6), offset=0.003, mat_index=1)  # black lower half
 
-    group("Panel_RearBumper", [("Skin", rear_bumper, [PAINT, PLASTIC, PLATE, TAIL], 0)])
+    group("Panel_RearBumper", [("Skin", rear_bumper, [PAINT, CLADDING, PLATE, TAIL], 0)])
 
     def tailgate(bm):
         half = TAILGATE_X - GAP
@@ -1304,12 +1484,21 @@ def apron_top(y):
     return spline([-1.86, -AXLE_Y, BULKHEAD_Y], [min(0.70, top_z(-1.86, 0.745) - 0.065), TOWER_TOP, 0.80], y)
 
 
+def roof_radius(axle, radius, a):
+    """A wheelhouse roof's distance from the axle in direction a. The front ones bulge up to 32 mm either side of the top:
+    there the shoulders of a wheel at full lock and full bump swing past (`check_tyres`)."""
+    if axle > 0:
+        return radius
+    return radius + 0.032 * math.sin(math.pi * min(abs(a - math.pi / 2) / math.radians(78), 1.0))
+
+
 def arch_point(axle, radius, x_in, side):
     """A point on a wheelhouse roof: u runs from the inner wall out to the body side, a round the arch
     from the front (0) to the rear (pi)."""
     def point(u, a):
-        y = axle - radius * math.cos(a)
-        z = WHEEL_Z + radius * math.sin(a)
+        reach = roof_radius(axle, radius, a)
+        y = axle - reach * math.cos(a)
+        z = WHEEL_Z + reach * math.sin(a)
         x_out = side_x(y, max(z, 0.30)) - 0.016
         return Vector((side * (x_in + (x_out - x_in) * u), y, z))
 
@@ -1319,7 +1508,10 @@ def arch_point(axle, radius, x_in, side):
 def roof_z(axle, radius, y):
     """Height of a wheelhouse roof above y, or None outside the arch."""
     d = abs(y - axle)
-    return WHEEL_Z + math.sqrt(radius**2 - d**2) if d < radius else None
+    if d >= radius:
+        return None
+    a = solve(lambda a: roof_radius(axle, radius, a) * math.cos(a), 0.0, math.pi / 2, d)
+    return WHEEL_Z + roof_radius(axle, radius, a) * math.sin(a)
 
 
 def clear_of_tower(point, side, margin=0.0):
@@ -1330,9 +1522,9 @@ def clear_of_tower(point, side, margin=0.0):
     return keep
 
 
-def wheelhouse_roof(bm, axle, radius, x_in, side, tower, mat_index=0, inset=0.0):
+def wheelhouse_roof(bm, axle, radius, x_in, side, tower, mat_index=0, inset=0.0, low=0.12):
     point = arch_point(axle, radius - inset, x_in, side)
-    holed_panel(bm, point, steps(0, 1, 18), steps(-0.12, math.pi + 0.12, 90),
+    holed_panel(bm, point, steps(0, 1, 18), steps(-low, math.pi + low, 90),
                 keep=clear_of_tower(point, side, 0.004) if tower else None, thickness=0.004, mat_index=mat_index)
 
 
@@ -1462,7 +1654,7 @@ def body_sides(bm):
     for s in SIDES:
         pillar_box(bm, s, -0.905, -0.83, 0.33, 0.86)  # hinge pillar, the A pillar's foot
         foot = cabin_point(-0.875, 1.92, s)
-        beam(bm, [(side_x(-0.87, 0.86) * s * 0.93, -0.87, 0.84), foot + Vector((0, 0, -0.01))], (0.025, 0.025))
+        beam(bm, [(side_x(-0.87, 0.86) * s * 0.91, -0.87, 0.82), foot + Vector((-0.035 * s, 0.015, -0.045))], (0.022, 0.022))
         cabin_panel(bm, -0.89, -0.20, 1.76, 2.08, s, offset=-0.004)  # A pillar
         cabin_panel(bm, -0.22, 1.40, 1.72, 1.90, s, count=(36, 3), offset=-0.008)  # roof rail
         pillar_box(bm, s, 0.36, 0.43, 0.33, BODY_SHOULDER(0.395) - 0.02)  # B pillar
@@ -1500,8 +1692,15 @@ def rear_structure(bm):
 def arch_liners(bm):
     """Plastic liners inside the wheelhouses, against stones and spray."""
     for s in SIDES:
-        wheelhouse_roof(bm, -AXLE_Y, FRONT_ARCH_R, FRONT_WELL_X + 0.004, s, tower=True, inset=0.008)
-        wheelhouse_roof(bm, AXLE_Y, REAR_ARCH_R, REAR_WELL_X + 0.004, s, tower=False, inset=0.008)
+        wheelhouse_roof(bm, -AXLE_Y, FRONT_ARCH_R, FRONT_WELL_X + 0.004, s, tower=True, inset=0.008, low=0.20)
+        wheelhouse_roof(bm, AXLE_Y, REAR_ARCH_R, REAR_WELL_X + 0.004, s, tower=False, inset=0.008, low=0.20)
+
+        def splash(u, a, s=s):
+            """Ahead of the front wheel the liner carries on inwards under the rail, and hides the engine bay's floor."""
+            reach = roof_radius(-AXLE_Y, FRONT_ARCH_R, a) - 0.008
+            return Vector((s * (0.36 + 0.246 * u), -AXLE_Y - reach * math.cos(a), WHEEL_Z + reach * math.sin(a)))
+
+        holed_panel(bm, splash, steps(0, 1, 2), steps(-0.34, 0.30, 5), thickness=0.004)
 
 
 def undertray(bm):
@@ -1532,7 +1731,7 @@ def build_structure():
         ("Body_Sills", sills, [UHSS]),
         ("Body_Sides", body_sides, [UHSS, HSS]),
         ("Body_Rear", rear_structure, [MILD, AHSS, ALU]),
-        ("Body_ArchLiners", arch_liners, [PLASTIC]),
+        ("Body_ArchLiners", arch_liners, [CLADDING]),
         ("Body_Undertray", undertray, [UNDERSEAL]),
     ]:
         make(name, builder, materials, body)
@@ -1687,16 +1886,61 @@ def build_body():
         make(f"TailLight_{label}", tail_lamp, [TAIL, LAMP, AMBER, TAIL_LED], tails)
 
         def mirror(bm, side=side):
-            """Foot on the door's sail (1), body-coloured housing (0), glass (2), indicator (3)."""
-            x = cabin_point(-0.71, 0.0, 1).x
-            blob(bm, (side * (x + 0.025), -0.718, 0.925), (0.05, 0.05, 0.02), mat_index=1)
-            blob(bm, (side * (x + 0.07), -0.712, 0.952), (0.04, 0.026, 0.026), mat_index=1)
-            c = Vector((side * (x + 0.165), -0.705, 0.99))
-            blob(bm, c, (0.098, 0.052, 0.062), power=2.4)
-            blob(bm, c + Vector((0, 0.045, 0.002)), (0.086, 0.009, 0.053), power=4.0, mat_index=2)
-            blob(bm, c + Vector((side * 0.025, -0.036, -0.046)), (0.062, 0.018, 0.008), power=3.0, mat_index=3)
+            """On a thin foot from the door's skin (1): a body-coloured cap (0) on a gloss black lower half (1), the glass
+            set in 4 mm from its rim (2), and the indicator in its front edge (3)."""
+            c = Vector((side * 0.958, -0.690, 0.992))  # the middle of the rim, which faces back
+            depth = 0.088
 
-        make(f"Mirror_{label}", mirror, [PAINT, PLASTIC, MIRROR, AMBER])
+            def rim_at(a):
+                """The rim's outline: a rounded box, less tall at its outer end and cut away under it."""
+                x, z = (math.copysign(abs(f(a)) ** (2 / 3.4), f(a)) for f in (math.cos, math.sin))
+                return x * 0.104, z * (0.061 - 0.011 * x) + 0.004 * x
+
+            def shell(r, a):
+                """From the middle of the front (r 0) out to the rim (1)."""
+                x, z = rim_at(a)
+                y = -depth * (1 - r**2.6) ** (1 / 2.2)
+                return c + Vector((side * x * r, y + 0.030 * max(x * r / 0.104, 0) ** 2 * (1 - r), z * r))
+
+            parts = 48
+            split = math.radians(8)  # the cap ends below the middle
+            angles = [(-split + (math.pi + 2 * split) * k / 30) for k in range(30)] + [math.pi + split + (math.pi - 2 * split) * k / 18 for k in range(18)]
+            radii = [0.16, 0.34, 0.52, 0.68, 0.80, 0.89, 0.95, 0.985, 1.0]
+            rings = [[bm.verts.new(shell(r, a)) for a in angles] for r in radii]
+            tip = bm.verts.new(shell(0.0, 0.0))
+
+            def loop(scale, y):
+                return [bm.verts.new(c + Vector((side * rim_at(a)[0] * scale, y, rim_at(a)[1] * scale))) for a in angles]
+
+            rings += [loop(0.965, 0.002), loop(0.945, 0.0), loop(0.940, -0.004)]  # over the rim and in to the glass
+            for k in range(parts):
+                j, mat = (k + 1) % parts, 0 if k < 30 else 1
+                bm.faces.new((tip, rings[0][k], rings[0][j])).material_index = mat
+                for i, (a, b) in enumerate(zip(rings, rings[1:])):
+                    bm.faces.new((a[k], b[k], b[j], a[j])).material_index = mat if i < len(radii) - 1 else 1
+            bm.faces.new(rings[-1]).material_index = 2
+
+            def strip(x, t):
+                """Along the front just under the cap, running out round the end."""
+                a = -split - 0.02 - 0.16 * t
+                return shell(x, a)
+
+            panel(bm, strip, steps(0.30, 0.985, 10), [0.0, 1.0], offset=0.0014, thickness=0.003, mat_index=3,
+                  outward=Vector((side * 0.3, -1, 0)))
+
+            foot = [(0.800, -0.715, 0.938, 0.042, 0.012), (0.850, -0.715, 0.944, 0.038, 0.0095), (0.895, -0.718, 0.951, 0.034, 0.0085),
+                    (0.930, -0.722, 0.962, 0.030, 0.0095), (0.950, -0.724, 0.975, 0.028, 0.012)]
+            hoops = []
+            for x, y, z, half, thick in foot:
+                hoops.append([bm.verts.new((side * x, y + half * math.copysign(abs(math.cos(a)) ** 0.8, math.cos(a)), z + thick * math.sin(a)))
+                              for a in (math.tau * k / 20 for k in range(20))])
+            bm.faces.new(hoops[0]).material_index = 1
+            bm.faces.new(list(reversed(hoops[-1]))).material_index = 1
+            for a, b in zip(hoops, hoops[1:]):
+                for k in range(20):
+                    bm.faces.new((a[k], b[k], b[(k + 1) % 20], a[(k + 1) % 20])).material_index = 1
+
+        make(f"Mirror_{label}", mirror, [PAINT, GLOSS_BLACK, MIRROR, TURNS[label]])
 
 
 # --- engine bay ------------------------------------------------------------------
@@ -1869,6 +2113,33 @@ def check_bonnet():
                 worst = min(worst, (top_z(p.y, p.x) - 0.014 - p.z, obj.name))
     print(f"CLEARANCE under the bonnet: {worst[0] * 1000:.0f} mm, at {worst[1]}")
     assert worst[0] > 0.015, "something under the bonnet touches it"
+
+
+LOCKS = 39.1, 29.9  # how far the inner and outer wheels turn at full lock (src/sim/steering.ts)
+
+
+def check_tyres():
+    """The front tyres clear the cladding and the liners: at full lock either way, pushed right up or hanging down."""
+    def tree(names, matrix=Matrix()):
+        verts, polygons = [], []
+        for name in names:
+            obj, base = bpy.data.objects[name], len(verts)
+            verts += [matrix @ obj.matrix_world @ v.co for v in obj.data.vertices]
+            polygons += [[base + i for i in p.vertices] for p in obj.data.polygons]
+        return BVHTree.FromPolygons(verts, polygons)
+
+    bpy.context.view_layer.update()
+    around = tree(["Panel_FenderL_Skin", "Body_ArchLiners", "Panel_FrontBumper_Skin", "Panel_SideSkirts_Trim", "Panel_DoorFL_Skin"])
+    rear = tree(["Panel_QuarterL_Skin", "Body_ArchLiners", "Panel_SideSkirts_Trim", "Panel_DoorRL_Skin"])
+    pivot, axis = kingpin(1)
+    for travel in (-0.075, 0.0, 0.03, 0.06):
+        lift = Matrix.Translation((0, 0, travel))
+        assert not rear.overlap(tree(["RL_Tyre"], lift)), f"a rear tyre touches its arch at {travel}"
+        for angle in (-LOCKS[1], -LOCKS[1] / 2, 0.0, LOCKS[0] / 2, LOCKS[0]):
+            turn = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(angle), 4, axis) @ Matrix.Translation(-pivot)
+            hits = around.overlap(tree(["FL_Tyre"], lift @ turn))
+            assert not hits, f"a front tyre touches its arch, turned {angle} degrees at {travel}: {len(hits)}"
+    print("TYRES clear at full lock and full bump")
 
 
 def check_outline():
@@ -4322,7 +4593,6 @@ TANK_Z = (0.13, 0.30)
 LOBES = ((0.07, 0.52), (-0.52, -0.05))
 PUMP_X, PUMP_Y = 0.30, 0.84
 FUEL_LEVEL = 0.6  # share of the tank's depth that is full
-FILLER_Y, FILLER_Z = 1.22, 0.82  # behind the fuel flap, on the right rear quarter above the wheel arch
 FILLER_CAP = Vector((-(side_x(FILLER_Y, FILLER_Z) - 0.032), FILLER_Y, FILLER_Z))
 RAIL_FEED = Vector((CYLINDERS[-1] + 0.09, RAIL_Y - 0.03, RAIL_Z - 0.04))  # end of the fuel rail's feed stub
 FILTER_Y = (0.24, 0.36)
@@ -4751,6 +5021,7 @@ build_air_conditioning()
 bpy.context.view_layer.update()
 check_bonnet()
 check_outline()
+check_tyres()
 
 output = PACK / "model.glb"
 output.parent.mkdir(parents=True, exist_ok=True)

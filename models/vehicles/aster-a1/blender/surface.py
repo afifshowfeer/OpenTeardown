@@ -295,6 +295,11 @@ def top_z(y, x):
     return body_point(p, v_at_x(p, abs(x))).z
 
 
+def station_at(y, z):
+    """The station whose point on the side at height z lies at y along the car."""
+    return _station(y, BODY_W(y), z)
+
+
 def side_x(y, z):
     """Half width of the body side at height z."""
     p = _station(y, BODY_W(y), z)
