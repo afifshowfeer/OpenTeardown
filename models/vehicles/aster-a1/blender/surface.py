@@ -80,7 +80,7 @@ BODY_Y =        [-2.055, -1.85, -1.45, -0.90, 0.00, 0.90, 1.45, 1.85, 2.026]
 BODY_W = Curve(BODY_Y, [0.862, 0.870, 0.877, 0.880, 0.877, 0.880, 0.880, 0.873, 0.860])  # half width
 BODY_TOP = Curve(BODY_Y, [0.918, 0.938, 0.968, 0.992, 1.005, 1.028, 1.040, 1.040, 1.030])
 BODY_SHOULDER = Curve(BODY_Y, [0.872, 0.888, 0.916, 0.940, 0.957, 0.980, 0.995, 1.000, 0.992])
-BODY_BOTTOM = Curve(BODY_Y, [0.235, 0.212, 0.210, 0.210, 0.210, 0.210, 0.225, 0.270, 0.310])
+BODY_BOTTOM = Curve(BODY_Y, [0.235, 0.212, 0.210, 0.210, 0.210, 0.210, 0.218, 0.238, 0.262])
 BODY_V = 9  # the top centre
 
 # How far the section has shrunk where it meets the flat of the nose or tail, and over what length.

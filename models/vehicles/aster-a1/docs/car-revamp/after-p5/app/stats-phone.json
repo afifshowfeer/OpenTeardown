@@ -1,0 +1,56 @@
+{
+ "home-front34": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "home-rear34": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "home-wheel": {
+  "calls": 633,
+  "triangles": 603584
+ },
+ "drive-yard": {
+  "all": {
+   "calls": 105,
+   "triangles": 708798
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 353788
+  },
+  "frameMs": 19.1,
+  "busyMs": 17.1,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "drive-front": {
+  "all": {
+   "calls": 104,
+   "triangles": 745411
+  },
+  "car": {
+   "calls": 9,
+   "triangles": 440385
+  },
+  "frameMs": 19.5,
+  "busyMs": 17.4,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "drive-side": {
+  "all": {
+   "calls": 90,
+   "triangles": 743606
+  },
+  "car": {
+   "calls": 9,
+   "triangles": 440385
+  },
+  "frameMs": 17.8,
+  "busyMs": 15.8,
+  "dpr": 1.5,
+  "level": "light"
+ }
+}

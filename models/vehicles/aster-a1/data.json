@@ -630,7 +630,7 @@
       "name": "Roof panel",
       "category": "exterior",
       "meshName": "Panel_Roof",
-      "description": "Outer roof skin, with the shark-fin aerial at the back.",
+      "description": "Outer roof skin, with two channels pressed along it that keep the thin sheet from drumming. It carries the roof rails, each on two feet, and the shark-fin aerial.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -692,7 +692,7 @@
       "name": "Tailgate",
       "category": "exterior",
       "meshName": "Panel_Tailgate",
-      "description": "Rear hatch with its window, spoiler, high-level brake light, rear wiper and the inner halves of the tail lights.",
+      "description": "Rear hatch. Its window has heater lines printed on the glass, and a wiper. The spoiler above carries the high-level brake light. A light band joins the tail lights, with the reversing lamps at its ends; below it, the number plate sits in a recess with its two lamps, the release pad and the reversing camera.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -723,7 +723,7 @@
       "name": "Rear bumper",
       "category": "exterior",
       "meshName": "Panel_RearBumper",
-      "description": "Rear bumper cover.",
+      "description": "Rear bumper cover: painted above, black plastic below, with a silver skid plate. The red lamp on the right is the rear fog lamp; the matching one on the left and the upright strips at the corners are only reflectors. The four round dots are parking sensors.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -810,7 +810,7 @@
       "name": "Tail lights",
       "category": "exterior",
       "meshName": "Tail_Lights",
-      "description": "Rear lamps in two halves: the outer half on the body, the inner half on the tailgate, joined by an LED light bar. Brake, tail, indicator and reversing lamps.",
+      "description": "The lamps on the rear corners of the body. Under the lens are three parts: the tail light guide, an L on its side, the brake lamp, and the indicator, which runs round the corner so that it shows from the side too. The light band on the tailgate joins the two, and holds the reversing lamps.",
       "group": "Body",
       "carExplode": {
         "direction": [
