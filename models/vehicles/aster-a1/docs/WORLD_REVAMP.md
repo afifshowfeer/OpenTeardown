@@ -611,7 +611,7 @@ Watch for:
 - All particles in one pooled draw call. No memory allocation while driving. Effects only read the simulation: the car must drive exactly as before, and a test must prove it.
 - Right in replay, scrubbing back included, and in slow motion. replay.ts does not record the surface under each wheel yet; the effects need it.
 - A reset or a jump clears the dust in the air and cleans the car. Decide whether the tracks stay, and mark it provisional.
-- The car revamp (task 8) is being worked on at the same time in OpenTeardown-car, and also changes TestDriveRig.tsx, World.tsx and carProxy.ts. It has also given the island a night: dust and splashes must look right then too. Keep changes there small; put the new code in src/scene/worldEffects.ts. Dirt goes on the outside copy of the car and must not change model.glb or the paint in the other views.
+- The car revamp (task 8) is being worked on at the same time in OpenTeardown-car, and also changes TestDriveRig.tsx, World.tsx and carProxy.ts. It plans a night switch for the island: take the light on dust and splashes from the scene, with no fixed daylight colours. Keep changes there small; put the new code in src/scene/worldEffects.ts. Dirt goes on the outside copy of the car and must not change model.glb or the paint in the other views.
 - Light level: a quarter of the particles, no soft edges, tracks on. Compare the cost with the last commit on the emulated phone, in turn, with compare.mjs.
 - Movement over ground the tyre feels comes from terrain.ts height(); no 3D code in src/sim/ or src/world/terrain.ts.
 
@@ -621,7 +621,7 @@ Leave OpenTeardown, OpenTeardown-car, OpenTeardown-lumen and aster-lumen alone. 
 
 Do not ask me design questions: take the recommended option, mark it provisional and carry on. Ask before anything that costs credits.
 
-Look at your pictures at full size, next to real photos of dust and tyre tracks in your mind, and keep improving until they look right, not only until the tests pass. Finish with npm test, typecheck and build (and world/check.py after a world build), then update section 7, the world README, TEST_DRIVE.md where something changed, and the tracker. Then tell me plainly what is new, where on the island to go to see and hear each thing, what it costs on Full and Light, and show me before/after pictures. Do not commit or push until I say so.
+Look at your pictures at full size and keep improving until they look right, not only until the tests pass. Finish with npm test, typecheck and build (and world/check.py after a world build), then update section 7, the world README, TEST_DRIVE.md where something changed, and the tracker. Then tell me plainly what is new, where on the island to go to see and hear each thing, what it costs on Full and Light, and show me before/after pictures. Do not commit or push until I say so.
 ```
 
 ### Session 8: phase 8, phones and final proof
