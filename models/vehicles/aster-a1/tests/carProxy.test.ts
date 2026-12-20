@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { BoxGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three'
+import { BoxGeometry, Group, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Vector3, type BatchedMesh, type DataTexture, type Material } from 'three'
 import { CarProxy, joinMeshes, movePieces, splitPieces, thin } from '../src/scene/carProxy.ts'
 
 /** A little car: a body with a wheel on a knuckle, and a spring that is squashed; the root stands somewhere odd. */
@@ -103,7 +103,7 @@ test('the copy is a few draws, and closing it leaves the model as it was', () =>
   const { root, knuckle, wheel, spring } = car()
   const pose = new Group()
   pose.add(root)
-  const proxy = new CarProxy({ root, moving: new Set<Object3D>([knuckle, wheel, spring]), live: new Set(), glowing: new Set(), inside: (m) => m === spring })
+  const proxy = new CarProxy({ root, moving: new Set<Object3D>([knuckle, wheel, spring]), live: new Set(), glowing: new Map(), inside: (m) => m === spring })
   proxy.build(pose, new Set([wheel]))
   assert.deepEqual(proxy.meshes.map((m) => m.name), ['Car_Solid', 'Car_Inside', 'Car_Shadow'])
   proxy.layer(true)
@@ -116,4 +116,45 @@ test('the copy is a few draws, and closing it leaves the model as it was', () =>
   proxy.dispose()
   assert.equal(wheel.layers.mask, 1)
   assert.deepEqual(pose.children, [root])
+})
+
+test('parts that glow together share a colour, and the clear coat reaches the palette', () => {
+  const root = new Group()
+  const add = (name: string, material: MeshStandardMaterial) => {
+    const mesh = new Mesh(new BoxGeometry(1, 1, 1), material)
+    mesh.name = name
+    root.add(mesh)
+    return material
+  }
+  const steel = () => new MeshStandardMaterial({ name: 'Steel' })
+  const [left, right, rear] = [add('fl', steel()), add('fr', steel()), add('rl', steel())]
+  add('bracket', steel())
+  add('roof', new MeshPhysicalMaterial({ name: 'Paint', clearcoat: 1, roughness: 0.25 }))
+  const glowing = new Map<Material, string>([[left, 'front brakes'], [right, 'front brakes'], [rear, 'rear brakes']])
+  const proxy = new CarProxy({ root, moving: new Set(), live: new Set(), glowing, inside: () => false })
+  const pose = new Group()
+  pose.add(root)
+  proxy.build(pose, new Set())
+  const solid = proxy.meshes.find((m) => m.name === 'Car_Solid') as BatchedMesh
+  const slots = [...new Set(solid.geometry.getAttribute('slot').array)].sort()
+  assert.deepEqual(slots, [0, 1, 2, 3])
+
+  // The numbers the shader is given: a row each for colour, glow and surface.
+  const shader = { uniforms: {} as Record<string, { value: DataTexture }>, vertexShader: '#include <common>\n#include <begin_vertex>',
+    fragmentShader: ['common', 'color_fragment', 'roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'lights_physical_fragment', 'opaque_fragment'].map((c) => `#include <${c}>`).join('\n') }
+  ;(solid.material as Material).onBeforeCompile(shader as never, null as never)
+  const { data, width } = shader.uniforms.carPalette.value.image as { data: Float32Array; width: number }
+  const texel = (slot: number, row: number) => [...data.subarray((row * width + slot) * 4, (row * width + slot) * 4 + 4)]
+  left.emissive.setRGB(1, 0.5, 0)
+  left.emissiveIntensity = 2
+  proxy.update(true, false, false)
+  assert.deepEqual(texel(0, 1), [2, 1, 0, 0])
+  assert.deepEqual([texel(1, 1), texel(2, 1)], [[0, 0, 0, 0], [0, 0, 0, 0]])
+  assert.deepEqual(texel(3, 2), [0.25, 0, 1, 0])
+
+  // Nothing new, nothing sent to the graphics card.
+  const { version } = shader.uniforms.carPalette.value
+  proxy.update(true, false, false)
+  assert.equal(shader.uniforms.carPalette.value.version, version)
+  proxy.dispose()
 })

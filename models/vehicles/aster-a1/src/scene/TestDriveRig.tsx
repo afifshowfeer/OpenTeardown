@@ -111,7 +111,11 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       root,
       moving: new Set([...driveline.parts, ...steering.parts, ...brakes.parts, ...(susp?.rests.values() ?? [])].map((p) => p.object)),
       live: new Set(susp ? [...susp.arb.meshes, ...susp.beam.meshes].map((m) => m.mesh) : []),
-      glowing: new Set<Material>([...brakes.discs.front, ...brakes.discs.rear, ...brakes.abs]),
+      // Parts that glow together share a colour: one per axle's brakes, one for the ABS unit.
+      glowing: new Map<Material, string>([
+        ...brakes.discs.front.map((m) => [m, 'front brakes'] as const), ...brakes.discs.rear.map((m) => [m, 'rear brakes'] as const),
+        ...brakes.abs.map((m) => [m, 'abs'] as const),
+      ]),
       inside: (mesh) => inside.has(mesh),
     })
     return {

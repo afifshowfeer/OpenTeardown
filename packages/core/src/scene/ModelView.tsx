@@ -9,6 +9,7 @@ import {
   LineBasicMaterial,
   LineSegments,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
   Object3D,
   Vector3,
@@ -16,6 +17,7 @@ import {
 import { isInView, offsetFor, pathTo, resolvePick, selectedOffset, type Index } from '../data/hierarchy.ts'
 import { picks, useStore } from '../store.ts'
 import { activeView, useActiveView, type ModelPack, type Role } from '../views.ts'
+import { glassy } from './glass.ts'
 import { resetPose } from './keep.ts'
 
 /** Where the site serves the decoder for Draco-compressed models (apps/explorer/public/draco). */
@@ -26,6 +28,9 @@ const PAPER = new Color('#ffffff')
 const GLASS_INK = new Color('#b9ccff')
 const INK = '#2b3040'
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A material's clear coat, if it has one (only glTF materials that ask for it are made physical). */
+const coatOf = (material: MeshStandardMaterial) => (material instanceof MeshPhysicalMaterial ? material.clearcoat : 0)
 
 /** Whether an object is drawn: hidden parts (the body in a working view) must not catch the pointer. */
 function shown(object: Object3D | null) {
@@ -57,6 +62,8 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       material: MeshStandardMaterial
       base: MeshStandardMaterial
       componentId: string | null
+      /** Glass: its reflections at full strength (1) or faded with the part (0). */
+      shine: { value: number } | null
       /** Its role in each working view, by view id. */
       roles: Record<string, Role>
     }[] = []
@@ -68,7 +75,8 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       const material = base.clone()
       object.material = material
       const roles = Object.fromEntries(views.map((view) => [view.id, view.role(object)]))
-      meshes.push({ mesh: object, material, base, componentId: componentIdFor(index, object), roles })
+      const shine = base.transparent ? glassy(material) : null
+      meshes.push({ mesh: object, material, base, shine, componentId: componentIdFor(index, object), roles })
     })
     const parts = [...index.byId.values()].flatMap((component) => {
       const object = component.meshName ? root.getObjectByName(component.meshName) : undefined
@@ -114,7 +122,7 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     const over = pack.paintOver
     const unpainted = !special && focusId !== null && pathTo(index, focusId).some((c) => c.meshName === over?.unlessOpen)
     const repaint = new Set(over?.materials ?? [])
-    for (const { mesh, material, base, componentId, roles } of meshes) {
+    for (const { mesh, material, base, shine, componentId, roles } of meshes) {
       const role = working ? roles[working.id] : null
       const path = componentId ? pathTo(index, componentId).map((c) => c.id) : []
       const dimmed = !special && focusId !== null && !(componentId && isInView(index, focusId, componentId))
@@ -123,6 +131,7 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       material.transparent = dimmed || ghost || base.transparent
       material.opacity = dimmed ? 0.035 : ghost ? 0.14 : base.opacity
       material.depthWrite = dimmed || ghost ? false : base.depthWrite
+      if (shine) shine.value = dimmed || ghost || drawing ? 0 : 1
 
       material.emissive.copy(base.emissive)
       material.emissiveIntensity = base.emissiveIntensity
@@ -139,6 +148,9 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       material.color.copy(painted.color)
       material.metalness = painted.metalness
       material.roughness = painted.roughness
+      // Lacquer: a ghosted or drawn part has none, or its highlights would stand in the air.
+      const coat = coatOf(painted)
+      if (material instanceof MeshPhysicalMaterial) material.clearcoat = drawing || dimmed || ghost ? 0 : coat
       if (drawing) {
         const tinted = !dimmed && (isHovered || isSelected)
         const paper = glass ? GLASS_INK : PAPER

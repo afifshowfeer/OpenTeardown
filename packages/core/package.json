@@ -9,6 +9,7 @@
     "./data": "./src/data/index.ts",
     "./store": "./src/store.ts",
     "./views": "./src/views.ts",
+    "./glass": "./src/scene/glass.ts",
     "./fluid-pipes": "./src/scene/fluidPipes.ts",
     "./styles.css": "./src/styles.css",
     "./kit.css": "./src/kit.css",

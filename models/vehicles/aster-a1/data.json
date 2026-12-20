@@ -327,7 +327,7 @@
       "name": "Front bumper",
       "category": "exterior",
       "meshName": "Panel_FrontBumper",
-      "description": "Front bumper cover: a slim upper grille with the badge under the bonnet's edge, the number plate, the wide lower grille for the radiator's air, fog lamps in the corner inlets and a black lower lip.",
+      "description": "Front bumper cover. At the top a gloss black band carries the star badge and the daytime lamps. The grille opens above and below the bumper beam to let air to the radiator, and is closed behind the number plate, where the beam sits. Upright inlets at the corners, two parking sensors, a cover over the towing eye and a silver skid plate underneath.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -358,7 +358,7 @@
       "name": "Front left fender",
       "category": "exterior",
       "meshName": "Panel_FenderL",
-      "description": "Panel over the front left wheel. With the side repeater indicator.",
+      "description": "Panel over the front left wheel, with black cladding round the arch against stones and scrapes.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -389,7 +389,7 @@
       "name": "Front right fender",
       "category": "exterior",
       "meshName": "Panel_FenderR",
-      "description": "Panel over the front right wheel. With the side repeater indicator.",
+      "description": "Panel over the front right wheel, with black cladding round the arch against stones and scrapes.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -420,7 +420,7 @@
       "name": "Front left door",
       "category": "exterior",
       "meshName": "Panel_DoorFL",
-      "description": "Door skin with a flush pull handle, black window frame and belt moulding, and the window glass.",
+      "description": "Door skin with a pull handle over a finger pocket, a keyless button, a black window frame with a bright strip along its foot, and the window glass.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -457,7 +457,7 @@
       "name": "Front right door (driver)",
       "category": "exterior",
       "meshName": "Panel_DoorFR",
-      "description": "Door skin with a flush pull handle, black window frame and belt moulding, and the window glass. The driver's door has the key barrel.",
+      "description": "Door skin with a pull handle over a finger pocket, a keyless button, a black window frame with a bright strip along its foot, and the window glass. The driver's door has the key barrel.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -494,7 +494,7 @@
       "name": "Rear left door",
       "category": "exterior",
       "meshName": "Panel_DoorRL",
-      "description": "Door skin with a flush pull handle, black window frame and belt moulding, and the window glass.",
+      "description": "Door skin with a pull handle over a finger pocket, a black window frame with a bright strip along its foot, and dark privacy glass. Its edge follows the wheel arch.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -531,7 +531,7 @@
       "name": "Rear right door",
       "category": "exterior",
       "meshName": "Panel_DoorRR",
-      "description": "Door skin with a flush pull handle, black window frame and belt moulding, and the window glass.",
+      "description": "Door skin with a pull handle over a finger pocket, a black window frame with a bright strip along its foot, and dark privacy glass. Its edge follows the wheel arch.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -568,7 +568,7 @@
       "name": "Rear left quarter panel",
       "category": "exterior",
       "meshName": "Panel_QuarterL",
-      "description": "Fixed side panel around the rear wheel, with the quarter window.",
+      "description": "Fixed side panel around the rear wheel, with the black arch cladding and the dark quarter window.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -599,7 +599,7 @@
       "name": "Rear right quarter panel",
       "category": "exterior",
       "meshName": "Panel_QuarterR",
-      "description": "Fixed side panel around the rear wheel, with the quarter window and the fuel flap.",
+      "description": "Fixed side panel around the rear wheel, with the black arch cladding, the dark quarter window and the flush fuel flap.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -630,7 +630,7 @@
       "name": "Roof panel",
       "category": "exterior",
       "meshName": "Panel_Roof",
-      "description": "Outer roof skin, with the shark-fin aerial at the back.",
+      "description": "Outer roof skin, with two channels pressed along it that keep the thin sheet from drumming. It carries the roof rails, each on two feet, and the shark-fin aerial.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -692,7 +692,7 @@
       "name": "Tailgate",
       "category": "exterior",
       "meshName": "Panel_Tailgate",
-      "description": "Rear hatch with its window, spoiler, high-level brake light, rear wiper and the inner halves of the tail lights.",
+      "description": "Rear hatch. Its window has heater lines printed on the glass, and a wiper. The spoiler above carries the high-level brake light. A light band joins the tail lights, with the reversing lamps at its ends; below it, the number plate sits in a recess with its two lamps, the release pad and the reversing camera.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -723,7 +723,7 @@
       "name": "Rear bumper",
       "category": "exterior",
       "meshName": "Panel_RearBumper",
-      "description": "Rear bumper cover.",
+      "description": "Rear bumper cover: painted above, black plastic below, with a silver skid plate. The red lamp on the right is the rear fog lamp; the matching one on the left and the upright strips at the corners are only reflectors. The four round dots are parking sensors.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -754,7 +754,7 @@
       "name": "Side skirts",
       "category": "exterior",
       "meshName": "Panel_SideSkirts",
-      "description": "Black plastic covers along the sills, below the doors.",
+      "description": "Black plastic covers along the sills, below the doors, with a bright strip. They carry on the cladding round the wheel arches.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -779,7 +779,7 @@
       "name": "Headlights",
       "category": "exterior",
       "meshName": "Headlights",
-      "description": "Swept-back lamp units on the front corners: projector lamps for dipped and main beam, an LED daytime running light along the lower edge and the indicator at the back, under a clear cover.",
+      "description": "Lamps in two places. High up, an LED daytime running light runs round each corner, which is also the indicator. Lower down, in the bumper, each side has two projector lamps in a black housing under a clear cover: dipped beam on the outside, main beam on the inside.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -810,7 +810,7 @@
       "name": "Tail lights",
       "category": "exterior",
       "meshName": "Tail_Lights",
-      "description": "Rear lamps in two halves: the outer half on the body, the inner half on the tailgate, joined by an LED light bar. Brake, tail, indicator and reversing lamps.",
+      "description": "The lamps on the rear corners of the body. Under the lens are three parts: the tail light guide, an L on its side, the brake lamp, and the indicator, which runs round the corner so that it shows from the side too. The light band on the tailgate joins the two, and holds the reversing lamps.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -835,7 +835,7 @@
       "name": "Left door mirror",
       "category": "exterior",
       "meshName": "Mirror_L",
-      "description": "Left exterior mirror: body-coloured housing on a black foot, with an indicator in its lower edge.",
+      "description": "Left exterior mirror: a body-coloured cap on a gloss black lower half, on a slim foot from the door, with an indicator strip in its front edge.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -860,7 +860,7 @@
       "name": "Right door mirror",
       "category": "exterior",
       "meshName": "Mirror_R",
-      "description": "Right exterior mirror: body-coloured housing on a black foot, with an indicator in its lower edge.",
+      "description": "Right exterior mirror: a body-coloured cap on a gloss black lower half, on a slim foot from the door, with an indicator strip in its front edge.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -5010,13 +5010,13 @@
       "specs": [
         {
           "label": "Wheel size",
-          "value": "16 x 6J",
+          "value": "17 x 6.5J",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Tyre size",
-          "value": "195/55 R16",
+          "value": "205/45 R17",
           "sourceId": "design",
           "status": "illustrative"
         }
@@ -5050,34 +5050,34 @@
         },
         {
           "label": "Size",
-          "value": "195/55 R16",
+          "value": "205/45 R17",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Section width",
-          "value": 195,
+          "value": 205,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Aspect ratio",
-          "value": 55,
+          "value": 45,
           "unit": "%",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Rim diameter",
-          "value": 16,
+          "value": 17,
           "unit": "in",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Load index",
-          "value": "87 (545 kg)",
+          "value": "88 (560 kg)",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5111,7 +5111,7 @@
       "name": "Alloy rim",
       "category": "wheels",
       "meshName": "FL_Rim",
-      "description": "Cast aluminium wheel that seats the tyre and bolts to the hub.",
+      "description": "Cast aluminium wheel with five double spokes, machined bright on their faces. It seats the tyre and bolts to the hub.",
       "explode": {
         "direction": [
           1,
@@ -5129,14 +5129,14 @@
         },
         {
           "label": "Diameter",
-          "value": 16,
+          "value": 17,
           "unit": "in",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Width",
-          "value": "6J",
+          "value": "6.5J",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5410,13 +5410,13 @@
       "specs": [
         {
           "label": "Wheel size",
-          "value": "16 x 6J",
+          "value": "17 x 6.5J",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Tyre size",
-          "value": "195/55 R16",
+          "value": "205/45 R17",
           "sourceId": "design",
           "status": "illustrative"
         }
@@ -5468,34 +5468,34 @@
         },
         {
           "label": "Size",
-          "value": "195/55 R16",
+          "value": "205/45 R17",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Section width",
-          "value": 195,
+          "value": 205,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Aspect ratio",
-          "value": 55,
+          "value": 45,
           "unit": "%",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Rim diameter",
-          "value": 16,
+          "value": 17,
           "unit": "in",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Load index",
-          "value": "87 (545 kg)",
+          "value": "88 (560 kg)",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5529,7 +5529,7 @@
       "name": "Alloy rim",
       "category": "wheels",
       "meshName": "FR_Rim",
-      "description": "Cast aluminium wheel that seats the tyre and bolts to the hub.",
+      "description": "Cast aluminium wheel with five double spokes, machined bright on their faces. It seats the tyre and bolts to the hub.",
       "explode": {
         "direction": [
           -1,
@@ -5547,14 +5547,14 @@
         },
         {
           "label": "Diameter",
-          "value": 16,
+          "value": 17,
           "unit": "in",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Width",
-          "value": "6J",
+          "value": "6.5J",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5692,13 +5692,13 @@
       "specs": [
         {
           "label": "Wheel size",
-          "value": "16 x 6J",
+          "value": "17 x 6.5J",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Tyre size",
-          "value": "195/55 R16",
+          "value": "205/45 R17",
           "sourceId": "design",
           "status": "illustrative"
         }
@@ -5750,34 +5750,34 @@
         },
         {
           "label": "Size",
-          "value": "195/55 R16",
+          "value": "205/45 R17",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Section width",
-          "value": 195,
+          "value": 205,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Aspect ratio",
-          "value": 55,
+          "value": 45,
           "unit": "%",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Rim diameter",
-          "value": 16,
+          "value": 17,
           "unit": "in",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Load index",
-          "value": "87 (545 kg)",
+          "value": "88 (560 kg)",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5811,7 +5811,7 @@
       "name": "Alloy rim",
       "category": "wheels",
       "meshName": "RL_Rim",
-      "description": "Cast aluminium wheel that seats the tyre and bolts to the hub.",
+      "description": "Cast aluminium wheel with five double spokes, machined bright on their faces. It seats the tyre and bolts to the hub.",
       "explode": {
         "direction": [
           1,
@@ -5829,14 +5829,14 @@
         },
         {
           "label": "Diameter",
-          "value": 16,
+          "value": 17,
           "unit": "in",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Width",
-          "value": "6J",
+          "value": "6.5J",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5973,13 +5973,13 @@
       "specs": [
         {
           "label": "Wheel size",
-          "value": "16 x 6J",
+          "value": "17 x 6.5J",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Tyre size",
-          "value": "195/55 R16",
+          "value": "205/45 R17",
           "sourceId": "design",
           "status": "illustrative"
         }
@@ -6031,34 +6031,34 @@
         },
         {
           "label": "Size",
-          "value": "195/55 R16",
+          "value": "205/45 R17",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Section width",
-          "value": 195,
+          "value": 205,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Aspect ratio",
-          "value": 55,
+          "value": 45,
           "unit": "%",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Rim diameter",
-          "value": 16,
+          "value": 17,
           "unit": "in",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Load index",
-          "value": "87 (545 kg)",
+          "value": "88 (560 kg)",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -6092,7 +6092,7 @@
       "name": "Alloy rim",
       "category": "wheels",
       "meshName": "RR_Rim",
-      "description": "Cast aluminium wheel that seats the tyre and bolts to the hub.",
+      "description": "Cast aluminium wheel with five double spokes, machined bright on their faces. It seats the tyre and bolts to the hub.",
       "explode": {
         "direction": [
           -1,
@@ -6110,14 +6110,14 @@
         },
         {
           "label": "Diameter",
-          "value": 16,
+          "value": 17,
           "unit": "in",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Width",
-          "value": "6J",
+          "value": "6.5J",
           "sourceId": "design",
           "status": "illustrative"
         },

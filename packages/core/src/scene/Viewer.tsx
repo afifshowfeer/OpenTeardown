@@ -7,6 +7,7 @@ import { picks, useStore } from '../store.ts'
 import CameraRig, { HOME_POSITION, HOME_TARGET } from './CameraRig.tsx'
 import ModelView from './ModelView.tsx'
 import Stage from './Stage.tsx'
+import Studio, { Floor } from './Studio.tsx'
 import { closeAll, stageFor, useActiveView, type ModelPack } from '../views.ts'
 
 /** Plain DOM overlay, so loading never creates a second React root inside the canvas. */
@@ -53,10 +54,12 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
         <Stage stage={stage} drawing={drawing} />
         {stage.homeLighting && (
           <>
-            <hemisphereLight args={['#dfe8f5', '#20242c', isolated ? 3.2 : 1.4]} />
-            {isolated && <directionalLight position={[-1, 2, 6]} intensity={2.4} />}
-            <directionalLight position={[5, 8, 4]} intensity={2.2} />
-            <directionalLight position={[-6, 3, -5]} intensity={0.9} />
+            {/* The drawing style is flat ink and paper: nothing to mirror, and the light it was drawn for. */}
+            {!drawing && <Studio intensity={isolated ? 1.1 : 1.15} />}
+            <hemisphereLight args={['#dfe8f5', '#20242c', drawing ? (isolated ? 3.2 : 1.4) : isolated ? 1.1 : 0.45]} />
+            {isolated && <directionalLight position={[-1, 2, 6]} intensity={drawing ? 2.4 : 1.4} />}
+            <directionalLight position={[5, 8, 4]} intensity={drawing ? 2.2 : 1.2} />
+            <directionalLight position={[-6, 3, -5]} intensity={drawing ? 0.9 : 0.6} />
           </>
         )}
         {World && (
@@ -67,7 +70,10 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
         <Suspense fallback={null}>
           <ModelView index={index} pack={pack} />
           {stage.homeLighting && !drawing && !isolated && (
+            <>
+            <Floor />
             <ContactShadows position={[0, 0, 0]} opacity={0.55} scale={9} blur={2.4} far={2} frames={1} />
+            </>
           )}
         </Suspense>
         <OrbitControls makeDefault target={HOME_TARGET} {...stage.orbit} />
