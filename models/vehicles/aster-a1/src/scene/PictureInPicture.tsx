@@ -4,6 +4,7 @@ import { Color, PerspectiveCamera, Vector2, type Material, type Mesh, type Objec
 import { isSystemCamera, useTestDrive } from '../sim/testDriveStore.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
 import { seeProxy } from './carProxy.ts'
+import { seeGlare } from './lampGlare.ts'
 import { hidesInside, isOutside, LENS, TestDriveCameras, type CameraContext, type InsideParts } from './testDriveCameras.ts'
 
 /**
@@ -26,7 +27,7 @@ const TOUCH_PIP = { width: 0.24, top: 52, right: 10 }
 const PIP_LIFT = -0.05
 const TOUCH_NARROW_TOP = 84
 const touchQuery = typeof window !== 'undefined' ? window.matchMedia('(hover: none) and (pointer: coarse)') : null
-const narrowQuery = typeof window !== 'undefined' ? window.matchMedia('(hover: none) and (pointer: coarse) and (max-width: 780px)') : null
+const narrowQuery = typeof window !== 'undefined' ? window.matchMedia('(hover: none) and (pointer: coarse) and (max-width: 920px)') : null
 
 /** Where the corner window is now: share of the width, and offsets from the top and right, CSS px. */
 export function pipBox(): { width: number; top: number; right: number } {
@@ -97,6 +98,7 @@ export default function PictureInPicture({ root, main, inside, copy }: Props) {
     const want = isSystemCamera(pip.inset.mode)
     const copied = copy.allowed && isOutside(pip.inset.mode, false)
     seeProxy(inset, copied)
+    seeGlare(inset, !want)
     const flip = !copied && want !== xray && (want || casings.solid.size > 0)
     inside.set(hidesInside(pip.inset.mode, xray))
     if (flip) {

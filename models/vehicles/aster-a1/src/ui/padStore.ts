@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { assign, defaultPadMap, RAMPABLE, type PadInput, type PadMap } from '../sim/padBindings.ts'
+import { assign, defaultPadMap, RAMPABLE, withNewActions, type PadInput, type PadMap } from '../sim/padBindings.ts'
 
 /**
  * The player's controller bindings, kept in the browser between visits (as the keyboard's are). `learning` is the
@@ -32,6 +32,10 @@ export const usePadBindings = create<PadStore>()(
       reset: () => set({ map: defaultPadMap(), learning: null }),
       learn: (id) => set({ learning: id }),
     }),
-    { name: 'openteardown-pad', version: 1, partialize: (s) => ({ map: s.map }) },
+    { name: 'openteardown-pad', version: 1, partialize: (s) => ({ map: s.map }),
+      merge: (saved, now) => {
+        const map = (saved as { map?: PadMap } | undefined)?.map
+        return map ? { ...now, map: withNewActions(map) } : now
+      } },
   ),
 )

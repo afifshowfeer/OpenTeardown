@@ -80,7 +80,7 @@ its own; the rig only turns its results into node positions.
 Shared building blocks: `@openteardown/core/kit.css` (control panels, sliders, readout rows) and
 `@openteardown/core/fluid-pipes` (fluid flowing along a pipe, coloured by its state).
 
-Look at `models/vehicles/aster-a1/src/` for eight worked examples, from simple (wipers) to involved (drive).
+Look at `models/vehicles/aster-a1/src/` for nine worked examples, from simple (wipers) to involved (drive).
 
 ### A view with its own world and camera
 

@@ -4,6 +4,7 @@ import { SPOTS, useTestDrive } from '../sim/testDriveStore.ts'
 import { TIME_SCALES } from '../sim/testDriveLogic.ts'
 import CameraPicker from './CameraPicker.tsx'
 import PadPanel from './PadPanel.tsx'
+import { LightSwitchPanel } from './TestDriveLights.tsx'
 import { askForTilt, centreTilt } from './tilt.ts'
 import { useTouchPrefs } from './touchPrefs.ts'
 import { currentGraphics, useGraphicsPrefs, type GraphicsChoice } from '../scene/graphics.ts'
@@ -85,6 +86,11 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
           </label>
           <button onClick={() => td().recover()} title="On a road: back on its wheels where it is; off the course: to the nearest road">↺ Reset {kbd('recover')}</button>
         </div>
+      </section>
+
+      <section>
+        <h4>Lights</h4>
+        <LightSwitchPanel name={name} />
       </section>
 
       <section>

@@ -54,10 +54,14 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .breadcrumb { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; padding: 0.4rem 0.8rem; }
 .viewport { position: relative; flex: 1; min-height: 0; touch-action: none; }
 .toolbar {
-  position: absolute; bottom: 0.8rem; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.6rem;
-  white-space: nowrap; padding: 0.4rem; background: #0b0e12d9; border: 1px solid #2c3541; border-radius: 10px;
+  position: absolute; bottom: 0.8rem; left: 50%; translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem;
+  width: max-content; max-width: calc(100% - 1rem); white-space: nowrap; padding: 0.4rem; background: #0b0e12d9; border: 1px solid #2c3541; border-radius: 10px;
 }
-.toolbar-group { display: flex; gap: 0.4rem; }
+.toolbar-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+@media (max-width: 1440px) {
+  .toolbar, .toolbar-group { gap: 0.3rem; }
+  .toolbar button { font-size: 0.84rem; padding: 0.35rem 0.5rem; }
+}
 .toolbar-divider { align-self: stretch; width: 1px; background: #3a4452; }
 .tooltip {
   position: absolute;
@@ -133,7 +137,8 @@ nav button.drop[aria-expanded='true'] { color: #ff8a1f; }
   .only-compact { display: block; margin: 0 0 0.6rem; color: #ffc46b; font-size: 0.8rem; }
   .breadcrumb { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; padding: 0.25rem 0.5rem; }
   .breadcrumb:not(:has(span)) { display: none; }
-  .toolbar { left: 0.4rem; right: 0.4rem; bottom: 0.4rem; translate: none; overflow-x: auto; gap: 0.4rem; }
+  .toolbar { left: 0.4rem; right: 0.4rem; bottom: 0.4rem; translate: none; width: auto; max-width: none; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; gap: 0.4rem; }
+  .toolbar-group { flex-wrap: nowrap; }
   .toolbar button { font-size: 0.85rem; }
   .viewport.driving .toolbar { top: 0.4rem; bottom: auto; }
 }

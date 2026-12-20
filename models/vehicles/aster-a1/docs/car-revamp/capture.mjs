@@ -31,7 +31,7 @@ const HOME = {
 /** Other states of the explorer: the toolbar button to press first, and the part to open. */
 const MODES = {
   exploded: 'Explode', drawing: 'Drawing style', drive: 'Drive', brake: 'Brake', steer: 'Steer', suspension: 'Suspension',
-  wipers: 'Wipers', climate: 'AC & Heater', cooling: 'Engine Cooling',
+  wipers: 'Wipers', lights: 'Lights', climate: 'AC & Heater', cooling: 'Engine Cooling',
 }
 const DRIVE = {
   yard: 'yard', front: 'yard&cam=200,8,4', side: 'yard&cam=90,6,5', town: 'town', forest: 'forest', straight: 'straight',
