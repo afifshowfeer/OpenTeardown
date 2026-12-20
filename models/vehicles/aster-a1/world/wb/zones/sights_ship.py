@@ -1,5 +1,5 @@
 """What the gale of 1961 broke: the coaster Marigold in two halves, the lighthouse, and what lies along the tide line
-(the story: docs/WORLD_REVAMP.md, phase 4b). Makers as in sights_fair.py."""
+(the story: docs/WORLD_REVAMP.md, phase 4b). Makers as in sights_ruins.py."""
 
 import math
 
@@ -7,8 +7,7 @@ import numpy as np
 
 from .sights_kit import (BLACK, BLUE, BRASS, CREAM, GLASS, GOLD, GREY_WOOD, M, MIRROR, Pick, RED, ROPE, RUST, STEEL, Shape, TAR, TEAL,
                          WHITE, WOOD, aged, along, ball, bar, box, cloth, coat, fan, grid, grow, join, lathe, lettering, limb, noise,
-                         plate, ring, rough, rx, ry, rz, sides, total, tube)
-from .sights_fair import THICK, _bead, _turned
+                         plate, ring, rough, rx, ry, rz, sides, total, tube, THICK, bead, turned)
 
 BEAM, DEPTH = 8.6, 5.2
 HULL = BLACK.but((0.030, 0.034, 0.040), rough=0.7, wear=0.85)
@@ -177,7 +176,7 @@ def ship_stern(q):
     for i in range(4):
         blade = plate([(-0.12, 0.1), (0.12, 0.1), (0.42, 0.8), (0.2, 1.15), (-0.25, 1.1), (-0.35, 0.6)], 0.06, BRASS.but(rough=0.6))
         s.append(blade.moved(turn=rz(0.5)).moved((13.9, 0, 1.45), rx(i * math.pi / 2 + 0.3) @ rz(math.pi / 2)))
-    s.append(_bead(np.array([13.95, 0, 1.45]), 0.26, BRASS))
+    s.append(bead(np.array([13.95, 0, 1.45]), 0.26, BRASS))
     if q < 2:
         us = np.linspace(0.82, 0.99, 6)
         for side in (-1, 1):
@@ -257,8 +256,8 @@ def keepers_door(q):
         for x in (0.33, 0.91):
             for z, h in ((0.55, 0.7), (1.55, 0.85)):
                 d.append(box((0.42, 0.13, h), RED.but(k=0.75), (x, 0, z)))
-        d.append(_bead(np.array([1.10, -0.10, 1.08]), 0.055, BRASS))
-        d.append(_bead(np.array([1.10, 0.10, 1.08]), 0.055, BRASS))
+        d.append(bead(np.array([1.10, -0.10, 1.08]), 0.055, BRASS))
+        d.append(bead(np.array([1.10, 0.10, 1.08]), 0.055, BRASS))
     return {"": aged(total(s), 0.5, 0.5, 77), "leaf": aged(total(d), 0.1, 0.2, 78)}
 
 
@@ -271,7 +270,7 @@ def lighthouse_top(q):
     s.append(gal.moved(up, lie))
     lantern = []
     n = 10
-    for a in _turned(n):
+    for a in turned(n):
         p = np.array([1.65 * math.cos(a), 1.65 * math.sin(a), 0])
         lantern.append(bar(p + (0, 0, 10.6), p + (0, 0, 13.3), 0.07 * THICK[q], BLACK, 5, q))
         if q < 2:
@@ -350,6 +349,51 @@ def boat_shed(q):
     s.append(box((0.08, 1.5, 1.5), TEAL, (-2.15, 0, 0.75)))
     s.append(box((0.1, 0.07, 1.4), BLACK, (-2.2, 0.0, 0.75)))
     return {"": aged(total(s), 0.6, 0.6, 123)}
+
+
+def _barrel(q, m):
+    b = lathe([(0.01, -0.55), (0.29, -0.55), (0.37, -0.2), (0.38, 0.0), (0.37, 0.2), (0.29, 0.55), (0.01, 0.55)], m, 13, q)
+    return b + total([lathe([(r, z - 0.035), (r, z + 0.035)], RUST, 13, q) for r, z in ((0.335, -0.42), (0.39, -0.14), (0.39, 0.14), (0.335, 0.42))] if q < 2 else [])
+
+
+def cargo(q):
+    """What the Marigold was carrying: crates and barrels, half under the sand, and a length of her rail."""
+    s = []
+    rng = np.random.default_rng(5)
+    for x, y, w, tilt in ((0, 0, 1.15, 0.25), (1.6, 0.5, 0.95, -0.15), (0.7, 1.4, 0.85, 0.5), (-1.7, 0.9, 1.05, -0.4), (0.15, 0.2, 0.8, 0.1)):
+        c = [box((w * 1.3, w, w), GREY_WOOD.but(k=0.75))]
+        if q < 2:
+            for side in (-1, 1):
+                c += [box((w * 1.36, w * 0.08, w * 0.13), GREY_WOOD, (0, side * w * 0.51, z * w)) for z in (-0.42, 0.42)]
+                c.append(box((w * 0.1, w * 0.08, w * 0.9), GREY_WOOD, (side * w * 0.55, -w * 0.51, 0)))
+        s.append(total(c).moved((x, y, w * 0.28 + (0.95 if w == 0.8 else 0)), rz(rng.uniform(0, 3)) @ rx(tilt) @ ry(tilt * 0.6)))
+    for x, y, z, a, t in ((-2.6, -0.2, 0.28, 0.4, 1.45), (2.9, -0.3, 0.45, 0.0, 0.12), (3.2, 0.9, 0.25, 1.9, 1.5)):
+        s.append(_barrel(q, WOOD.but(k=rng.uniform(0.8, 1.1))).moved((x, y, z), rz(a) @ rx(t)))
+    s.append(tube([(-3.4, 2.1, 0.1), (0.2, 1.9, 0.5), (3.0, 2.4, 0.12)], (0.15, 0.13, 0.08), GREY_WOOD, 7, q))
+    return {"": aged(total(s), 0.3, 0.35, 77)}
+
+
+def boat_ribs(q):
+    """A fishing boat older than anyone remembers, down to her ribs: 8 m, the bow to +X."""
+    m = M((0.175, 0.155, 0.125), 0.95, wear=0.3)
+    s = [tube([(-3.9, 0, 0.12), (0, 0, 0.0), (2.9, 0, 0.12), (3.5, 0, 0.36), (3.9, 0, 0.78), (4.18, 0, 1.32), (4.35, 0, 1.95)], (0.13, 0.14, 0.14, 0.14, 0.13, 0.12, 0.09), m, 6, q),
+         bar((-3.9, 0, 0.0), (-4.15, 0, 1.55), 0.12, m, 6, q)]
+    n = 11 if q < 2 else 6
+    for i in range(n):
+        x = -3.3 + 6.4 * i / (n - 1)
+        wide = 1.35 * (1 - (abs(x + 0.4) / 4.9) ** 2.2)
+        for side in (-1, 1):
+            if (i * 7 + side) % 9 == 0:
+                continue
+            high = (1.35 + 0.1 * abs(x)) * (0.55 if (i * 5 + 3 * side) % 7 == 1 else 1.0)
+            v = np.linspace(0, 1, (6, 4, 3)[q])
+            s.append(tube(np.stack([x + 0 * v, side * wide * np.sin(v * 1.45), high * v ** 1.7 + 0.08], 1), np.linspace(0.085, 0.05, len(v)) * THICK[q], m.but(k=0.85 + 0.03 * (i % 5)), 5, q))
+    for side, z, x0, x1 in ((1, 0.55, -3.2, 1.6), (1, 0.8, -3.0, 0.2), (-1, 0.5, -1.8, 3.0)):  # planks still on
+        u = np.linspace(x0, x1, (9, 6, 4)[q])
+        w = 1.35 * (1 - (np.abs(u + 0.4) / 4.9) ** 2.2) * math.sin(1.45 * ((z - 0.08) / 1.4) ** (1 / 1.7)) + 0.07
+        s.append(grid(np.array([np.stack([u, side * w, np.full(len(u), z - 0.11)], 1), np.stack([u, side * (w + 0.03), np.full(len(u), z + 0.11)], 1)]), m.but(k=1.15), flip=side > 0)
+                 + grid(np.array([np.stack([u, side * w, np.full(len(u), z - 0.11)], 1), np.stack([u, side * (w + 0.03), np.full(len(u), z + 0.11)], 1)]), m, flip=side < 0))
+    return {"": aged(total(s), 0.35, 0.4, 124)}
 
 
 def whale(q):
