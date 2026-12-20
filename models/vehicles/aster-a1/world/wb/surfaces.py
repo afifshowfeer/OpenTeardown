@@ -54,14 +54,17 @@ LAYER = {"grass": "grass", "forest": "forest", "dirt": "soil", "sand": "sand", "
 PIECES = {
     "WB_asphalt": ("asphalt", 1.0), "WB_asphalt_worn": ("worn", 1.0), "WB_gravel": ("gravel", 1.0), "WB_dirt": ("soil", 1.0),
     "WB_mud": ("mud", 1.0), "WB_forest_mud": ("mud", 1.0), "WB_mt_arrester_gravel": ("gravel", 1.3),
-    "WB_rock_garden_dirt": ("soil", 1.0), "WB_rock_garden_rut": ("soil", 0.75), "WB_rock_garden_shoulder": ("soil", 1.0),
-    "WB_potholes_lane": ("worn", 1.0), "WB_potholes_shoulder": ("soil", 1.0), "WB_potholes_edge": ("worn", 0.5),
-    "WB_potholes_wall": ("soil", 0.45), "WB_potholes_floor": ("gravel", 0.5), "WB_potholes_patch": ("asphalt", 0.75),
-    "WB_potholes_lump": ("worn", 0.6), "WB_potholes_stone": ("gravel", 0.85),
+    "WB_rock_garden_dirt": ("soil", 1.0), "WB_rock_garden_shoulder": ("soil", 1.0),
+    "WB_potholes_lane": ("worn", 1.0), "WB_potholes_shoulder": ("soil", 1.0),
+    "WB_potholes_wall": ("worn", 1.0), "WB_potholes_floor": ("worn", 1.0), "WB_potholes_patch": ("asphalt", 0.8),
+    "WB_potholes_crack": ("worn", 1.0), "WB_potholes_tar": ("asphalt", 1.0),
     "WB_rock_garden_rock": ("rock", 0.85),
 }
 # Of those, what stands up off the ground keeps a mesh of its own: it casts a shadow.
-STANDING = ("WB_rock_garden_rock", "WB_potholes_stone", "WB_potholes_lump")
+STANDING = ("WB_rock_garden_rock",)
+# The roads that are more than a surface (revamp, phase 5): drawn with the shader's full account of ruts, water, broken edges
+# and worn rock, from one more attribute (bake_ground.py _DETAIL). By the start of their objects' names.
+ROUGH = ("Road_rock_garden", "Road_forest_trail", "Forest_TrailDetail", "Road_pothole_lane", "Potholes_")
 
 # What a road's shoulder is made of, by the road's surface.
 SHOULDER = {"asphalt": "gravel", "asphalt_worn": "gravel", "broken_asphalt": "dirt", "gravel": "dirt", "dirt": "dirt"}

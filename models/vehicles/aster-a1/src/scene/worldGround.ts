@@ -46,6 +46,8 @@ export interface Ground {
   land: MeshStandardMaterial
   /** For what lies on the land: meshes with _ROAD, _ALONG and _KIND (world/wb/bake_ground.py). */
   pieces: MeshStandardMaterial
+  /** For the rough roads and the rocks on them, which have _DETAIL too (WB_ground_rough, WB_ground_standing). */
+  rough: MeshStandardMaterial
   /** The noise and the layers' mean colours, which the grass (worldGrass.ts) shares. */
   uniforms: Record<string, IUniform>
   dispose: () => void
@@ -75,13 +77,14 @@ export async function groundMaterials(manifest: WorldManifest, atmosphere: Atmos
     gFade: { value: full ? FADE.full : FADE.light },
   }
 
-  const make = (pieces: boolean) => {
+  const make = (pieces: boolean, rough = false) => {
     const material = new MeshStandardMaterial({ roughness: 1, metalness: 0 })
-    material.name = pieces ? 'WB_ground_game' : 'WB_land_game'
+    material.name = rough ? 'WB_rough_game' : pieces ? 'WB_ground_game' : 'WB_land_game'
     const defines = `${LAYERS.map((l, i) => `#define ${l.toUpperCase()} ${i}`).join('\n')}
 #define LAYERS ${LAYERS.length}
 ${full ? '#define FULL' : ''}
 ${pieces ? '#define PIECES' : ''}
+${rough ? '#define ROUGH' : ''}
 `
     material.onBeforeCompile = (shader) => {
       island.shade(shader)
@@ -107,17 +110,19 @@ void main() {`)
 #endif`)
       shader.fragmentShader = f
     }
-    material.customProgramCacheKey = () => `ground-${pieces}-${full}`
+    material.customProgramCacheKey = () => `ground-${pieces}-${rough}-${full}`
     return material
   }
   const land = make(false)
   const pieces = make(true)
+  const rough = make(true, true)
   return {
-    land, pieces, uniforms,
+    land, pieces, rough, uniforms,
     dispose: () => {
       noise.dispose()
       land.dispose()
       pieces.dispose()
+      rough.dispose()
     },
   }
 }
@@ -131,6 +136,10 @@ attribute vec4 _kind;
 varying vec4 vRoad;
 varying float vAlong;
 varying vec4 vKind;
+#endif
+#ifdef ROUGH
+attribute vec4 _detail;
+varying vec4 vDetail;
 #endif`
 
 const VERTEX = /* glsl */ `
@@ -139,6 +148,9 @@ vShape = objectNormal;
 vRoad = _road;
 vAlong = _along;
 vKind = _kind;
+#endif
+#ifdef ROUGH
+vDetail = _detail;
 #endif`
 
 const HEAD = /* glsl */ `
@@ -158,6 +170,9 @@ varying vec3 vShape;
 varying vec4 vRoad;             // across, past the carriageway, past the shoulder, traffic (world/wb/bake_ground.py)
 varying float vAlong;
 varying vec4 vKind;             // made of, beside it, mud, brightness
+#endif
+#ifdef ROUGH
+varying vec4 vDetail;           // under water (m), hollow; past a hole's rim or the mud, or above a rock's foot (m); the wheels' middle or rubber
 #endif
 // What ground() works out, in the island's axes.
 vec3 gAlbedo = vec3( 0.0 );
@@ -180,6 +195,9 @@ vec3 grassColour( float damp, float rag, vec4 cover ) {
 }`
 
 const FUNCTIONS = /* glsl */ `
+#define TINT( l ) ( l == GRASS ? grass : l == FOREST ? litter : l == SAND ? sand : l == SCREE || l == ROCK ? gStone : l == MUD ? gMud : vec3( 1.0 ) )
+vec3 gStone = vec3( 1.0 );   // the dust of the place on broken stone
+vec3 gMud = vec3( 1.0 );     // drying mud is paler
 struct Look { vec4 colour; vec3 tilt; float rough; };
 float gTurn;   // which patch a point is in, and how far into the next
 float gNext;
@@ -275,8 +293,18 @@ void ground() {
   int body = int( vKind.x + 0.5 ), beside = int( vKind.y + 0.5 );
   bool hard = body == ASPHALT || body == WORN;
   float blur = hard ? 0.06 : 0.3;
+#ifdef ROUGH
+  bool stone = body == ROCK;
+  // The edge has crumbled away in bites; a track has no edge, only less and less traffic.
+  float outside = smoothstep( - blur, blur, vRoad.y + ( hard ? rag * 1.15 + ( mid.b - 0.5 ) * 0.5 : rag * 1.7 + ( mid.b - 0.5 ) * 0.9 ) + ( hard ? 0.08 : 0.16 ) );
+  if ( stone ) outside = 0.0;
+  // How high the ground lies here, of the drawn bumps that no wheel feels: 0 to 1 over a few hand's breadths.
+  float bumps = texture2D( gNoise, p.xz / 2.7 ).r;
+#else
   float outside = smoothstep( - blur, blur, vRoad.y + rag * ( hard ? ( body == WORN ? 0.8 : 0.34 ) : 1.5 ) + ( hard ? 0.03 : 0.1 ) );
-  float land = outside * smoothstep( - 0.2, 0.2, vRoad.z + rag * 1.5 + 0.28 );
+#endif
+  // Grass and soil grow over the shoulder in tongues.
+  float land = outside * smoothstep( - 0.22, 0.22, vRoad.z + rag * 1.9 + ( mid.b - 0.5 ) * 0.8 + 0.34 );
   float on = 1.0 - outside;
   gRoad = 1.0 - land;
   float halfway = abs( vRoad.x ) - vRoad.y;
@@ -284,6 +312,60 @@ void ground() {
   float wheel = abs( abs( vRoad.x ) - lane );
   float track = exp( - 12.0 * ( wheel - 0.77 ) * ( wheel - 0.77 ) ) * vRoad.w;
   float oil = exp( - 9.0 * wheel * wheel ) * vRoad.w;
+#ifdef ROUGH
+  float wetness = 0.0;   // how damp: darker, and shinier
+  float crust = 1.0;     // how much of the asphalt is left
+  if ( stone ) {
+    // A rock: soil has crept up its foot.
+    float soil = smoothstep( 0.1, 0.015, vDetail.z + rag * 0.13 );
+    w[ ROCK ] += 1.0 - soil;
+    w[ SOIL ] += soil;
+  } else if ( hard ) {
+    // Broken asphalt: a crust on gravel, on earth. Its edge at a hole is ragged, crumbling a little way back.
+    float rim = vDetail.z + rag * 0.11 + ( fine.b - 0.5 ) * 0.05;
+    crust = smoothstep( - 0.016, 0.004, rim );
+    float crumble = ( 1.0 - smoothstep( 0.0, 0.17, rim + ( mid.g - 0.5 ) * 0.14 ) ) * crust;
+    float deep = smoothstep( 0.3, 0.75, vDetail.y + rag * 0.5 );
+    float old = smoothstep( 0.5, 0.85, mid.b * 0.6 + slow.b * 0.4 );
+    if ( body == ASPHALT ) { w[ ASPHALT ] += on; }
+    else {
+      w[ WORN ] += on * crust * ( 1.0 - 0.45 * crumble );
+      w[ GRAVEL ] += on * ( crust * 0.45 * crumble + ( 1.0 - crust ) * ( 1.0 - 0.6 * deep ) );
+      w[ SOIL ] += on * ( 1.0 - crust ) * 0.6 * deep;
+    }
+    wetness = ( 1.0 - crust ) * smoothstep( 0.35, 1.0, vDetail.y ) * 0.6;
+  } else {
+    // A track: two lines packed hard by wheels, which wander; loose stones between them and at the sides.
+    float aside = abs( vRoad.x - vDetail.w + ( slow.b - 0.5 ) * 0.22 );
+    float off = abs( aside - 0.765 ) + rag * 0.34;
+    float packed = smoothstep( 0.36, 0.1, off ) * mix( 0.45, 1.0, vRoad.w );
+    float verge = smoothstep( 1.25, 2.1, aside + rag * 1.1 );
+    wheel = off;
+    if ( body == GRAVEL ) {
+      float loose = 1.0 - packed;
+      w[ SOIL ] += on * packed * 0.8;
+      w[ PEBBLES ] += on * ( packed * 0.2 + loose * ( 0.35 + 0.3 * mid.g ) );
+      w[ GRAVEL ] += on * loose * ( 0.65 - 0.3 * mid.g ) * ( 1.0 - 0.5 * verge );
+      // Leaves blown to the edges, under the trees.
+      float litter = on * verge * loose * smoothstep( 0.45, 0.8, 2.0 * made.b - 0.6 + rag * 0.9 );
+      for ( int i = 0; i < LAYERS; i ++ ) w[ i ] *= 1.0 - 0.75 * litter;
+      w[ FOREST ] += 0.75 * litter;
+    } else {
+      // Bare mountain: earth, broken stone lying in it, the bed of the hill showing through here and there.
+      float broken = smoothstep( 0.42, 0.72, mid.r * 0.65 + fine.g * 0.35 + 0.1 * verge - 0.26 * packed );
+      float bed = smoothstep( 0.74, 0.82, mid.a * 0.62 + slow.r * 0.22 + fine.r * 0.16 ) * ( 1.0 - 0.5 * packed );
+      w[ ROCK ] += on * bed;
+      w[ SCREE ] += on * ( 1.0 - bed ) * broken * 0.62;
+      w[ PEBBLES ] += on * ( 1.0 - bed ) * ( broken * 0.38 + ( 1.0 - broken ) * 0.34 * ( 1.0 - packed ) );
+      w[ SOIL ] += on * ( 1.0 - bed ) * ( 1.0 - broken ) * ( 0.66 + 0.34 * packed );
+      gStone = mix( vec3( 1.0 ), vec3( 0.8, 0.69, 0.57 ), on );
+    }
+    wetness = clamp( smoothstep( 0.35, 0.95, vDetail.y * 0.75 + ( 0.5 - bumps ) * 0.9 + 0.2 * ( made.a - 0.5 ) ), 0.0, 1.0 ) * on;
+    gMud = mix( vec3( 1.9, 1.95, 2.05 ), vec3( 1.25 ), smoothstep( 0.3, 0.75, vDetail.y * 0.6 + ( 0.5 - bumps ) * 0.8 + 0.3 ) );
+    // The ground is soaked some way out from the mud.
+    wetness = max( wetness, smoothstep( 0.62, 0.02, vDetail.z + rag * 0.5 ) * 0.85 );
+  }
+#else
   if ( hard ) {
     // Old surface showing in places, most at the edges.
     float old = body == WORN ? 0.0 : smoothstep( 0.66, 0.8, slow.b * 0.6 + mid.b * 0.4 + 0.12 * smoothstep( - 0.9, 0.0, vRoad.y ) );
@@ -298,13 +380,34 @@ void ground() {
   } else {
     w[ body ] += on;
   }
+#endif
+#ifdef ROUGH
+  // Beside it loose stones lie in the soil.
+  float strewn = ( outside - land ) * smoothstep( 0.3, 0.7, fine.g * 0.5 + mid.r * 0.5 );
+  w[ PEBBLES ] += strewn * 0.8;
+  w[ beside ] += outside - land - strewn * 0.8;
+#else
   w[ beside ] += outside - land;
+#endif
   gLand( made, here, land, rag, slow.g, w );
+#ifdef ROUGH
+  float mud = stone || hard ? 0.0 : smoothstep( 0.2, - 0.3, vDetail.z + rag * 1.1 + ( mid.g - 0.5 ) * 0.4 );
+#else
   float mud = smoothstep( 0.35, 0.65, vKind.z + rag * 0.8 * step( 0.02, vKind.z ) );
+#endif
   for ( int i = 0; i < LAYERS; i ++ ) w[ i ] *= 1.0 - mud;
   w[ MUD ] += mud;
   // The shoulder's edge is a step in the mesh: shaded as a soft one.
-  shape = normalize( mix( shape, vec3( 0.0, 1.0, 0.0 ), 0.55 * smoothstep( - 0.7, 0.0, vRoad.z ) ) );
+  shape = normalize( mix( shape, vec3( 0.0, 1.0, 0.0 ), 0.45 * smoothstep( - 0.7, 0.0, vRoad.z ) ) );
+#ifdef ROUGH
+  if ( ! stone ) {
+    // The bumps' slopes, for the light alone.
+    const float STEP = 0.035;
+    vec2 lean = vec2( texture2D( gNoise, ( p.xz + vec2( STEP, 0.0 ) ) / 2.7 ).r, texture2D( gNoise, ( p.xz + vec2( 0.0, STEP ) ) / 2.7 ).r ) - bumps;
+    float rise = hard ? 0.012 * on : mix( 0.05, 0.03, vKind.z );
+    shape = normalize( shape - vec3( lean.x, 0.0, lean.y ) * ( rise / STEP ) * ( 1.0 - smoothstep( 25.0, 70.0, far ) ) );
+  }
+#endif
 #else
   float land = 1.0;
   gLand( made, here, 1.0, rag, slow.g, w );
@@ -345,7 +448,7 @@ void ground() {
   float rough = 0.0;
   for ( int i = 0; i < 3; i ++ ) {
     int l = at[ i ];
-    mean += s[ i ] * gMean[ l ] * ( l == GRASS ? grass : l == FOREST ? litter : vec3( 1.0 ) ) * ( l == SAND ? sand : vec3( 1.0 ) );
+    mean += s[ i ] * gMean[ l ] * TINT( l );
     rough += s[ i ] * ( gLook[ l ].z - ( l == SAND ? 0.4 * wet : 0.0 ) );
   }
   gAlbedo = mean;
@@ -373,6 +476,10 @@ void ground() {
 #else
     top = step( 0.5, top );
 #endif
+#ifdef ROUGH
+    // The grain of a rock is finer than a cliff's.
+    if ( stone ) { p *= 2.3; dx *= 2.3; dy *= 2.3; }
+#endif
     Look a = gRead( at.x, p, dx, dy, top, east );
     Look b = a, c = a;
     if ( s.y > 0.0 ) b = gRead( at.y, p, dx, dy, top, east );
@@ -390,7 +497,7 @@ void ground() {
     rough = 0.0;
     for ( int i = 0; i < 3; i ++ ) {
       int l = at[ i ];
-      colour += show[ i ] * all[ i ].colour.rgb * ( l == GRASS ? grass : l == FOREST ? litter : vec3( 1.0 ) ) * ( l == SAND ? sand : vec3( 1.0 ) );
+      colour += show[ i ] * all[ i ].colour.rgb * TINT( l );
       tilt += show[ i ] * all[ i ].tilt;
       rough += show[ i ] * ( all[ i ].rough - ( l == SAND ? 0.4 * wet : 0.0 ) );
     }
@@ -416,7 +523,44 @@ void ground() {
     gAlbedo = mix( mean, colour, near );
     gRough = mix( gRough, rough, near );
     gShape = normalize( shape + tilt * near );
+#ifdef ROUGH
+    if ( stone ) p /= 2.3;
+    // Water stands where the ground, bumps and stones and all, lies under its level.
+    float under = vDetail.x - ( height - 0.45 ) * 0.022 - ( bumps - 0.5 ) * 0.02;
+    float pool = smoothstep( - 0.0015, 0.0025, under ) * ( stone ? 0.0 : 1.0 );
+    wetness = max( wetness, ( stone ? 0.0 : 1.0 ) * smoothstep( - 0.035, 0.0, under ) );
+    gAlbedo *= mix( 1.0, 0.5, wetness * ( 1.0 - 0.6 * mud ) );
+    gRough = mix( gRough, gRough * 0.55, wetness );
+    if ( pool > 0.0 ) {
+      gAlbedo = mix( gAlbedo, mix( gAlbedo * 0.75, vec3( 0.034, 0.026, 0.016 ), smoothstep( 0.0, 0.03, under ) ), pool );
+      gRough = mix( gRough, 0.06, pool );
+      gShape = normalize( mix( gShape, vec3( ( fine.r - 0.5 ) * 0.012, 1.0, ( fine.g - 0.5 ) * 0.012 ), pool ) );
+      gSunlit = mix( gSunlit, 1.0, pool );
+    }
+#endif
   }
+#ifdef ROUGH
+  if ( stone ) {
+    // Laid down in beds, light and dark, all leaning one way; worn pale on top, black with rubber where wheels climb.
+    float bed = texture2D( gNoise, vec2( ( p.y + p.x * 0.16 - p.z * 0.1 ) / 0.62, 0.37 + ( p.x + p.z ) / 9.0 ) ).g;
+    gAlbedo *= mix( vec3( 0.7, 0.66, 0.62 ), vec3( 1.3, 1.26, 1.18 ), smoothstep( 0.2, 0.8, bed ) );
+    gAlbedo *= mix( 0.8, 1.22, smoothstep( 0.35, 0.95, shape.y + rag * 0.25 ) ) * vec3( 1.06, 1.12, 1.2 );
+    gAlbedo *= mix( 0.78, 1.0, smoothstep( - 0.01, 0.07, vDetail.z ) );
+    float rubber = vDetail.w * smoothstep( 0.3, 0.75, fine.r * 0.5 + fine.b * 0.5 + 0.2 * vDetail.w );
+    gAlbedo = mix( gAlbedo, vec3( 0.03 ), 0.62 * rubber );
+    gRough = mix( gRough, 0.75, rubber );
+  } else if ( hard ) {
+    // The broken edge of the crust is dark; what lies in the holes sees less sky.
+    float cut = ( 1.0 - crust ) * smoothstep( 0.62, 0.1, vDetail.y );
+    gAlbedo *= mix( vec3( 1.0 ), vec3( 0.66, 0.6, 0.53 ), ( 1.0 - crust ) * on );
+    gAlbedo *= mix( 1.0, 0.42, cut * on ) * mix( 1.0, 0.72, smoothstep( 0.2, 0.9, vDetail.y ) );
+    gAlbedo *= 1.0 - 0.45 * smoothstep( 0.11, 0.0, abs( vRoad.y + rag * 1.15 + ( mid.b - 0.5 ) * 0.5 + 0.1 ) );
+  } else {
+    // Packed lines are a little paler and smoother, hollows darker.
+    gAlbedo *= mix( 1.0, mix( 0.78, 1.16, bumps ), on );
+    gAlbedo *= 1.0 - 0.3 * vDetail.y * on;
+  }
+#endif
   // Slow changes of brightness and tint over tens of metres.
   gAlbedo *= 0.8 + 0.28 * slow.r + 0.12 * mid.g;
   gAlbedo *= mix( vec3( 1.0 ), vec3( 1.07, 1.0, 0.88 ), slow.b );
@@ -432,6 +576,9 @@ void ground() {
 
 #ifdef PIECES
   gAlbedo *= vKind.w;
+#ifdef ROUGH
+  on *= crust;
+#endif
   if ( hard && on > 0.0 ) {
     float lines = on * ( 1.0 - smoothstep( 20.0, 60.0, far ) );
     // Wheels polish two bands a lane, with oil dripped between them; dust lies along the edges.

@@ -14,11 +14,14 @@ import type { Feature, RoadJson } from './terrainTypes.ts'
 
 export const SKIRT = 0.35 // wb/roads.py SKIRT: the ribbon's edge drops this far, 5 cm beyond the verge apron
 /**
- * wb/roads.py APRON, VERGE_FALL: past the shoulder a verge apron slopes down 1 in 3 for 0.8 m before the skirt, so a
- * car off the road drives back up a ramp instead of meeting a lip (the land beside a road is up to 15 cm lower).
+ * wb/roads.py VERGE: past the shoulder a verge apron rolls over and slopes down before the skirt, so a car off the road
+ * drives back up a ramp instead of meeting a lip (the land beside a road is up to 15 cm lower). Pairs: metres past the
+ * shoulder's edge, the fall from it.
  */
-export const APRON = 0.8
-export const VERGE_FALL = 0.35
+export const VERGE = [0, 0, 0.3, 0.045, 0.7, 0.17, 1.1, 0.33]
+export const APRON = VERGE[VERGE.length - 2]
+/** wb/roads.py BACK: how a pavement's back edge slopes down, straight: as far out, so deep. */
+export const BACK = [0.8, 0.28]
 const SKIRT_W = 0.05
 export const OUTER = APRON + SKIRT_W // the skirt's foot sits this far beyond the shoulder's edge
 /** layout.KINDS widths: the columns across a carriageway are max(4, ceil(width / 0.5)) (wb/roads.carriageway). */
@@ -41,9 +44,9 @@ const SECTIONS: Record<string, [number, number, number][]> = {
 // Kerb cross-sections (offset beyond the carriageway edge, height over it), as wb/roads._kerb_mesh and
 // wb/zones/town.PROFILE draw them; the last point drops to the skirt (a vertical face).
 const HAIRPIN_KERB = [0, 0, 0.12, 0.12, 0.30, 0.12]
-const STREET_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168, 2.55 + APRON, 0.168 - VERGE_FALL * APRON]
+const STREET_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168, 2.55 + BACK[0], 0.168 - BACK[1]]
 
-export const ModKind = { Pothole: 0, RutRG: 1, RutForest: 2, Bump: 3, Table: 4, Washboard: 5, Puddle: 6, Mud: 7 } as const
+export const ModKind = { Pothole: 0, Rut: 1, Bump: 2, Table: 3, Washboard: 4, Puddle: 5, Mud: 6 } as const
 
 export interface Mod {
   kind: number
@@ -52,7 +55,7 @@ export interface Mod {
   // shape (meaning by kind)
   cx: number; cy: number; ca: number; sa: number; a: number; b: number
   depth: number; k: number; off: number; width: number; fade: number; length: number; height: number
-  ramp: number; amp: number; wave: number; sStart: number; sEnd: number
+  ramp: number; amp: number; wave: number; lip: number; sway: number; phase: number; sStart: number; sEnd: number
   poly: Float64Array | null
   surface: number
 }
@@ -120,6 +123,8 @@ export function segmentBoxes(r: RoadModel): Float64Array {
 /** Where a query landed on a road (written by evalSegment / roadFormula). */
 /** evalSegment's answer. `verge`: the point is on the apron or skirt past the shoulder, not on the road itself. */
 export const RoadHit = { z: 0, surface: 0, s: 0, o: 0, t: 0, inside: false, verge: false }
+/** Set false while only heights are asked for: what is only a change of surface (mud's outline) is then not looked at. */
+export const Ask = { surface: true }
 
 /** invBilinear's answer: t along (rows), w across. */
 export const IBR = { t: 0, w: 0 }
@@ -180,7 +185,7 @@ export function insidePoly(p: Float64Array, x: number, y: number): boolean {
 function emptyMod(kind: number, s0: number, s1: number): Mod {
   return {
     kind, s0, s1, cx: 0, cy: 0, ca: 1, sa: 0, a: 1, b: 1, depth: 0, k: 0, off: 0, width: 0, fade: 1, length: 0,
-    height: 0, ramp: 0, amp: 0, wave: 1, sStart: 0, sEnd: 0, poly: null, surface: -1,
+    height: 0, ramp: 0, amp: 0, wave: 1, lip: 0, sway: 0, phase: 0, sStart: 0, sEnd: 0, poly: null, surface: -1,
   }
 }
 
@@ -262,15 +267,11 @@ export function roadMod(r: RoadModel, f: Feature, surfaceId: (name: string) => n
     return m
   }
   if (k === 'rut') {
-    if (Array.isArray(f.s)) {
-      const m = emptyMod(ModKind.RutRG, f.s[0], f.s[1])
-      m.sStart = f.s[0]; m.sEnd = f.s[1]
-      m.off = f.offset; m.width = f.width; m.depth = f.depth; m.fade = f.fade
-      return m
-    }
-    const m = emptyMod(ModKind.RutForest, f.s_start, f.s_end)
-    m.sStart = f.s_start; m.sEnd = f.s_end
+    const [s0, s1] = f.s as unknown as [number, number]
+    const m = emptyMod(ModKind.Rut, s0, s1)
+    m.sStart = s0; m.sEnd = s1
     m.off = f.offset; m.width = f.width; m.depth = f.depth; m.fade = f.fade
+    m.lip = f.lip; m.sway = f.sway; m.phase = f.phase
     return m
   }
   if (k === 'speed_bump' || k === 'speed_table') {
@@ -306,6 +307,21 @@ export function roadMod(r: RoadModel, f: Feature, surfaceId: (name: string) => n
   return null
 }
 
+const bump = (t: number) => (t > -1 && t < 1 ? 0.5 + 0.5 * Math.cos(Math.PI * t) : 0)
+
+/** A rut's change of height at (s, o): wb/ruts.py `dz`, a soft groove about a wandering middle, a low bank each side. */
+export function rutShape(m: Pick<Mod, 'sStart' | 'sEnd' | 'off' | 'width' | 'depth' | 'fade' | 'lip' | 'sway' | 'phase'>, s: number, o: number): number {
+  // Well clear of it (the two sines add up to 1.4): most of the road.
+  const reach = 0.925 * m.width + 1.4 * m.sway
+  if (o - m.off > reach || m.off - o > reach) return 0
+  const a = 2 * Math.PI * s
+  const middle = m.off + m.sway * (Math.sin(a / 19 + m.phase) + 0.4 * Math.sin(a / 7.3 + 2.1 * m.phase))
+  const e = Math.abs(o - middle) / (m.width / 2)
+  if (e >= 1.85) return 0
+  const f = smoothstep((s - m.sStart) / m.fade) * smoothstep((m.sEnd - s) / m.fade) * (0.85 + 0.15 * Math.sin(a / 5.3 + 3 * m.phase))
+  return f * (m.lip * bump((e - 1.3) / 0.55) - m.depth * bump(e))
+}
+
 /** Adds the road's features at (s, o; x, y) to RoadHit.z (and may change RoadHit.surface). */
 function applyMods(r: RoadModel, s: number, o: number, half: number, px: number, py: number): void {
   const mods = r.mods
@@ -324,21 +340,9 @@ function applyMods(r: RoadModel, s: number, o: number, half: number, px: number,
         }
         break
       }
-      case ModKind.RutRG: {
-        const e = Math.abs(o - m.off)
-        if (e < m.width / 2) {
-          const f = smoothstep((s - m.sStart) / m.fade) * smoothstep((m.sEnd - s) / m.fade)
-          RoadHit.z -= m.depth * f * 0.5 * (1 + Math.cos((2 * Math.PI * e) / m.width))
-        }
+      case ModKind.Rut:
+        RoadHit.z += rutShape(m, s, o)
         break
-      }
-      case ModKind.RutForest: {
-        const e = Math.abs(o - m.off)
-        if (e < m.width / 2) {
-          RoadHit.z -= m.depth * 0.5 * (1 + Math.cos((Math.PI * e) / (m.width / 2))) * cosFade(s, m.sStart, m.sEnd, m.fade)
-        }
-        break
-      }
       case ModKind.Bump:
       case ModKind.Table: {
         const dx = px - m.cx, dy = py - m.cy
@@ -372,7 +376,7 @@ function applyMods(r: RoadModel, s: number, o: number, half: number, px: number,
         break
       }
       case ModKind.Mud:
-        if (insidePoly(m.poly!, px, py)) RoadHit.surface = m.surface
+        if (Ask.surface && insidePoly(m.poly!, px, py)) RoadHit.surface = m.surface
         break
     }
   }
@@ -437,7 +441,12 @@ export function evalSegment(r: RoadModel, i: number, px: number, py: number): bo
     else {
       const zIn = sh > 0 ? zEdge - fall : zEdge
       const a = e - sh
-      z = a <= APRON ? zIn - VERGE_FALL * a : zIn - VERGE_FALL * APRON - (SKIRT * (a - APRON)) / SKIRT_W
+      if (a > APRON) z = zIn - VERGE[VERGE.length - 1] - (SKIRT * (a - APRON)) / SKIRT_W
+      else {
+        let k = 2
+        while (a > VERGE[k]) k += 2
+        z = zIn - VERGE[k - 1] - ((VERGE[k + 1] - VERGE[k - 1]) * (a - VERGE[k - 2])) / (VERGE[k] - VERGE[k - 2])
+      }
     }
     surf = r.shoulderSurface
     for (let k = 0; k < r.kerbs.length; k++) {

@@ -918,6 +918,8 @@ function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy:
     const [bx, by, bz] = s.centre
     const [sx, sy, sz] = s.size
     if (pz < bz - sz / 2 || pz > bz + sz / 2) return false
+    // Outside the circle round it.
+    if ((px - bx) * (px - bx) + (py - by) * (py - by) > (sx * sx + sy * sy) / 4) return false
     const c = Math.cos(s.yaw), sn = Math.sin(s.yaw)
     const lx = c * (px - bx) + sn * (py - by)
     const ly = -sn * (px - bx) + c * (py - by)

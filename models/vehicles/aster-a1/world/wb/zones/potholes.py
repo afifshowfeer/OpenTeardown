@@ -191,47 +191,26 @@ def _cut(rib, frame, h):
     return c, yaw
 
 
-def _water(frame, holes):
-    parts = ps.Parts()
-    for h in holes:
-        if not h["water"]:
-            continue
-        c, yaw = world_shape(frame, h)
-        rw = h["k"] + (1 - h["k"]) * h["water"] / h["depth"] + 0.015
-        pts = np.vstack([ring_xy(h, c, yaw, rw), ring_xy(h, c, yaw, rw * 0.5), [c]])
-        s, o = frame.local(pts, h["s"])
-        z = frame.z(s, o) - h["depth"] + h["water"]
-        v = np.column_stack([pts, z])
-        parts.add(v, ps.orient_up(v, ps.rings_mesh(2, RING)))
-    return parts
-
-
 # ---------------------------------------------------------------- drawn-only detail
 
-def _edges(frame, holes, rng):
-    """Broken edges: a ragged band of crumbled, darker asphalt round each rim, 2.5 mm over the surface. The rim
-    itself stays the clean ellipse the physics uses; the raggedness is in the band's outline and colour."""
-    parts = ps.Parts()
-    t = np.linspace(0, 2 * math.pi, RING, endpoint=False)
+def surface_detail(frame, holes, s, o, z):
+    """What the game's shader needs to know at points of the lane's surface (bake_ground.py _DETAIL): metres under the
+    water standing there (less than nothing where it is dry), how deep in a hole (0..1), metres outside the nearest hole's
+    rim (less than nothing inside it), nothing."""
+    out = np.column_stack([np.full(len(s), -0.1), np.zeros(len(s)), np.full(len(s), 0.6), np.zeros(len(s))])
     for h in holes:
-        c, yaw = world_shape(frame, h)
-        rag = np.zeros(RING)
-        for k in (2, 3, 5, 7, 11):
-            rag += rng.uniform(0.2, 1.0) / k * np.cos(k * t + rng.uniform(0, 2 * math.pi))
-        rag = (rag - rag.min()) / max(np.ptp(rag), 1e-6)
-        width = (0.03 + 0.16 * rag ** 1.5) * (1 + 2 * h["depth"])
-        loops = []
-        for f in (0.0, 0.5, 1.0):
-            r = 1.0 + width * f
-            ca, sa = math.cos(yaw), math.sin(yaw)
-            u, v = h["a"] * r * np.cos(t), h["b"] * r * np.sin(t)
-            loops.append(np.column_stack([c[0] + u * ca - v * sa, c[1] + u * sa + v * ca]))
-        xy = np.vstack(loops)
-        s, o = frame.local(xy, h["s"])
-        z = frame.z(s, o) + 0.0025
-        verts = np.column_stack([xy, z])
-        parts.add(verts, ps.orient_up(verts, ps.rings_mesh(3, RING, centre=False)))
-    return parts
+        ds, do = s - h["s"], o - h["o"]
+        ca, sa = math.cos(h["yaw_rel"]), math.sin(h["yaw_rel"])
+        u, v = ds * ca + do * sa, -ds * sa + do * ca
+        rho = np.hypot(u / h["a"], v / h["b"])
+        rim = (rho - 1) * np.where(rho > 1e-6, np.hypot(u, v) / np.maximum(rho, 1e-6), h["b"])
+        near = rim < 0.6
+        out[near, 2] = np.minimum(out[near, 2], rim[near])
+        inside = rho < 1.3
+        out[inside, 1] = np.maximum(out[inside, 1], np.clip(depth_at(h, rho[inside]) / 0.09, 0, 1))
+        if h["water"]:
+            out[inside, 0] = frame.z(s[inside], o[inside]) - h["depth"] + h["water"] - z[inside] - 0.05 * (rho[inside] > 1)
+    return out
 
 
 def _inside_any(holes, frame, s, o, margin):
@@ -246,24 +225,30 @@ def _inside_any(holes, frame, s, o, margin):
     return hit
 
 
-def _strip(parts, frame, so, width, lift, material):
-    """A thin strip along a polyline given in lane coordinates, laid on the surface."""
+def _strip(parts, frame, so, width, lift, dark=0.16, taper=True):
+    """A crack or a seam along a polyline in lane coordinates, laid on the surface: dark down its middle, as bright as the lane
+    at its edges, narrowing at its ends (taper)."""
     so = np.asarray(so, float)
     if len(so) < 2:
         return
-    p = frame.point(so[:, 0], so[:, 1])
-    z = frame.z(so[:, 0], so[:, 1]) + lift
-    d = np.gradient(p, axis=0)
+    m = len(so)
+    t = np.linspace(0, 1, m)
+    wide = width * (0.25 + 0.75 * np.sqrt(np.clip(np.sin(math.pi * np.clip(t, 0.02, 0.98)), 0, 1))) if taper else np.full(m, width)
+    d = np.gradient(so, axis=0)
     d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
-    n = np.column_stack([-d[:, 1], d[:, 0]]) * (width / 2)
-    left = np.column_stack([p + n, z])
-    right = np.column_stack([p - n, z])
-    v = np.vstack([left, right])
-    m = len(p)
+    n = np.column_stack([-d[:, 1], d[:, 0]]) * (wide / 2)[:, None]
+    v, uv, bright = [], [], []
+    for side, b in ((1, 1.0), (0, dark), (-1, 1.0)):
+        q = so + n * side
+        v.append(np.column_stack([frame.point(q[:, 0], q[:, 1]), frame.z(q[:, 0], q[:, 1]) + (lift if side == 0 else 0.6 * lift)]))
+        uv.append(q[:, ::-1])
+        bright.append(np.full(m, b))
     tris = []
-    for i in range(m - 1):
-        tris += [[i, i + 1, m + i + 1], [i, m + i + 1, m + i]]
-    parts.add(v, ps.orient_up(v, np.array(tris)), material)
+    for k in (0, m):
+        for i in range(m - 1):
+            tris += [[k + i, k + i + 1, k + m + i + 1], [k + i, k + m + i + 1, k + m + i]]
+    v = np.vstack(v)
+    parts.add(v, ps.orient_up(v, np.array(tris)), 0, np.vstack(uv), np.concatenate(bright))
 
 
 def _cracks(frame, holes, patches, rng):
@@ -276,18 +261,19 @@ def _cracks(frame, holes, patches, rng):
         return float(frame.at(s)[4])
 
     def walk(s, o, ang, length, width, depth=0):
+        # Asphalt breaks in short straight pieces round its stones, along a course that hardly turns.
         pts = [(s, o)]
-        step = 0.07
-        for _ in range(int(length / step)):
-            ang += rng.normal(0, 0.35)
-            s += step * math.cos(ang)
-            o += step * math.sin(ang)
+        for _ in range(int(length / 0.08)):
+            ang += rng.normal(0, 0.07)
+            step, aside = rng.uniform(0.035, 0.125), ang + rng.normal(0, 0.6)
+            s += step * math.cos(aside)
+            o += step * math.sin(aside)
             if not (3 < s < L - 3) or abs(o) > half(s) - 0.04 or _inside_any(holes, frame, s, o, 1.08):
                 break
             pts.append((s, o))
             if depth < 2 and rng.random() < 0.05:
                 walk(s, o, ang + rng.choice([-1, 1]) * rng.uniform(0.5, 1.1), length * 0.4, width * 0.7, depth + 1)
-        _strip(parts, frame, pts, width, 0.003, 0)
+        _strip(parts, frame, pts, width, 0.003)
 
     for h in holes:
         for _ in range(rng.integers(2, 6)):
@@ -296,17 +282,17 @@ def _cracks(frame, holes, patches, rng):
             ca, sa = math.cos(h["yaw_rel"]), math.sin(h["yaw_rel"])
             s0, o0 = h["s"] + u * ca - v * sa, h["o"] + u * sa + v * ca
             walk(s0, o0, math.atan2(o0 - h["o"], s0 - h["s"]), rng.uniform(0.4, 2.2) * (1 + h["depth"] * 5),
-                 rng.uniform(0.008, 0.015))
+                 rng.uniform(0.026, 0.045))
     # Long cracks along the wheel tracks and the lane edges.
     for _ in range(26):
         s0 = rng.uniform(5, L - 5)
         o0 = rng.choice([-0.77, 0.77, -1.9, 1.9, 0.0]) + rng.normal(0, 0.08)
-        walk(s0, o0, rng.choice([0.0, math.pi]) + rng.normal(0, 0.1), rng.uniform(2, 9), rng.uniform(0.006, 0.012))
+        walk(s0, o0, rng.choice([0.0, math.pi]) + rng.normal(0, 0.1), rng.uniform(2, 9), rng.uniform(0.02, 0.038))
     # Cracks across the lane.
     for s0 in np.arange(9, L - 9, 1)[::1]:
         if rng.random() < 0.08:
             o0 = -half(s0) + 0.05
-            walk(s0, o0, math.pi / 2 + rng.normal(0, 0.1), rng.uniform(1.5, 4.4), rng.uniform(0.006, 0.011))
+            walk(s0, o0, math.pi / 2 + rng.normal(0, 0.1), rng.uniform(1.5, 4.4), rng.uniform(0.02, 0.036))
     # Crocodile cracking: a jittered net of cells 15-22 cm across.
     for _ in range(9):
         sc, oc = rng.uniform(15, L - 15), rng.uniform(-1.5, 1.5)
@@ -325,7 +311,7 @@ def _cracks(frame, holes, patches, rng):
                 for di, dj in ((1, 0), (0, 1)):
                     if i + di < ns and j + dj < no and keep[i + di, j + dj]:
                         _strip(parts, frame, [(gs[i, j], go[i, j]), (gs[i + di, j + dj], go[i + di, j + dj])],
-                               rng.uniform(0.005, 0.01), 0.003, 0)
+                               rng.uniform(0.018, 0.03), 0.003, 0.3, False)
     return parts
 
 
@@ -355,12 +341,13 @@ def _patches(frame, holes, rng):
         z = frame.z(G_s, G_o) + 0.004
         v = np.concatenate([p, z[..., None]], -1).reshape(-1, 3)
         import_faces = _grid_tris(len(ss), len(oo))
-        fill.add(v, ps.orient_up(v, import_faces))
+        fill.add(v, ps.orient_up(v, import_faces), 0, np.column_stack([G_o.ravel(), G_s.ravel()]))
         corners = [(ss[0], oo[0]), (ss[-1], oo[0]), (ss[-1], oo[-1]), (ss[0], oo[-1]), (ss[0], oo[0])]
         for a, b in zip(corners[:-1], corners[1:]):
             n = 8
             line = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for t in np.linspace(0, 1, n)]
-            _strip(seal, frame, line, 0.035, 0.005, 0)
+            line = [(p + rng.normal(0, 0.006), q + rng.normal(0, 0.006)) for p, q in line]
+            _strip(seal, frame, line, rng.uniform(0.05, 0.075), 0.006, 0.22, False)
     return fill, seal, done
 
 
@@ -370,58 +357,48 @@ def _grid_tris(rows, cols):
     return np.vstack([np.column_stack([a, a + 1, a + cols + 1]), np.column_stack([a, a + cols + 1, a + cols])])
 
 
-def _stone(parts, centre, size, rng, material=0, flat=0.6):
-    """A small angular stone: an octahedron, squashed and jittered."""
-    v = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float)
-    v *= np.array([size, size * rng.uniform(0.5, 1.0), size * flat * rng.uniform(0.6, 1.0)]) / 2
-    v += rng.normal(0, size * 0.08, v.shape)
-    a = rng.uniform(0, 2 * math.pi)
-    ca, sa = math.cos(a), math.sin(a)
-    v = v @ np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]]).T + centre
-    t = np.array([[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]])
-    parts.add(v, ps.orient_out(v, t, np.asarray(centre, float)), material)
+def loose(ctx, rng):
+    """The lane's loose stones for wb/stones.py, a list of (x, y, radii, what they are): gravel on the potholes' floors, broken
+    asphalt round their rims, and both along the lane's crumbling edges. Where wheels run none stands a centimetre proud."""
+    frame = ps.Frame(ctx.by_name[ROAD])
+    holes = design(frame)
+    out = []
 
+    def add(s, o, r, kind, proud=0.016):
+        s, o, r = np.asarray(s, float), np.asarray(o, float), np.asarray(r, float)
+        wheel = np.abs(np.abs(o) - TRACK / 2) < 0.2
+        r = np.where(wheel, np.minimum(r, proud), r)
+        p = frame.point(s, o)
+        out.append((p[:, 0], p[:, 1], r, kind))
 
-def _gravel(frame, holes, rng):
-    """Loose stones on the potholes' floors, broken-off lumps of asphalt round their rims, and grit along the
-    lane's edges. Drawn only: none stands more than 2.5 cm proud."""
-    parts = ps.Parts()
+    def lane_xy(h, rho, t):
+        u, v = h["a"] * rho * np.cos(t), h["b"] * rho * np.sin(t)
+        ca, sa = math.cos(h["yaw_rel"]), math.sin(h["yaw_rel"])
+        return h["s"] + u * ca - v * sa, h["o"] + u * sa + v * ca
+
     for h in holes:
-        c, yaw = world_shape(frame, h)
-        n = int(25 + 220 * h["a"] * h["b"])
-        for _ in range(n):
-            r = h["k"] * 0.92 * math.sqrt(rng.random())
-            t = rng.uniform(0, 2 * math.pi)
-            xy = _ell(h, c, yaw, r, t)
-            s, o = frame.local(xy, h["s"])
-            size = rng.uniform(0.012, 0.035)
-            z = float(frame.z(s, o)) - h["depth"] + size * 0.15
-            _stone(parts, (xy[0], xy[1], z), size, rng, 0)
-        for _ in range(rng.integers(4, 12)):
-            r = rng.uniform(1.06, 1.9)
-            t = rng.uniform(0, 2 * math.pi)
-            xy = _ell(h, c, yaw, r, t)
-            s, o = frame.local(xy, h["s"])
-            if abs(o) > float(frame.at(s)[4]) or _inside_any(holes, frame, s, o, 1.05):
-                continue
-            size = rng.uniform(0.03, 0.08)
-            _stone(parts, (xy[0], xy[1], float(frame.z(s, o)) + 0.004), size, rng, 1, flat=0.35)
+        area = h["a"] * h["b"]
+        n = int(30 + 420 * area)
+        t = rng.uniform(0, 2 * math.pi, n)
+        rho = 0.97 * rng.random(n) ** 0.42
+        dry = depth_at(h, rho) < h["depth"] - h["water"] + 0.004  # none under water
+        add(*lane_xy(h, rho[dry], t[dry]), rng.uniform(0.006, 0.017, dry.sum()), "earth")
+        n = int(10 + 90 * area)
+        t = rng.uniform(0, 2 * math.pi, n)
+        add(*lane_xy(h, h["k"] + (1.0 - h["k"]) * rng.random(n) * 0.7, t), rng.uniform(0.01, 0.026, n), "asphalt")
+        n = int(26 + 170 * area)  # thrown out of it, mostly the way the traffic goes
+        t = rng.normal(0, 1.1, n) + math.pi * (rng.random(n) < 0.4)
+        s, o = lane_xy(h, 1.03 + rng.exponential(0.28, n), t)
+        add(s, o, 0.007 + 0.022 * rng.random(n) ** 3, "asphalt")
     L = frame.length
-    for _ in range(900):
-        s = rng.uniform(3, L - 3)
-        side = rng.choice([-1, 1])
-        half = float(frame.at(s)[4])
-        o = side * (half - abs(rng.normal(0, 0.25)))
-        xy = frame.point(s, o)
-        size = rng.uniform(0.01, 0.03)
-        _stone(parts, (xy[0], xy[1], float(frame.z(s, o)) + size * 0.1), size, rng, 0)
-    return parts
-
-
-def _ell(h, c, yaw, r, t):
-    ca, sa = math.cos(yaw), math.sin(yaw)
-    u, v = h["a"] * r * math.cos(t), h["b"] * r * math.sin(t)
-    return np.array([c[0] + u * ca - v * sa, c[1] + u * sa + v * ca])
+    for per_m, lo, hi, kind, wide in ((22, 0.006, 0.016, "gravel", 0.3), (7, 0.012, 0.036, "asphalt", 0.22), (6, 0.012, 0.034, "earth", 0.4),
+                                      (4, 0.006, 0.013, "gravel", 1.2)):
+        n = int(per_m * L)
+        s = rng.uniform(3, L - 3, n)
+        o = frame.at(s)[4] + rng.normal(0.05, wide, n)
+        keep = rng.random(n) < np.clip(0.55 + 0.45 * np.sin(s / 1.9) * np.sin(s / 5.3 + 1), 0.08, 1)
+        add(s[keep], (o * rng.choice([-1, 1], n))[keep], (lo + (hi - lo) * rng.random(n) ** 2)[keep], kind)
+    return out
 
 
 # ---------------------------------------------------------------- warning signs
@@ -507,15 +484,11 @@ def build(ctx):
     # The lane: worn, cracked grey asphalt (the game takes these materials' layer and brightness from surfaces.PIECES).
     lane = ps.tinted(mats, "asphalt_worn", "WB_potholes_lane", 1.0)
     shoulder = ps.tinted(mats, "dirt", "WB_potholes_shoulder", 1.0)
-    edge = ps.tinted(mats, "asphalt_worn", "WB_potholes_edge", 0.5, 0.1)
     wall = ps.tinted(mats, "dirt", "WB_potholes_wall", (0.42, 0.4, 0.38), 0.1)
     floor = ps.tinted(mats, "gravel", "WB_potholes_floor", (0.5, 0.48, 0.45), 0.05)
     patch = ps.tinted(mats, "asphalt", "WB_potholes_patch", 0.75, 0.05)
-    lump = ps.tinted(mats, "asphalt_worn", "WB_potholes_lump", 0.6)
-    stone = ps.tinted(mats, "gravel", "WB_potholes_stone", 0.8)
-    crack = materials.flat("WB_potholes_crack", (0.025, 0.023, 0.021), 0.85)
-    tar = materials.flat("WB_potholes_tar", (0.02, 0.02, 0.021), 0.75)
-    water = materials.flat("WB_potholes_water", (0.04, 0.034, 0.025), 0.2)
+    crack = ps.tinted(mats, "asphalt_worn", "WB_potholes_crack", 0.4)
+    tar = ps.tinted(mats, "asphalt", "WB_potholes_tar", 0.4)
     metal = materials.flat("WB_potholes_sign_metal", (0.45, 0.46, 0.47), 0.4, metallic=0.8)
     red = materials.flat("WB_potholes_sign_red", (0.6, 0.03, 0.02), 0.35)
     white = materials.flat("WB_potholes_sign_white", (0.85, 0.85, 0.83), 0.35)
@@ -531,7 +504,9 @@ def build(ctx):
     verts = rib.all_verts()
     tris = ps.orient_up(verts, tris)
     me = scene.make_mesh(f"road_{ROAD}", verts, tris, scene.loop_values(rib.all_uv(), tris), mat_idx)
-    surface_mats = [lane, shoulder, edge, wall, floor]
+    at = rib.all_uv()
+    scene.point_color(me, "wb_detail", surface_detail(frame, holes, at[:, 1], at[:, 0], verts[:, 2]))
+    surface_mats = [lane, shoulder, lane, wall, floor]
     obj = bpy.data.objects.get(f"Road_{ROAD}")
     if obj is not None:
         ps.replace_mesh(obj, me, surface_mats)
@@ -540,19 +515,11 @@ def build(ctx):
         obj["road"], obj["surface"], obj["zone"] = ROAD, road.surface, ZONE
     obj["potholes"] = len(holes)
 
-    w = _water(frame, holes)
-    if not w.empty():
-        o = w.make("Potholes_water", coll, [water], smooth=True)
-        o["drawn_only"] = True
-        o["surface"] = "water"
-    _edges(frame, holes, rng).make("Potholes_broken_edges", coll, [edge])["drawn_only"] = True
     cr = _cracks(frame, holes, None, rng)
-    cr.make("Potholes_cracks", coll, [crack])["drawn_only"] = True
     fill, seal, _ = _patches(frame, holes, rng)
-    fill.make("Potholes_patches", coll, [patch])["drawn_only"] = True
-    seal.make("Potholes_patch_seals", coll, [tar])["drawn_only"] = True
-    gr = _gravel(frame, holes, rng)
-    gr.make("Potholes_gravel", coll, [stone, lump])["drawn_only"] = True
+    for parts, name, mat in ((cr, "Potholes_cracks", crack), (fill, "Potholes_patches", patch), (seal, "Potholes_patch_seals", tar)):
+        o = parts.make(name, coll, [mat])
+        o["drawn_only"], o["road"] = True, ROAD
     sp, sign_feats = _signs(frame, coll)
     sp.make("Potholes_signs", coll, [metal, red, white, black])
 

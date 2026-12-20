@@ -20,10 +20,11 @@ import math
 
 import numpy as np
 
-from .. import roads, terrain
+from .. import roads, ruts as rut_shape, terrain
 from . import town_kit
 
 importlib.reload(town_kit)
+importlib.reload(rut_shape)
 from . import challenge_kit as ck  # noqa: E402
 
 importlib.reload(ck)
@@ -43,10 +44,11 @@ WAVES = [(850.0, 0.4), (880.0, -0.4), (910.0, 0.4), (940.0, -0.4), (970.0, 0.4)]
 SECTIONS = [("upper", 100.0, 190.0, 0.25, 36), ("washboard", 420.0, 500.0, 0.0875, 9), ("mid", 555.0, 605.0, 0.5, 18),
             ("bend", 686.0, 722.0, 0.25, 36), ("lower", 1100.0, 1170.0, 0.25, 36)]
 TRACK = 1.53  # the car's track: ruts are worn where its wheels run
-# Ruts: (s from, s to, lateral offset (+ left), width, depth); cosine across, faded over RUT_FADE at each end.
-RUT_FADE = 3.0
-RUTS = [(s0, s1, side * TRACK / 2, w, d) for (s0, s1, w, d) in
-        ((102.0, 188.0, 0.40, 0.05), (688.0, 720.0, 0.40, 0.06), (1102.0, 1168.0, 0.42, 0.07)) for side in (-1, 1)]
+# Ruts (wb/ruts.py): one under each wheel; the two of a pair neither start nor end together.
+RUTS = [rut_shape.rut(s0 + (0.0 if side < 0 else 2.5), s1 - (3.5 if side < 0 else 0.0), side * TRACK / 2, w, d, fade, lip, 0.06,
+                      1.7 * k + 0.9 * side) for k, (s0, s1, w, d, fade, lip) in
+        enumerate(((101.0, 189.0, 0.60, 0.05, 9.0, 0.014), (687.0, 721.0, 0.62, 0.06, 7.0, 0.016),
+                   (1101.0, 1169.0, 0.64, 0.07, 9.0, 0.018))) for side in (-1, 1)]
 # Mud: (s, offset, half length along, half width across). Ragged outlines from a fixed seed.
 MUD = [(150.0, 0.3, 4.5, 2.3), (580.0, 0.0, 6.0, 2.8), (704.0, 0.2, 7.0, 2.6), (1120.0, -0.3, 5.0, 2.4),
        (1150.0, 0.5, 3.5, 2.0)]
@@ -88,10 +90,50 @@ def washboard(s):
 
 
 def ruts(s, o):
-    s, o = np.broadcast_arrays(np.asarray(s, float), np.asarray(o, float))
-    out = np.zeros(s.shape)
-    for s0, s1, oc, w, d in RUTS:
-        out -= d * _cos_bump((o - oc) / (w / 2)) * _fade(s, s0, s1, RUT_FADE)
+    return rut_shape.total(RUTS, s, o)
+
+
+def line(s):
+    """The middle of the two lines the wheels take, metres left of the trail's: they wander, but for where the ruts are."""
+    s = np.asarray(s, float)
+    free = np.ones_like(s)
+    for r in RUTS:
+        free = np.minimum(free, np.clip(np.maximum(r["s0"] - s, s - r["s1"]) / 12.0, 0, 1))
+    free = free * free * (3 - 2 * free)
+    return free * (0.26 * np.sin(2 * np.pi * s / 47.0 + 0.6) + 0.13 * np.sin(2 * np.pi * s / 21.0 + 2.0))
+
+
+def wetness(road, s, o):
+    """0..1: how far inside a mud patch or a puddle, about."""
+    out = np.zeros(np.shape(s))
+    for c, oc, a, b, *_ in MUD + PUDDLES:
+        out = np.maximum(out, np.clip((1.25 - np.hypot((s - c) / a, (o - oc) / b)) / 0.3, 0, 1))
+    return out
+
+
+def detail(road, p, s, o, x, y, z):
+    """What the game's shader needs to know at points of the trail (bake_ground.py _DETAIL): metres under standing water, how
+    worn or hollow, metres outside the mud (less than nothing in it), the middle of the wheels' lines."""
+    out = np.column_stack([np.full(np.size(s), -0.1), np.zeros(np.size(s)), np.full(np.size(s), 0.6), line(np.ravel(s))])
+    s, o, x, y, z = (np.ravel(v) for v in (s, o, x, y, z))
+    out[:, 1] = 0.85 * rut_shape.worn(RUTS, s, o)
+    w = WASH
+    ripple = _fade(s, w["s_start"], w["s_end"], w["fade"])
+    out[:, 1] = np.maximum(out[:, 1], 0.9 * ripple * (0.5 - 0.5 * np.sin(2 * np.pi * (s - w["s_start"]) / w["wavelength"])))
+    # The deepest of the ruts hold water where they cross mud.
+    wet = wetness(road, s, o)
+    depth = -np.minimum(ruts(s, o), 0)
+    out[:, 0] = np.where(wet > 0, depth - 0.034 - 0.05 * (1 - wet), out[:, 0])
+    for q in p["puddles"]:
+        rho = _rho(x, y, q["centre"], q["yaw"], q["radii"])
+        near = rho < 1.5
+        out[near, 0] = np.maximum(out[near, 0], water_level(road, q) - z[near] - 0.05 * np.clip(rho[near] - 1, 0, 1))
+        out[near, 1] = np.maximum(out[near, 1], _cos_bump(rho[near]))
+        out[:, 2] = np.minimum(out[:, 2], (rho - 1.05) * min(q["radii"]))
+    for m in p["mud"]:
+        out[:, 2] = np.minimum(out[:, 2], _outside(m["outline"], x, y))
+    out[:, 0] = np.clip(out[:, 0], -0.1, 0.1)
+    out[:, 2] = np.clip(out[:, 2], -0.6, 0.6)
     return out
 
 
@@ -151,6 +193,16 @@ def _inside(poly, x, y):
             xi = x0 + (y - y0) * (x1 - x0) / (y1 - y0)
         inside ^= cond & (x < xi)
     return inside
+
+
+def _outside(poly, x, y):
+    """Metres from points to an outline: less than nothing inside it."""
+    q = np.column_stack([x, y])
+    a = np.asarray(poly, float)[:, :2]
+    ab = np.roll(a, -1, axis=0) - a
+    t = np.clip(((q[:, None] - a) * ab).sum(-1) / np.maximum((ab ** 2).sum(-1), 1e-9), 0, 1)
+    d = np.sqrt(((q[:, None] - a - t[..., None] * ab) ** 2).sum(-1)).min(1)
+    return np.where(_inside(a, q[:, 0], q[:, 1]), -d, d)
 
 
 def height(road, s, o, x, y, pshapes=None):
@@ -215,15 +267,11 @@ def features(ctx, p=None):
                     "formula": "dz(s) = dz * (1 + cos(2*pi*(s - s_centre)/length))/2 for |s - s_centre| <= length/2; "
                                "add to the road's height from roads.json",
                     "centre": np.round([*xy[0], z[0] + h], 3).tolist()})
-    for s0, s1, oc, wd, d in RUTS:
-        ss = np.arange(s0, s1 + 0.5, 1.0)
-        xy, z, _, left, _ = frame_at(road, ss)
-        pts = xy + left * oc
-        out.append({"kind": "rut", "zone": ZONE, "road": ROAD, "s_start": s0, "s_end": s1, "offset": round(oc, 4),
-                    "width": wd, "depth": d, "fade": RUT_FADE, "profile": "raised_cosine across",
-                    "formula": "dz = -depth * (1 + cos(pi*(o - offset)/(width/2)))/2 for |o - offset| <= width/2, "
-                               "times the same cosine fade as the washboard over `fade` m; o = lateral offset, + left",
-                    "polyline": np.round(np.column_stack([pts, surface_z(road, ss, oc)]), 3).tolist()})
+    for r in RUTS:
+        ss = np.arange(r["s0"], r["s1"] + 0.5, 1.0)
+        xy, _, _, left, _ = frame_at(road, ss)
+        oc = rut_shape.middle(r, ss)
+        out.append(rut_shape.feature(r, ROAD, ZONE, np.column_stack([xy + left * oc[:, None], surface_z(road, ss, oc)])))
     for m in p["mud"]:
         out.append({"kind": "mud", "zone": ZONE, "road": ROAD, "surface": "mud", "s": m["s"],
                     "centre": np.round(m["centre"], 3).tolist(), "yaw": round(m["yaw"], 4),
@@ -287,17 +335,19 @@ def _sections_mesh(ctx, p, mats, coll):
     road = p["road"]
     sh = road.kind["shoulder"]
     buf = Buf()
-    cuts = []
+    cuts, made = [], []
     for name, s0, s1, ds, n in SECTIONS:
         i0, i1, s, unit = _section_grid(road, s0, s1, ds, n)
         cuts.append((i0, i1))
         xy, _, t, left, half = frame_at(road, s)
-        # Rut-scale columns (4 cm) round each rut and the puddles in it, so the drawn ruts match the physics within
-        # 1 cm (step 8b's probes). Ruts fade out before a section's ends, so its end rows still meet the trail mesh.
-        dense = [oc + np.arange(-0.28, 0.2801, 0.04) for a, b, oc, _, _ in RUTS if a < s1 and b > s0]
-        if dense:
-            extra = np.concatenate(dense) / float(half.mean())
-            unit = np.unique(np.round(np.concatenate([unit, extra[np.abs(extra) < 0.999]]), 6))
+        # Close columns round each rut and the puddles in it, so the drawn ruts match the physics within 1 cm
+        # (step 8b's probes). Ruts fade out before a section's ends, so its end rows still meet the trail mesh.
+        extra = rut_shape.columns([r for r in RUTS if r["s0"] < s1 and r["s1"] > s0]) / float(half.mean())
+        if len(extra):
+            extra = extra[np.abs(extra) < 0.999]
+            # Of the plain columns only those beside the ruts' own.
+            unit = unit[[np.abs(extra - u).min() > 0.02 or abs(u) in (0.0, 1.0) for u in unit]]
+            unit = np.unique(np.round(np.concatenate([unit, extra]), 6))
         offs = half[:, None] * unit[None, :]
         edge = (half + sh)[:, None]
         lo_cols, hi_cols = roads.verge_offsets(edge)
@@ -310,7 +360,7 @@ def _sections_mesh(ctx, p, mats, coll):
         verts = np.stack([X, Y, Z], axis=-1)
         cols = offs.shape[1]
         col = np.tile(np.arange(cols - 1), (len(s) - 1, 1))
-        mat = np.where((col >= 3) & (col < cols - 4), 0, 1)
+        mat = np.where((col > roads.SIDE) & (col < cols - 2 - roads.SIDE), 0, 1)
         # Mud where a face's middle is inside a mud outline or a puddle's hollow.
         cx = (X[:-1, :-1] + X[1:, 1:]) / 2
         cy = (Y[:-1, :-1] + Y[1:, 1:]) / 2
@@ -323,7 +373,10 @@ def _sections_mesh(ctx, p, mats, coll):
         uvs = np.stack([offs, S], axis=-1)
         # Same winding as the trail's own mesh (grid_faces with flip=True, columns right to left).
         buf.grid(verts, mat, uvs, flip=True)
+        made.append(detail(road, p, S, offs, X, Y, Z))
     obj = buf.object("Forest_TrailDetail", coll, [mats["gravel"], mats["dirt"], _mud_material()], smooth=True)
+    from .. import scene
+    scene.point_color(obj.data, "wb_detail", np.concatenate(made))
     return obj, cuts
 
 
@@ -362,33 +415,20 @@ def _retrofit_trail(road, cuts):
     bm.to_mesh(me)
     bm.free()
     me.update()
+    from .. import scene
+    at = np.tile([-0.1, 0.0, 0.6, 0.0], (len(me.vertices), 1))
+    at[:, 3] = np.repeat(line(road.s), cols)
+    scene.point_color(me, "wb_detail", at)
     obj["features"] = "dips/crests applied; washboard, rut, mud and puddle stretches cut out (Forest_TrailDetail)"
     return True
 
 
-def _puddle_water(p, mat, coll):
-    road = p["road"]
-    buf = Buf()
-    for q in p["puddles"]:
-        level = water_level(road, q)
-        th = np.linspace(0, 2 * np.pi, 32, endpoint=False)
-        a, b = q["radii"]
-        ca, sa = math.cos(q["yaw"]), math.sin(q["yaw"])
-        x = q["centre"][0] + a * np.cos(th) * ca - b * np.sin(th) * sa
-        y = q["centre"][1] + a * np.cos(th) * sa + b * np.sin(th) * ca
-        buf.add(np.column_stack([x, y, np.full(len(th), level)]), [list(range(len(th)))])
-    return buf.object("Forest_Puddles", coll, [mat])
-
-
 def build(ctx):
-    from .. import materials
     coll = ctx.coll(NAME)
     p = plan(ctx)
     obj, cuts = _sections_mesh(ctx, p, ctx.mats, coll)
     if not _retrofit_trail(p["road"], cuts):
         print("[world]   forest: could not find the trail mesh to cut; the detail mesh lies over it")
-    water = materials.flat("WB_forest_puddle", (0.05, 0.045, 0.03), 0.04)
-    _puddle_water(p, water, coll)
     for o in coll.objects:
         o["zone"] = ZONE
     return features(ctx, p) + ck.build(ctx, challenge(ctx))
@@ -466,7 +506,7 @@ def checks(ctx, check):
     # Features stay inside their rebuilt stretches (else the step-3 mesh would hide them).
     spans = [(a, b) for _, a, b, _, _ in SECTIONS]
     inside = lambda a, b: any(a >= x - 1e-6 and b <= y + 1e-6 for x, y in spans)
-    ok = inside(WASH["s_start"], WASH["s_end"]) and all(inside(a, b) for a, b, *_ in RUTS)
+    ok = inside(WASH["s_start"], WASH["s_end"]) and all(inside(r["s0"], r["s1"]) for r in RUTS)
     ok &= all(inside(m[0] - m[2] * 1.3, m[0] + m[2] * 1.3) for m in MUD)
     ok &= all(inside(q[0] - q[2], q[0] + q[2]) for q in PUDDLES)
     check(ok, "forest: every washboard, rut, mud patch and puddle lies in a rebuilt stretch")
