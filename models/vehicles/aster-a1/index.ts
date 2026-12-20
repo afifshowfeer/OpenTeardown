@@ -13,10 +13,11 @@ export const asterA1: ModelPack = {
   dataUrl,
   modelUrl,
   views,
-  // The body structure is painted body colour, except while it is opened to show its steel grades.
+  // The body structure is drawn in dark underseal, as seen in the arches and from below, except while it is opened to
+  // show its steel grades.
   paintOver: {
     materials: ['SteelMild', 'SteelHighStrength', 'SteelAdvanced', 'SteelPressHardened'],
-    paint: 'Paint',
+    paint: 'Underseal',
     unlessOpen: 'Body_Structure',
   },
 }

@@ -2,17 +2,21 @@ import {
   BatchedMesh,
   BufferAttribute,
   BufferGeometry,
+  DataTexture,
+  FloatType,
   Matrix3,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
+  RGBAFormat,
   Vector3,
-  Vector4,
   type Camera,
   type Material,
   type Object3D,
 } from 'three'
+import { GLASS_FRAGMENT } from '@openteardown/core/glass'
 import { SHADOW_LAYER } from './worldScatter.ts'
 import { replace } from './shaderPatch.ts'
 
@@ -32,6 +36,9 @@ import { replace } from './shaderPatch.ts'
  * each camera picks one (`seeProxy`): picture in picture can show the copy in one window and the real parts in the
  * other without switching anything over. Pointer picking still works on the real parts.
  *
+ * The palette is a little texture, a row of texels per colour, rather than shader constants: a phone's graphics chip is
+ * only sure to have room for 256 of those, and 64 colours took 192 (CAR_REVAMP.md 8.4).
+ *
  * Meshes whose vertices are moved (the anti-roll bar and the twist beam) are not copied: `live` ones are drawn as
  * they are for every camera.
  */
@@ -39,8 +46,12 @@ import { replace } from './shaderPatch.ts'
 export const PROXY_LAYER = 2
 export const REAL_LAYER = 3
 
-/** Colours in the palette. */
-const MAX_SLOTS = 64
+/** Colours in the palette: its texture's width. */
+const MAX_SLOTS = 128
+/** The palette's rows: colour and opacity; glow; roughness, metalness and clear coat. */
+const COLOUR = 0
+const GLOW = 1
+const SURFACE = 2
 
 /** The grid the solid parts are thinned to on the Light graphics level, m: under a pixel from the chase camera. */
 const LIGHT_GRID = 0.008
@@ -231,6 +242,8 @@ interface Slot {
   /** Glow and opacity as the model has them (the live material's may be a tint or a ghost's). */
   emissive: [number, number, number]
   opacity: number
+  /** Its clear coat, likewise. */
+  coat: number
   live: boolean
 }
 
@@ -240,8 +253,8 @@ export interface CarProxyOptions {
   moving: ReadonlySet<Object3D>
   /** Meshes whose vertices are moved: left as they are, drawn by every camera. */
   live: ReadonlySet<Mesh>
-  /** Materials whose glow changes while driving (brake discs, the ABS unit). */
-  glowing: ReadonlySet<Material>
+  /** Materials whose glow changes while driving, with what they glow together with: one palette colour for each such group. */
+  glowing: ReadonlyMap<Material, string>
   /** Whether a mesh sits where a camera outside the car can never see it (under the bonnet, inside the shell). */
   inside: (mesh: Mesh) => boolean
 }
@@ -254,10 +267,9 @@ export class CarProxy {
   private readonly parts: { mesh: Mesh; piece: number; matrix: Matrix4; slot: number; inside: boolean; clear: boolean }[] = []
   private readonly live: Mesh[]
   private readonly slots: Slot[] = []
-  /** The palette the shaders read: colour and opacity; glow; roughness and metalness. */
-  private readonly colour = Array.from({ length: MAX_SLOTS }, () => new Vector4(1, 1, 1, 1))
-  private readonly glow = Array.from({ length: MAX_SLOTS }, () => new Vector3())
-  private readonly surface = Array.from({ length: MAX_SLOTS }, () => new Vector3(1, 0, 0))
+  /** The palette the shaders read: `MAX_SLOTS` across, a row each for colour, glow and surface. */
+  private readonly numbers = new Float32Array(MAX_SLOTS * 3 * 4)
+  private readonly palette = new DataTexture(this.numbers, MAX_SLOTS, 3, RGBAFormat, FloatType)
   private readonly batches: { mesh: BatchedMesh; pieces: number[] }[] = []
   private insideMeshes: Mesh[] = []
   private casters: BatchedMesh | null = null
@@ -270,20 +282,22 @@ export class CarProxy {
     this.pieces = pieces
     this.live = [...live]
     const toRoot = root.matrixWorld.clone().invert()
-    const named = new Map<string | Material, number>()
+    const named = new Map<string, number>()
     root.traverse((o) => {
       const mesh = o as Mesh
       if (!mesh.isMesh || live.has(mesh)) return
       const material = mesh.material as MeshStandardMaterial
-      const glows = glowing.has(material)
-      const key = glows ? material : material.name
+      const group = glowing.get(material)
+      const glows = group !== undefined
+      const key = glows ? `${group}: ${material.name}` : material.name
       let slot = named.get(key)
       if (slot === undefined) {
         slot = this.slots.length
         if (slot >= MAX_SLOTS) throw new Error(`The car has more than ${MAX_SLOTS} colours`)
         const e = material.emissive
         const k = material.emissiveIntensity
-        this.slots.push({ material, emissive: [e.r * k, e.g * k, e.b * k], opacity: material.opacity, live: glows })
+        this.slots.push({ material, emissive: [e.r * k, e.g * k, e.b * k], opacity: material.opacity,
+          coat: (material as Partial<MeshPhysicalMaterial>).clearcoat ?? 0, live: glows })
         named.set(key, slot)
       }
       const piece = pieceOf.get(mesh)!
@@ -298,8 +312,8 @@ export class CarProxy {
    */
   build(parent: Object3D, casters: ReadonlySet<Mesh>, light = false) {
     if (this.meshes.length) return
-    const solid = this.material(false)
-    const clear = this.material(true)
+    const solid = this.material(false, light)
+    const clear = this.material(true, light)
     const pick = (inside: boolean, see: boolean) => this.parts.filter((p) => p.inside === inside && p.clear === see)
     const outer = this.batch('Car_Solid', pick(false, false), solid, true, light ? LIGHT_GRID : 0)
     const inner = this.batch('Car_Inside', pick(true, false), solid, true, light ? LIGHT_GRID : 0)
@@ -353,37 +367,43 @@ export class CarProxy {
     return mesh
   }
 
-  /** The car's materials as one: three's own standard material, its numbers read from the palette by vertex. */
-  private material(clear: boolean) {
+  /**
+   * The car's materials as one: three's own physical material, its numbers read from the palette by vertex. The clear
+   * coat is a second layer of reflections; on the Light level (phones) the paint is made smoother instead, which looks
+   * near enough and costs nothing. Glass has no coat.
+   */
+  private material(clear: boolean, light: boolean) {
     // Double-sided like the model's own.
-    const material = new MeshStandardMaterial({ name: clear ? 'Car_Clear' : 'Car_Solid', side: 2, transparent: clear, depthWrite: !clear })
+    const look = { name: clear ? 'Car_Clear' : 'Car_Solid', side: 2 as const, transparent: clear, depthWrite: !clear }
+    const coated = !clear && !light
+    const material = coated ? new MeshPhysicalMaterial({ ...look, clearcoat: 1, clearcoatRoughness: 0.03 }) : new MeshStandardMaterial(look)
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { carColour: { value: this.colour }, carGlow: { value: this.glow }, carSurface: { value: this.surface } })
+      Object.assign(shader.uniforms, { carPalette: { value: this.palette } })
       shader.vertexShader = replace(replace(shader.vertexShader, '#include <common>', `#include <common>
 attribute float slot;
-uniform vec4 carColour[ ${MAX_SLOTS} ];
-uniform vec3 carGlow[ ${MAX_SLOTS} ];
-uniform vec3 carSurface[ ${MAX_SLOTS} ];
+uniform highp sampler2D carPalette;
 varying vec4 vCarColour;
 varying vec3 vCarGlow;
 varying vec3 vCarSurface;`), '#include <begin_vertex>', `#include <begin_vertex>
 {
   int s = int( slot + 0.5 );
-  vCarColour = carColour[ s ];
-  vCarGlow = carGlow[ s ];
-  vCarSurface = carSurface[ s ];
+  vCarColour = texelFetch( carPalette, ivec2( s, ${COLOUR} ), 0 );
+  vCarGlow = texelFetch( carPalette, ivec2( s, ${GLOW} ), 0 ).rgb;
+  vCarSurface = texelFetch( carPalette, ivec2( s, ${SURFACE} ), 0 ).rgb;
 }`)
       let f = replace(shader.fragmentShader, '#include <common>', `#include <common>
 varying vec4 vCarColour;
 varying vec3 vCarGlow;
 varying vec3 vCarSurface;`)
       f = replace(f, '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor = vCarColour;')
-      f = replace(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vCarSurface.x;')
+      f = replace(f, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = ${coated ? 'vCarSurface.x' : 'mix( vCarSurface.x, 0.14, vCarSurface.z )'};`)
       f = replace(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vCarSurface.y;')
       f = replace(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = vCarGlow;')
+      if (coated) f = replace(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = vCarSurface.z;')
+      if (clear) f = replace(f, '#include <opaque_fragment>', `${GLASS_FRAGMENT}\n#include <opaque_fragment>`)
       shader.fragmentShader = f
     }
-    material.customProgramCacheKey = () => 'car-proxy'
+    material.customProgramCacheKey = () => `car-proxy-${clear ? 'clear' : coated ? 'coated' : 'plain'}`
     return material
   }
 
@@ -391,11 +411,22 @@ varying vec3 vCarSurface;`)
   private refresh() {
     this.slots.forEach((s, i) => {
       const m = s.material
-      this.colour[i].set(m.color.r, m.color.g, m.color.b, s.opacity)
-      this.surface[i].set(m.roughness, m.metalness, 0)
-      if (s.live) this.glow[i].set(m.emissive.r, m.emissive.g, m.emissive.b).multiplyScalar(m.emissiveIntensity)
-      else this.glow[i].set(...s.emissive)
+      this.put(i, COLOUR, m.color.r, m.color.g, m.color.b, s.opacity)
+      const k = m.emissiveIntensity
+      if (s.live) this.put(i, GLOW, m.emissive.r * k, m.emissive.g * k, m.emissive.b * k, 0)
+      else this.put(i, GLOW, s.emissive[0], s.emissive[1], s.emissive[2], 0)
+      this.put(i, SURFACE, m.roughness, m.metalness, s.coat, 0)
     })
+  }
+
+  /** Writes one texel of the palette, which goes to the graphics card again only when something in it changed. */
+  private put(slot: number, row: number, x: number, y: number, z: number, w: number) {
+    const n = this.numbers
+    const at = (row * MAX_SLOTS + slot) * 4
+    x = Math.fround(x); y = Math.fround(y); z = Math.fround(z); w = Math.fround(w)
+    if (n[at] === x && n[at + 1] === y && n[at + 2] === z && n[at + 3] === w) return
+    n[at] = x; n[at + 1] = y; n[at + 2] = z; n[at + 3] = w
+    this.palette.needsUpdate = true
   }
 
   /** Puts the real parts on their own layer (true) or back on the default one; `live` meshes stay where they are. */
@@ -455,6 +486,7 @@ varying vec3 vCarSurface;`)
       ;(m.material as Material).dispose()
     }
     this.meshes.length = 0
+    this.palette.dispose()
     this.batches.length = 0
     this.insideMeshes = []
     this.casters = null

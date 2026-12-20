@@ -11,6 +11,7 @@ const index = buildIndex(data)
 
 interface GltfNode {
   name: string
+  mesh?: number
   extras?: Record<string, unknown>
 }
 
@@ -31,6 +32,15 @@ test('every meshName exists in the model', () => {
   const names = glbNodeNames('model.glb')
   const missing = data.components.filter((c) => c.meshName && !names.has(c.meshName)).map((c) => c.meshName)
   assert.deepEqual(missing, [])
+})
+
+test('the four wheels share their meshes', () => {
+  const nodes = glbNodes('model.glb')
+  for (const part of ['Tyre', 'Rim', 'Hub', 'WheelBolts']) {
+    const meshes = ['FL', 'FR', 'RL', 'RR'].map((at) => nodes.find((n) => n.name === `${at}_${part}`)?.mesh)
+    assert.ok(meshes[0] !== undefined, `no FL_${part}`)
+    assert.equal(new Set(meshes).size, 1, `${part}: ${meshes}`)
+  }
 })
 
 test('validator reports broken data', () => {

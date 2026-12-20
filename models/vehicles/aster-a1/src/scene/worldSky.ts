@@ -42,7 +42,7 @@ void main() {
 
 const skyFragment = (a: Atmosphere) => `
 uniform vec3 horizon, low, zenith, ground, sun;
-uniform float blend, shown, disc;
+uniform float blend, shown, disc, trees;
 uniform sampler2D picture;
 varying vec3 vDir;
 void main() {
@@ -63,6 +63,12 @@ void main() {
     }
     float d = 1.0 - dot( dir, sun );
     c += disc * vec3( 1.0, 0.93, 0.8 ) * ( 40.0 * smoothstep( 4.4e-5, 3.2e-5, d ) + 2.5 * exp( -d * 2500.0 ) + 0.35 * exp( -d * 120.0 ) );
+  }
+  if ( trees > 0.0 ) {
+    // A rough line of woods and hills, 2 to 7 degrees high.
+    float b = atan( dir.x, -dir.z );
+    float top = 0.075 + 0.025 * sin( b * 3.0 + 1.0 ) + 0.012 * sin( b * 11.0 ) + 0.006 * sin( b * 29.0 );
+    c = mix( c, ground * vec3( 0.28, 0.36, 0.3 ), smoothstep( top, top - 0.012, s ) * smoothstep( -0.05, -0.01, s ) );
   }
   gl_FragColor = vec4( c, 1.0 );
   #include <tonemapping_fragment>
@@ -96,9 +102,9 @@ export async function skyPicture(atmosphere: Atmosphere, half: boolean): Promise
 
 /**
  * The sky dome, its axes the island's (turn it with the island). `ground` replaces the haze under the horizon;
- * `disc` draws the sun itself.
+ * `disc` draws the sun itself; `trees` a dark line of woods along the horizon.
  */
-export function skyDome(atmosphere: Atmosphere, picture: Texture | null, { ground, disc = true }: { ground?: Color; disc?: boolean } = {}) {
+export function skyDome(atmosphere: Atmosphere, picture: Texture | null, { ground, disc = true, trees = false }: { ground?: Color; disc?: boolean; trees?: boolean } = {}) {
   const [h, l, z] = atmosphere.sky.stops
   const material = new ShaderMaterial({
     uniforms: {
@@ -109,6 +115,7 @@ export function skyDome(atmosphere: Atmosphere, picture: Texture | null, { groun
       blend: { value: l.elevation_deg },
       sun: { value: new Vector3(...atmosphere.sun.direction_gltf).normalize() },
       disc: { value: disc ? 1 : 0 },
+      trees: { value: trees ? 1 : 0 },
       picture: { value: picture },
       shown: { value: picture ? 1 : 0 },
     },
@@ -136,13 +143,14 @@ export function showSky(dome: Mesh, picture: Texture) {
  * The sky dome as a prefiltered environment map, without the sun's disc (the sun lamp gives its highlight). With
  * `ground`, the lower half is the island's own radiance (the hemisphere's ground irradiance over π) instead of the
  * horizon's haze: the map everything but the sea takes (see `setUpObjects`), so a wall is not lit from below by a
- * bright sky.
+ * bright sky. With `trees` too, the car's own: its sides mirror what stands along the horizon, and without a dark line
+ * there between sky and ground the paint looks flat.
  */
-export function skyEnvironment(gl: WebGLRenderer, atmosphere: Atmosphere, picture: Texture | null, ground = false): Texture {
+export function skyEnvironment(gl: WebGLRenderer, atmosphere: Atmosphere, picture: Texture | null, ground = false, trees = false): Texture {
   const scene = new Scene()
   const a = atmosphere.ambient
   const dome = skyDome(atmosphere, picture, {
-    disc: false, ground: ground ? linear(a.ground).multiplyScalar(a.intensity / Math.PI) : undefined,
+    disc: false, trees, ground: ground ? linear(a.ground).multiplyScalar(a.intensity / Math.PI) : undefined,
   })
   // No tone mapping inside the map: it is applied when the reflecting surface is drawn.
   ;(dome.material as ShaderMaterial).toneMapped = false
