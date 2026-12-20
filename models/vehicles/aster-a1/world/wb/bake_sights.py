@@ -41,12 +41,13 @@ def open_to_sky(sh, n, ground):
     fan = np.stack([np.sqrt(1 - z * z) * np.cos(a), np.sqrt(1 - z * z) * np.sin(a), z], 1)  # cosine-weighted
     key = np.unique(np.round(np.c_[p * 500, nrm * 20]).astype(int), axis=0, return_index=True, return_inverse=True)
     out = np.empty(len(key[1]))
+    within = np.repeat(sh.pos.mean(1), 3, 0)  # looked at from a little inside its face: its corner may be in the stone next to it
     for i, v in enumerate(key[1]):
         zz = nrm[v]
         xx = np.cross(zz, (0, 0, 1) if abs(zz[2]) < 0.9 else (1, 0, 0))
         xx = xx / np.linalg.norm(xx)
         d = fan @ np.stack([xx, np.cross(zz, xx), zz])
-        o = Vector(p[v] + zz * 0.01 * max(reach, 1))
+        o = Vector(p[v] + (within[v] - p[v]) * 0.05 + zz * 0.01 * max(reach, 1))
         free = 0.0
         for r in d:
             hit = tree.ray_cast(o, Vector(r), reach)

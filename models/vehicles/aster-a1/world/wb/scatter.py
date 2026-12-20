@@ -749,7 +749,7 @@ def checks(ctx, check):
     check((nearest[trees] >= TREE_CLEAR - 0.5).all(), f"scatter: tree trunks at least 2 m beyond every shoulder ({nearest[trees].min():.1f} m)")
     block, tall = zone_clear(ctx, x, y)
     from .zones import sights as along
-    for tx, ty, *_ in along.trees(ctx):  # the tree through the carousel's roof is meant to stand there
+    for tx, ty, *_ in along.trees(ctx):  # the tree inside the chapel is meant to stand there
         own = np.hypot(x - tx, y - ty) < 0.05
         block, tall = block & ~own, tall & ~own
     # And so are the blocks cleared off the rock garden's track.
