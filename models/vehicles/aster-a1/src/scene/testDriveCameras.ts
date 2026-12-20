@@ -28,12 +28,13 @@ const AIM = new Vector3(0, 0.9, 1.5)
 /** How far below a system camera's aim point it looks, per metre of its distance. */
 const LIFT = 0.12
 /**
- * Bonnet camera: just ahead of the windscreen's foot (z 0.89), 0.14 m over the bonnet's back edge (y 0.92), looking
- * 10° down: the bonnet's front edge (z 1.92, y 0.74, 18.5° down from the eye) crosses the picture 8.5° below its
- * middle, about 70 % of the way down and above the on-screen controls, with the horizon a fifth of the way up.
+ * Bonnet camera: just ahead of the windscreen's foot (z 0.89), 0.21 m over the bonnet's back edge (y 0.99), looking
+ * 10° down: high enough that its near plane passes over the bonnet and not through it. The bonnet's front edge (z 1.97,
+ * y 0.88, 17° down from the eye) crosses the picture 7° below its middle, about 65 % of the way down and above the
+ * on-screen controls, with the horizon a fifth of the way up.
  */
 const BONNET_PITCH = (10 * Math.PI) / 180
-const BONNET = { eye: new Vector3(0, 1.06, 0.95), target: new Vector3(0, 1.06 - 13.05 * Math.tan(BONNET_PITCH), 14) }
+const BONNET = { eye: new Vector3(0, 1.20, 0.95), target: new Vector3(0, 1.20 - 13.05 * Math.tan(BONNET_PITCH), 14) }
 
 type Frame = { frame: string[]; from: [number, number, number]; scale?: number }
 

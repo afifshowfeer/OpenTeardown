@@ -1,6 +1,6 @@
 # Car revamp: the Aster A1's body, paint, cabin and lights
 
-Status: **phases 0 and 1 built** (2026-12-19). Next is phase 2. Tracker task 8. This is the brief for the sessions that do the work.
+Status: **phases 0 to 2 built** (2026-12-20). Next is phase 3. Tracker task 8. This is the brief for the sessions that do the work.
 
 The user's request: take the look, feel and realism of the Aster A1 up a level. The exterior body, the colour quality and the
 interior, with much more detail, taking inspiration from cars like the Chevrolet Trax. **Not the physics and not how anything works**, with one addition the
@@ -153,7 +153,7 @@ Check new surfaces against these. Positions are from today's model.
 | Fuel filler | y 1.22, z 0.82, right side | The flap sits flush over it |
 | Undertray, sills | underside z 0.165 and 0.215 | `vehicleSim.test.ts` checks them against the model |
 | Crash outline in the physics | x ±0.86 at the doors, y −2.05 to 2.02 | Drawn skin stays within ±0.895 and −2.06 to 2.03, or walls cut into the car |
-| Bonnet camera | glTF eye (0, 1.06, 0.95) in `testDriveCameras.ts`, 0.14 above the bonnet's back edge | The trial's bonnet is 70 mm higher there: raise eye and aim by the same amount. It is a camera, not physics |
+| Bonnet camera | glTF eye (0, 1.20, 0.95) in `testDriveCameras.ts`, 0.21 above the bonnet's back edge (raised in phase 2) | Keep it at least 0.2 above the bonnet, or its near plane cuts in. It is a camera, not physics |
 
 ## 5. Exterior
 
@@ -630,7 +630,7 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | Plan and proportion trial | **done 2026-12-19** | 602,000, 2.2 MB (today's car) | Section 3. Trial not in the repo, only its numbers and pictures. Working lights added to the plan the same day (section 8) |
 | 0 Set up | **done 2026-12-19** | 602,000, 2.2 MB; chase 451,723 in 6 calls, orbit 683,749 in 9 | Worktree `mod 2/OpenTeardown-car` from `origin/main`. 213 tests passed before any change. Eight photographs looked at (fewer than planned, enough to confirm section 2) |
 | 1 Light and paint | **done 2026-12-19** | 604,700, 2.0 MB; chase 456,436 in 6 calls, orbit 688,462 in 9; 16.7 ms a frame as before | 215 tests pass (2 new), types and build clean. Same 363 node names, parents and positions as before. Pictures in [after-p1/](car-revamp/after-p1/). Notes below |
-| 2 Shape | not started | | |
+| 2 Shape | **done 2026-12-20** | 603,800, 2.1 MB; chase 445,010 in 6 calls, orbit 677,036 in 9; 16.7 ms a frame as before | 215 tests pass, types and build clean. Same 363 node names; only the wiper parts moved, with the glass. Pictures in [after-p2/](car-revamp/after-p2/), plain grey in `clay/`, stripes in `zebra/`. Notes below |
 | 3 Face | not started | | |
 | 4 Sides and wheels | not started | | |
 | 5 Rear, roof, underside | not started | | |
@@ -651,6 +651,25 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 - Not checked: a real phone (only Chrome pretending to be one, where frame times on a busy computer jumped between 21 and 46 ms and say little).
 - Still wrong beside `before/`, for later phases: the flat nose with its stuck-on grilles and plate, grey trim and lamp housings (3); open arches and toy wheels (4); the brown silencer below the bumper
   and flat tail lamps (5); bare blue metal inside the cabin (8). The headlamp housings look emptier now that the patches are gone.
+
+**Phase 2, what to know for the next phases**
+
+- The skin is now mathematics in `blender/surface.py`: tables, rounded and bowed ends, sculpting, the nose and tail faces, the cabin. `build.py` lays panels on it. To change the shape, change the
+  numbers there; panels, lamps, structure and wipers follow. Section 3's tables were the starting point, then adjusted by eye: higher nose, straighter roof line, steeper rear window, 12 mm narrower sides to leave room for cladding.
+- Positions along the body are *stations* `p`: plain y, except over the rounded nose and tail.
+- `face(bm, end, z0, z1, x0, x1)` builds a piece of the nose (0) or tail (1) between two heights and widths; None means its edge. Leave a region out and there is a real opening: use it for phase 3's grille. `face_patch` lays
+  something on it. `skin` (sides), `deck` (bonnet and tail top) and `across` (roof, glass) do the rest.
+- `edges="uUvV"` turns a panel's edges in, as at a shut line. Edges not named butt against the next piece without a trace, because panels carry the surface's exact normals (`surface_normals`).
+- The backs of panels have few points. That pays for phase 2's detail: the car costs less to draw than after phase 1.
+- The build fails if anything comes within 15 mm of the bonnet (nearest now: the bulkhead, 75 mm) or the skin leaves the outline in section 4. The tail is at 2.028, the number plate at the limit of -2.060.
+- `look.py` has `--clay` and `--zebra`.
+- The shut lines changed: the rear door runs round the wheel arch, the tailgate is only the middle of the tail, and the bumper meets it at z 0.62.
+- Taken early from phase 4, as the side view needed it: the gloss black panel between the side glass and the rear window. From phase 5: a simple spoiler.
+- The bonnet camera went up by 0.14 m, not 0.07. That also ends the old fault where a strip of engine showed at the bottom of the picture.
+- Lamps, grille, plate and fog lamps are simple stand-ins on the new surface. Phases 3 and 5 replace them.
+- Still wrong: drawing style shows two lines down each front corner where the bumper's pieces join (3); open arches, small-looking wheels, mirrors on sticks (4); the brown silencer (5). The stripes are a little
+  ragged at the arches' edges, which the cladding covers (4).
+- Not checked: a real phone.
 
 Open for the user (carry on with the recommendation meanwhile):
 

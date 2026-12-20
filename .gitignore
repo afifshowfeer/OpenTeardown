@@ -4,3 +4,4 @@ dist/
 *.blend1
 .claude/settings.local.json
 .claude/
+__pycache__/
