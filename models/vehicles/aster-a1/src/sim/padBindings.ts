@@ -42,7 +42,7 @@ export const STANDARD = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, ba
 /**
  * The defaults: triggers for accelerator and brake (analogue), LB the clutch and B the handbrake (on/off), the left
  * stick steers, the right stick looks, Y and X change gear, Start turns the key, A and Back the cameras, RB picture
- * in picture, the d-pad slow motion, pause and replay.
+ * in picture, the d-pad slow motion, pause, replay and the hazards, and pressing a stick indicates to its side.
  */
 export function defaultPadMap(): PadMap {
   const b = STANDARD
@@ -52,7 +52,21 @@ export function defaultPadMap(): PadMap {
     lookLeft: axis(2, -1), lookRight: axis(2, 1), lookUp: axis(3, -1), lookDown: axis(3, 1),
     ignition: button(b.start), up: button(b.y), down: button(b.x), driving: button(b.a), system: button(b.back),
     pip: button(b.rb), slow: button(b.up), pause: button(b.down), replay: button(b.left),
+    indicateLeft: button(b.l3), indicateRight: button(b.r3), hazards: button(b.right),
   }
+}
+
+/**
+ * A map kept from an earlier visit, with the defaults of actions added since: unless the player has put that button or
+ * axis to another use. (An action the player cleared is there as null, and stays so.)
+ */
+export function withNewActions(saved: PadMap): PadMap {
+  const map = { ...saved }
+  for (const [id, binding] of Object.entries(defaultPadMap())) {
+    if (id in saved || !binding) continue
+    map[id] = Object.values(saved).some((b) => b && sameInput(b.input, binding.input)) ? null : binding
+  }
+  return map
 }
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x)

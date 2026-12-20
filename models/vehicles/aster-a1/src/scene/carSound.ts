@@ -13,6 +13,7 @@ import workletUrl from './engineWorklet.ts?worker&url'
  * - **Tyres:** squeal (noise through a narrow band, with a sine at its centre) past the grip on hard ground;
  *   crunch (noise, mid band) on loose ground.
  * - **Road roar and wind:** low and wide noise growing with speed.
+ * - **Indicator relay:** a short click of filtered noise as it closes, and a duller one as it opens.
  * - **Knocks:** a short falling thump for a bump stop or the underbody touching, a heavier one for a solid.
  *
  * A browser only lets sound start after the person has pressed something. `CarSound` is made as the test drive
@@ -70,6 +71,7 @@ export class CarSound {
   private params: Record<'rpm' | 'load' | 'throttle' | 'firing' | 'exhaust' | 'intake' | 'block', AudioParam> | null = null
   private readonly mix: SoundMix = newMix()
   private readonly listener: ListenerMix = newListener()
+  private readonly noise: AudioBuffer
   private volume = 0.6
   private closed = false
 
@@ -107,7 +109,7 @@ export class CarSound {
 
     // Noise for the tyres, road and wind.
     const noise = ctx.createBufferSource()
-    noise.buffer = noiseBuffer(ctx)
+    this.noise = noise.buffer = noiseBuffer(ctx)
     noise.loop = true
     noise.start()
 
@@ -224,6 +226,24 @@ export class CarSound {
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.25)
     o.stop(t + 0.3)
     o.onended = () => g.disconnect()
+  }
+
+  /** The indicator relay: its tick as the lamps light, its tock as they go out. `level` 0 to 1: full in the cabin. */
+  relay(on: boolean, level: number) {
+    if (this.closed || level <= 0) return
+    const ctx = this.context
+    const t = ctx.currentTime
+    const click = ctx.createBufferSource()
+    click.buffer = this.noise
+    const band = filter(ctx, 'bandpass', on ? 3100 : 2100, 2.2)
+    const g = gain(ctx, 0)
+    // Straight out: it is inside the car with the listener, not behind the bulkhead with the engine.
+    click.connect(band).connect(g).connect(this.master)
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime((on ? 0.55 : 0.42) * level, t + 0.001)
+    g.gain.exponentialRampToValueAtTime(0.0005, t + (on ? 0.022 : 0.03))
+    click.start(t, Math.random() * 1.5, 0.05)
+    click.onended = () => g.disconnect()
   }
 
   close() {

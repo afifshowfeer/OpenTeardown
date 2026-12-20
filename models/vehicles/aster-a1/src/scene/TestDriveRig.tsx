@@ -8,12 +8,14 @@ import { vehicleGeometry } from '../sim/vehicle.ts'
 import { Buzz, CameraShake } from '../sim/feel.ts'
 import { CAN_BUZZ, useTouchPrefs } from '../ui/touchPrefs.ts'
 import {
-  attachGeometry, bodyLift, CHASE, groundHeight, roadAt, isSystemCamera, jumps, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,
+  attachGeometry, bodyLift, CHASE, groundHeight, roadAt, isSystemCamera, jumps, lampOutput, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,
 } from '../sim/testDriveStore.ts'
 import { DrivelinePoser } from './pose/driveline.ts'
 import { SteeringPoser } from './pose/steering.ts'
 import { SuspensionPoser, type SteeringInput } from './pose/suspension.ts'
 import { BrakePoser, type BrakePose } from './pose/brakes.ts'
+import { LampPoser } from './pose/lamps.ts'
+import { LampGlare, seeGlare } from './lampGlare.ts'
 import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
 import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
 import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, shake, shakes, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
@@ -107,16 +109,17 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     const driveline = new DrivelinePoser(root)
     const steering = new SteeringPoser(root)
     const brakes = new BrakePoser(root)
+    const lamps = new LampPoser(root)
     const inside = new InsideParts(root)
     // The cheap copy for the cameras outside the car (carProxy.ts). Read now, while every part is at rest and plain.
     const proxy = new CarProxy({
       root,
       moving: new Set([...driveline.parts, ...steering.parts, ...brakes.parts, ...(susp?.rests.values() ?? [])].map((p) => p.object)),
       live: new Set(susp ? [...susp.arb.meshes, ...susp.beam.meshes].map((m) => m.mesh) : []),
-      // Parts that glow together share a colour: one per axle's brakes, one for the ABS unit.
+      // Parts that glow together share a colour: one per axle's brakes, one for the ABS unit, one per circuit of lamps.
       glowing: new Map<Material, string>([
         ...brakes.discs.front.map((m) => [m, 'front brakes'] as const), ...brakes.discs.rear.map((m) => [m, 'rear brakes'] as const),
-        ...brakes.abs.map((m) => [m, 'abs'] as const),
+        ...brakes.abs.map((m) => [m, 'abs'] as const), ...lamps.glowing,
       ]),
       inside: (mesh) => inside.has(mesh),
     })
@@ -126,6 +129,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       steering,
       susp,
       brakes,
+      lamps,
       inside,
       proxy,
       cameras: new TestDriveCameras(root),
@@ -142,14 +146,19 @@ export default function TestDriveRig({ root, pose }: RigProps) {
 
   // Made in an effect (not a memo), so React's mount, unmount, mount in development leaves one set in the scene.
   const arrowsRef = useRef<ForceArrows | null>(null)
+  const glareRef = useRef<LampGlare | null>(null)
   useEffect(() => {
     const a = new ForceArrows(root, pose)
+    const g = new LampGlare(rig.lamps, root, pose)
     arrowsRef.current = a
+    glareRef.current = g
     return () => {
       a.dispose()
+      g.dispose()
       arrowsRef.current = null
+      glareRef.current = null
     }
-  }, [root, pose])
+  }, [root, pose, rig])
   const tinted = useRef(false)
 
   // `?testdrive=<spot>` opens the view, once the model is in (see openFromUrl).
@@ -170,6 +179,8 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     rig.driveline.torquePath(null)
     rig.driveline.restore()
     rig.driveline.setRigged(false)
+    rig.lamps.restore()
+    glareRef.current?.hide()
     arrowsRef.current?.update(null)
   }), [rig])
 
@@ -210,6 +221,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       shadowed.current = false
       rig.proxy.dispose()
       seeNeither(camera)
+      seeGlare(camera, false)
     }
   }, [active, root, rig, pose, camera])
   const copyCasts = useRef(false)
@@ -373,6 +385,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   const sound = useRef<CarSound | null>(null)
   /** Cones and props knocked over so far, already heard. */
   const heard = useRef(0)
+  const relay = useRef(false)
   useEffect(() => {
     if (!active || typeof AudioContext === 'undefined') return
     let made: CarSound | null = null
@@ -411,6 +424,12 @@ export default function TestDriveRig({ root, pose }: RigProps) {
         const distance = toCamera.length()
         sound.current.setListener(state.camera.mode === 'bonnet', distance, distance > 0 ? rear.dot(toCamera) / distance : 0)
         sound.current.update(f, state.timeScale, silent)
+        const flash = lampOutput()
+        const closed = flash.LitTurnL + flash.LitTurnR > 0
+        if (closed !== relay.current) {
+          relay.current = closed
+          if (!silent) sound.current.relay(closed, state.camera.mode === 'bonnet' ? 1 : 0.25 * Math.max(0, 1 - distance / 6))
+        }
         if (!silent && !state.replay) {
           for (const e of f.events) {
             if (e.kind === 'solid') sound.current.knock(1)
@@ -521,6 +540,11 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     // Which windows draw the copy: every camera outside the car, unless a part is lit under the mouse or the drawing
     // style is on. The shadow belongs to the main window's car.
     const { drawing, hoveredId } = useStore.getState()
+    const lamps = lampOutput()
+    rig.lamps.pose(lamps, drawing)
+    if (drawing) glareRef.current?.hide()
+    else glareRef.current?.update(lamps)
+    seeGlare(camera, !state.xray)
     copy.allowed = !drawing && !debug.__realParts && (noHover || hoveredId === null)
     const main = copy.allowed && isOutside(mode, state.xray)
     const second = state.pip.on ? copy.allowed && isOutside(state.pip.inset.mode, false) : main

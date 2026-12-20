@@ -12,6 +12,7 @@ import { ACTIONS } from './testDriveActions.ts'
 import CameraPicker from './CameraPicker.tsx'
 import TestDriveSettings, { SCALE_NAMES } from './TestDriveSettings.tsx'
 import TouchDrive from './TouchDrive.tsx'
+import { Cluster } from './TestDriveLights.tsx'
 import { TOUCH } from './touchPrefs.ts'
 
 const td = () => useTestDrive.getState()
@@ -46,7 +47,7 @@ export default function TestDriveControls() {
   const pip = useTestDrive((s) => s.pip)
   const keys = useKeys('testdrive', ACTIONS)
   const touch = useMedia(TOUCH)
-  useMedia('(max-width: 780px)') // the corner window moves on a narrow phone: redraw its bar
+  useMedia('(max-width: 920px)') // the corner window moves on a narrow phone: redraw its bar
   const box = pipBox()
   // Loading (the island, the physics' ground, the warm-up) is not worth words over the road (2026-12-16): a small
   // spinner in the corner says it; only what goes wrong (an island missing or failing, no physics) is written out.
@@ -112,11 +113,10 @@ function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typ
       note="Drag on the view (or the corner window) to look round; the mouse wheel zooms; double-click puts the camera back. A look round stays and follows the car; double-click goes back to the camera it came from. Gears change with the clutch down. Handbrake: a tap puts it on or off, held it works only while held."
       settings={<TestDriveSettings name={keys.name} />}
     >
-      <div className="hud">
-        <span><strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h</span>
-        <span><strong>{Math.round((readout?.rpm ?? 0) / 50) * 50}</strong> rpm</span>
-        <span>gear <strong>{gear}</strong></span>
-      </div>
+      <Cluster hotkeys={[keys.name('indicateLeft'), keys.name('indicateRight')]}>
+        <span className="td-speed"><strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h</span>
+        <span className="td-revs"><strong>{Math.round((readout?.rpm ?? 0) / 50) * 50}</strong> rpm, gear <strong>{gear}</strong></span>
+      </Cluster>
       <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
         {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} <kbd>{keys.name('ignition')}</kbd>
       </button>

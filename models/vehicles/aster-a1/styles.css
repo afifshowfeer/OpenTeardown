@@ -500,7 +500,7 @@ button.td-replay-button.fresh::after {
   .td-messages { top: calc(2.9rem + env(safe-area-inset-top)); }
 }
 /* A narrow landscape phone: the top row goes under the bar, and the messages under it. */
-@media (hover: none) and (pointer: coarse) and (max-width: 780px) {
+@media (hover: none) and (pointer: coarse) and (max-width: 920px) {
   .td-touch-top { top: calc(2.55rem + env(safe-area-inset-top)); }
   /* Pedals a little shorter, clear of the corner window under the bar. */
   .td-touch { --td-pedal-h: clamp(7rem, 41vh, 13rem); }
@@ -509,3 +509,65 @@ button.td-replay-button.fresh::after {
   .td-messages { top: calc(4.6rem + env(safe-area-inset-top)); }
 }
 .td-coach button.primary, .td-tip button.primary { background: #ff8a1f; color: #10141a; border-color: #ff8a1f; font-weight: 600; }
+
+/* Lamps: the speed between the indicator arrows, the symbols of what is lit, and the switches (ui/TestDriveLights.tsx). */
+.td-cluster { display: flex; align-items: center; gap: 0.5rem; align-self: center; font-variant-numeric: tabular-nums; }
+.td-cluster-mid { display: grid; justify-items: center; gap: 0.2rem; min-width: 8.5rem; color: #98a4b5; font-size: 0.78rem; white-space: nowrap; }
+.td-cluster-mid strong { color: #e6eaf0; }
+.td-speed strong { font-size: 1.7rem; line-height: 1; }
+.telltales { display: flex; gap: 0.45rem; }
+.telltale { width: 1.5rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: #2c3541; }
+.telltale.on { filter: drop-shadow(0 0 3px currentColor); }
+.turn-arrow { display: grid; justify-items: center; gap: 0.15rem; padding: 0.35rem 0.45rem; line-height: 1; }
+.turn-arrow svg { width: 1.5rem; height: 1.2rem; fill: #39424e; }
+.turn-arrow.right svg { transform: scaleX(-1); }
+.turn-arrow.lit svg { fill: #3ee07a; filter: drop-shadow(0 0 4px #3ee07a); }
+.turn-arrow[aria-pressed='true'] { border-color: #2f7a4a; }
+button.hazard.on { border-color: #ff5a4a; color: #ffd0c4; }
+.td-cluster.touch { gap: 0.25rem; }
+.td-cluster.touch .td-cluster-mid { min-width: 0; position: relative; }
+.td-cluster.touch .turn-arrow { background: #0b0e12cc; min-height: 2rem; min-width: 2.2rem; padding: 0.2rem 0.3rem; }
+.td-cluster.touch .telltales:empty { display: none; }
+.td-cluster.touch .telltales { position: absolute; top: calc(100% + 0.3rem); left: 0; background: #0b0e12cc; border-radius: 6px; padding: 0.25rem 0.35rem; pointer-events: none; }
+.td-lights {
+  position: absolute; z-index: 6; top: calc(2.9rem + env(safe-area-inset-top)); left: 50%; translate: -50% 0; width: min(25rem, 70vw);
+  display: grid; gap: 0.5rem; justify-items: center; background: #0b0e12f2; border: 1px solid #2c3541; border-radius: 10px; padding: 0.6rem 0.8rem;
+}
+.td-lights .td-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
+.td-lights button { padding: 0.45rem 0.7rem; font-size: 0.85rem; }
+.td-lights button[aria-pressed='true'], .td-settings .td-row button[aria-pressed='true'] { border-color: #ff8a1f; }
+.td-lights button.hazard.on { border-color: #ff5a4a; }
+.td-lights p { margin: 0; font-size: 0.72rem; text-align: center; }
+@media (hover: none) and (pointer: coarse) and (max-width: 920px) { .td-lights { top: calc(4.9rem + env(safe-area-inset-top)); } }
+
+/* The lights view */
+.lights-group { display: grid; gap: 0.4rem; align-self: center; }
+.lights-turn { display: flex; align-items: center; gap: 0.35rem; align-self: center; }
+.lights-turn .hazard { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
+.light-diagram { width: 100%; background: #10151c; border-radius: 6px; user-select: none; }
+.light-diagram .path { cursor: pointer; }
+.light-diagram .back { fill: transparent; }
+.light-diagram .path.chosen .back { fill: #1b222c; }
+.light-diagram .bus { stroke: #ff8a1f; stroke-width: 3; stroke-linecap: round; }
+.light-diagram .wire, .light-diagram .contact line { stroke: #39424e; stroke-width: 1.6; }
+.light-diagram .contact circle { fill: #39424e; }
+.light-diagram .wire.fed, .light-diagram .contact.fed line { stroke: #8a6a3a; }
+.light-diagram .contact.fed circle { fill: #8a6a3a; }
+.light-diagram .wire.live, .light-diagram .contact.live line { stroke: #ff8a1f; stroke-width: 2.4; }
+.light-diagram .contact.live circle { fill: #ff8a1f; }
+.light-diagram .fuse { cursor: pointer; }
+.light-diagram .fuse rect { fill: #98a4b5; }
+.light-diagram .fuse:hover rect, .light-diagram .fuse:focus-visible rect { fill: #e6eaf0; }
+.light-diagram .fuse:focus { outline: none; }
+.light-diagram .fuse.out rect { fill: #10151c; stroke: #ff5a4a; stroke-dasharray: 2.5 2; }
+.light-diagram .label { fill: #98a4b5; font-size: 10px; text-anchor: middle; }
+.light-diagram .label.start { text-anchor: start; }
+.light-diagram .label.value { fill: #e6eaf0; font-size: 11px; }
+.light-diagram .label.name { fill: #c9d3e0; font-size: 11px; }
+.light-diagram .label.dark { fill: #10151c; font-weight: 700; }
+.light-diagram .label.tiny { font-size: 9px; }
+.light-diagram .bulb { fill: #222a34; stroke: #56606e; }
+.light-diagram .fuse.out .label { fill: #ff5a4a; }
+.light-why { margin: 0.5rem 0; padding-left: 1.1rem; font-size: 0.85rem; line-height: 1.45; }
+.light-why li { margin: 0.25rem 0; }
+.light-why li.picked { color: #ffcf9c; }
