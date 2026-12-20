@@ -1,6 +1,6 @@
 # Car revamp: the Aster A1's body, paint, cabin and lights
 
-Status: **phases 0 to 2 built** (2026-12-20). Next is phase 3. Tracker task 8. This is the brief for the sessions that do the work.
+Status: **phases 0 to 3 built** (2026-12-20). Next is phase 4. Tracker task 8. This is the brief for the sessions that do the work.
 
 The user's request: take the look, feel and realism of the Aster A1 up a level. The exterior body, the colour quality and the
 interior, with much more detail, taking inspiration from cars like the Chevrolet Trax. **Not the physics and not how anything works**, with one addition the
@@ -285,7 +285,7 @@ the `Paint` material's colour, metalness and roughness are set from it. The test
 | `Underseal` | new | Near black, rough 0.9. `paintOver.paint` in `index.ts` points here, so steel seen in the arches and underneath is no longer gloss blue |
 | `Cladding` | new | `#1C1D1F`, rough 0.7, fine grain |
 | `GlossBlack` | new | Black, rough 0.08, clear coat |
-| `SatinSilver` | new | Skid plates, strips. Metal 1, rough 0.35 |
+| `SatinSilver` | new | Skid plates, strips, badge. Metal 0.5, rough 0.35 |
 | `Glass` | changed | Alpha 0.55 to 0.28, metal 0.3 to 0, faint green. The cabin must be readable from outside |
 | `GlassPrivacy` | new | Alpha 0.7, rear side and tail glass |
 | `ClearLens`, `TailLens` | changed, new | Clear: alpha 0.15. Red: deep red, alpha 0.6, over lit chambers |
@@ -631,7 +631,7 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 0 Set up | **done 2026-12-19** | 602,000, 2.2 MB; chase 451,723 in 6 calls, orbit 683,749 in 9 | Worktree `mod 2/OpenTeardown-car` from `origin/main`. 213 tests passed before any change. Eight photographs looked at (fewer than planned, enough to confirm section 2) |
 | 1 Light and paint | **done 2026-12-19** | 604,700, 2.0 MB; chase 456,436 in 6 calls, orbit 688,462 in 9; 16.7 ms a frame as before | 215 tests pass (2 new), types and build clean. Same 363 node names, parents and positions as before. Pictures in [after-p1/](car-revamp/after-p1/). Notes below |
 | 2 Shape | **done 2026-12-20** | 603,800, 2.1 MB; chase 445,010 in 6 calls, orbit 677,036 in 9; 16.7 ms a frame as before | 215 tests pass, types and build clean. Same 363 node names; only the wiper parts moved, with the glass. Pictures in [after-p2/](car-revamp/after-p2/), plain grey in `clay/`, stripes in `zebra/`. Notes below |
-| 3 Face | not started | | |
+| 3 Face | **done 2026-12-20** | 607,900, 2.1 MB; chase 449,332 in 6 calls, orbit 681,358 in 9; 16.7 ms a frame as before | 215 tests pass, types and build clean. Same 363 node names, none moved. Pictures in [after-p3/](car-revamp/after-p3/). Notes below |
 | 4 Sides and wheels | not started | | |
 | 5 Rear, roof, underside | not started | | |
 | 6 Working lights | not started | | |
@@ -670,6 +670,21 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 - Still wrong: drawing style shows two lines down each front corner where the bumper's pieces join (3); open arches, small-looking wheels, mirrors on sticks (4); the brown silencer (5). The stripes are a little
   ragged at the arches' edges, which the cladding covers (4).
 - Not checked: a real phone.
+
+**Phase 3, what to know for the next phases**
+
+- The whole front is real openings now, not patches. `panel(..., keep=…)` builds a skin with holes in it and turns their edges in; `well()` lines a hole, `slat()` makes a bar across one, `lettering()` raised letters, `badge()` the
+  star. Reuse them for the tail (5) and the wheel caps (4).
+- `nose_point(q, z)` runs round the front at one height, from the middle to the wing. `bumper_point(a, r)` is the bumper's own grid, which its openings follow: to move a lamp or an inlet, change `LAMP_A`, `LAMP_Z`, `INLET_A`, `INLET_Z`.
+- The bonnet and each wing are one sheet, down to the light band. That ended the false lines in drawing style at the front corners.
+- Circuits in the model: `LitBladeL`, `LitBladeR` (a little glow), `LitDipped` (outer lens), `LitMain` (inner lens), each in its own housing. `DaytimeLight` is gone. `Lamp`, `Amber`, `TailLamp` and `TailLED` remain in the tail and mirrors
+  until phases 4 and 5. The fog lamps and the small lamps on the front wings are gone.
+- Differs from 5.2, on purpose: the band sits lower (z 0.75 to 0.82) and the lamps at 0.56 to 0.66, because phase 2's nose is lower than the trial's. The star has slim rays, as a plain outline looked like two crossed triangles, and is
+  64 mm across to fit the band. `SatinSilver` is half metal: bare metal went black in the dark studio. The corner inlets are 64 mm wide, not 160.
+- `ClearLens` is now almost black at 10% cover. A pale one veils the lamp behind it.
+- The undertray rises at the front to meet the skid plate. Before, it showed from the front as a loose plate.
+- Still wrong: the strut top shows through the open arch, mirrors on sticks, small-looking wheels (4); brown silencer, blank rear plate and flat tail lamps (5). In drawing style the grille goes dark at a distance, as its bars are fine.
+- Not checked: a real phone, steering at full lock and suspension at full bump (nothing near the wheels changed).
 
 Open for the user (carry on with the recommendation meanwhile):
 

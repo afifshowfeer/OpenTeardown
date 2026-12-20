@@ -327,7 +327,7 @@
       "name": "Front bumper",
       "category": "exterior",
       "meshName": "Panel_FrontBumper",
-      "description": "Front bumper cover: a slim upper grille with the badge under the bonnet's edge, the number plate, the wide lower grille for the radiator's air, fog lamps in the corner inlets and a black lower lip.",
+      "description": "Front bumper cover. At the top a gloss black band carries the star badge and the daytime lamps. The grille opens above and below the bumper beam to let air to the radiator, and is closed behind the number plate, where the beam sits. Upright inlets at the corners, two parking sensors, a cover over the towing eye and a silver skid plate underneath.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -358,7 +358,7 @@
       "name": "Front left fender",
       "category": "exterior",
       "meshName": "Panel_FenderL",
-      "description": "Panel over the front left wheel. With the side repeater indicator.",
+      "description": "Panel over the front left wheel.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -389,7 +389,7 @@
       "name": "Front right fender",
       "category": "exterior",
       "meshName": "Panel_FenderR",
-      "description": "Panel over the front right wheel. With the side repeater indicator.",
+      "description": "Panel over the front right wheel.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -779,7 +779,7 @@
       "name": "Headlights",
       "category": "exterior",
       "meshName": "Headlights",
-      "description": "Swept-back lamp units on the front corners: projector lamps for dipped and main beam, an LED daytime running light along the lower edge and the indicator at the back, under a clear cover.",
+      "description": "Lamps in two places. High up, an LED daytime running light runs round each corner, which is also the indicator. Lower down, in the bumper, each side has two projector lamps in a black housing under a clear cover: dipped beam on the outside, main beam on the inside.",
       "group": "Body",
       "carExplode": {
         "direction": [

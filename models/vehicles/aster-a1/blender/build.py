@@ -108,9 +108,15 @@ HSS = material("SteelHighStrength", (0.16, 0.50, 0.24), metallic=0.4, roughness=
 AHSS = material("SteelAdvanced", (0.85, 0.62, 0.06), metallic=0.4, roughness=0.5)
 UHSS = material("SteelPressHardened", (0.72, 0.08, 0.06), metallic=0.4, roughness=0.5)
 ALU = material("AluminiumStructure", (0.78, 0.80, 0.83), metallic=0.85, roughness=0.32)
-LENS = material("ClearLens", (0.80, 0.85, 0.90), roughness=0.03, alpha=0.10)
+LENS = material("ClearLens", (0.02, 0.025, 0.03), roughness=0.03, alpha=0.10)  # dark, or it veils what is behind it
 GLOSS_BLACK = material("GlossBlack", srgb("#0B0C0D"), roughness=0.4, coat=1.0)  # window frames, the screens' edges
-DRL = material("DaytimeLight", (0.92, 0.96, 1.0), roughness=0.1, emission=2.0)
+SILVER = material("SatinSilver", srgb("#B9BCC0"), metallic=0.5, roughness=0.35)  # silver paint: bare metal goes black in the dark studio
+CLADDING = material("Cladding", srgb("#1C1D1F"), roughness=0.7)
+# Lamps that light together are one material, a circuit: the app finds them by these names (docs/CAR_REVAMP.md, 8.1). Only
+# the daytime blades glow in the model itself.
+BLADES = {side: material(f"LitBlade{side}", (0.92, 0.96, 1.0), roughness=0.1, emission=2.0) for side in "LR"}
+LIT_DIPPED = material("LitDipped", (0.78, 0.82, 0.86), metallic=0.3, roughness=0.06)
+LIT_MAIN = material("LitMain", (0.78, 0.82, 0.86), metallic=0.3, roughness=0.06)
 CHROME = material("Chrome", (0.80, 0.81, 0.83), metallic=1.0, roughness=0.12)
 MIRROR = material("MirrorGlass", (0.55, 0.60, 0.66), metallic=1.0, roughness=0.04)
 COOLANT = material("Coolant", (0.15, 0.75, 0.35), roughness=0.15, alpha=0.75)
@@ -424,14 +430,15 @@ REAR_DOOR_REACH = 1.035  # the rear door's window frame runs back over the wheel
 SILL_Z = 0.30
 GAP = 0.004  # shut line between neighbouring panels
 EDGE_RADIUS = 0.0015  # panels turn in at a shut line with this radius, so the gap catches a highlight
-HOOD_X, HOOD_FRONT = 0.606, -1.975  # the bonnet's half width, and the station of its leading edge
+HOOD_X = 0.606  # the bonnet's half width
 BUMPER_FRONT, BUMPER_REAR = -1.72, 1.82  # where the bumpers meet the wings and the rear quarters
 ROOF_END = 1.57  # where the roof panel meets the tailgate
 TAILGATE_X, TAILGATE_Z = 0.602, 0.624  # the tailgate's side and lower shut lines on the tail
 
 
-def panel(bm, point, us, vs, offset=0.004, thickness=0.012, mat_index=0, edges="", outward=None):
-    """A thin skin laid over a surface point(u, v), pushed outwards by offset.
+def panel(bm, point, us, vs, offset=0.004, thickness=0.012, mat_index=0, edges="", outward=None, keep=None):
+    """A thin skin laid over a surface point(u, v), pushed outwards by offset. With keep(u, v), only the cells whose
+    centre passes are built: it has openings, and their edges are turned in.
 
     Its exact normals are kept for `make`, so reflections follow the surface and not the mesh. The edges named in
     `edges` (u, U: first and last u; v, V: first and last v) are turned in with a small radius, as at a shut line; the
@@ -445,9 +452,20 @@ def panel(bm, point, us, vs, offset=0.004, thickness=0.012, mat_index=0, edges="
         v[skin_normal] = normal
         return v
 
+    solid = {(i, j) for i in range(nu) for j in range(nv)
+             if keep is None or keep((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)}
+
+    def gone(i, j):
+        """Whether a shut line or an opening lies where this cell would be."""
+        if 0 <= i < nu and 0 <= j < nv:
+            return (i, j) not in solid
+        return any(out and name in edges for out, name in ((i < 0, "u"), (i >= nu, "U"), (j < 0, "v"), (j >= nv, "V")))
+
     outer, middle, low, inner, back, shape = {}, {}, {}, {}, {}, {}
     for i, u in enumerate(us):
         for j, v in enumerate(vs):
+            if not any((a, b) in solid for a in (i - 1, i) for b in (j - 1, j)):
+                continue
             p = point(u, v)
             du = point(u + 1e-3, v) - point(u - 1e-3, v)
             dv = point(u, v + 1e-3) - point(u, v - 1e-3)
@@ -456,11 +474,12 @@ def panel(bm, point, us, vs, offset=0.004, thickness=0.012, mat_index=0, edges="
                 n.negate()
             top = p + n * offset
             turn = Vector((0, 0, 0))  # away from the panel, across each edge that is turned in
-            for name, at_edge, along_edge, away in (("u", i == 0, dv, -du), ("U", i == nu, dv, du),
-                                                    ("v", j == 0, du, -dv), ("V", j == nv, du, dv)):
-                if at_edge and name in edges:
+            before, after = gone(i - 1, j - 1) + gone(i - 1, j), gone(i, j - 1) + gone(i, j)
+            under, over = gone(i - 1, j - 1) + gone(i, j - 1), gone(i - 1, j) + gone(i, j)
+            for less, more, away, along_edge in ((before, after, du, dv), (under, over, dv, du)):
+                if less != more:
                     t = along_edge.normalized()
-                    turn += (away - t * away.dot(t)).normalized()
+                    turn += (away - t * away.dot(t)).normalized() * (1 if more > less else -1)
             back[i, j] = (p + n * (offset - thickness), -n)
             shape[i, j] = (n, du.normalized(), dv.normalized())
             if turn.length:
@@ -480,16 +499,31 @@ def panel(bm, point, us, vs, offset=0.004, thickness=0.012, mat_index=0, edges="
                 kept.append(k)
         return kept + [count]
 
-    rows = needed(nu, (0, nv // 2, nv), lambda i, j: (i, j))
-    cols = needed(nv, (0, nu // 2, nu), lambda j, i: (i, j))
+    whole = keep is None
+    rows = needed(nu, (0, nv // 2, nv), lambda i, j: (i, j)) if whole else range(nu + 1)
+    cols = needed(nv, (0, nu // 2, nu), lambda j, i: (i, j)) if whole else range(nv + 1)
     for i in rows:
         for j in cols:
-            inner[i, j] = vert(*back[i, j])
+            if (i, j) in back:
+                inner[i, j] = vert(*back[i, j])
     faces = []
     for grid, us_, vs_ in ((outer, range(nu + 1), range(nv + 1)), (inner, rows, cols)):
         for i, i1 in zip(us_, us_[1:]):
             for j, j1 in zip(vs_, vs_[1:]):
-                faces.append(bm.faces.new((grid[i, j], grid[i1, j], grid[i1, j1], grid[i, j1])))
+                if whole or (i, j) in solid:
+                    faces.append(bm.faces.new((grid[i, j], grid[i1, j], grid[i1, j1], grid[i, j1])))
+    if not whole:
+        for i, j in solid:
+            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            for a, b, beside in zip(corners, corners[1:] + corners[:1], ((i, j - 1), (i + 1, j), (i, j + 1), (i - 1, j))):
+                if beside not in solid:
+                    for near, far in ((outer, middle), (middle, low), (low, inner)):
+                        wall = list(dict.fromkeys((near[a], near[b], far[b], far[a])))
+                        if len(wall) > 2:
+                            faces.append(bm.faces.new(wall))
+        for face in faces:
+            face.material_index = mat_index
+        return
     rim_loop = ([(i, 0) for i in range(nu + 1)] + [(nu, j) for j in range(1, nv + 1)]
                 + [(i, nv) for i in range(nu - 1, -1, -1)] + [(0, j) for j in range(nv - 1, 0, -1)])
     for a, b in zip(rim_loop, rim_loop[1:] + rim_loop[:1]):
@@ -702,18 +736,212 @@ def screen_part(y0, y1, v0):
     return lambda bm: across(bm, cabin_point, y0, y1, lambda y: v0, CABIN_V, count=(24, 32), offset=0.002)
 
 
+# --- the face --------------------------------------------------------------------------------
+# From the top down (docs/CAR_REVAMP.md, 5.2): the bonnet's edge, the light band, body colour, then the headlamps either side
+# of the grille, the number plate across the bumper beam, the corner inlets and the skid plate.
+#
+# `nose_point(q, z)` runs round the front of the car at a height z: q is the half width on the flat of the nose, up to
+# NOSE_Q at its edge, and goes on round the corner and back along the side.
+
+NOSE_Q = 0.80
+BUMPER_Q = NOSE_Q + BUMPER_FRONT - GAP / 2 - NOSE_END  # where the bumper meets the wing
+BAND_END = 1.06  # the light band runs out to a point here, on the side
+
+
+def nose_point(q, z):
+    a, side = abs(q), 1 if q >= 0 else -1
+    if a <= NOSE_Q:
+        x = a if a <= 0.6 else 0.6 + (a - 0.6) / (NOSE_Q - 0.6) * (face_half(0, z) - 0.6)
+        return face_point(0, x, z, side)
+    p = NOSE_END + a - NOSE_Q
+    return body_point(p, v_at_z(p, z), side)
+
+
+def band_low(q):
+    a = abs(q)
+    return 0.752 + 0.012 * ease(0.0, 0.8, a) + 0.0255 * ease(0.78, BAND_END, a)
+
+
+def band_high(q):
+    a = abs(q)
+    return 0.822 - 0.010 * ease(0.3, 0.8, a) - 0.0215 * ease(0.78, BAND_END, a)
+
+
+def between(stops, parts):
+    """Values from stop to stop, each stretch cut into its number of parts."""
+    out = [stops[0]]
+    for a, b, n in zip(stops, stops[1:], parts):
+        out += steps(a, b, n)[1:]
+    return out
+
+
+def lamp_rise(a):
+    """The headlamps' edges climb towards the corners."""
+    return 0.022 * ease(0.54, 0.84, abs(a))
+
+
+GRILLE_TOP, GRILLE_LOW = 0.655, 0.333
+LAMP_A, LAMP_Z = (0.585, 0.775), (0.562, GRILLE_TOP)
+INLET_A, INLET_Z = (0.688, 0.752), (0.375, 0.500)
+
+
+def bumper_point(a, r):
+    """The bumper's own grid, which its openings follow: a across, r up."""
+    b = abs(a)
+    top = band_low(max(b, 0.0)) - GAP / 2
+    stops = [0.355, INLET_Z[0], INLET_Z[1], LAMP_Z[0], LAMP_Z[1], 0.760]
+    rise = lamp_rise(b)
+    heights = [0.355, INLET_Z[0], INLET_Z[1], LAMP_Z[0] + rise, LAMP_Z[1] + rise, top]
+    i = max(0, min(len(stops) - 2, sum(r > s for s in stops) - 1))
+    z = heights[i] + (heights[i + 1] - heights[i]) * (r - stops[i]) / (stops[i + 1] - stops[i])
+    half = 0.42 + 0.08 * min(max((z - 0.30) / 0.355, 0.0), 1.0)  # the grille is wider at the top
+    if b <= 0.5:
+        b *= half / 0.5
+    elif b < LAMP_A[0]:
+        b = half + (LAMP_A[0] - half) * (b - 0.5) / (LAMP_A[0] - 0.5)
+    return nose_point(math.copysign(b, a), z)
+
+
+def offset_point(point, u, v, out):
+    """A point off a surface by `out`, along its normal (outwards at the front of the car)."""
+    n = (point(u + 1e-3, v) - point(u - 1e-3, v)).cross(point(u, v + 1e-3) - point(u, v - 1e-3)).normalized()
+    if n.y > 0:
+        n.negate()
+    return point(u, v) + n * out
+
+
+def well(bm, point, us, vs, front, back, mat_index=0, floor=True, wall=0.002):
+    """The sides of an opening in a surface, from `front` to `back` metres behind it, and its floor."""
+    def loop(grow, out):
+        u0, u1, v0, v1 = us[0] - grow, us[-1] + grow, vs[0] - grow, vs[-1] + grow
+        path = [(u, v0) for u in (u0, *us[1:-1])] + [(u1, v) for v in (v0, *vs[1:-1])]
+        path += [(u, v1) for u in (u1, *us[-2:0:-1])] + [(u0, v) for v in (v1, *vs[-2:0:-1])]
+        return [bm.verts.new(offset_point(point, u, v, -out)) for u, v in path]
+
+    rings = [loop(0, front), loop(0, back), loop(wall, back), loop(wall, front)]
+    n = len(rings[0])
+    for a, b in zip(rings, rings[1:] + rings[:1]):
+        for k in range(n):
+            bm.faces.new((a[k], b[k], b[(k + 1) % n], a[(k + 1) % n])).material_index = mat_index
+    if floor:
+        panel(bm, point, us, vs, offset=-back, thickness=0.003, mat_index=mat_index, outward=Vector((0, -1, 0)))
+
+
+def slat(bm, point, a, b, half, front, back, mat_index=0, parts=2):
+    """A thin bar between two places (u, v) on a surface, standing from `front` to `back` behind it."""
+    along = Vector((b[0] - a[0], b[1] - a[1], 0)).normalized()
+    side = Vector((-along.y, along.x, 0)) * half
+    rings = []
+    for t in steps(0, 1, parts):
+        u, v = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+        rings.append([bm.verts.new(offset_point(point, u + side.x * s, v + side.y * s, -d))
+                      for s, d in ((-0.4, front), (0.4, front), (1, back), (-1, back))])
+    faces = [bm.faces.new(rings[0]), bm.faces.new(list(reversed(rings[-1])))]
+    for r0, r1 in zip(rings, rings[1:]):
+        faces += [bm.faces.new((r0[j], r1[j], r1[(j + 1) % 4], r0[(j + 1) % 4])) for j in range(4)]
+    for f in faces:
+        f.material_index = mat_index
+
+
+LETTERS = {}
+
+
+def lettering(bm, text, size, place, height, mat_index=0):
+    """Raised letters, as real geometry: place(x, y) gives the point and the normal under each corner of them."""
+    if text not in LETTERS:
+        curve = bpy.data.curves.new("Letters", "FONT")
+        curve.body, curve.resolution_u, curve.align_x, curve.align_y = text, 2, "CENTER", "CENTER"
+        obj = bpy.data.objects.new("Letters", curve)
+        mesh = obj.to_mesh()
+        edges = {}
+        for polygon in mesh.polygons:
+            ring = list(polygon.vertices)
+            for a, b in zip(ring, ring[1:] + ring[:1]):
+                edges[a, b] = edges.get((a, b), 0) + 1
+        LETTERS[text] = ([(v.co.x, v.co.y) for v in mesh.vertices], [list(p.vertices) for p in mesh.polygons],
+                         [(a, b) for a, b in edges if (b, a) not in edges])
+        obj.to_mesh_clear()
+        bpy.data.objects.remove(obj)
+        bpy.data.curves.remove(curve)
+    points, polygons, rim = LETTERS[text]
+    low, high = [], []
+    for x, y in points:
+        p, n = place(x * size, y * size)
+        low.append(bm.verts.new(p))
+        high.append(bm.verts.new(p + n * height))
+    faces = [bm.faces.new([high[i] for i in p]) for p in polygons]
+    faces += [bm.faces.new([low[i] for i in reversed(p)]) for p in polygons]
+    faces += [bm.faces.new((low[a], low[b], high[b], high[a])) for a, b in rim]
+    for f in faces:
+        f.material_index = mat_index
+
+
+def badge(bm, centre, normal, radius, mat_index=0, height=0.005):
+    """The Aster star: the outline of a star with six slender rays, like the flower, ridged so that it glints. `radius` is to
+    its points. The rays are kept slim so that it does not read as two crossed triangles."""
+    normal = Vector(normal).normalized()
+    across_ = Vector((0, 0, 1)).cross(normal).normalized()
+    up = normal.cross(across_).normalized()
+
+    def star(scale, out):
+        points = []
+        for k in range(12):
+            r = radius * scale * (1 if k % 2 == 0 else 0.36)
+            a = math.pi / 2 + math.pi * k / 6
+            points.append(bm.verts.new(Vector(centre) + (across_ * math.cos(a) + up * math.sin(a)) * r + normal * out))
+        return points
+
+    rings = [star(1.0, 0.0), star(0.96, height), star(0.66, height), star(0.58, height * 0.5), star(0.58, 0.0)]
+    for a, b in zip(rings, rings[1:] + rings[:1]):
+        for k in range(12):
+            bm.faces.new((a[k], b[k], b[(k + 1) % 12], a[(k + 1) % 12])).material_index = mat_index
+
+
+def hood_point(u, t):
+    """The bonnet in one sheet: u is metres back from the nose's edge, or, below 0, down its face to the light band."""
+    p = NOSE_END + max(u, 0.0)
+    c = bonnet_crease_x(p)
+    x = knots([0.0, c - 0.010, c - 0.003, c + 0.003, c + 0.010, HOOD_X], abs(t))
+    side = 1 if t >= 0 else -1
+    if u >= 0:
+        return body_point(p, v_at_x(p, x), side)
+    top = face_top(0, x)
+    return face_point(0, x, top + (band_high(x) + GAP / 2 - top) * -u, side)
+
+
+WING_X = HOOD_X + GAP
+
+
+def wing_point(u, r, side):
+    """The front wing in one sheet, from the light band's upper edge back to the door: u is metres back from the nose's
+    edge, or, below 0, the corner of the nose's face between the bonnet and the band."""
+    p = NOSE_END + max(u, 0.0)
+    line = band_high(NOSE_Q + p - NOSE_END) + GAP / 2
+    z = max(crease_z(p), line + 0.022)
+    v = knots([v_at_z(p, min(arch_z(p), line - 0.01)), v_at_z(p, line), *(v_at_z(p, z + d) for d in CREASE_ROWS),
+               v_at_x(p, WING_X)], r)
+    if u >= 0:
+        return body_point(p, v, side)
+    rim = face_rim(0, v)
+    corner = (WING_X, band_high(WING_X) + GAP / 2)
+    x, z = (a + (b - a) * -0.96 * u for a, b in zip(rim, corner))
+    return face_point(0, x, z, side)
+
+
 def build_panels():
     for side, lr in ((1, "L"), (-1, "R")):
         front, rear = f"F{lr}", f"R{lr}"
 
         def fender(bm, side=side):
-            skin(bm, BUMPER_FRONT, -0.815, lambda p: v_at_z(p, arch_z(p)), lambda p: v_at_x(p, HOOD_X + GAP), side,
-                 count=(26, 13), edges="uUvV", crease=True)
+            front_end, door_end = BUMPER_FRONT + GAP / 2, -0.815 - GAP / 2
+            ahead = stations(NOSE_END, front_end, 10)
+            us = [-1, -0.75, -0.5, -0.25] + [p - NOSE_END for p in ahead + stations(front_end, door_end, 26)[1:]]
+            rows = steps(0, 1, 11) + [1.5, 2, 3, 4, 5] + steps(5, 6, 6)[1:]
+            panel(bm, lambda u, r: wing_point(u, r, side), us, rows, offset=0.0, thickness=0.014, edges="UvV",
+                  keep=lambda u, r: r > 1 or u > front_end - NOSE_END)
             arch_moulding(bm, -AXLE_Y, side, 1)
-            x = side_x(-1.0, 0.74)
-            blob(bm, (side * (x + 0.001), -1.0, 0.74), (0.004, 0.026, 0.008), power=2.2, mat_index=2)  # side repeater
 
-        group(f"Panel_Fender{lr}", [("Skin", fender, [PAINT, PLASTIC, AMBER], 0)])
+        group(f"Panel_Fender{lr}", [("Skin", fender, [PAINT, PLASTIC], 0)])
 
         def door(y0, y1, glass_from, glass_to, handle_y, side=side, keyhole=False):
             """A door skin with its black window frame. A rear door's lower edge runs up round the wheel arch."""
@@ -779,28 +1007,98 @@ def build_panels():
     group("Panel_SideSkirts", [("Trim", side_skirts, [PLASTIC], 0)])
 
     def front_bumper(bm):
-        """0 paint, 1 black plastic, 2 chrome, 3 number plate, 4 fog lamps. Grilles and lamps are simple stand-ins until
-        the face is built (docs/CAR_REVAMP.md, phase 3)."""
-        face(bm, 0, count=(60, 26))
-        deck(bm, NOSE_END, HOOD_FRONT - GAP / 2, lambda p: HOOD_X + GAP, edges="U")
-        for side in (1, -1):
-            for p0, p1, edges in ((NOSE_END, HOOD_FRONT, ""), (HOOD_FRONT, BUMPER_FRONT, "UV")):
-                skin(bm, p0, p1, lambda p: 1.0, lambda p: v_at_x(p, HOOD_X + GAP), side, count=(8, 14), edges=edges, crease=True)
-            body_panel(bm, NOSE_END, BUMPER_FRONT - 0.006, 1.3, 2.5, side, mat_index=1, offset=0.003, count=(22, 8))  # lower lip
-            rod(bm, (side * 0.64, face_y(0, 0.64, 0.40) + 0.004, 0.40), (side * 0.64, face_y(0, 0.64, 0.40) - 0.008, 0.40),
-                0.032, segments=28, mat_index=2)  # fog lamp
-            rod(bm, (side * 0.64, face_y(0, 0.64, 0.40), 0.40), (side * 0.64, face_y(0, 0.64, 0.40) - 0.011, 0.40),
-                0.026, segments=28, mat_index=4)
-        face(bm, 0, None, face_rim(0, 2.5)[1], count=(48, 6), offset=0.003, mat_index=1)
-        face_patch(bm, 0, -0.42, 0.42, 0.31, 0.68, 0.003, mat_index=1, count=(24, 16), taper=0.43)  # grille
-        for k, z in enumerate((0.340, 0.375, 0.410, 0.590, 0.620, 0.650)):
-            half = 0.40 + 0.215 * (z - 0.31)
-            face_patch(bm, 0, -half, half, z - 0.004, z + 0.004, 0.0055, mat_index=2, count=(24, 1))
-        face_patch(bm, 0, -0.27, 0.27, 0.443, 0.557, 0.0035, mat_index=1)  # number plate on its holder
-        face_patch(bm, 0, -0.26, 0.26, 0.450, 0.550, 0.0060, mat_index=3)
-        rod(bm, (0, face_y(0, 0, 0.765) + 0.004, 0.765), (0, face_y(0, 0, 0.765) - 0.008, 0.765), 0.035, segments=40, mat_index=2)
+        """0 paint, 1 black plastic, 2 satin silver, 3 number plate, 4 gloss black, 5 cladding."""
+        a_stops = [0, 0.5, LAMP_A[0], INLET_A[0], INLET_A[1], LAMP_A[1], NOSE_Q, NOSE_Q + ROUND["length"][0], BUMPER_Q]
+        right = between(a_stops, (10, 2, 4, 3, 1, 1, 7, 6))
+        cols = [-a for a in reversed(right[1:])] + right
+        rows = between([0.355, INLET_Z[0], INLET_Z[1], LAMP_Z[0], LAMP_Z[1], 0.760], (1, 4, 2, 3, 8))
 
-    group("Panel_FrontBumper", [("Skin", front_bumper, [PAINT, PLASTIC, CHROME, PLATE, LAMP], 0)])
+        def painted(a, r):
+            a = abs(a)
+            grille = a < 0.5 and r < GRILLE_TOP
+            lamp = LAMP_A[0] < a < LAMP_A[1] and LAMP_Z[0] < r < LAMP_Z[1]
+            inlet = INLET_A[0] < a < INLET_A[1] and INLET_Z[0] < r < INLET_Z[1]
+            return not (grille or lamp or inlet)
+
+        panel(bm, bumper_point, cols, rows, offset=0.0, thickness=0.014, edges="uUvV", keep=painted)
+
+        # The light band: gloss black, sunk between the bonnet and the bumper, with the star in its middle.
+        band = between([-BAND_END, -NOSE_Q, NOSE_Q, BAND_END], (10, 32, 10))
+        panel(bm, lambda q, t: nose_point(q, band_low(q) - 0.004 + (band_high(q) - band_low(q) + 0.008) * t), band, steps(0, 1, 4),
+              offset=-0.013, thickness=0.004, mat_index=4)
+        z = (band_low(0) + band_high(0)) / 2
+        centre = offset_point(nose_point, 0.0, z, -0.0125)
+        badge(bm, centre, centre - offset_point(nose_point, 0.0, z, -0.03), 0.032, mat_index=2, height=0.006)
+
+        # The grille: a black field with an opening above the bumper beam and one below it, the radiator behind both.
+        def field(a, z):
+            half = 0.42 + 0.08 * min(max((z - 0.30) / 0.355, 0.0), 1.0)
+            return nose_point(a * half / 0.5, z)
+
+        wide, upper, lower = 0.462, (0.577, 0.643), (0.349, 0.432)
+        xs = between([-0.497, -wide, wide, 0.497], (1, 24, 1))
+        panel(bm, field, xs, between([GRILLE_LOW, lower[0], lower[1], upper[0], upper[1], GRILLE_TOP - 0.003], (1, 3, 3, 3, 1)),
+              offset=-0.006, thickness=0.010, mat_index=1, edges="uUvV",
+              keep=lambda a, z: not (abs(a) < wide and (lower[0] < z < lower[1] or upper[0] < z < upper[1])))
+        for low, high in (lower, upper):
+            well(bm, field, steps(-wide + 0.0005, wide - 0.0005, 16), steps(low + 0.0005, high - 0.0005, 2), 0.008, 0.052, mat_index=1,
+                 floor=False)
+            lean = (high - low) * 0.75  # bars that lean out from the middle, like a spread fan
+            for k in range(-17, 18):
+                a = 0.0268 * k
+                tip = a + math.copysign(lean, a) * min(abs(k) / 4, 1)
+                if abs(tip) < wide:
+                    slat(bm, field, (a, low), (tip, high), 0.0032, 0.014, 0.034, mat_index=4)
+                elif abs(a) < wide:
+                    share = (wide - abs(a)) / abs(tip - a)
+                    slat(bm, field, (a, low), (a + (tip - a) * share, low + (high - low) * share), 0.0032, 0.014, 0.034, mat_index=4)
+            middle = (low + high) / 2
+            slat(bm, field, (-wide, middle), (wide, middle), 0.0022, 0.011, 0.034, mat_index=2, parts=24)
+
+        # The number plate, on the closed part of the grille in front of the bumper beam.
+        def on_plate(x, y, out):
+            return offset_point(nose_point, x, 0.5035 + y, out)
+
+        panel(bm, lambda x, y: on_plate(x, y, 0.0), steps(-0.268, 0.268, 8), steps(-0.058, 0.058, 2), offset=-0.0035, thickness=0.004,
+              mat_index=1, outward=Vector((0, -1, 0)))
+        panel(bm, lambda x, y: on_plate(x, y, 0.0), steps(-0.260, 0.260, 8), steps(-0.052, 0.052, 2), offset=0.0, thickness=0.004,
+              mat_index=3, edges="uUvV", outward=Vector((0, -1, 0)))
+        lettering(bm, "ASTER A1", 0.086, lambda x, y: (on_plate(x, y, 0.0), Vector((0, -1, 0))), 0.0015, mat_index=4)
+        for x in (-0.243, 0.243):  # its screws
+            rod(bm, on_plate(x, 0, -0.001), on_plate(x, 0, 0.0018), 0.005, segments=12, mat_index=2)
+
+        # Black corners under the paint, and the skid plate between them, both turned under the car.
+        def under(p, x):
+            return body_point(p, solve(lambda v: body_section(p, v)[0], 0.0, 1.0, abs(x)), 1 if x >= 0 else -1)
+
+        skid, low = 0.424, 0.2805
+        panel(bm, nose_point, steps(-skid, skid, 16), steps(low, GRILLE_LOW - 0.004, 3), offset=0.0, mat_index=2, edges="uUV")
+        panel(bm, under, stations(NOSE_END, -1.84, 4), steps(-skid, skid, 12), offset=0.0, mat_index=2, edges="UvV",
+              outward=Vector((0, -0.3, -1)))
+        for side in (1, -1):
+            def edge(p, t, side=side):
+                wide_ = body_section(p, 1.0)[0]
+                return under(p, side * (skid + GAP + (wide_ - skid - GAP) * t))
+
+            def corner(q, t, side=side):  # its lower edge follows the floor, which drops behind the nose
+                foot = body_point(NOSE_END + q - NOSE_Q, 1.0, side).z if q > NOSE_Q else low
+                return nose_point(side * q, max(foot, 0.0) + (0.351 - foot) * t)
+
+            panel(bm, corner, between([skid + GAP, NOSE_Q, BUMPER_Q], (6, 12)), steps(0, 1, 3),
+                  offset=0.0, mat_index=5, edges="uUV")
+            panel(bm, edge, stations(NOSE_END, BUMPER_FRONT - GAP / 2, 6), steps(0, 1, 5), offset=0.0, mat_index=5, edges="Uv",
+                  outward=Vector((0, -0.3, -1)))
+            inlet = lambda a, r: bumper_point(side * a, r)  # noqa: E731
+            well(bm, inlet, steps(INLET_A[0] + 0.003, INLET_A[1] - 0.003, 3), steps(INLET_Z[0] + 0.003, INLET_Z[1] - 0.003, 4), 0.003, 0.032,
+                 mat_index=1)
+            middle = sum(INLET_A) / 2
+            slat(bm, inlet, (middle, INLET_Z[0] + 0.002), (middle, INLET_Z[1] - 0.002), 0.004, 0.008, 0.030, mat_index=4, parts=4)
+            for a, r, size, mat in ((0.600, 0.435, 0.0105, 0), (0.600, 0.435, 0.0130, 1)):  # parking sensor in its ring
+                rod(bm, offset_point(inlet, a, r, -0.004), offset_point(inlet, a, r, 0.0012 if mat == 0 else 0.0006), size, segments=24,
+                    mat_index=mat)
+        panel(bm, bumper_point, steps(0.575, 0.625, 3), steps(0.505, 0.545, 2), offset=0.0012, thickness=0.004, edges="uUvV")  # tow eye cover
+
+    group("Panel_FrontBumper", [("Skin", front_bumper, [PAINT, PLASTIC, SILVER, PLATE, GLOSS_BLACK, CLADDING], 0)])
 
     def rear_bumper(bm):
         top = TAILGATE_Z - GAP / 2
@@ -1207,7 +1505,19 @@ def arch_liners(bm):
 
 
 def undertray(bm):
-    box(bm, (-0.58, -1.80, 0.165), (0.58, -1.02, 0.175))
+    """Flat under the engine, then up to meet the skid plate behind the bumper."""
+    edge = [(-1.02, 0.165), (-1.62, 0.165), (-1.86, 0.236), (-1.90, 0.262)]
+    path = edge + [(y, z + 0.010) for y, z in reversed(edge)]
+    ends = [[bm.verts.new((x, y, z)) for y, z in path] for x in (-0.58, 0.58)]
+    n = len(edge)
+    for k in range(n - 1):
+        j = 2 * n - 1 - k
+        for end in ends:
+            bm.faces.new((end[k], end[k + 1], end[j - 1], end[j]))
+    for k in range(2 * n):
+        j = (k + 1) % (2 * n)
+        bm.faces.new((ends[0][k], ends[0][j], ends[1][j], ends[1][k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
 
 def build_structure():
@@ -1329,27 +1639,40 @@ def build_body():
             return min(side * a, side * b), max(side * a, side * b)
 
         def headlamp(bm, side=side):
-            """A slim lamp round the corner, a stand-in until the face is built: 0 dark housing, 1 LED daytime strip,
-            2 chrome reflectors, 3 lamp units, 4 indicator, 5 clear cover."""
-            z0, z1, back = 0.742, 0.818, -1.86
+            """The daytime blade in the light band and the headlamp low in the bumper: 0 black housing, 1 blade (its
+            circuit), 2 bezels, 3 dipped beam, 4 main beam, 5 clear covers. Each circuit is one material, so the app can
+            light it (docs/CAR_REVAMP.md, 8.2)."""
+            def band(q, t):
+                return nose_point(side * q, band_low(q) + (band_high(q) - band_low(q)) * t)
 
-            def strip(a, b, offset, mat, inner=0.42, end=back, thickness=0.010):
-                skin(bm, NOSE_END, end, lambda p: v_at_z(p, a), lambda p: v_at_z(p, b), side, mat_index=mat, count=(8, 4),
-                     offset=offset, thickness=thickness)
-                x0, x1 = (inner, None) if side > 0 else (None, -inner)
-                face(bm, 0, a, b, x0, x1, mat_index=mat, count=(14, 4), offset=offset, thickness=thickness)
+            first, last, parts = 0.46, BAND_END - 0.05, 12
+            pitch = (last - first) / parts
+            for k in range(parts):  # the light guide's segments
+                q = first + pitch * k
+                panel(bm, band, steps(q, q + pitch - 0.003, 3), [0.16, 0.30, 0.44], offset=-0.0075, thickness=0.005, mat_index=1)
+            panel(bm, band, between([first - 0.012, NOSE_Q, BAND_END - 0.004], (8, 12)), steps(0.03, 0.97, 3), offset=-0.001, thickness=0.002,
+                  mat_index=5)
 
-            strip(z0, z1, 0.003, 0)
-            strip(z0 + 0.006, z0 + 0.016, 0.007, 1, inner=0.43, end=back - 0.01)
-            body_panel(bm, back - 0.055, back - 0.008, v_at_z(back, z0 + 0.024), v_at_z(back, z1 - 0.008), side, mat_index=4,
-                       offset=0.007, count=(3, 4))
-            for x in (0.50, 0.60):  # projector units
-                y, z = face_y(0, x, 0.787), 0.787
-                blob(bm, (side * x, y, z), (0.023, 0.012, 0.023), mat_index=2)
-                blob(bm, (side * x, y - 0.005, z), (0.015, 0.010, 0.015), power=2.0, mat_index=3)
-            strip(z0, z1, 0.020, 5, thickness=0.003)  # clear cover, its inner face 14 mm clear of the housing
+            def pod(a, r):
+                return bumper_point(side * a, r)
 
-        make(f"Headlight_{label}", headlamp, [PLASTIC, DRL, CHROME, LAMP, AMBER, LENS], lights)
+            inset = 0.003
+            us, vs = steps(LAMP_A[0] + inset, LAMP_A[1] - inset, 10), steps(LAMP_Z[0] + inset, LAMP_Z[1] - inset, 4)
+            well(bm, pod, us, vs, 0.003, 0.046)
+            for k in range(1, 8):  # fins across the back of the housing
+                r = vs[0] + (vs[-1] - vs[0]) * k / 8
+                slat(bm, pod, (us[0], r), (us[-1], r), 0.0016, 0.041, 0.047, parts=8)
+            for a, mat in ((0.640, 4), (0.716, 3)):  # main inside, dipped outside
+                centre = pod(a, sum(LAMP_Z) / 2)
+                front = max(pod(a + d, sum(LAMP_Z) / 2).y for d in (-0.033, 0.033)) + 0.011
+                at = Vector((centre.x, front, centre.z))
+                sleeve(bm, at, Vector((0, 1, 0)), 0.0, 0.006, 0.0265, 0.0325, segments=40, mat_index=2)  # bezel
+                sleeve(bm, at, Vector((0, 1, 0)), 0.006, 0.030, 0.0265, 0.0318, segments=40)
+                sleeve(bm, at, Vector((0, 1, 0)), 0.008, 0.026, 0.0, 0.027, segments=40)
+                blob(bm, at + Vector((0, 0.009, 0)), (0.0235, 0.0085, 0.0235), power=2.0, segments=32, rings=12, mat_index=mat)
+            panel(bm, pod, us, vs, offset=-0.002, thickness=0.003, mat_index=5)
+
+        make(f"Headlight_{label}", headlamp, [PLASTIC, BLADES[label], CHROME, LIT_DIPPED, LIT_MAIN, LENS], lights)
 
         def tail_lamp(bm, side=side):
             x0, x1 = (TAILGATE_X + GAP, None) if side > 0 else (None, -TAILGATE_X - GAP)
@@ -1527,7 +1850,9 @@ def band(bm, points, x0, x1, inner, outer, mat_index=0):
 
 
 def hood(bm):
-    deck(bm, HOOD_FRONT + GAP / 2, BAY_REAR, lambda p: HOOD_X, count=26, edges="uUvV")
+    right = steps(0, 1, 9) + [2, 3, 4] + steps(4, 5, 4)[1:]
+    panel(bm, hood_point, [-1, -0.75, -0.5, -0.25] + [p - NOSE_END for p in stations(NOSE_END, BAY_REAR, 26)],
+          [-t for t in reversed(right[1:])] + right, offset=0.0, thickness=0.014, edges="uUvV", outward=Vector((0, -0.5, 1)))
     for x in (-0.24, 0.24):  # washer jets
         blob(bm, (x, -1.02, top_z(-1.02, x) + 0.003), (0.012, 0.009, 0.006), mat_index=1)
 
