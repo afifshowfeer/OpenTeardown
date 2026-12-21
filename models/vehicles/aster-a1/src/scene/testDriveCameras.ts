@@ -1,6 +1,5 @@
 import { Box3, Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3, type Camera } from 'three'
 import { chaseStep, newChase, newTrackside, sceneDirection, tracksideStep, worldToScene, type RoadNear } from '../sim/testDriveLogic.ts'
-import type { CameraShake } from '../sim/feel.ts'
 import { type CameraState, type SystemCamera } from '../sim/testDriveStore.ts'
 import { LOOKS } from '../sim/driveView.ts'
 import { STEER_LOOKS } from '../sim/steerView.ts'
@@ -239,19 +238,6 @@ export class TestDriveCameras {
     const h = ctx.groundAt(p.x, p.z)
     if (Number.isFinite(h) && p.y < h + clearance) p.y = h + clearance
   }
-}
-
-/** The cameras that shake with the body: those that ride along with it. The trackside one stands still beside the road. */
-const SHAKEN = new Set<CameraState['mode']>(['chase', 'bonnet', 'orbit'])
-export const shakes = (mode: CameraState['mode']) => SHAKEN.has(mode)
-
-/** Adds the shake to a camera already in place (the car faces +Z in the scene, its left is +X). */
-export function shake(camera: Camera, s: CameraShake) {
-  camera.position.x += s.move[0]
-  camera.position.y += s.move[1]
-  camera.position.z += s.move[2]
-  camera.rotateX(s.pitch)
-  camera.rotateZ(s.roll)
 }
 
 /**

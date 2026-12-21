@@ -12,6 +12,8 @@ interface TouchPrefs {
   reverse: boolean
   /** A short buzz when the car hits its bump stops or its underside (src/sim/feel.ts), where the browser can. */
   buzz: boolean
+  /** The engine's beat felt through the phone, faster with the revs (src/sim/feel.ts), where the browser can. */
+  engineBuzz: boolean
   /** The how-to-drive card has been closed once. */
   coached: boolean
   /** The corner window has been opened once. */
@@ -19,6 +21,7 @@ interface TouchPrefs {
   setSteer: (steer: 'wheel' | 'tilt') => void
   setReverse: (reverse: boolean) => void
   setBuzz: (buzz: boolean) => void
+  setEngineBuzz: (engineBuzz: boolean) => void
   setCoached: (coached: boolean) => void
   setPipUsed: () => void
 }
@@ -29,11 +32,13 @@ export const useTouchPrefs = create<TouchPrefs>()(
       steer: 'wheel',
       reverse: false,
       buzz: true,
+      engineBuzz: true,
       coached: false,
       pipUsed: false,
       setSteer: (steer) => set({ steer }),
       setReverse: (reverse) => set({ reverse }),
       setBuzz: (buzz) => set({ buzz }),
+      setEngineBuzz: (engineBuzz) => set({ engineBuzz }),
       setCoached: (coached) => set({ coached }),
       setPipUsed: () => set({ pipUsed: true }),
     }),
