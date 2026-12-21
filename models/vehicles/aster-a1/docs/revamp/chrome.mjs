@@ -6,8 +6,13 @@ import { join } from 'node:path'
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** A new Chrome with one page: `send` a protocol command, run `js`, `open` a test-drive address and wait for the island. */
-export async function openChrome({ phone = false } = {}) {
+/**
+ * A new Chrome with one page: `send` a protocol command, run `js`, `open` a test-drive address and wait for the island.
+ * `chip`: on a laptop with two graphics chips, 'fast' or 'weak' (the one built into the processor, which browsers on Windows
+ * use unless told otherwise). `uncapped`: frames as fast as they come, not 60 a second, so a frame's time is what it costs.
+ * `size`: the window, CSS pixels and pixel ratio.
+ */
+export async function openChrome({ phone = false, chip = 'fast', uncapped = false, size } = {}) {
   const chromePath = [
     process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
@@ -16,7 +21,8 @@ export async function openChrome({ phone = false } = {}) {
   const port = 9400 + Math.floor(Math.random() * 400)
   spawn(chromePath, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'capture-'))}`,
-    '--no-first-run', '--ignore-gpu-blocklist', '--force_high_performance_gpu', 'about:blank',
+    '--no-first-run', '--ignore-gpu-blocklist', chip === 'weak' ? '--force_low_power_gpu' : '--force_high_performance_gpu',
+    ...(uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []), 'about:blank',
   ], { stdio: 'ignore' })
   let target
   for (let i = 0; i < 50 && !target; i++) {
@@ -46,7 +52,7 @@ export async function openChrome({ phone = false } = {}) {
   await send('Runtime.enable')
   await send('Emulation.setDeviceMetricsOverride', phone
     ? { width: 844, height: 390, deviceScaleFactor: 3, mobile: true }
-    : { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+    : { width: size?.[0] ?? 1280, height: size?.[1] ?? 720, deviceScaleFactor: size?.[2] ?? 1, mobile: false })
   if (phone) {
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
     await send('Emulation.setCPUThrottlingRate', { rate: 4 })

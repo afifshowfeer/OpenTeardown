@@ -2,10 +2,15 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { Frustum, Matrix4, PerspectiveCamera, Sphere, Vector3 } from 'three'
+import { BoxGeometry, Euler, Frustum, Matrix4, MeshStandardMaterial, PerspectiveCamera, Sphere, Vector3 } from 'three'
 import { fileURLToPath } from 'node:url'
-import { autoLevel, CPU_SHARE, DynamicResolution, GRAPHICS } from '../src/scene/graphics.ts'
-import { bayer4, drawDistances, FADE, farWeight, inShadowBox, inView, keptFraction, nearWeight, shadowBox, TURN, viewOf } from '../src/scene/worldScatter.ts'
+import {
+  AIM, autoLevel, chipOf, CPU_SHARE, DynamicResolution, GRAPHICS, KEEP, levelBelow, LEVELS, Lowering, plainName, ScreenRate, softLeaves, withLearned,
+} from '../src/scene/graphics.ts'
+import { farBatches } from '../src/scene/worldFar.ts'
+import {
+  bayer4, DRAW_ORDER, drawDistances, FADE, farWeight, inShadowBox, inView, keptFraction, nearestFirst, nearWeight, shadowBox, shadowInView, TURN, viewOf,
+} from '../src/scene/worldScatter.ts'
 import { impostorViews } from '../src/scene/worldImpostor.ts'
 import { evalSegment, segmentBoxes } from '../src/world/terrainRoads.ts'
 import type { Terrain } from '../src/world/terrain.ts'
@@ -27,28 +32,146 @@ test('graphics: phones and tablets get the light level, a desktop the full one',
   assert.ok(GRAPHICS.light.shadowMap < GRAPHICS.full.shadowMap && GRAPHICS.light.maxDpr < GRAPHICS.full.maxDpr)
 })
 
+const CARD = 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11)'
+const BUILT_IN = 'ANGLE (AMD, AMD Radeon(TM) Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)'
+
+test('graphics: a chip built into the processor gets the medium level, a graphics card the full one', () => {
+  for (const name of [CARD, 'ANGLE (AMD, AMD Radeon RX 7600 (0x7480) Direct3D11)', 'ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics)', 'Apple M2', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)', '']) {
+    assert.equal(autoLevel({ touch: false, chip: name }), 'full', name)
+  }
+  for (const name of [BUILT_IN, 'ANGLE (Intel, Intel(R) UHD Graphics 620 (0x5917) Direct3D11)', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)', 'ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics)', 'ANGLE (AMD, AMD Radeon 780M Graphics)', 'Intel(R) Arc(TM) Graphics']) {
+    assert.equal(autoLevel({ touch: false, chip: name }), 'medium', name)
+  }
+  assert.equal(chipOf('Google SwiftShader'), 'none')
+  assert.equal(autoLevel({ touch: false, chip: 'Google SwiftShader' }), 'light')
+  assert.equal(autoLevel({ touch: true, chip: 'Adreno (TM) 740' }), 'light')
+  assert.equal(plainName(BUILT_IN), 'AMD Radeon Graphics')
+  assert.equal(plainName(CARD), 'NVIDIA GeForce RTX 4060 Laptop GPU')
+  assert.equal(plainName('Adreno (TM) 740'), 'Adreno 740')
+})
+
+test('graphics: each level draws no more than the one above it, and only a card or a phone softens its leaves', () => {
+  for (const [more, less] of [[GRAPHICS.full, GRAPHICS.medium], [GRAPHICS.medium, GRAPHICS.light]] as const) {
+    for (const k of ['maxDpr', 'shadowMap', 'shadowSize', 'near', 'mid', 'far', 'plants', 'thinFrom', 'thinTo', 'details', 'thinObjects'] as const) assert.ok(less[k] <= more[k], k)
+  }
+  assert.deepEqual([softLeaves('full', false), softLeaves('medium', false), softLeaves('light', false), softLeaves('light', true)], [true, false, false, true])
+})
+
+test('graphics: what a chip turned out to manage holds Auto down, on that chip, for a week', () => {
+  const learned = { chip: CARD, level: 'medium' as const, on: 1000 }
+  assert.equal(withLearned('full', learned, CARD, 2000), 'medium')
+  assert.equal(withLearned('light', learned, CARD, 2000), 'light', 'never up')
+  assert.equal(withLearned('full', learned, BUILT_IN, 2000), 'full', 'another chip')
+  assert.equal(withLearned('full', learned, CARD, 1000 + KEEP), 'full', 'long ago')
+  assert.equal(withLearned('full', null, CARD, 2000), 'full')
+  assert.deepEqual(LEVELS.map(levelBelow), ['medium', 'light', null])
+})
+
 /** Runs `seconds` of frames of `ms` each, `cpu` of it on the main thread; returns the pixel ratio after. */
 function run(r: DynamicResolution, seconds: number, ms: number, cpu: number) {
   for (let t = 0; t < seconds * 1000; t += ms) r.frame(ms, cpu)
   return r.dpr
 }
 
-test('dynamic resolution: steps down when the graphics chip is slow, back up when there is time to spare', () => {
+test('dynamic resolution: steps down when the graphics chip is slow, by two steps when it is far off', () => {
   const r = new DynamicResolution(1, 1.5)
-  assert.equal(run(r, 0.5, 33, 8), 1.5, 'no step within the first second')
-  assert.equal(run(r, 1.5, 33, 8), 1.375, 'one step a second at most')
-  assert.equal(run(r, 10, 33, 8), 1, 'never below the minimum')
-  assert.equal(run(r, 2, 10, 5), 1, 'three fast seconds before a step up')
-  assert.equal(run(r, 2, 10, 5), 1.125)
-  assert.equal(run(r, 60, 10, 5), 1.5, 'never above the maximum')
+  assert.equal(run(r, 0.5, 21, 4), 1.5, 'no step within the first second')
+  assert.equal(run(r, 1.2, 21, 4), 1.375, '47 a second is slow too, though it was let be before')
+  assert.equal(run(r, 10, 21, 4), 1, 'never below the minimum')
+  const far = new DynamicResolution(0.75, 1.5)
+  assert.equal(run(far, 1.5, 33, 4), 1.25)
+})
+
+test('dynamic resolution: comes back on a 60 a second screen, where frames are never quicker than that', () => {
+  const r = new DynamicResolution(1, 1.5)
+  run(r, 10, 33, 4)
+  assert.equal(r.dpr, 1)
+  assert.equal(run(r, 3, 1000 / 60, 4), 1, 'some seconds on time first')
+  assert.ok(run(r, 60, 1000 / 60, 4) === 1.5, 'and all the way, step by step')
+})
+
+test('dynamic resolution: settles on what the chip can do instead of going up and down', () => {
+  // A chip that holds 60 at a pixel ratio of 1.25 and not above.
+  const r = new DynamicResolution(0.75, 1.5)
+  let changes = 0, late = 0, frames = 0
+  for (let t = 0; t < 300_000;) {
+    const ms = r.dpr > 1.25 ? 21 : 1000 / 60
+    if (r.frame(ms, 4) && t > 60_000) changes++
+    if (t > 60_000) { frames++; if (ms > 17) late++ }
+    t += ms
+  }
+  assert.ok(r.dpr === 1.25 || r.dpr === 1.375)
+  assert.ok(changes <= 12, `${changes} changes in four minutes`)
+  assert.ok(late / frames < 0.06, `${late} of ${frames} late`)
 })
 
 test('dynamic resolution: a slow frame held up by the main thread keeps its sharpness', () => {
   const r = new DynamicResolution(1, 1.5)
   assert.equal(run(r, 10, 33, 33 * (CPU_SHARE + 0.1)), 1.5)
+  assert.ok(r.struggling, 'but it is late all the same')
   // A hidden tab's gap is not a slow frame.
   assert.equal(r.frame(2000, 0), false)
   assert.equal(r.dpr, 1.5)
+})
+
+test('dynamic resolution: aims for the screen\'s own rate where that is under 60', () => {
+  const rate = (ms: number, n = 60) => { const s = new ScreenRate(); for (let k = 0; k < n; k++) s.frame(k % 4 ? ms : ms * 2); return s.aim }
+  assert.equal(rate(20), 20, '50 a second')
+  assert.ok(Math.abs(rate(33.3) - 33.3) < 0.1, 'a phone saving its battery')
+  assert.equal(rate(1000 / 144), AIM, 'a quick screen: 60 is enough')
+  assert.equal(rate(33, 5), AIM, 'too few to tell')
+  const r = new DynamicResolution(0.75, 1.5)
+  r.aim = rate(20)
+  assert.equal(run(r, 30, 20, 4), 1.5, 'nothing given up for a rate the screen does not have')
+})
+
+test('lowering: after six seconds late with nothing left to give, not for a short bad patch', () => {
+  const l = new Lowering()
+  const go = (seconds: number, bad: boolean) => { let n = 0; for (let t = 0; t < seconds * 1000; t += 25) if (l.frame(25, bad)) n++; return n }
+  assert.equal(go(4, true), 0)
+  assert.equal(go(3, false), 0)
+  assert.equal(go(4, true), 0)
+  assert.equal(go(4, true), 1)
+})
+
+test('scatter: drawn nearest first', () => {
+  const away = Float32Array.from([40, 3.2, 700, 3.9, 0, 12, 599.9])
+  const out = new Int32Array(7)
+  nearestFirst(away, 7, out, new Uint32Array(1300))
+  assert.deepEqual([...out], [4, 1, 3, 5, 0, 6, 2])
+  assert.ok(DRAW_ORDER.near < DRAW_ORDER.mid && DRAW_ORDER.mid < 0 && DRAW_ORDER.far > 1, 'the land (1) before the far pictures')
+})
+
+test('scatter: a tree behind the camera whose shadow falls into the view keeps it, one whose shadow falls away does not', () => {
+  // The camera looks north, 40 degrees to each side; the sun stands south at 40 degrees up, so shadows point north.
+  const half = (40 * Math.PI) / 180
+  const w = { x: 0, y: 1, sin: Math.sin(half), cos: Math.cos(half) }
+  const sun = { d: [0, -Math.cos(half), Math.sin(half)] as [number, number, number] }
+  assert.ok(!inView(w, 0, -12, 3), 'the tree itself is not seen')
+  assert.ok(shadowInView(w, sun, 0, -12, 10, 3), 'its shadow is')
+  const north = { d: [0, Math.cos(half), Math.sin(half)] as [number, number, number] }
+  assert.ok(!shadowInView(w, north, 0, -12, 10, 3))
+  // Never leaves out the shadow of a tree that is seen itself.
+  for (let k = 0; k < 200; k++) {
+    const dx = ((k * 37) % 100) - 50, dy = ((k * 61) % 100) - 50
+    if (inView(w, dx, dy, 3)) assert.ok(shadowInView(w, north, dx, dy, 10, 3))
+  }
+})
+
+test('far copies: tiles of one material share one draw, each shown by itself, with a material of its own', () => {
+  const tile = (n: number) => new BoxGeometry(n, 1, 1)
+  const a = new MeshStandardMaterial(), b = new MeshStandardMaterial()
+  a.customProgramCacheKey = () => 'mine'
+  a.envMapRotation = new Euler(0, 1, 0)
+  const { batches, pieces } = farBatches([
+    { geometry: tile(1), material: a, name: 'WB_ground|1_1' }, { geometry: tile(2), material: b, name: 'WB_plain|1_1' }, { geometry: tile(3), material: a, name: 'WB_ground|1_2' },
+  ])
+  assert.deepEqual(batches.map((m) => m.name), ['WB_ground:far', 'WB_plain:far'])
+  assert.ok(pieces[0].batch === pieces[2].batch && pieces[0].id !== pieces[2].id && pieces[1].batch !== pieces[0].batch)
+  pieces[0].batch.setVisibleAt(pieces[0].id, false)
+  assert.equal(pieces[2].batch.getVisibleAt(pieces[2].id), true)
+  const twin = batches[0].material as MeshStandardMaterial
+  assert.ok(twin !== a && twin.customProgramCacheKey() === 'mine' && twin.envMapRotation === a.envMapRotation)
 })
 
 test('scatter: one version fades in before the other fades out, so a tree is never see-through', () => {
@@ -71,7 +194,7 @@ test('scatter: one version fades in before the other fades out, so a tree is nev
 })
 
 test('scatter: each version ends where the next begins, with room for both fades, and phones change sooner', () => {
-  for (const g of [GRAPHICS.full, GRAPHICS.light]) {
+  for (const g of [GRAPHICS.full, GRAPHICS.medium, GRAPHICS.light]) {
     for (const [draw, midTo] of [[[35, 600], 75], [[30, 400], 60], [[40, 200], undefined], [[45, 70], undefined]] as const) {
       const [near, mid, far] = drawDistances([...draw], g, midTo)
       if (midTo === undefined) assert.equal(mid, near)

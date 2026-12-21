@@ -50,6 +50,7 @@ test('grass: no track across the island when the car is put somewhere else, and 
 test('grass: the Light level has a fraction of the blades', () => {
   const blades = (g: (typeof GRAPHICS)['full']) => g.grass.squares.reduce((n, [count]) => n + count * g.grass.blades, 0)
   assert.ok(blades(GRAPHICS.full) >= 60_000 && blades(GRAPHICS.full) <= 110_000)
+  assert.ok(blades(GRAPHICS.medium) <= 0.65 * blades(GRAPHICS.full))
   assert.ok(blades(GRAPHICS.light) <= 12_500)
 })
 

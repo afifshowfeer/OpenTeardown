@@ -91,7 +91,9 @@ export interface WorldStatus {
   stats: { calls: number; triangles: number; terrainTriangles: number; terrainDraws: number; frameMs: number;
     chunksPerLevel: number[]; pagesLoaded: number; dpr?: number; level?: string;
     /** The worst frame of the last 3 s and the main thread's share of a frame, ms; the canvas's own pixels. */
-    worstMs?: number; busyMs?: number; pixels?: [number, number] } | null
+    worstMs?: number; busyMs?: number; pixels?: [number, number];
+    /** What draws it (graphics.ts, plainName). */
+    chip?: string } | null
 }
 
 /** The figures the side panel and the dock show, published about ten times a second. */

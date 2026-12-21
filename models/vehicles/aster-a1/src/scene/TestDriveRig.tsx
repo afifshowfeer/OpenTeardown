@@ -215,7 +215,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     shadowed.current = true
     // The copy casts what the solid car casts; the real parts then cast nothing (see the frame callback).
     rig.proxy.build(pose, new Set(meshes.filter((c) => casts(c, false) && !rig.inside.has(c.mesh)).map((c) => c.mesh)),
-      currentGraphics().level === 'light')
+      currentGraphics().half)
     rig.proxy.layer(true)
     copyCasts.current = false
     return () => {
