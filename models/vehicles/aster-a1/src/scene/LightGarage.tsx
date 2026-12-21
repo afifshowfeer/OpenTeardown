@@ -5,7 +5,7 @@ import {
   HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, PointLight, RepeatWrapping,
   RGBAFormat, Scene, SpotLight, SRGBColorSpace, type Material, type Side as FaceSide, type Texture, type WebGLRenderer,
 } from 'three'
-import { beamPicture, dippedBeam, mainBeam } from '../sim/beams.ts'
+import { BEAM_CONE as CONE, beamPicture, dippedBeam, mainBeam } from '../sim/beams.ts'
 import { lampOnBench, useLights } from '../sim/lightStore.ts'
 import type { Circuit, LampOutput, Side } from '../sim/lights.ts'
 import { lampLook } from './pose/lamps.ts'
@@ -20,8 +20,7 @@ import { lampLook } from './pose/lamps.ts'
 const ROOM = { side: 4.6, back: -6.2, front: 11.98, top: 3.4 }
 /** Where the headlamps are, between the dipped and main lenses of each side. */
 const LAMP = { x: 0.664, y: 0.6185, z: 2.0 }
-/** The spot light's half angle, degrees, and its strength, in the garage's light. */
-const CONE = 40
+/** The spot lights' strength, in the garage's light. */
 const BEAM = 620
 const PICTURE = 512
 

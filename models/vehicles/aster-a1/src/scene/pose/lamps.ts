@@ -80,8 +80,11 @@ export class LampPoser {
     return this.lamps.map((l) => [l.material, l.circuit])
   }
 
-  /** Lights each circuit. `drawing`: the flat drawing style is on. `failed`: the side whose rear indicator lamp is dead. */
-  pose(out: LampOutput, drawing = false, failed: Side | null = null) {
+  /**
+   * Lights each circuit. `drawing`: the flat drawing style is on. `failed`: the side whose rear indicator lamp is dead. `boost`: how
+   * much stronger they shine for a darker exposure, to look as bright as by day.
+   */
+  pose(out: LampOutput, drawing = false, failed: Side | null = null, boost = 1) {
     for (const l of this.lamps) {
       const level = isDead(l, failed) ? 0 : out[l.circuit]
       const { colour, strength } = lampLook(l.circuit, out)
@@ -92,7 +95,7 @@ export class LampPoser {
         l.material.emissiveIntensity = level ? 0.5 + 0.5 * level : 0.72
       } else {
         l.material.emissive.copy(colour)
-        l.material.emissiveIntensity = strength * level
+        l.material.emissiveIntensity = strength * level * boost
         // A coloured lamp's own plastic is pale: lit, it must not mirror the day's white light as well.
         l.material.color.copy(UNLIT[l.circuit] ?? l.colour).multiplyScalar(level && colour.b < 0.5 ? 0.15 : 1)
       }

@@ -1,0 +1,174 @@
+{
+ "home-front34": {
+  "calls": 650,
+  "triangles": 609800
+ },
+ "drive-yard": {
+  "all": {
+   "calls": 105,
+   "triangles": 708798
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 353788
+  },
+  "frameMs": 16.9,
+  "busyMs": 15,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "drive-front": {
+  "all": {
+   "calls": 104,
+   "triangles": 745411
+  },
+  "car": {
+   "calls": 9,
+   "triangles": 440385
+  },
+  "frameMs": 17.3,
+  "busyMs": 15.3,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "drive-side": {
+  "all": {
+   "calls": 90,
+   "triangles": 743606
+  },
+  "car": {
+   "calls": 9,
+   "triangles": 440385
+  },
+  "frameMs": 17,
+  "busyMs": 14.7,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "drive-town": {
+  "all": {
+   "calls": 140,
+   "triangles": 694265
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 353788
+  },
+  "frameMs": 20.7,
+  "busyMs": 18.8,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "drive-forest": {
+  "all": {
+   "calls": 84,
+   "triangles": 698091
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 353788
+  },
+  "frameMs": 18.3,
+  "busyMs": 16.3,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "drive-straight": {
+  "all": {
+   "calls": 122,
+   "triangles": 650115
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 353788
+  },
+  "frameMs": 19.5,
+  "busyMs": 17.6,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "night-chase": {
+  "all": {
+   "calls": 106,
+   "triangles": 708902
+  },
+  "car": {
+   "calls": 7,
+   "triangles": 353892
+  },
+  "frameMs": 18.7,
+  "busyMs": 16.7,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "night-front": {
+  "all": {
+   "calls": 105,
+   "triangles": 745515
+  },
+  "car": {
+   "calls": 10,
+   "triangles": 440489
+  },
+  "frameMs": 16.6,
+  "busyMs": 14.3,
+  "dpr": 1.375,
+  "level": "light"
+ },
+ "night-dipped": {
+  "all": {
+   "calls": 286,
+   "triangles": 588539
+  },
+  "car": {
+   "calls": 174,
+   "triangles": 292768
+  },
+  "frameMs": 31.5,
+  "busyMs": 29.4,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "night-main": {
+  "all": {
+   "calls": 286,
+   "triangles": 588539
+  },
+  "car": {
+   "calls": 174,
+   "triangles": 292768
+  },
+  "frameMs": 30.7,
+  "busyMs": 28.5,
+  "dpr": 1.5,
+  "level": "light"
+ },
+ "night-forest": {
+  "all": {
+   "calls": 253,
+   "triangles": 644144
+  },
+  "car": {
+   "calls": 174,
+   "triangles": 292768
+  },
+  "frameMs": 30.4,
+  "busyMs": 28.1,
+  "dpr": 1.375,
+  "level": "light"
+ },
+ "night-town": {
+  "all": {
+   "calls": 141,
+   "triangles": 694369
+  },
+  "car": {
+   "calls": 7,
+   "triangles": 353892
+  },
+  "frameMs": 19.6,
+  "busyMs": 17.5,
+  "dpr": 1.5,
+  "level": "light"
+ }
+}

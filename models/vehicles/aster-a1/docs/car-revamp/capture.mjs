@@ -1,6 +1,6 @@
 /**
  * The car in the app itself, the same pictures every time (CAR_REVAMP.md, section 11): the explorer's home view from
- * six places, and the test drive from its outside cameras, with what the car costs to draw there. It drives an
+ * six places, and the test drive from its outside cameras, by day and by night, with what the car costs to draw there. It drives an
  * installed Chrome (docs/revamp/chrome.mjs).
  *
  *   npx vite --config apps/explorer/vite.config.ts --port 5197 --strictPort      (in another terminal)
@@ -35,6 +35,12 @@ const MODES = {
 }
 const DRIVE = {
   yard: 'yard', front: 'yard&cam=200,8,4', side: 'yard&cam=90,6,5', town: 'town', forest: 'forest', straight: 'straight',
+}
+/** By night (section 8.5): where, and what to do there first. Auto turns the dipped beams on by itself. */
+const NIGHT = {
+  chase: ['yard', ''], front: ['yard&cam=200,8,4', ''], dipped: ['straight', `S().pickCamera('bonnet')`],
+  main: ['straight', `S().pickCamera('bonnet'); S().setMainBeam(true)`], forest: ['forest', `S().pickCamera('bonnet')`],
+  town: ['town', ''], hazards: ['yard', `S().toggleHazards()`],
 }
 const wanted = (name) => !only || only.includes(name)
 
@@ -110,6 +116,19 @@ for (const [name, query] of Object.entries(DRIVE)) {
   await sleep(4000)
   stats[`drive-${name}`] = await js(COUNTS)
   await shoot(`drive-${name}`)
+}
+for (const [name, [query, first]] of Object.entries(NIGHT)) {
+  if (!wanted(`night-${name}`)) continue
+  await open(`${site}/?testdrive=${query}&night`, name)
+  await bare()
+  await sleep(1500)
+  await js(`(() => { const S = () => window.__testDrive.getState(); S().ignition() })()`)
+  // Main beam and the rest want the engine running.
+  await sleep(2500)
+  await js(`(() => { const S = () => window.__testDrive.getState(); ${first} })()`)
+  await sleep(2500)
+  stats[`night-${name}`] = await js(COUNTS)
+  await shoot(`night-${name}`)
 }
 writeFileSync(join(out, phone ? 'stats-phone.json' : 'stats.json'), JSON.stringify(stats, null, 1))
 await close()

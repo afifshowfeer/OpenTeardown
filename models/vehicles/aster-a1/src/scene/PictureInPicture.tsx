@@ -5,6 +5,7 @@ import { isSystemCamera, useTestDrive } from '../sim/testDriveStore.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
 import { seeProxy } from './carProxy.ts'
 import { seeGlare } from './lampGlare.ts'
+import { exposureFor } from './worldNight.ts'
 import { hidesInside, isOutside, LENS, TestDriveCameras, type CameraContext, type InsideParts } from './testDriveCameras.ts'
 
 /**
@@ -124,7 +125,10 @@ export default function PictureInPicture({ root, main, inside, copy }: Props) {
     gl.setScissor(x, y, w, h)
     gl.setViewport(x, y, w, h)
     gl.autoClear = true
+    const exposure = gl.toneMappingExposure
+    gl.toneMappingExposure = exposureFor(pip.inset.mode)
     gl.render(scene, inset)
+    gl.toneMappingExposure = exposure
     gl.setScissorTest(false)
     gl.setViewport(0, 0, size.x, size.y)
     gl.autoClear = autoClear
