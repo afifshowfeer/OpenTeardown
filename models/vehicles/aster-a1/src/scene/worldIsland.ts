@@ -3,6 +3,7 @@ import {
 } from 'three'
 import { WORLD_URL, type WorldManifest } from './worldData.ts'
 import { replace } from './shaderPatch.ts'
+import { beamLight } from './headlampBeam.ts'
 import type { ShadowBox } from './worldScatter.ts'
 
 /**
@@ -106,6 +107,6 @@ float islandSun(vec3 p) {
   }
 }
 
-/** three's light loop with the sun dimmed by `islandSun`. */
-const SUNLIT = replace(ShaderChunk.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );',
+/** three's light loop with the headlamps' beam, and with the sun dimmed by `islandSun`. */
+const SUNLIT = replace(beamLight(ShaderChunk.lights_fragment_begin), 'getDirectionalLightInfo( directionalLight, directLight );',
   'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= islandSun( vIsland );')

@@ -42,7 +42,7 @@ void main() {
 
 const skyFragment = (a: Atmosphere) => `
 uniform vec3 horizon, low, zenith, ground, sun;
-uniform float blend, shown, disc, trees;
+uniform float blend, shown, disc, trees, night;
 uniform sampler2D picture;
 varying vec3 vDir;
 void main() {
@@ -60,6 +60,18 @@ void main() {
       // Bearing across (0 = north, -z; clockwise), height up; no mip levels, so the seam does not show.
       vec2 at = vec2( atan( dir.x, -dir.z ) / 6.28318531, e / 90.0 );
       c = mix( c, ${a.sky.range.toFixed(3)} * pow( texture2D( picture, at ).rgb, vec3( ${a.sky.gamma.toFixed(3)} ) ), shown );
+    }
+    if ( night > 0.0 ) {
+      // The day's sky is brighter beside its land than a night's. Stars where it is clear, fewer and fainter low down.
+      float clear = smoothstep( 0.1, 0.45, ( c.b - c.r ) / max( c.b, 1e-3 ) );
+      c *= mix( 1.0, mix( 0.5, 0.34, clear ), night );
+      vec3 p = dir * 190.0, cell = floor( p );
+      vec3 q = fract( cell * vec3( 0.1031, 0.1030, 0.0973 ) );
+      q += dot( q, q.yxz + 33.33 );
+      vec3 any = fract( ( q.xxy + q.yxx ) * q.zyx );
+      float big = any.x * any.x * any.x;
+      float star = ( 1.0 - smoothstep( 0.0, 0.2 + 0.16 * big, length( p - cell - 0.25 - 0.5 * any ) ) ) * step( 0.86, fract( any.y * 17.3 + any.z ) );
+      c += night * clear * star * ( 0.25 + 5.0 * big * big ) * smoothstep( 4.0, 22.0, e ) * vec3( 0.86, 0.94, 1.1 );
     }
     float d = 1.0 - dot( dir, sun );
     c += disc * vec3( 1.0, 0.93, 0.8 ) * ( 40.0 * smoothstep( 4.4e-5, 3.2e-5, d ) + 2.5 * exp( -d * 2500.0 ) + 0.35 * exp( -d * 120.0 ) );
@@ -116,6 +128,7 @@ export function skyDome(atmosphere: Atmosphere, picture: Texture | null, { groun
       sun: { value: new Vector3(...atmosphere.sun.direction_gltf).normalize() },
       disc: { value: disc ? 1 : 0 },
       trees: { value: trees ? 1 : 0 },
+      night: { value: 0 },
       picture: { value: picture },
       shown: { value: picture ? 1 : 0 },
     },

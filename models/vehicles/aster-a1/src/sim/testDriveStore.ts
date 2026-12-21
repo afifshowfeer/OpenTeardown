@@ -211,6 +211,8 @@ interface TestDriveState {
   sound: boolean
   /** The lamps' switches and which are lit (lights.ts), for the controls; the rig reads `lampOutput()`. */
   lights: LightsView
+  /** Night on the island (kept between visits): the switch on Auto then has the headlamps on. */
+  night: boolean
   open: () => void
   close: () => void
   /** Puts the car down at a named spot (and the simulation with it). */
@@ -239,6 +241,7 @@ interface TestDriveState {
   setAbs: (on: boolean) => void
   setAntiStall: (on: boolean) => void
   setSound: (on: boolean) => void
+  setNight: (night: boolean) => void
   setHeadlamps: (head: HeadSwitch) => void
   /** Main beam and the rear fog lamp need the dipped beam: without it a message says so. */
   setMainBeam: (on: boolean) => void
@@ -290,6 +293,16 @@ interface TestDriveState {
   dismissCard: () => void
   /** Shows a result of this session again. */
   showCard: (index: number) => void
+}
+
+const NIGHT_KEY = 'openteardown-night'
+/** Day unless the last visit ended by night. */
+function rememberedNight() {
+  try {
+    return typeof window !== 'undefined' && localStorage.getItem(NIGHT_KEY) === '1'
+  } catch {
+    return false
+  }
 }
 
 export const CHASE: CameraState = { mode: 'chase', yaw: 0, pitch: 0.2, distance: 6.2 }
@@ -400,6 +413,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   antiStall: false,
   sound: true,
   lights: viewLights(lights, null),
+  night: rememberedNight(),
   open: () => {
     const car = get().car
     Object.assign(car, atSpot('yard'))
@@ -493,6 +507,12 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   setAbs: (abs) => set({ abs }),
   setAntiStall: (antiStall) => set({ antiStall }),
   setSound: (sound) => set({ sound }),
+  setNight: (night) => {
+    set({ night })
+    try {
+      localStorage.setItem(NIGHT_KEY, night ? '1' : '0')
+    } catch { /* no storage here, or it is blocked: night lasts as long as the visit */ }
+  },
   setHeadlamps: (head) => {
     lights.setHead(head)
     publishLights()
@@ -635,6 +655,7 @@ function workLights(f: TestDriveFrame) {
   i.engine = f.engine
   i.steeringWheel = f.steering.wheelAngle
   i.speed = f.speed
+  i.night = useTestDrive.getState().night
   lights.update(i)
   recordCar.lights = packLamps(lights.out)
   publishLights(recordCar.lights)
@@ -1226,6 +1247,8 @@ export function openFromUrl(search: string) {
   const at = params.get('at')?.split(',').map(Number)
   if (at && at.length >= 3 && at.every(Number.isFinite)) SPOTS.at = { label: 'From the address', x: at[0], y: at[1], z: 10, heading: deg(at[2]) }
   state.jumpTo(spot || 'yard')
+  // `&night` or `&day`: for this visit only.
+  if (params.has('night') || params.has('day')) useTestDrive.setState({ night: params.has('night') })
   const cam = params.get('cam')?.split(',').map(Number)
   if (cam && cam.length >= 3 && cam.every(Number.isFinite)) {
     state.setCamera({ mode: 'orbit', yaw: deg(cam[0]), pitch: deg(cam[1]), distance: cam[2] })

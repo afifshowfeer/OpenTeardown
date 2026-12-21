@@ -16,6 +16,8 @@ import { SuspensionPoser, type SteeringInput } from './pose/suspension.ts'
 import { BrakePoser, type BrakePose } from './pose/brakes.ts'
 import { LampPoser } from './pose/lamps.ts'
 import { LampGlare, seeGlare } from './lampGlare.ts'
+import { carBody } from './headlampBeam.ts'
+import { dusk } from './worldNight.ts'
 import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
 import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
 import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, shake, shakes, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
@@ -508,6 +510,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       arrowsRef.current?.update(null)
     }
     pose.updateMatrixWorld()
+    carBody.copy(pose.matrixWorld)
 
     // A jump (a spot, the yard, recovery) puts the chase camera back behind the car.
     const jumped = jumps() !== lastJump.current
@@ -541,9 +544,9 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     // style is on. The shadow belongs to the main window's car.
     const { drawing, hoveredId } = useStore.getState()
     const lamps = lampOutput()
-    rig.lamps.pose(lamps, drawing)
+    rig.lamps.pose(lamps, drawing, null, dusk.lamps)
     if (drawing) glareRef.current?.hide()
-    else glareRef.current?.update(lamps)
+    else glareRef.current?.update(lamps, dusk.glare)
     seeGlare(camera, !state.xray)
     copy.allowed = !drawing && !debug.__realParts && (noHover || hoveredId === null)
     const main = copy.allowed && isOutside(mode, state.xray)
