@@ -473,6 +473,9 @@ Light: a quarter of the particles, no soft edges, tracks on.
 
 ### Phase 8: phones, polish, proof
 
+*2026-12-21: part of steps 1 and 4 was done ahead of phase 7, at the user's wish: `PERFORMANCE.md` (Medium level, levels by graphics chip,
+sharpness that holds 60, far tiles in one draw). Measure from now on with `docs/performance/measure.mjs --chip weak`.*
+
 1. Light level tuned on the user's phone, with a third level "Medium" between if the gap is wide. Automatic choice by a
    two-second measurement behind the loading screen rather than only "is it a touch screen".
 2. Full only: MSAA kept; ambient occlusion and a light bloom if the frame time allows; checked with picture in picture.
@@ -507,7 +510,7 @@ If something has to go, cut from the bottom: phase 7.4, 6.6, 4.2's extra kinds, 
 | 4b again: ruins instead of the fair | **done 2026-12-20** | Rock garden (orbit): 76 / 1.50 M, Light 76 / 0.82 M. Town (chase): 163 / 1.47 M, Light 140 / 0.71 M. Yard (chase): 116 / 1.47 M, Light 105 / 0.72 M. Forest: 87 / 1.06 M, Light 78 / 0.35 M. Heaviest, the trail's glade: 200 / 2.06 M, Light 159 / 0.79 M | The user liked the shipwreck and the lighthouse but not the fair, which does not suit this landscape. Every piece of it is gone and a ruin, a stone or an animal stands in its place (tables in section 5, phase 4b). New `wb/zones/sights_ruins.py`; `sights_fair.py` deleted, and with it the `hang` and `bob` movements. **Cost of all sights in any view:** at most 4 calls and 91 k triangles on Full (the fair: 138 k), 4 and 33 k on Light (45 k). Download 3.6 MB, all but the far versions (0.36 MB) after the first view. `roads.json` and every feature that is not a sight are identical. 415 world checks and 227 tests pass. Pictures: `revamp/after-ruins/`, `revamp/before-after-ruins.jpg` |
 | 6 Physics | **done 2026-12-20** | Unchanged but for the finer rows: trail 92 / 1.03 M (was 1.02), rock garden road 164 / 1.61 M (was 1.58), both from close up on Full | Branch `feature/world-revamp-physics`. Eight steps, each with its own test, ticked off with their figures below the table. `roads.json` identical; zones, challenges and older tests as they were, but for one test tightened (step 8). One measured figure in TEST_DRIVE 3.2 moved: the town's speed bumps at 10, 30 and 50 km/h now work the damper at 0.9, 2.0 and 2.4 m/s (1.2, 2.4 and 3.0), because the tyre wraps round them; the bump stop is still hit at 30 and 50. 246 tests (269 with the car revamp merged in) and all world checks pass, typecheck and build pass. Download 0.1 MB more. Built headless. Pictures: `revamp/after-p6/`, `revamp/before-after-p6.jpg` (the last commit on the left) |
 | 7 Effects | not started | | |
-| 8 Phones and proof | not started | | |
+| 8 Phones and proof | begun 2026-12-21 | | The performance part: `PERFORMANCE.md`. The rest is not started |
 
 **Phase 6, step by step** (tick when its own test and the whole suite pass):
 

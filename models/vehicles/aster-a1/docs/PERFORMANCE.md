@@ -1,0 +1,87 @@
+# Performance revamp: smooth on a laptop's own graphics and on phones
+
+Branch `feature/performance`, 2026-12-21. The user drives on a laptop and a phone and found both slow: not single dropped frames
+but a drive that is heavy all the time. This page says why, what was changed, what it gained, and what is left.
+
+## 1. What was wrong
+
+| # | Cause | How it was found |
+|---|---|---|
+| 1 | **Every desktop figure so far was measured on the wrong chip.** The laptop has an RTX 4060 and a Radeon built into its processor. Browsers on Windows use the built-in one; `docs/revamp/chrome.mjs` forced the card | `measure.mjs --chip weak` against `--chip fast` |
+| 2 | **Laptops got the Full level.** Auto told only touch screens and very small devices apart | `autoLevel` |
+| 3 | **In a wood the trees were three quarters of the frame** on the built-in chip: 15 of 19 ms. Everything else together was 4.5 | `--parts --trees` |
+| 4 | **The sharpness never reacted.** It dropped only past 24 ms a frame, so 45 a second was let be | `DynamicResolution` |
+| 5 | **Once dropped, it never came back** on a 60 a second screen: it waited for frames under 15 ms, and such a screen gives none under 16.7 | the same |
+| 6 | **Phones are held up by the processor**, and a good part of that was waste: a draw call for each far tile of road (45 in the town), and two walks a frame through some 580 hidden parts of the car | processor profile, phone emulation |
+
+Inside cause 3, forest, Full, built-in chip, ms a frame saved by taking one thing away: soft leaf edges about 5, all antialiasing
+about 5 (much the same 5), shadows 3 to 4, the leaves' lighting about 3. With a quarter of the pixels the frame still cost 12 of
+20 ms, so small triangles are the largest part, not pixels.
+
+## 2. How to measure
+
+```
+npx vite build --config apps/explorer/vite.config.ts
+npx vite preview --config apps/explorer/vite.config.ts --port 5197 --strictPort
+node models/vehicles/aster-a1/docs/performance/measure.mjs --chip weak --views forest --glide 14 --seconds 5 --capped
+```
+
+- `--chip weak` or `fast` picks the chip. `--glide 14` moves the car, `--capped` keeps 60 a second: together they are what a player gets.
+- Without `--capped` a frame's time is what it costs. `gpu` is the chip's own time. Uncapped, `processor` includes waiting for the chip.
+- `--parts` (`--trees`) says what each part of the scene costs. Taking away one layer of trees shows the next, so the parts do not add up.
+- `--against 5198` measures an older build served there, in turn with this one. Compare only runs taken in turn.
+- `CHROME=<path to msedge.exe>` measures Edge.
+- **Measure on the weak chip, moving, in the forest.** Standing in the yard everything looks fine.
+
+## 3. What was changed
+
+**3.1 Nearest first** (`worldScatter.ts`, all levels). Each kind of tree is drawn in order of distance, the near versions before the
+land and the pictures after it, so what is hidden is not worked out first. A counting sort, no allocation.
+
+**3.2 Fewer trees nobody sees** (`worldScatter.ts`, all levels). A tree goes through the shadow pass only if its shadow can fall in the
+picture (`shadowInView`), and the lists are made 9 degrees wider than the view on each side instead of 15.
+
+**3.3 One draw for the far tiles** (`worldFar.ts`, Medium and Light). The thinned copies of roads, ground and buildings are one
+`BatchedMesh` for each material; each tile is still shown and left out by itself. Town 137 to 90 draws, forest 85 to 72.
+
+**3.4 The hidden car is not walked** (`carProxy.ts`, `leaveOut` and `putBack`). While only the copy is shown, the real parts are out of
+the tree for the length of the render call.
+
+**3.5 A Medium level** (`graphics.ts`) for built-in chips: full trees to 16 m instead of 32, plain leaf edges, a little over half the
+grass, shadows 1536 texels over 48 m, far roads thinned. Textures, ground, sea and lights are as on Full.
+
+**3.6 Auto knows the chip** (`chipOf`), by the name the browser gives: a card Full, a built-in chip Medium, phones Light. If frames stay
+a fifth late for six seconds with no sharpness left to give, Auto goes a level down and keeps to it on that chip for a week, or until
+a level is chosen in Settings (`Lowering`, `Learned`).
+
+**3.7 Sharpness that holds 60** (`DynamicResolution`). It steps down as soon as frames are 12 % late, to 0.75 (was 1). It comes back by
+trying: a step up after four seconds on time, taken back if frames are late again, each failed try doubling the wait. Screens that
+give 30 or 50 a second are recognised while the island loads (`ScreenRate`) and nothing is given up for them.
+
+**3.8 Settings** name the chip that draws the picture and say how to give the browser the graphics card. A web page can ask for the
+card (it does) but Windows decides: Settings, System, Display, Graphics, add the browser, High performance, restart the browser.
+
+## 4. What it gained
+
+Edge, 1920 x 912, the built-in Radeon, Auto, car moving at 50 km/h, 60 a second at most, in turn with `main`:
+
+| | before | after |
+|---|---|---|
+| Forest | 49 to 50 a second, 95 % within 23 ms | **60 a second, 95 % within 17 ms** |
+| Forest trail at 700 m | 51 to 52 a second, 95 % within 22 ms | **60 a second, 95 % within 17 ms** |
+| The chip's own time, both | 18 to 20 ms | **11 ms** |
+
+- **Full, same picture:** forest 22.1 to 18.6 ms a frame uncapped on the built-in chip.
+- **Phone emulation** (processor slowed four times, Light, town): processor 16.1 to about 14.9 ms a frame. A modest gain.
+- **Pictures:** Full does not differ from `main` by more than `main` does from itself (forest, trail, town). Light in phone emulation is
+  identical in the town from the chase, bonnet, front suspension and orbit cameras and with the corner window. Medium differs, as meant.
+
+## 5. Not known, and what is left
+
+- **No real phone has been measured.** The emulation uses this laptop's graphics, so it says nothing about a phone's chip. Settings, Show
+  performance, gives the figures to send. The new sharpness rules are the part most likely to help there.
+- Phones keep soft leaf edges (`softLeaves`): chips that draw in tiles are said to do them cheaply. To be tried on a real one.
+- The trail still has a late frame now and then (37 ms once in ten seconds) as land streams in.
+- Next, in order of worth: fewer draws in the woods on phones (the six kinds of far picture as one, near and middle trees by material);
+  antialiasing off on weak chips, 3 ms, which needs the canvas made anew; physics off the main thread, under 0.5 ms on a PC and so last.
+- World revamp phase 7 (dust, tracks) adds load: measure it on the weak chip, in the forest, moving. About 5 ms are free there now.

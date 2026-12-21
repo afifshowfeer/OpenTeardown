@@ -7,10 +7,10 @@ import PadPanel from './PadPanel.tsx'
 import { LightSwitchPanel } from './TestDriveLights.tsx'
 import { askForTilt, centreTilt } from './tilt.ts'
 import { CAN_BUZZ, useTouchPrefs } from './touchPrefs.ts'
-import { currentGraphics, useGraphicsPrefs, type GraphicsChoice } from '../scene/graphics.ts'
+import { chip, chipOf, currentGraphics, plainName, useGraphicsPrefs, type GraphicsChoice } from '../scene/graphics.ts'
 
 const td = () => useTestDrive.getState()
-const GRAPHICS_CHOICES: [GraphicsChoice, string][] = [['auto', 'Auto'], ['full', 'Full'], ['light', 'Light']]
+const GRAPHICS_CHOICES: [GraphicsChoice, string][] = [['auto', 'Auto'], ['full', 'Full'], ['medium', 'Medium'], ['light', 'Light']]
 export const SCALE_NAMES: Record<number, string> = { 1: 'real speed', 0.25: '¼ speed', 0.1: '1/10 speed' }
 
 /**
@@ -28,6 +28,8 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
   const sound = useTestDrive((s) => s.sound)
   const xray = useTestDrive((s) => s.xray)
   const graphics = useGraphicsPrefs((s) => s.graphics)
+  // A level Auto has gone down to shows here as well.
+  useGraphicsPrefs((s) => s.learned)
   const showPerformance = useGraphicsPrefs((s) => s.showPerformance)
   const buzz = useTouchPrefs((s) => s.buzz)
   const engineBuzz = useTouchPrefs((s) => s.engineBuzz)
@@ -111,11 +113,22 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
           <span>Graphics</span>
           {GRAPHICS_CHOICES.map(([value, label]) => (
             <button key={value} aria-pressed={graphics === value} onClick={() => useGraphicsPrefs.getState().setGraphics(value)}>
-              {value === 'auto' ? `${label} (${currentGraphics('auto').level === 'light' ? 'light' : 'full'} here)` : label}
+              {value === 'auto' ? `${label} (${currentGraphics('auto').level} here)` : label}
             </button>
           ))}
         </div>
-        <p className="muted">Light is for phones: sharpness follows the frame rate, softer shadows, fewer far trees.</p>
+        <p className="muted">
+          Medium is for a laptop&rsquo;s built-in graphics, Light for phones. On all three the sharpness follows the frame rate.
+          Leaves and textures change the next time the drive is opened.
+        </p>
+        {chip() && <p className="muted">Drawn by: {plainName(chip())}{!touch && chipOf(chip()) === 'built-in' && ', built into the processor'}</p>}
+        {!touch && chipOf(chip()) === 'built-in' && (
+          <details className="muted">
+            <summary>This computer has a graphics card too?</summary>
+            A web page cannot choose it, but Windows can: Settings, System, Display, Graphics; add your browser, choose
+            High performance, and restart the browser. &ldquo;Drawn by&rdquo; then names the card.
+          </details>
+        )}
         <Toggle label="Show performance" checked={showPerformance} onChange={(v) => useGraphicsPrefs.getState().setShowPerformance(v)} />
       </section>
 

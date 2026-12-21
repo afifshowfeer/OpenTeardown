@@ -723,6 +723,7 @@ cheap), terrain under 150 000 triangles drawn, the car model as today. Terrain c
 driving into a new area never stutters.
 
 *Measured (phase 5, 2026-12-16, headless Chrome on a desktop GPU at 1280 × 720):*
+- **Graphics levels, sharpness and frame rate on laptops and phones: `PERFORMANCE.md` (2026-12-21).** The figures below are older.
 - Physics: 0.22 ms a frame. Posing the car: 0.25 ms.
 - Terrain: 127 000 triangles at the long straight.
 - Drawing (20 frames back to back, the GPU waited for): 6.6–6.9 ms with 835 draw calls in the chase camera.

@@ -56,11 +56,12 @@ import { Sights } from './worldSights.ts'
 import { Stones } from './worldStones.ts'
 import { WorldMovables } from './worldMovables.ts'
 import { seaMaterial } from './worldSea.ts'
-import { REAL_LAYER } from './carProxy.ts'
+import { drawnCar, REAL_LAYER } from './carProxy.ts'
+import { acrossTo, farBatches, isMeshWithIndex, type FarPiece } from './worldFar.ts'
 import { HeadlampBeam, useBeam } from './headlampBeam.ts'
 import { dusk, exposureFor, moveDusk, NIGHT, useMoonlight } from './worldNight.ts'
 import WorldBoards from './WorldBoards.tsx'
-import { currentGraphics, DynamicResolution, useGraphicsPrefs } from './graphics.ts'
+import { chip, currentGraphics, currentLeaves, DynamicResolution, levelBelow, Lowering, plainName, ScreenRate, seeChip, useGraphicsPrefs } from './graphics.ts'
 
 /**
  * The test drive's island (docs/TEST_DRIVE.md 3.5): terrain with levels of detail, roads and zones, trees and
@@ -85,8 +86,8 @@ interface Loaded {
   sights: Sights
   stones: Stones
   objects: Group | null
-  /** The merged meshes of objects.glb, the box round each, and on the Light level a thinned copy for far away. */
-  objectNodes: { mesh: Mesh; thin: Mesh | null; box: Box3; detail: boolean }[]
+  /** The merged meshes of objects.glb, the box round each, and below Full a thinned copy for far away (worldFar.ts). */
+  objectNodes: { mesh: Mesh; thin: FarPiece | null; box: Box3; detail: boolean }[]
   /** The cones and light props in them, once the physics (which knows them) is in too. */
   movables: WorldMovables | null
   sun: Vector3
@@ -107,8 +108,13 @@ export default function World() {
   const scene = useThree((s) => s.scene)
   const setDpr = useThree((s) => s.setDpr)
   const choice = useGraphicsPrefs((s) => s.graphics)
-  const graphics = useMemo(() => currentGraphics(choice), [choice])
+  const learned = useGraphicsPrefs((s) => s.learned)
+  seeChip(gl)
+  // What was learned is read inside.
+  const graphics = useMemo(() => currentGraphics(choice), [choice, learned])
   const resolution = useMemo(() => new DynamicResolution(1, 2), [])
+  const screenRate = useMemo(() => new ScreenRate(), [])
+  const lowering = useMemo(() => new Lowering(), [])
   const island = useMemo(() => {
     const g = new Group()
     g.name = 'Island'
@@ -180,8 +186,9 @@ export default function World() {
     let ownLook: (() => void) | null = null
     let ownDay: (() => void) | null = null
     let undress: (() => void) | null = null
-    // Half-size textures on the Light level, chosen as the island opens (a later change of level keeps them).
-    const half = currentGraphics().level === 'light'
+    // Half-size textures on the Light level and the kind of leaves, chosen as the island opens (a later change of level keeps them).
+    const { half, thinObjects } = currentGraphics()
+    const softLeaves = currentLeaves()
     const textures = new WorldTextures(gl, { half, anisotropy })
     setWorld({ state: 'loading', message: 'Loading the island…' })
 
@@ -227,7 +234,7 @@ export default function World() {
         const seaSky = skyEnvironment(gl, atmo, picture)
         const landSky = skyEnvironment(gl, atmo, picture, true)
         // The car's own, with the woods along the horizon; phones make do with the land's.
-        const carSky = currentGraphics().level === 'light' ? landSky : skyEnvironment(gl, atmo, picture, true, true)
+        const carSky = half ? landSky : skyEnvironment(gl, atmo, picture, true, true)
         made.push(picture, seaSky, landSky)
         if (carSky !== landSky) made.push(carSky)
         const turn = new Euler()
@@ -246,11 +253,11 @@ export default function World() {
             return t
           }),
           loadGlb(manifest.objects.file).then((g) => withTextures(g, textures)),
-          half ? loadGlb(manifest.objects.far.file) : null,
+          half || thinObjects < 1000 ? loadGlb(manifest.objects.far.file) : null,
           loadGlb('scatter.glb').then((g) => withTextures(g, textures)),
           worldFetch(WORLD_URL + manifest.scatter.ground.file).then(async (r) => new Int8Array(await r.arrayBuffer())),
           loadJson<ScatterFile>('scatter.json').then(async (scatterFile) => (
-            { scatterFile, impostors: await impostorMaterials(scatterFile, textures) })),
+            { scatterFile, impostors: await impostorMaterials(scatterFile, textures, softLeaves) })),
         ])
         if (gone) {
           terrain.dispose()
@@ -271,17 +278,17 @@ export default function World() {
           mesh.geometry.computeBoundingBox()
           objectNodes.push({ mesh, thin: null, box: mesh.geometry.boundingBox!.clone(), detail: DETAIL.test(mesh.name) })
         })
-        for (const n of thinned ? objectNodes : []) {
-          const copy = thinned!.scene.getObjectByName(n.mesh.name) as Mesh | undefined
-          if (!copy?.isMesh) continue
+        const thinNodes = objectNodes.map((node) => ({ node, copy: thinned?.scene.getObjectByName(node.mesh.name) }))
+          .filter((t): t is { node: typeof t.node; copy: Mesh } => isMeshWithIndex(t.copy))
+        const far = farBatches(thinNodes.map(({ node, copy }) => {
           ;(copy.material as Material).dispose()
-          n.thin = new Mesh(copy.geometry, n.mesh.material)
-          n.thin.name = `${n.mesh.name}:thin`
-          n.thin.visible = false
-          n.mesh.parent!.add(n.thin)
-        }
+          return { geometry: copy.geometry, material: node.mesh.material as Material, name: node.mesh.name }
+        }))
+        thinNodes.forEach(({ node }, i) => (node.thin = far.pieces[i]))
+        made.push(...far.batches, ...far.batches.map((b) => b.material as Material))
+        if (far.batches.length) objects.scene.add(...far.batches)
         const scatter = new Scatter(scatterFile, scatterGltf, impostors, map,
-          { offsets, step: manifest.scatter.ground.step_m, levels: manifest.scatter.ground.levels }, terrain)
+          { offsets, step: manifest.scatter.ground.step_m, levels: manifest.scatter.ground.levels }, terrain, softLeaves)
         scatter.setGraphics(currentGraphics())
         for (const part of [terrain.group, objects.scene, scatter.group, grass.group, sights.group, stones.group]) {
           island.add(part)
@@ -336,7 +343,12 @@ export default function World() {
   useEffect(() => {
     const render = gl.render
     gl.render = function (this: WebGLRenderer, ...args: Parameters<WebGLRenderer['render']>) {
-      render.apply(this, args)
+      drawnCar.now?.leaveOut()
+      try {
+        render.apply(this, args)
+      } finally {
+        drawnCar.now?.putBack()
+      }
       busy.current.end = performance.now()
     }
     return () => {
@@ -370,7 +382,7 @@ export default function World() {
     }
 
     const l = loaded.current
-    if (!l) return
+    if (!l) return screenRate.frame(delta * 1000)
     if (l.warm !== 'done') {
       // Warmed up by night with the headlamps on, so the first time they are wanted nothing is new.
       beam.warm()
@@ -379,11 +391,17 @@ export default function World() {
       const ready = warmStep(l, gl, scene, camera)
       gl.toneMappingExposure = exposure
       if (!ready) return
+      resolution.aim = screenRate.aim
     }
     // Last frame's busy time (this frame's render has not run yet).
     const b = busy.current
     const cpuMs = b.end > 0 ? Math.max(0, b.end - lastStart.current) : 0
     if (resolution.frame(delta * 1000, cpuMs)) setDpr(resolution.dpr)
+    // Still late with no sharpness left to give: on Auto, a level down, and remembered for this chip.
+    if (lowering.frame(delta * 1000, choice === 'auto' && resolution.struggling)) {
+      const level = levelBelow(graphics.level)
+      if (level) useGraphicsPrefs.getState().setLearned({ chip: chip(), level, on: Date.now() })
+    }
     lastStart.current = b.start
     // The sun's direction turns with the island; its shadow box stays round the car.
     sun.position.copy(l.sun).applyQuaternion(q).multiplyScalar(150)
@@ -427,16 +445,15 @@ export default function World() {
     l.sights.update(cam.x, cam.y, cam.z, l.seaTime.value)
     const places = movablePlaces()
     if (places) {
-      l.movables ??= new WorldMovables(testDrive()!.movables.specs, l.objectNodes.filter((n) => /^WB_plain/.test(n.mesh.name)).flatMap((n) => (n.thin ? [n.mesh, n.thin] : [n.mesh])))
+      l.movables ??= new WorldMovables(testDrive()!.movables.specs, [...new Set(l.objectNodes.filter((n) => /^WB_plain/.test(n.mesh.name)).flatMap((n) => (n.thin ? [n.mesh, n.thin.batch] : [n.mesh])))])
       l.movables.update(places)
     }
     for (const n of l.objectNodes) {
-      const { min, max } = n.box
-      const d = Math.hypot(Math.max(min.x - cam.x, 0, cam.x - max.x), Math.max(min.z - cam.z, 0, cam.z - max.z))
+      const d = acrossTo(n.box, cam.x, cam.z)
       const drawn = d < (n.detail ? graphics.details : 1000)
       const thin = n.thin !== null && d > graphics.thinObjects
       n.mesh.visible = drawn && !thin
-      if (n.thin) n.thin.visible = drawn && thin
+      if (n.thin) n.thin.batch.setVisibleAt(n.thin.id, drawn && thin)
     }
     const updateMs = performance.now() - t0
 
@@ -464,6 +481,7 @@ export default function World() {
         busyMs: Math.round(t.busy * 10) / 10,
         dpr: resolution.dpr,
         level: graphics.level,
+        chip: plainName(chip()),
         pixels: [gl.domElement.width, gl.domElement.height] as [number, number],
         chunksPerLevel: ts.chunksPerLevel,
         pagesLoaded: ts.pagesLoaded,

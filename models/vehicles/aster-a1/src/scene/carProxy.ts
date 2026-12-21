@@ -43,6 +43,9 @@ import { replace } from './shaderPatch.ts'
  * they are for every camera.
  */
 
+/** The copy that is standing in for the car now, for whoever draws the scene (World.tsx): see `leaveOut`. */
+export const drawnCar: { now: CarProxy | null } = { now: null }
+
 export const PROXY_LAYER = 2
 export const REAL_LAYER = 3
 
@@ -274,6 +277,9 @@ export class CarProxy {
   private insideMeshes: Mesh[] = []
   private casters: BatchedMesh | null = null
   private on = false
+  /** The model's own children, while they are left out, and what stands there instead. */
+  private own: Object3D[] | null = null
+  private readonly left: Object3D[] = []
 
   /** Reads the model as it stands: call it before anything has moved or tinted a part. */
   constructor({ root, moving, live, glowing, inside }: CarProxyOptions) {
@@ -312,6 +318,7 @@ export class CarProxy {
    */
   build(parent: Object3D, casters: ReadonlySet<Mesh>, light = false) {
     if (this.meshes.length) return
+    drawnCar.now = this
     const solid = this.material(false, light)
     const clear = this.material(true, light)
     const pick = (inside: boolean, see: boolean) => this.parts.filter((p) => p.inside === inside && p.clear === see)
@@ -473,11 +480,36 @@ varying vec3 vCarSurface;`)
     }
   }
 
+  /**
+   * Just before the scene is drawn while no window shows the real parts: they are taken out of the tree, all but the live
+   * meshes, and `putBack` puts them in again just after. three.js otherwise visits every one, twice a frame (the picture and
+   * the shadows), only to find it on a layer that is not drawn: 2 to 3 ms on a phone.
+   */
+  leaveOut() {
+    if (this.own || !Object.hasOwn(this.root, 'updateMatrixWorld')) return
+    this.left.length = 0
+    for (const m of this.live) {
+      let shown = true
+      for (let o = m.parent; o && o !== this.root; o = o.parent) shown &&= o.visible
+      if (shown) this.left.push(m)
+    }
+    this.own = this.root.children
+    this.root.children = this.left
+  }
+
+  putBack() {
+    if (!this.own) return
+    this.root.children = this.own
+    this.own = null
+  }
+
   wake() {
     if (Object.hasOwn(this.root, 'updateMatrixWorld')) Object.getPrototypeOf(this.root).updateMatrixWorld.call(this.root, true)
   }
 
   dispose() {
+    this.putBack()
+    if (drawnCar.now === this) drawnCar.now = null
     this.sleep(false)
     this.layer(false)
     for (const m of this.meshes) {

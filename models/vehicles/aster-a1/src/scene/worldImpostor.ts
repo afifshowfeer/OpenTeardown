@@ -45,10 +45,10 @@ export function impostorViews(x: number, z: number, views: number): [number, num
 /** The material; `patch` adds what every scatter material has (the fade and its dither). */
 export function impostorMaterial(
   spec: ImpostorSpec, map: Texture, normals: Texture,
-  patch: (shader: { vertexShader: string; fragmentShader: string }) => void,
+  patch: (shader: { vertexShader: string; fragmentShader: string }) => void, soft = true,
 ) {
   const material = new MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.9, metalness: 0 })
-  material.alphaToCoverage = true
+  material.alphaToCoverage = soft
   const [low, high] = spec.rows_deg.map((d) => Math.cos((d * Math.PI) / 180))
   material.onBeforeCompile = (shader) => {
     shader.uniforms.impostorNormals = { value: normals }
