@@ -65,9 +65,15 @@ export function Cluster({ children, touch, hotkeys }: { children: ReactNode; tou
 /** Every lamp switch: in the settings, and in the touch layout's Lights panel. `name` gives a key's hint. */
 export function LightSwitchPanel({ name, flash }: { name?: (id: string) => string; flash?: boolean }) {
   const lights = useTestDrive((s) => s.lights)
+  const night = useTestDrive((s) => s.night)
   const kbd = (id: string) => (name ? <kbd>{name(id)}</kbd> : null)
   return (
     <>
+      <div className="choices" role="radiogroup" aria-label="Time of day">
+        {([[false, 'Day'], [true, 'Night']] as const).map(([dark, label]) => (
+          <button key={label} role="radio" aria-checked={night === dark} aria-pressed={night === dark} onClick={() => td().setNight(dark)}>{label}</button>
+        ))}
+      </div>
       <div className="choices" role="radiogroup" aria-label="Headlamp switch">
         {HEAD_SWITCH.map((h) => (
           <button key={h} role="radio" aria-checked={lights.head === h} aria-pressed={lights.head === h} onClick={() => td().setHeadlamps(h)}>{HEAD_LABELS[h]}</button>
@@ -83,7 +89,7 @@ export function LightSwitchPanel({ name, flash }: { name?: (id: string) => strin
         <button aria-pressed={lights.hazards} className={lights.hazards ? 'hazard on' : 'hazard'} onClick={() => td().toggleHazards()}>△ Hazards {kbd('hazards')}</button>
         <button aria-pressed={lights.fog} onClick={() => td().setFogLamp(!lights.fog)}>Rear fog lamp</button>
       </div>
-      <p className="muted">Auto: daytime lamps by day, dipped headlamps in the dark. Brake and reversing lamps follow the pedal and the gear lever.</p>
+      <p className="muted">Auto: daytime lamps by day, dipped headlamps by night, once the engine is started. Brake and reversing lamps follow the pedal and the gear lever.</p>
     </>
   )
 }

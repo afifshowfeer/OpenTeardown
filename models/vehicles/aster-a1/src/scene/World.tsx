@@ -7,6 +7,7 @@ import {
   Euler,
   Group,
   HemisphereLight,
+  Layers,
   Matrix4,
   Mesh,
   PCFShadowMap,
@@ -14,14 +15,17 @@ import {
   Vector3,
   type Camera,
   type Material,
+  type MeshPhysicalMaterial,
   type MeshStandardMaterial,
   type Object3D,
   type Scene,
+  type ShaderMaterial,
   type Texture,
   type WebGLRenderer,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { bodyLift, isSystemCamera, useTestDrive } from '../sim/testDriveStore.ts'
+import { bodyLift, isSystemCamera, lampOutput, useTestDrive } from '../sim/testDriveStore.ts'
+import { testDriveRole } from '../sim/testDriveView.ts'
 import {
   linear,
   loadGlb,
@@ -45,6 +49,8 @@ import { Sights } from './worldSights.ts'
 import { Stones } from './worldStones.ts'
 import { seaMaterial } from './worldSea.ts'
 import { REAL_LAYER } from './carProxy.ts'
+import { HeadlampBeam, useBeam } from './headlampBeam.ts'
+import { dusk, exposureFor, moveDusk, NIGHT, useMoonlight } from './worldNight.ts'
 import WorldBoards from './WorldBoards.tsx'
 import { currentGraphics, DynamicResolution, useGraphicsPrefs } from './graphics.ts'
 
@@ -112,6 +118,11 @@ export default function World() {
   }, [])
   const sky = useRef<Mesh | null>(null)
   const hemi = useMemo(() => new HemisphereLight(), [])
+  // The headlamps' light: here from the start and dark until they are on (headlampBeam.ts).
+  const beam = useMemo(() => new HeadlampBeam(), [])
+  // Before anything is drawn, so no shader is made without it.
+  useLayoutEffect(useBeam, [])
+  useEffect(() => () => beam.dispose(), [beam])
 
   // Renderer settings for the world: Stage puts them back when the view closes.
   useLayoutEffect(() => {
@@ -157,6 +168,7 @@ export default function World() {
     const made: { dispose: () => void }[] = []
     let ownFog: (() => void) | null = null
     let ownLook: (() => void) | null = null
+    let ownDay: (() => void) | null = null
     let undress: (() => void) | null = null
     // Half-size textures on the Light level, chosen as the island opens (a later change of level keeps them).
     const half = currentGraphics().level === 'light'
@@ -178,10 +190,10 @@ export default function World() {
       // Sky, fog and light first, so the view is right while the land streams in.
       ownFog = useAir(atmo.fog)
       ownLook = useLook(atmo.tone_mapping.look)
+      ownDay = useMoonlight()
       const air = new Air(atmo.fog.density)
       scene.fog = air
       scene.background = linear(atmo.fog.colour)
-      gl.toneMappingExposure = atmo.tone_mapping.exposure
       const dome = skyDome(atmo, null)
       sky.current = dome
       scene.add(dome)
@@ -295,6 +307,8 @@ export default function World() {
       undress?.()
       for (const m of made) m.dispose()
       ownFog?.()
+      // The last one in is the first one out: both work on the same piece of shader.
+      ownDay?.()
       ownLook?.()
       island.clear()
       useTestDrive.getState().setWorld({ state: 'idle', message: '', stats: null })
@@ -330,7 +344,10 @@ export default function World() {
   const lastStart = useRef(0)
 
   useFrame(({ camera }, delta) => {
-    const { car, setWorld } = useTestDrive.getState()
+    const { car, setWorld, night, camera: shown } = useTestDrive.getState()
+    // Night falls over a second and a half; a view that opens by night is dark from the start.
+    moveDusk(night, delta, loaded.current?.warm !== 'done')
+    gl.toneMappingExposure = (atmosphere.current?.tone_mapping.exposure ?? 1) * exposureFor(shown.mode)
     // The island under the car: turn it so the car's heading points along +Z, then move the car's place to the origin.
     q.setFromAxisAngle(Y, car.heading - Math.PI)
     island.quaternion.copy(q)
@@ -339,11 +356,20 @@ export default function World() {
     if (sky.current) {
       sky.current.position.copy(camera.position)
       sky.current.quaternion.copy(q)
+      ;(sky.current.material as ShaderMaterial).uniforms.night.value = dusk.amount
     }
 
     const l = loaded.current
     if (!l) return
-    if (l.warm !== 'done' && !warmStep(l, gl, scene, camera)) return
+    if (l.warm !== 'done') {
+      // Warmed up by night with the headlamps on, so the first time they are wanted nothing is new.
+      beam.warm()
+      const exposure = gl.toneMappingExposure
+      gl.toneMappingExposure = NIGHT.exposure
+      const ready = warmStep(l, gl, scene, camera)
+      gl.toneMappingExposure = exposure
+      if (!ready) return
+    }
     // Last frame's busy time (this frame's render has not run yet).
     const b = busy.current
     const cpuMs = b.end > 0 ? Math.max(0, b.end - lastStart.current) : 0
@@ -355,6 +381,7 @@ export default function World() {
     sun.target.updateMatrixWorld()
     l.turn.set(0, car.heading - Math.PI, 0)
     l.seaTime.value = performance.now() / 1000
+    beam.update(lampOutput(), dusk.beam)
 
     // The camera in build axes, for the levels of detail and the scatter.
     island.worldToLocal(cam.copy(camera.position))
@@ -447,6 +474,8 @@ export default function World() {
       <primitive object={hemi} />
       <primitive object={sun} />
       <primitive object={sun.target} />
+      <primitive object={beam.light} />
+      <primitive object={beam.light.target} />
       <primitive object={island} />
       <WorldBoards island={island} />
     </>
@@ -508,7 +537,13 @@ function warmStep(l: Loaded, gl: WebGLRenderer, scene: Scene, camera: Camera): b
     const undo = showEverything(scene, l)
     l.warm = 'compiling'
     const done = () => { if (l.warm === 'compiling') l.warm = 'upload' }
-    gl.compileAsync(scene, camera).then(done, done)
+    const made = [gl.compileAsync(scene, camera)]
+    for (const lacquer of [true, false]) {
+      const back = seeThrough(scene, lacquer)
+      made.push(gl.compileAsync(scene, camera))
+      back()
+    }
+    Promise.all(made).then(done, done)
     undo()
     return false
   }
@@ -537,21 +572,50 @@ function setShadowSize(sun: DirectionalLight, across: number) {
   sun.shadow.camera.updateProjectionMatrix()
 }
 
-/** Shows every object and turns off frustum culling; returns what puts each one back. */
+const REAL = new Layers()
+REAL.set(REAL_LAYER)
+
+/**
+ * Shows every object and turns off frustum culling; returns what puts each one back. The car's real parts cast shadows too:
+ * otherwise they first do with the bonnet camera, and the shadow shader they need stops the picture there.
+ */
 function showEverything(scene: Scene, l: Loaded) {
-  const saved: [Object3D, boolean, boolean][] = []
+  const saved: [Object3D, boolean, boolean, boolean][] = []
   scene.traverse((o) => {
-    saved.push([o, o.visible, o.frustumCulled])
+    saved.push([o, o.visible, o.frustumCulled, o.castShadow])
     o.visible = true
     o.frustumCulled = false
+    if (o.layers.test(REAL)) o.castShadow = true
   })
   l.scatter?.showAll()
   return () => {
-    for (const [o, visible, culled] of saved) {
+    for (const [o, visible, culled, casts] of saved) {
       o.visible = visible
       o.frustumCulled = culled
+      o.castShadow = casts
     }
   }
+}
+
+/**
+ * Makes the car's body see-through, as the system cameras do: with its lacquer in the corner window (PictureInPicture),
+ * without it on the whole screen (ModelView). Those are other shaders, which would otherwise be made when the first such
+ * camera opens. Returns what makes the body solid again.
+ */
+function seeThrough(scene: Scene, lacquer: boolean) {
+  const saved = new Map<Material, [boolean, number]>()
+  scene.traverse((o) => {
+    const mesh = o as Mesh
+    if (!mesh.isMesh || !mesh.layers.test(REAL) || testDriveRole(mesh) !== 'casing') return
+    for (const m of [mesh.material].flat()) if (!saved.has(m)) saved.set(m, [m.transparent, (m as MeshPhysicalMaterial).clearcoat ?? 0])
+  })
+  const set = (m: Material, transparent: boolean, coat: number) => {
+    m.transparent = transparent
+    if ('clearcoat' in m) m.clearcoat = coat
+    m.needsUpdate = true
+  }
+  saved.forEach(([, coat], m) => set(m, true, lacquer ? coat : 0))
+  return () => saved.forEach(([transparent, coat], m) => set(m, transparent, coat))
 }
 
 const hasVisible = (perLevel: number[], name: string) => perLevel[Number(name.slice(-1))] > 0

@@ -1,6 +1,6 @@
 # Car revamp: the Aster A1's body, paint, cabin and lights
 
-Status: **phases 0 to 6 built** (2026-12-20): the outside of the car is finished and its lamps work. Next is phase 7, beams and night. Tracker task 8. This is the brief for the sessions that do the work.
+Status: **phases 0 to 7 built** (2026-12-20): the outside of the car is finished, its lamps work, and its headlamps light the island by night. Next is phase 8, the cabin shell. Tracker task 8. This is the brief for the sessions that do the work.
 
 The user's request: take the look, feel and realism of the Aster A1 up a level. The exterior body, the colour quality and the
 interior, with much more detail, taking inspiration from cars like the Chevrolet Trax. **Not the physics and not how anything works**, with one addition the
@@ -434,6 +434,9 @@ state, steering wheel angle, speed, time) and returns a brightness from 0 to 1 f
    - The ground shader uses about 8 of the 16 textures a phone guarantees, so one more fits. Check every island material is lit by it: land, grass, trees, pictures of far trees, sights.
    - Brake and reversing light on the road behind: a second spot, Full only, and only if the frame time allows.
 
+   *Built in phase 7* (`src/scene/headlampBeam.ts`): one spot, as above, but with **both beams in one picture** (dipped in red, main in green, 512 × 512, covering the whole cone as phase 6 found it must). The light's colour
+   says how bright each is, so changing beam changes two numbers and no texture. three.js's own spot loop is replaced by `beamLight()`, which does nothing at all while the lamps are dark. The rear light was left out.
+
 **By day the beam is nearly invisible, and that is right:** a real dipped beam puts well under a hundredth of the sun's light on the road 10 m ahead. So by day the lamps read by their bright
 faces and glare, with only a faint pool in deep shade. To *see by* them the island needs a night (8.5).
 
@@ -447,7 +450,11 @@ The sun cannot move: the island's shadows and much of its light are baked for on
 - A **Day / Night** switch in the test drive, fading over 1.5 s, remembered. Day stays the default. Auto turns the headlamps on.
 - A few lit things would help (windows in the town, a lamp in the yard). Offer them afterwards; they are the world's, not the car's.
 
-Not tried yet, so try it first in phase 7, on one screenshot. Likely trouble: a daytime sky with white clouds may need darkening of its own, and the sun's highlight on the sea must pass for a moon's. If it cannot be made to
+*Built in phase 7* (`src/scene/worldNight.ts`), after a trial on screenshots. It looks like moonlight, with two changes from the above. Exposure alone gave a dim day, not a night: the colours have to lose strength and turn blue
+as they get dark, as they do to the eye, so the tone curve does that wherever the exposure is below 1. And the sky needed darkening of its own, with stars. The sun and sky lights are untouched. The numbers: exposure 0.1 (0.4 for the
+system cameras, which look inside the car), beam 25 candela by day and 110,000 by night, glare 1.7 times as large.
+
+Written before it was tried. Likely trouble: a daytime sky with white clouds may need darkening of its own, and the sun's highlight on the sea must pass for a moon's. If it cannot be made to
 look good, leave night out and keep the Lights view as the place where beams are seen. `World.tsx` is task 7's file: merge first, and tell that session through the tracker.
 
 ### 8.6 The Lights view
@@ -599,7 +606,7 @@ Then, in the browser (full size, desktop and phone emulation):
 - [ ] All eight of the older working views: the system is as easy to see as before.
 - [ ] From phase 6: every row of 8.1, in the Lights view, in the test drive (chase, orbit, trackside, a system camera, the corner window) and in a replay. Left and right are not swapped.
 - [ ] From phase 6: unlit lamps look like lamps, red stays red and amber stays amber when lit, and no glare shows through the body.
-- [ ] From phase 7: switching headlamps or night never freezes the picture. Day looks exactly as before.
+- [ ] From phase 7: switching headlamps or night never freezes the picture, nor does opening any camera for the first time. Day looks exactly as before.
 - [ ] Wipers through a full sweep: blades on the glass, not in it, not over the bonnet's edge.
 - [ ] Steering at full lock, suspension at full bump: no tyre through cladding or liner.
 - [ ] Test drive, every camera: same car as the explorer, no flicker, no holes. Read draws and triangles from Settings, Show performance.
@@ -635,7 +642,7 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 4 Sides and wheels | **done 2026-12-20** | 626,800, 2.1 MB; chase 472,972 in 6 calls, orbit 704,998 in 9; 16.7 ms a frame as before | 217 tests pass, types and build clean. Same 363 node names, none moved. Tyres checked at full lock and full bump by the build. Pictures in [after-p4/](car-revamp/after-p4/). Notes below |
 | 5 Rear, roof, underside | **done 2026-12-20** | 600,200, 2.1 MB; chase 448,112 in 6 calls, orbit 680,138 in 9; 16.7 ms a frame as before | 217 tests pass, types and build clean. Same 363 node names, none moved. Pictures in [after-p5/](car-revamp/after-p5/). Notes below |
 | 6 Working lights | **done 2026-12-20** | Model unchanged (600,200, 2.1 MB); chase 448,112 in 6 calls, orbit 680,138 in 9, and 1 call more for the glare when lamps are lit; 16.7 ms a frame as before | 238 tests pass (21 new), types and build clean. Pictures in [after-p6/](car-revamp/after-p6/), the lamps themselves in `lights/`. Notes below |
-| 7 Beams and night | not started | | |
+| 7 Beams and night | **done 2026-12-20, not committed** | Model unchanged (600,200, 2.1 MB); same calls and triangles as phase 6; 16.7 ms a frame as before | 243 tests pass (5 new), types and build clean. Pictures in [after-p7/](car-revamp/after-p7/) (`night-*` by night). Notes below |
 | 8 Cabin shell | not started | | |
 | 9 Cabin detail | not started | | |
 | 10 Textures, picker, proof | not started | | |
@@ -746,6 +753,28 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 - Checked in the browser: every row of 8.1 except the telltales, in the Lights view (desktop, phone upright and sideways) and in the test drive by day from outside; a drive to 64 km/h and a full stop (brake lamps at 4 Hz, then the hazards by themselves);
   its replay from the chase, trackside, orbit, bonnet and brake cameras; the corner window; drawing style; the eight older views. Leaving the Lights view gives the home view back as it was.
 - Not checked: the relay's sound by ear, a real phone, a real controller.
+
+**Phase 7, what to know for the next phases**
+
+- `src/scene/headlampBeam.ts` is the beam, `src/scene/worldNight.ts` the night (`NIGHT` holds every number to tune, `dusk` how dark it is now). `World.tsx` moves both on each frame; `TestDriveRig.tsx` passes `dusk.lamps` and
+  `dusk.glare` to the lamps.
+- The switch is `night` in `testDriveStore.ts` (kept in `localStorage`; `&night` or `&day` in the address sets it for that visit only). It is at the top of Settings, Lights, and of the Lights button's panel on touch. It has no key, as 8.7 planned.
+- **Anything new in the test drive that glows** (telltales, roof lamps: phase 9) must multiply its glow by `dusk.lamps`, or it goes out at night. Anything unlit (`MeshBasicMaterial`) darkens with the exposure like the rest.
+- **Anything new on the island** is lit by the beam by itself if its shader includes three's `lights_fragment_begin`. A shader that lights itself must add `beamLight()`.
+- Checked that the beam lights, on both graphics levels: land, roads, kerbs, walls and house fronts, markings, boards, sea, grass, flowers, ferns, gorse, bushes, near and middle and far (picture) trees, trunks, stumps, rocks, stones
+  and sights. Each was drawn alone with the beam on and off. The busiest shader uses 11 of the 16 textures.
+- **Day is unchanged:** eight views on both levels, compared with `main` pixel by pixel with the clock stopped, differ no more than `main` does from itself (wind, birds and shadow steps). The home view is identical to phase 6.
+- **No freeze:** headlamps, main, flash, fog, hazards, night and day: worst frame 22 to 24 ms on a desktop and up to 31 ms in phone emulation, and no new shader.
+- **Mended on the way, in the warm-up in `World.tsx`.** Three cameras already stopped the picture the first time they opened, because their shaders were made only then, and the beam made those shaders longer. First system camera: 375 to
+  640 ms, now about 50; corner window: 300 to 390, now about 45; bonnet: up to 170, now 30. The price is about a second more loading on a phone slowed four times, and nothing that could be measured on a desktop.
+- **Cost.** Timed on an AMD chip built into the processor, Light level: 0.1 to 0.4 ms a frame with the lamps lit, within the 0.5 allowed. Phone emulation, five views taken in turn with `main`, three times each: 18.0 ms a frame on `main`, 18.6 by day, 18.8
+  by night. The computer was busy then: the six views of `stats-phone.json` gave 16.7 ms before this work, 16.7 on one run after it and 17 to 21 on the last, so compare only runs taken in turn.
+- The bonnet camera is the slowest on a phone, 20 to 22 ms in emulation on `main` too, as it draws the real car in 174 calls instead of the copy's 6. The beam is best seen from there, so it is worth a look in phase 10.
+- Auto wants the engine running: stall at night and the headlamps go out, as phase 6's rules have it. Main beam is refused without dipped.
+- Left out: red light on the road behind (8.4 says only if time allows). The town's windows and the yard have no lamps; that is the world's work, to be offered (8.5).
+- Not checked: a real phone. How dark the night looks depends on the screen, so look at it on one; `NIGHT.exposure` is the number to change.
+- **For the world session (task 7):** `World.tsx`, `worldIsland.ts`, `worldSky.ts`, `PictureInPicture.tsx`, `TestDriveRig.tsx` and `testDriveStore.ts` changed. Tried against `feature/world-revamp-physics` (pull request #17): all of it goes in by itself except
+  the import lines at the top of `World.tsx`, where both sides' lines stay. Dust and spray (its phase 7) should take light from the beam, or they will look grey in it.
 
 Open for the user (carry on with the recommendation meanwhile):
 

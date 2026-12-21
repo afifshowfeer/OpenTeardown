@@ -4,6 +4,8 @@
  */
 
 const RAD = Math.PI / 180
+/** Half the angle of the cone the pictures are drawn for, degrees. */
+export const BEAM_CONE = 40
 /** The dipped beam's aim: 1% down, so from 0.62 m up it reaches the road some 60 m ahead. */
 export const DIP = Math.atan(0.01) / RAD
 /** Where the beam kicks up for the verge: on the left, as the car drives on the left. 15° up, as far as this, degrees. */
