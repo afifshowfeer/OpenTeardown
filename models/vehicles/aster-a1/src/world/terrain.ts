@@ -8,7 +8,7 @@
  *   vertex, shoulder, skirt; widened bends from roads.json's widths), its kerbs and pavements, and the zone features
  *   on it (terrainRoads.ts). Junction discs and the two pads of layout.PADS as wb/roads.disc / pad draw them.
  * - Zone features from features.json with the formulas their meshes are made from: potholes, rocks, ruts, speed
- *   bumps and tables, washboard, puddles (the hollow; water_level is kept in the feature), mud (surface only), the
+ *   bumps and tables, washboard, rough gravel and dirt (roughness.ts), puddles (the hollow; water_level is kept in the feature), mud (surface only), the
  *   hill-start ramp and its kerbs, the yard's apron slab, the lookout's car park and terrace, the corner pavements and
  *   aprons, the escape lane's bed and edging, the skid pad's gravel run-off. Dips and crests are already in
  *   roads.json's heights (in_roads_json) and are not added again; paint (marking, stop_line) has no height.
@@ -18,13 +18,16 @@
  * No 3D code: runs under node (tests) and in the browser (loadTerrain).
  */
 
-import type { Ground, Solid, SurfaceGrip } from './ground.ts'
+import { movable, type Ground, type MovableSpec, type Solid, type SurfaceGrip } from './ground.ts'
 import { decodeGreyPngAsync, inflateAsync, unpackHeights } from './terrainPng.ts'
 import {
-  addKerb, Ask, BACK, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod, segmentBoxes,
+  addKerb, Ask, BACK, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod, roughMod, segmentBoxes,
   type RoadModel,
 } from './terrainRoads.ts'
+import { LOW, lowThingHeight, makeTop, solidHeight, topReach, type LowThing } from './lowThings.ts'
+import { gritTile, roughPatches } from './roughness.ts'
 import type { Feature, HeightHeader, RoadsJson, ScatterJson, SurfaceHeader, TerrainData } from './terrainTypes.ts'
+import { length2 } from './lengths.ts'
 
 export type { Feature, TerrainData } from './terrainTypes.ts'
 
@@ -46,7 +49,7 @@ const NEAR_REACH = 15 // nearestRoad answers within this far beyond a road's edg
 const TOWN_KERB = [0, 0, 0.02, 0.12, 0.15, 0.12, 2.55, 0.168, 2.55 + BACK[0], 0.168 - BACK[1]]
 const RUNOFF = { inner: 45.05, outer: 56.55, lift: 0.03, tuck: 0.08 } // wb/zones/skid_pad_build.runoff
 
-const T_SEG = 1, T_DISC = 2, T_RECT = 3, T_POLY = 4, T_RAMP = 5, T_BED = 6, T_CKERB = 7, T_FAN = 8, T_ROCK = 9, T_RUNOFF = 10
+const T_SEG = 1, T_DISC = 2, T_RECT = 3, T_POLY = 4, T_RAMP = 5, T_BED = 6, T_CKERB = 7, T_FAN = 8, T_ROCK = 9, T_RUNOFF = 10, T_LOW = 11
 const SHIFT = 24
 const MASK = (1 << SHIFT) - 1
 
@@ -67,7 +70,7 @@ const LEG_HOLD = 2.2
  * stands on a junction, so what can be is worked out once per leg.
  */
 function legRise(legs: Leg[], dx: number, dy: number, rfull: number): number {
-  const r = Math.hypot(dx, dy)
+  const r = length2(dx, dy)
   const a = Math.atan2(dy, dx)
   let num = 0
   let den = 1e-9
@@ -202,6 +205,8 @@ export class Terrain implements Ground {
   /** Grips by surface id. */
   readonly grips: SurfaceGrip[] = []
   readonly surfaceIds: Record<string, number>
+  /** Cones and light props ("movable" in features.json), which the car can knock over. */
+  readonly movables: MovableSpec[] = []
   readonly startPosition: [number, number, number] | null = null
 
   private hgt: Float32Array
@@ -232,6 +237,8 @@ export class Terrain implements Ground {
   private corners: CornerSeg[] = []
   private fans: Fan[] = []
   private rocks: Rock[] = []
+  /** Small stones, logs and stumps lying about. */
+  readonly lowThings: LowThing[] = []
   private solidBox: Box[] = []
   private featBox: Box[] = []
   private solidStamp: Int32Array = new Int32Array(0)
@@ -283,6 +290,7 @@ export class Terrain implements Ground {
     this.buildJunctions(data.roads)
     this.buildPads()
     this.buildZoneShapes(data.features)
+    this.buildLowThings(data.scatter ?? null)
     this.grid.finish()
     this.nearGrid.finish()
     this.buildSolids(data.features, data.scatter ?? null)
@@ -366,7 +374,7 @@ export class Terrain implements Ground {
       const bx = r.x[i + 1] - r.x[i], by = r.y[i + 1] - r.y[i]
       let t = ((x - r.x[i]) * bx + (y - r.y[i]) * by) / (bx * bx + by * by)
       t = t < 0 ? 0 : t > 1 ? 1 : t
-      const d = Math.hypot(x - r.x[i] - t * bx, y - r.y[i] - t * by) - (r.h[i] + t * (r.h[i + 1] - r.h[i]))
+      const d = length2(x - r.x[i] - t * bx, y - r.y[i] - t * by) - (r.h[i] + t * (r.h[i + 1] - r.h[i]))
       if (d < bestD) { bestD = d; best = seg; bestT = t }
     }
     if (best < 0) return null
@@ -439,7 +447,7 @@ export class Terrain implements Ground {
           }
           case T_DISC: {
             const d = this.discs[idx]
-            const r = Math.hypot(x - d.x, y - d.y)
+            const r = length2(x - d.x, y - d.y)
             if (r <= d.r) { z = d.z - d.crown * r + (d.legs ? legRise(d.legs, x - d.x, y - d.y, d.r - LEG_HOLD) : 0); s = d.surface }
             break
           }
@@ -458,6 +466,7 @@ export class Terrain implements Ground {
           case T_CKERB: z = this.evalCorner(this.corners[idx], x, y); s = this.qsurf; break
           case T_FAN: z = this.evalFan(this.fans[idx], x, y); s = this.fans[idx].surface; break
           case T_ROCK: z = this.evalRock(this.rocks[idx], x, y); s = this.rocks[idx].surface; break
+          case T_LOW: z = lowThingHeight(this.lowThings[idx], x, y); s = this.lowThings[idx].top.surface; break
           case T_RUNOFF: this.runoff = idx; break
         }
         if (z > best) {
@@ -482,7 +491,7 @@ export class Terrain implements Ground {
   private evalRunoff(x: number, y: number): number {
     const [cx, cy] = PADS[1].centre
     const dx = x - cx, dy = y - cy
-    const r = Math.hypot(dx, dy)
+    const r = length2(dx, dy)
     if (r < RUNOFF.inner || r > RUNOFF.outer) return -Infinity
     const fr = (r - RUNOFF.inner) / 0.5
     let a = Math.atan2(dy, dx)
@@ -531,7 +540,7 @@ export class Terrain implements Ground {
       const seg = g.items[k]
       const r = this.roads[this.segRoad[seg]]
       for (let i = this.segRow[seg], e = i + 1; i <= e; i++) {
-        const d = Math.hypot(x - r.x[i], y - r.y[i]) - r.h[i] - r.sh
+        const d = length2(x - r.x[i], y - r.y[i]) - r.h[i] - r.sh
         if (d < best) best = d
       }
     }
@@ -595,7 +604,7 @@ export class Terrain implements Ground {
   private evalRock(k: Rock, x: number, y: number): number {
     const dx = x - k.cx, dy = y - k.cy
     const u = dx * k.ca + dy * k.sa, v = -dx * k.sa + dy * k.ca
-    const round = Math.hypot(u / k.a, v / k.b)
+    const round = length2(u / k.a, v / k.b)
     if (round >= k.wide) return -Infinity
     const phi = Math.atan2(v / k.b, u / k.a)
     let lobe = 1
@@ -654,6 +663,16 @@ export class Terrain implements Ground {
         const m = roadMod(r, f, id)
         if (m) r.mods.push(m)
       }
+    }
+    // Rough gravel and dirt (wb/roughness.py): roads with a feature of their own, then every other road's loose shoulders.
+    for (const f of features) {
+      const r = f.kind === 'roughness' ? by.get(f.road) : undefined
+      if (r) for (const patch of roughPatches(f, Math.max(...r.h) + r.sh)) r.mods.push(roughMod(patch))
+    }
+    const grit = features.find((f) => f.kind === 'roughness' && f.where === 'shoulders')
+    if (grit) {
+      const tile = gritTile(grit, Math.max(...this.roads.map((r) => r.sh)))
+      for (const r of this.roads) if (!r.mods.some((m) => m.rough)) r.grit = tile
     }
   }
 
@@ -895,12 +914,29 @@ export class Terrain implements Ground {
     this.rocks.push(k)
   }
 
+  /** The scatter's small stones, logs and stumps, as ground to climb (lowThings.ts). */
+  private buildLowThings(scatter: ScatterJson | null): void {
+    for (const kind of Object.values(scatter?.kinds ?? {})) {
+      if (!kind.solid || !kind.top) continue
+      const top = makeTop(kind.top, this.idOf(kind.top.surface)), reach = topReach(top)
+      for (const [x, y, z, yaw, scale] of kind.placements) {
+        if (solidHeight(kind.solid, scale) >= LOW) continue
+        const r = reach * scale
+        this.grid.add((T_LOW << SHIFT) | this.lowThings.length, x - r, y - r, x + r, y + r)
+        this.lowThings.push({ x, y, z, ca: Math.cos(yaw), sa: Math.sin(yaw), scale, top })
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- solids and the feature index
 
   private addSolid(s: Solid): void {
     let b: Box
     if (s.shape === 'cylinder') b = { x0: s.x - s.radius, y0: s.y - s.radius, x1: s.x + s.radius, y1: s.y + s.radius }
-    else if (s.shape === 'box') {
+    else if (s.shape === 'ellipsoid') {
+      const r = Math.max(s.radii[0], s.radii[1])
+      b = { x0: s.centre[0] - r, y0: s.centre[1] - r, x1: s.centre[0] + r, y1: s.centre[1] + r }
+    } else if (s.shape === 'box') {
       const ca = Math.abs(Math.cos(s.yaw)), sa = Math.abs(Math.sin(s.yaw))
       const hx = (s.size[0] * ca + s.size[1] * sa) / 2, hy = (s.size[0] * sa + s.size[1] * ca) / 2
       b = { x0: s.centre[0] - hx, y0: s.centre[1] - hy, x1: s.centre[0] + hx, y1: s.centre[1] + hy }
@@ -961,20 +997,27 @@ export class Terrain implements Ground {
           this.addSolid({ shape: 'box', centre: [f.position[0], f.position[1], z + 1.25], size: [0.1, 1.2, 2.5], yaw: Math.atan2(f.facing[1], f.facing[0]) })
         } else this.addSolid({ shape: 'cylinder', x: f.position[0], y: f.position[1], radius: r, z0: z, z1: z + 2.5 })
       }
-      // Cones and props are light and movable ("movable": true): not solids; featuresNear lists them.
+      // Cones and props are light: not solids, but things to knock over.
+      if (f.movable) {
+        const [x, y, z] = f.position
+        const cone = f.kind === 'cone'
+        this.movables.push(movable(x, y, z, {
+          height: f.height, foot: cone ? f.base / 2 : f.radius, square: cone, low: cone ? f.radius_bottom : 0.05, top: cone ? f.radius_top : 0.06, mass: f.mass,
+        }))
+      }
     }
     if (scatter) {
       for (const kind of Object.values(scatter.kinds)) {
         const sol = kind.solid
         if (!sol) continue
         for (const [x, y, z, yaw, sc] of kind.placements) {
-          if (sol.shape === 'cylinder') this.addSolid({ shape: 'cylinder', x, y, radius: sol.radius * sc, z0: z, z1: z + sol.height * sc })
+          if (kind.top && solidHeight(sol, sc) < LOW) continue // ground, not a solid: buildLowThings
+          if (sol.shape === 'cylinder') this.addSolid({ shape: 'cylinder', x, y, radius: sol.radius * sc, z0: z, z1: z + sol.height * sc, low: sol.height * sc < 1 })
           else if (sol.shape === 'box') {
             this.addSolid({ shape: 'box', centre: [x, y, z], size: [sol.size[0] * sc, sol.size[1] * sc, sol.size[2] * sc], yaw })
           } else {
-            // Solid has no ellipsoid: the box round it (half sizes radii, about the placement's origin).
             const [a, b, c] = sol.radii
-            this.addSolid({ shape: 'box', centre: [x, y, z], size: [2 * a * sc, 2 * b * sc, 2 * c * sc], yaw })
+            this.addSolid({ shape: 'ellipsoid', centre: [x, y, z], radii: [a * sc, b * sc, c * sc], yaw })
           }
         }
       }

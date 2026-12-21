@@ -1,6 +1,7 @@
 import { GEARS } from './drivetrain.ts'
 import type { AbsMode } from './braking.ts'
 import type { TestDriveFrame } from './testDrive.ts'
+import { PLACE, type Movables } from './movables.ts'
 
 /**
  * Replay (docs/TEST_DRIVE.md 4.9): the last `REPLAY_SECONDS` of what the rig and the readouts show, recorded at up to
@@ -62,6 +63,7 @@ const SLIP_ANGLE = 81 // 4
 const LIGHTS = 85
 export const WIDTH = 86
 
+const turn = new Float64Array(4)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
 export class Replay {
@@ -69,6 +71,8 @@ export class Replay {
   /** Samples held, and the row the next one goes into. */
   count = 0
   private next = 0
+  /** Where the cones and light props were, a row a sample: made (all standing) when the first one is knocked over. */
+  private places: Float32Array | null = null
 
   clear() {
     this.count = 0
@@ -92,7 +96,7 @@ export class Replay {
    * `REPLAY_RATE` samples a second, on average that many when frames come faster). A frame from earlier than the
    * newest sample (the simulation was reset) starts the recording again.
    */
-  record(f: TestDriveFrame, car: ReplayCar) {
+  record(f: TestDriveFrame, car: ReplayCar, movables?: Movables) {
     if (this.count) {
       const last = this.end
       if (f.time < last) this.clear()
@@ -150,6 +154,14 @@ export class Replay {
     d[o + SLOPE] = f.slope
     d[o + CLUTCH_TORQUE] = f.clutchTorque
     d[o + ENGINE_TORQUE] = f.engineTorque
+    if (movables) {
+      const n = movables.place.length
+      if (!this.places && movables.hits) {
+        this.places = new Float32Array(REPLAY_CAPACITY * n)
+        for (let r = 0; r < REPLAY_CAPACITY; r++) this.places.set(movables.home, r * n)
+      }
+      this.places?.set(movables.place, this.next * n)
+    }
     this.next = (this.next + 1) % REPLAY_CAPACITY
     if (this.count < REPLAY_CAPACITY) this.count++
   }
@@ -166,6 +178,24 @@ export class Replay {
       else hi = m
     }
     return lo
+  }
+
+  /** Writes where the cones and light props were at simulated time t into `out`; false when none was ever hit. */
+  samplePlaces(t: number, out: Float64Array): boolean {
+    const d = this.places
+    if (!d || !this.count) return false
+    t = Math.min(Math.max(t, this.start), this.end)
+    const i = this.before(t)
+    const ra = this.row(i), rb = this.row(Math.min(i + 1, this.count - 1))
+    const ta = this.data[ra + T], tb = this.data[rb + T]
+    const k = tb > ta ? (t - ta) / (tb - ta) : 0
+    const a = (ra / WIDTH) * out.length, b = (rb / WIDTH) * out.length
+    for (let o = 0; o < out.length; o += PLACE) {
+      for (let j = 0; j < 3; j++) out[o + j] = lerp(d[a + o + j], d[b + o + j], k)
+      quat(d, a + o + 3, b + o + 3, k, turn)
+      for (let j = 0; j < 4; j++) out[o + 3 + j] = turn[j]
+    }
+    return true
   }
 
   /**
@@ -238,8 +268,8 @@ export class Replay {
   }
 }
 
-/** Normalised linear interpolation of two [x, y, z, w] quaternions in `d`, the short way round. */
-function quat(d: Float64Array, a: number, b: number, k: number, out: Float64Array) {
+/** Normalised linear interpolation of two quaternions in `d`, the short way round. */
+function quat(d: Float64Array | Float32Array, a: number, b: number, k: number, out: Float64Array) {
   const dot = d[a] * d[b] + d[a + 1] * d[b + 1] + d[a + 2] * d[b + 2] + d[a + 3] * d[b + 3]
   const s = dot < 0 ? -1 : 1
   let n = 0

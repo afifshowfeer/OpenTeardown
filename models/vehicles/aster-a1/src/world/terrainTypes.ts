@@ -46,6 +46,8 @@ export type Feature = { kind: string; [key: string]: any }
 export interface ScatterKind {
   count: number
   solid: null | { shape: 'cylinder'; radius: number; height: number } | { shape: 'ellipsoid'; radii: number[] } | { shape: 'box'; size: number[] }
+  /** Kinds some of which are low enough to drive over (lowThings.ts): their shape seen from above. */
+  top?: { low_m: number; surface: string; step: number; origin: [number, number]; size: [number, number]; mm: number[] }
   /** [x, y, z, yaw, scale] */
   placements: number[][]
 }

@@ -24,7 +24,14 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { bodyLift, isSystemCamera, lampOutput, useTestDrive } from '../sim/testDriveStore.ts'
+import {
+  bodyLift,
+  isSystemCamera,
+  lampOutput,
+  movablePlaces,
+  testDrive,
+  useTestDrive,
+} from '../sim/testDriveStore.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
 import {
   linear,
@@ -47,6 +54,7 @@ import { IslandMap } from './worldIsland.ts'
 import { Grass } from './worldGrass.ts'
 import { Sights } from './worldSights.ts'
 import { Stones } from './worldStones.ts'
+import { WorldMovables } from './worldMovables.ts'
 import { seaMaterial } from './worldSea.ts'
 import { REAL_LAYER } from './carProxy.ts'
 import { HeadlampBeam, useBeam } from './headlampBeam.ts'
@@ -79,6 +87,8 @@ interface Loaded {
   objects: Group | null
   /** The merged meshes of objects.glb, the box round each, and on the Light level a thinned copy for far away. */
   objectNodes: { mesh: Mesh; thin: Mesh | null; box: Box3; detail: boolean }[]
+  /** The cones and light props in them, once the physics (which knows them) is in too. */
+  movables: WorldMovables | null
   sun: Vector3
   /** The sun's shadow box round the car, in build axes (the scatter's shadow lists). */
   shadow: ShadowBox
@@ -280,7 +290,7 @@ export default function World() {
         const [sx, sy, sz] = atmo.sun.direction_gltf
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
         const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
-        loaded.current = { terrain, scatter, grass, sights, stones, objects: objects.scene, objectNodes, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
+        loaded.current = { terrain, scatter, grass, sights, stones, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
         console.error(e)
@@ -415,6 +425,11 @@ export default function World() {
     l.stones.update(bx, by, view)
     l.grass.update(cam, look, car, bodyLift() < 0.25, l.seaTime.value, isSystemCamera(main.mode) || (pip.on && isSystemCamera(pip.inset.mode)))
     l.sights.update(cam.x, cam.y, cam.z, l.seaTime.value)
+    const places = movablePlaces()
+    if (places) {
+      l.movables ??= new WorldMovables(testDrive()!.movables.specs, l.objectNodes.filter((n) => /^WB_plain/.test(n.mesh.name)).flatMap((n) => (n.thin ? [n.mesh, n.thin] : [n.mesh])))
+      l.movables.update(places)
+    }
     for (const n of l.objectNodes) {
       const { min, max } = n.box
       const d = Math.hypot(Math.max(min.x - cam.x, 0, cam.x - max.x), Math.max(min.z - cam.z, 0, cam.z - max.z))

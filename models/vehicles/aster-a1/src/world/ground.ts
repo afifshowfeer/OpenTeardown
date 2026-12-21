@@ -20,13 +20,38 @@ export interface SurfaceGrip {
 
 /** A shape the body cannot pass through (TEST_DRIVE 4.7). Heights are absolute Z. */
 export type Solid =
-  | { shape: 'cylinder'; x: number; y: number; radius: number; z0: number; z1: number }
+  /** `low`: shorter than the bumper's middle, and the bumper's lower edge meets it all the same (a tall stump). */
+  | { shape: 'cylinder'; x: number; y: number; radius: number; z0: number; z1: number; low?: boolean }
   /** A box turned by `yaw` (radians about +Z, from +X towards +Y); `size` is [along X, along Y, up Z] before turning. */
   | { shape: 'box'; centre: [number, number, number]; size: [number, number, number]; yaw: number }
+  /** A boulder: half sizes along its own X, Y and up, turned by `yaw`. The car's side meets its slope, not a box round it. */
+  | { shape: 'ellipsoid'; centre: [number, number, number]; radii: [number, number, number]; yaw: number }
   /** A thin wall, barrier or railing along a polyline of [x, y, z_base] points. */
   | { shape: 'wall'; points: [number, number, number][]; height: number; thickness: number }
 
+/** Something light the car can knock over (`movable` below makes one from its sizes; src/sim/movables.ts moves it). Its own axes: Z up from the middle of its foot. */
+export interface MovableSpec {
+  /** Where it stands, the middle of its foot. */
+  x: number
+  y: number
+  z: number
+  height: number
+  /** From the middle of the foot to its edge, m. */
+  foot: number
+  mass: number
+  /** Height of its centre of mass, and its moments of inertia about it: tipping over, and spinning about its own axis. */
+  middle: number
+  inertia: number
+  inertiaUp: number
+  /** Points that rest on the ground: x, y, z each. */
+  points: number[]
+  /** Balls up its axis that the car pushes: height, radius each. */
+  balls: number[]
+}
+
 export interface Ground {
+  /** What the car can knock over, if anything. */
+  readonly movables?: MovableSpec[]
   /**
    * Height of whatever the tyre stands on at (x, y): the road surface with its camber, the zone features
    * (potholes, rocks, bumps, washboard...), or the land. Continuous wherever the drawn world is continuous.
@@ -50,4 +75,21 @@ export function flatGround(z = 0, grip: SurfaceGrip = ASPHALT, solids: Solid[] =
     inSea: () => false,
     solidsNear: () => solids,
   }
+}
+
+/** A movable's body from its sizes: a foot `foot` m from middle to edge (corners of a square when `square`), `top` m wide at `height`. */
+export function movable(x: number, y: number, z: number, o: { height: number; foot: number; square: boolean; low: number; top: number; mass: number }): MovableSpec {
+  const points: number[] = []
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + (k * Math.PI) / 2, r = o.square ? o.foot * Math.SQRT2 : o.foot
+    points.push(r * Math.cos(a), r * Math.sin(a), 0)
+  }
+  for (let k = 0; k < 4; k++) points.push(o.top * Math.cos((k * Math.PI) / 2), o.top * Math.sin((k * Math.PI) / 2), o.height)
+  const balls: number[] = []
+  for (let k = 0; k < 5; k++) {
+    const t = (k + 0.5) / 5
+    balls.push(t * o.height, Math.max(0.04, o.low + (o.top - o.low) * t))
+  }
+  // Most of the weight is in the foot.
+  return { x, y, z, height: o.height, foot: o.foot, mass: o.mass, middle: 0.27 * o.height, inertia: 0.085 * o.mass * o.height ** 2, inertiaUp: 0.35 * o.mass * o.foot ** 2, points, balls }
 }

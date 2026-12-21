@@ -25,12 +25,13 @@ import math
 
 import numpy as np
 
-from .. import ruts as rut_shape, terrain
+from .. import roughness, ruts as rut_shape, terrain
 from . import potholes_surface as ps, rock_sculpt
 
 importlib.reload(ps)
 importlib.reload(rock_sculpt)
 importlib.reload(rut_shape)
+importlib.reload(roughness)
 from . import challenge_kit as ck  # noqa: E402
 
 importlib.reload(ck)
@@ -56,6 +57,9 @@ CAR_HALF_WIDTH = 0.86
 
 ROCKS = (24.0, 24.0)  # metres free of rocks at each end (ruts, junctions, the gauge)
 RUT = {"width": 0.62, "depth": 0.06, "fade": 5.5, "lip": 0.015, "sway": 0.07, "offsets": (-TRACK / 2, TRACK / 2)}
+# Packed dirt you can feel (wb/roughness.py), between the ruts of the two ends and fading out round every rock; rows close
+# enough there for the mesh to show it within 1 cm.
+ROUGH = {"ends": (22.5, 22.0), "fade": 3.0, "row": 0.25}
 # "from": where the levelling starts, at the shoulder's edge; "inner": the rocks beside the track are placed from here.
 APRON = {"s": (40.0, 110.0), "from": 2.75, "inner": 3.2, "outer": 9.0, "blend": 4.0, "drop": 0.13}
 
@@ -281,8 +285,26 @@ def rut_depth(frame, s, o):
     return -rut_shape.total(ruts(frame), s, o)
 
 
+_rough = {}
+
+
+def rough(frame, rocks=None):
+    """The dirt's roughness, the same every time; nothing of it under a rock."""
+    key = round(frame.length, 3)
+    if key not in _rough:
+        rocks = rocks or design(frame)[0]
+        a, b = ROUGH["ends"]
+        _rough[key] = roughness.make("D", 4405, frame.length, float(frame.half.max()), [(a, frame.length - b)], ROUGH["fade"],
+                                     [(r["s"], r["o"], rock_reach(r) + 0.15) for r in rocks if r["on"] == "road"])
+    return _rough[key]
+
+
+def rough_z(frame, s, o):
+    return roughness.drawn(rough(frame), s, o, float(frame.half[0]), frame.sh)
+
+
 def track_z(frame, s, o):
-    return frame.z(s, o) - rut_depth(frame, s, o)
+    return frame.z(s, o) - rut_depth(frame, s, o) + rough_z(frame, s, o)
 
 
 def _units(frame):
@@ -532,11 +554,13 @@ def build(ctx):
     black = materials.flat("WB_rock_garden_black", (0.02, 0.02, 0.02), 0.5)
 
     # The track, rebuilt with its ruts.
+    a, b = ROUGH["ends"]
     rows = np.append(np.arange(0.0, frame.length - 0.25 * DS, DS), frame.length)
+    rows = np.union1d(rows, np.round(np.arange(math.ceil(a), frame.length - b, ROUGH["row"]), 6))
     rib = ps.Ribbon(frame, rows, _units(frame))
     S = np.repeat(rows[:, None], rib.m, 1)
     dz = rut_depth(frame, S, rib.offsets)
-    rib.verts[:, 2] -= dz.ravel()
+    rib.verts[:, 2] += (rough_z(frame, S, rib.offsets) - dz).ravel()
     tris, mi = rib.triangles(rib.cell_materials(0, 1))
     verts = rib.all_verts()
     tris = ps.orient_up(verts, tris)
@@ -601,7 +625,7 @@ def build(ctx):
         for key in ("radii", "h", "height", "exponent", "tilt"):
             e[key] = f[key]
         coll.objects.link(e)
-    return feats + rut_features(frame) + post_feats + gauge_feats + ck.build(ctx, challenge(ctx))
+    return feats + rut_features(frame) + [roughness.feature(rough(frame), ROAD, ZONE)] + post_feats + gauge_feats + ck.build(ctx, challenge(ctx))
 
 
 def _so_many(F, x, y):
@@ -708,6 +732,17 @@ def checks(ctx, check):
     check(min(lifts.values()) >= 5, f"rock garden: on the line, rocks lift each side's wheels ({lifts[1]} left, {lifts[-1]} right)")
     gap = min(min(abs(q["o"] - float(line(q["s"]))) for q in posts), 9)
     check(gap >= CAR_HALF_WIDTH + 0.3, f"rock garden: marker posts {gap:.2f} m from the line ({len(posts)} posts)")
+    # The rough dirt.
+    r = rough(frame)
+    ss, oo = np.meshgrid(np.arange(0, frame.length, 0.05), np.linspace(-2.2, 2.2, 45), indexing="ij")
+    k = roughness.strength(r, ss, oo, half, frame.sh)
+    rms = roughness.felt(r, ss, oo, half, frame.sh)[k > 0.999].std()
+    check(0.007 < rms < 0.0125, f"rock garden: the dirt between the rocks is class D ({1000 * rms:.1f} mm rms, {100 * (k > 0.5).mean():.0f} % of the track)")
+    p = F.world(ss, oo)
+    near = np.zeros(ss.shape, bool)
+    for q in rocks:
+        near |= np.hypot(p[..., 0] - q["x"], p[..., 1] - q["y"]) < (rock_reach(q) if q["on"] == "road" else 0)
+    check(k[near].max() < 1e-9, "rock garden: none of it under a rock")
     # The ruts and apron.
     s, o = np.arange(12.0, 16.0, 0.05)[:, None], TRACK / 2 + np.arange(-0.15, 0.15, 0.01)[None]
     d = rut_depth(frame, s, o).max()
