@@ -442,11 +442,11 @@ follow the car past it, and once the car is 18 m past (or 110 m away) it hops ah
 The lens narrows with distance (55° to 14°), so the car keeps about the same size (`tracksideStep` in
 `testDriveLogic.ts`).
 
-**Shake** (world revamp 6.7, `src/sim/feel.ts`): the chase, bonnet and orbit cameras shake a little, like a head on a neck,
-driven only by the body's own acceleration: nothing on asphalt, about 0.1° on gravel at 40 km/h, at most 0.7° (a speed bump).
-Off in the trackside and system cameras and in replays. Settings, Sound and display; off at first where the system asks for less
-motion. On phones that can (not iPhones), bump stops and knocks on the underside also give a buzz of 18 or 35 ms, with a
-switch beside it.
+**Vibration** (`src/sim/feel.ts`, `src/ui/haptics.ts`): on phones that can (not iPhones), bump stops and knocks on the
+underside give a buzz of 18 or 35 ms, and the engine is felt as a beat that follows the revs: one pulse per engine cycle (two
+turns), so 6.5 a second at idle and 50 at 6000 rpm, each 8 ms long and up to 14 with the throttle open. A browser can only switch the
+motor on and off, not set its strength. Knocks and the clutch's tick come first; the beat stops in a replay and when paused, and
+slows with slow motion. Each has its switch in Settings, Sound and display. The cameras do not shake (taken out 2026-12-21).
 
 ### 5.2 System cameras
 
@@ -680,7 +680,7 @@ other things, so the test drive moves the clutch to `Shift`. That difference is 
 | `src/world/terrain.ts` | `height()`, `surface()`: baked land + roads + features, and the feature grid. No 3D code; tested |
 | `src/sim/vehicle.ts` | The body, corners, tyres and contact: section 4. No 3D code; tested |
 | `src/sim/tyre.ts` | The tyre force model and the surfaces' grip |
-| `src/sim/contactPatch.ts`, `looseGround.ts`, `movables.ts`, `feel.ts` | The tyre on uneven ground, loose surfaces, cones, camera shake and buzz (world revamp phase 6) |
+| `src/sim/contactPatch.ts`, `looseGround.ts`, `movables.ts`, `feel.ts` | The tyre on uneven ground, loose surfaces, cones, vibration on phones (world revamp phase 6) |
 | `src/sim/testDrive.ts` | Joins `vehicle`, the extended `Drivetrain`, `BrakeSystem`, `steer()` and `EngineCooling`; the fixed-step loop; time scale; the replay buffer |
 | `src/sim/moments.ts` | The event watcher, section 6.3 |
 | `src/sim/challenges.ts` | Gates, scoring, the result cards' figures |
@@ -774,7 +774,7 @@ The simulation has no 3D code, so it is tested like the other systems (`node --t
 - **Engine sound (`tests/engineSound.test.ts`):** see 11, *Sound*.
 - **World revamp phase 6:** `contactPatch`, `relaxation`, `roughGround`, `lowThings`, `looseGround`, `movables`, `feel` and `cost`
   (`tests/*.test.ts`), one for each step: the tyre over a rock, slip building up, gravel against asphalt, stones and stumps, loose
-  ground, cones, camera shake, and what the physics costs (at most 95 ground lookups a millisecond).
+  ground, cones, vibration, and what the physics costs (at most 95 ground lookups a millisecond).
 - **Existing tests** all still pass with the `Drivetrain` extension switched off.
 
 ## 10. Building order

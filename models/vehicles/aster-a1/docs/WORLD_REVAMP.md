@@ -534,7 +534,7 @@ If something has to go, cut from the bottom: phase 7.4, 6.6, 4.2's extra kinds, 
   along for ever. A light knock sounds
 - [x] 7 Camera and feel: `src/sim/feel.ts`, `tests/feel.test.ts`. Chase, bonnet and orbit cameras shake like a head on a neck (4.5 Hz), driven by the body's acceleration only: 0.00° on asphalt, 0.10° rms on the trail at
   40 km/h, 0.68° over a speed bump at 20 (limit 0.7°); the same at 30 and 60 frames a second. Settings, "Camera shake on rough ground"; on at first, off where the system asks for less motion. Phones that can buzz
-  18 ms for a bump stop, 35 ms for the underside (iPhones cannot). Sizes *provisional*; the buzz is untried on a real phone
+  18 ms for a bump stop, 35 ms for the underside (iPhones cannot). Sizes *provisional*; the buzz is untried on a real phone. **Camera shake taken out 2026-12-21** at the user's wish; phones got the engine's beat instead (`TEST_DRIVE.md` 5.1)
 - [x] 8 Cost: `tests/cost.test.ts`. `height()` for 1e6 lookups, median: 325 ms before the phase, 318 to 357 after (runs differ by that much); limit in the old test now 0.8 s (was 1.5), best of several rounds. Still 90 lookups a
   millisecond. `Math.hypot` replaced in the inner loops (`src/world/lengths.ts`). Physics per 60 Hz frame on the PC: trail 0.37 to 0.44 ms, rock garden 0.35 to 0.40, asphalt 0.22 to 0.26. Cells of 2 or 3 m
   instead of 4 gained nothing

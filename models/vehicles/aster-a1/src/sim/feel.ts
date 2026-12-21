@@ -1,79 +1,7 @@
 /**
- * What the player feels of the ground besides seeing the car move (world revamp 6.7): a small shake of the camera and, on
- * phones that can, a short buzz. Both come from the simulation and nothing made up: on a smooth road they are still. No 3D
- * code; nothing here allocates.
+ * What a phone that can vibrate lets the player feel: a short buzz for a hard knock (world revamp 6.7) and the engine's
+ * beat. Both come from the simulation. No browser code here: src/ui/haptics.ts does the vibrating.
  */
-
-/**
- * The camera is held like a head on a neck: a mass on a soft spring, pushed by the body's own acceleration. A jolt sets it
- * swinging for a few tenths of a second; steady braking or cornering only leans it a little.
- */
-export const SHAKE = {
-  /** The neck: how fast it swings, Hz, and how quickly that dies away (1 stops it without a swing). */
-  hz: 4.5,
-  damping: 0.45,
-  /** Turn of the view per metre the head has moved, rad/m (up and down; to the sides), and the most it may be. */
-  pitch: 3,
-  roll: 1,
-  mostAngle: (0.7 * Math.PI) / 180,
-  /** The most the camera itself moves, m. */
-  mostMove: 0.03,
-}
-
-const W = 2 * Math.PI * SHAKE.hz
-const STEP = 0.004
-/** Keeps x within ±most, smoothly: small values are unchanged. */
-const within = (x: number, most: number) => most * Math.tanh(x / most)
-
-export class CameraShake {
-  /** How far the camera is moved, m: to the car's left, up, forwards. */
-  readonly move = new Float64Array(3)
-  /** How far the view is turned, rad: nose down, and leaning to the left. */
-  pitch = 0
-  roll = 0
-  private readonly x = new Float64Array(3)
-  private readonly v = new Float64Array(3)
-  private readonly last = new Float64Array(3)
-  private time = NaN
-
-  /** Still, and starting afresh from the next frame (a jump, a replay, the setting off). */
-  reset() {
-    this.time = NaN
-    this.x.fill(0)
-    this.v.fill(0)
-    this.write()
-  }
-
-  /** A frame: the simulated time, the body's velocity (build axes) and its heading, rad from +X towards +Y. */
-  update(time: number, velocity: ArrayLike<number>, heading: number) {
-    const dt = time - this.time
-    const fresh = !(dt >= 0 && dt < 0.25)
-    this.time = time
-    if (fresh) {
-      this.x.fill(0)
-      this.v.fill(0)
-    } else if (dt > 0) {
-      const ax = (velocity[0] - this.last[0]) / dt, ay = (velocity[1] - this.last[1]) / dt, az = (velocity[2] - this.last[2]) / dt
-      const c = Math.cos(heading), s = Math.sin(heading)
-      const n = Math.ceil(dt / STEP), h = dt / n
-      for (let k = 0; k < 3; k++) {
-        const a = k === 0 ? ay * c - ax * s : k === 1 ? az : ax * c + ay * s
-        for (let i = 0; i < n; i++) {
-          this.v[k] += h * (-a - 2 * SHAKE.damping * W * this.v[k] - W * W * this.x[k])
-          this.x[k] += h * this.v[k]
-        }
-      }
-    } else return
-    for (let k = 0; k < 3; k++) this.last[k] = velocity[k]
-    this.write()
-  }
-
-  private write() {
-    for (let k = 0; k < 3; k++) this.move[k] = within(this.x[k], SHAKE.mostMove)
-    this.pitch = within(SHAKE.pitch * this.x[1], SHAKE.mostAngle)
-    this.roll = within(SHAKE.roll * this.x[0], SHAKE.mostAngle)
-  }
-}
 
 /** How long a phone buzzes for what the car has just done, ms, and the shortest time between two. */
 export const BUZZ = { bumpStop: 18, underbody: 35, apart: 140 }
@@ -91,5 +19,61 @@ export class Buzz {
     if (!ms || now - this.last < BUZZ.apart) return 0
     this.last = now
     return ms
+  }
+}
+
+/**
+ * The engine's beat. A browser can only switch the phone's motor on and off, and the motor is far too slow for the real
+ * firing rate (26 a second at idle, 200 at 6000 rpm), so it gives one pulse per engine cycle (two turns): separate ticks at
+ * idle, running together into a hum as the revs rise. The throttle makes each pulse longer, which feels stronger.
+ */
+export const HUM = {
+  /** Below this the engine is standing still, rpm. */
+  leastRpm: 150,
+  /** Length of a pulse with the throttle shut, and what full throttle adds, ms. */
+  pulse: 8,
+  throttle: 6,
+  /** The most of the time the motor may be on. */
+  mostOn: 0.6,
+  /** Pulses are sent in runs of about this long, ms: short enough to follow the revs. */
+  run: 240,
+}
+
+export class EngineHum {
+  /** When the next run is due, and when the last pulse of this one ends (real time, ms). */
+  private due = -Infinity
+  private ends = -Infinity
+
+  /**
+   * The next run of pulses (on, off, on ... in ms) if one is due at real time `now`, or null. `timeScale` slows the beat
+   * with slow motion.
+   */
+  next(now: number, rpm: number, throttle: number, timeScale = 1): number[] | null {
+    if (now < this.due || !(rpm >= HUM.leastRpm) || !(timeScale > 0)) return null
+    const period = 120000 / (rpm * timeScale)
+    const on = Math.max(1, Math.round(Math.min(HUM.pulse + HUM.throttle * throttle, HUM.mostOn * period)))
+    const count = Math.max(1, Math.round(HUM.run / period))
+    const run: number[] = []
+    // Whole milliseconds only, rounded from the start of the run so the beat stays true.
+    for (let k = 0; k < count; k++) {
+      if (k) run.push(Math.round(k * period) - Math.round((k - 1) * period) - on)
+      run.push(on)
+    }
+    this.due = now + count * period
+    this.ends = now + Math.round((count - 1) * period) + on
+    return run
+  }
+
+  /** Something else has the motor for `ms`: the beat waits for it, and a little longer so that it stands out. */
+  hold(now: number, ms: number) {
+    this.due = now + ms + 60
+    this.ends = -Infinity
+  }
+
+  /** Stops the beat; true if a run was still playing and has to be cut off. */
+  stop(now: number): boolean {
+    const playing = now < this.ends
+    this.due = this.ends = -Infinity
+    return playing
   }
 }

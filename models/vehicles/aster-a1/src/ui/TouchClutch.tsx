@@ -1,5 +1,6 @@
 import { useRef, type PointerEvent } from 'react'
 import { clutchEngagement } from '../sim/drivetrain.ts'
+import { buzzOnce } from './haptics.ts'
 
 /** Where the clutch starts to bite and where it is fully up (pedal travel, 1 = down): drivetrain.clutchEngagement. */
 export const BITE = { start: 0.9, full: 0.3 }
@@ -22,7 +23,7 @@ export default function TouchClutch({ value, onChange, onRelease }: {
     const h = held.current
     if (!h) return
     const biting = clutchEngagement(v) > 0.02
-    if (biting && !h.biting) navigator.vibrate?.(12)
+    if (biting && !h.biting) buzzOnce(12)
     h.biting = biting
     onChange(v)
   }

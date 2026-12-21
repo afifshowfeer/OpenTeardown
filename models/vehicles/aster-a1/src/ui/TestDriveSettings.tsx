@@ -29,8 +29,8 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
   const xray = useTestDrive((s) => s.xray)
   const graphics = useGraphicsPrefs((s) => s.graphics)
   const showPerformance = useGraphicsPrefs((s) => s.showPerformance)
-  const cameraShake = useGraphicsPrefs((s) => s.cameraShake)
   const buzz = useTouchPrefs((s) => s.buzz)
+  const engineBuzz = useTouchPrefs((s) => s.engineBuzz)
   const steer = useTouchPrefs((s) => s.steer)
   const reverse = useTouchPrefs((s) => s.reverse)
   const [padOpen, setPadOpen] = useState(false)
@@ -104,8 +104,8 @@ export default function TestDriveSettings({ name, touch }: { name?: (id: string)
       <section>
         <h4>Sound and display</h4>
         <Toggle label="Sound" checked={sound} onChange={(v) => td().setSound(v)} />
-        <Toggle label="Camera shake on rough ground" checked={cameraShake} onChange={(v) => useGraphicsPrefs.getState().setCameraShake(v)} />
         {touch && CAN_BUZZ && <Toggle label="Buzz on hard knocks" checked={buzz} onChange={(v) => useTouchPrefs.getState().setBuzz(v)} />}
+        {touch && CAN_BUZZ && <Toggle label="Engine vibration (follows the revs)" checked={engineBuzz} onChange={(v) => useTouchPrefs.getState().setEngineBuzz(v)} />}
         <Toggle label="See-through body" checked={xray} onChange={(v) => td().setXray(v)} />
         <div className="choices" role="group" aria-label="Graphics">
           <span>Graphics</span>

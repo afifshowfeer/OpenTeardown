@@ -5,8 +5,9 @@ import { useStore } from '@openteardown/core/store'
 import type { RigProps } from '@openteardown/core/views'
 import { BAR, contact } from '../sim/braking.ts'
 import { vehicleGeometry } from '../sim/vehicle.ts'
-import { Buzz, CameraShake } from '../sim/feel.ts'
-import { CAN_BUZZ, useTouchPrefs } from '../ui/touchPrefs.ts'
+import { Buzz } from '../sim/feel.ts'
+import { buzzOnce, engineBeat, stopEngineBeat } from '../ui/haptics.ts'
+import { useTouchPrefs } from '../ui/touchPrefs.ts'
 import {
   attachGeometry, bodyLift, CHASE, groundHeight, roadAt, isSystemCamera, jumps, lampOutput, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,
 } from '../sim/testDriveStore.ts'
@@ -20,7 +21,7 @@ import { carBody } from './headlampBeam.ts'
 import { dusk } from './worldNight.ts'
 import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
 import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
-import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, shake, shakes, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
+import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
 import { CarSound } from './carSound.ts'
 import { pollGamepad } from '../ui/gamepad.ts'
 import { simFromCompass } from '../sim/testDriveLogic.ts'
@@ -372,7 +373,11 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   )
   const lastJump = useRef(-1)
   const copy = useMemo(() => ({ allowed: false }), [])
-  const feel = useMemo(() => ({ shake: new CameraShake(), buzz: new Buzz() }), [])
+  const buzz = useMemo(() => new Buzz(), [])
+  useEffect(() => {
+    if (!active) stopEngineBeat()
+    return stopEngineBeat
+  }, [active])
 
   // The parts under the bonnet, left out where the solid body hides them; all shown again when the view closes.
   const inside = rig.inside
@@ -528,16 +533,15 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     wp.vy = f ? f.velocity[1] : 0
     context.dt = dt
     rig.cameras.update(state.camera, context)
-    // A small shake from the body's own acceleration: not in the system cameras, not in a replay.
-    if (f && !state.replay && shakes(mode) && useGraphicsPrefs.getState().cameraShake) {
-      if (jumped) feel.shake.reset()
-      feel.shake.update(f.time, f.velocity, f.heading)
-      shake(camera, feel.shake)
-    } else feel.shake.reset()
-    if (f && CAN_BUZZ && !state.replay && !state.paused && useTouchPrefs.getState().buzz) {
-      const ms = feel.buzz.next(f.events, performance.now())
-      if (ms) navigator.vibrate(ms)
+    // What a phone lets the hands feel: hard knocks, and the engine's beat. Not in a replay.
+    const felt = useTouchPrefs.getState()
+    const driving = f && !state.replay && !state.paused ? f : null
+    if (driving && felt.buzz) {
+      const ms = buzz.next(driving.events, performance.now())
+      if (ms) buzzOnce(ms)
     }
+    if (driving && felt.engineBuzz) engineBeat(driving.rpm, driving.pedals.throttle, state.timeScale)
+    else stopEngineBeat()
     inside.set(hidesInside(state.camera.mode, state.xray))
 
     // Which windows draw the copy: every camera outside the car, unless a part is lit under the mouse or the drawing
