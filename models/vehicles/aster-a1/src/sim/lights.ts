@@ -20,7 +20,8 @@ export type Side = 'left' | 'right'
 
 /** The circuits, by the name of their material in the model. */
 export const CIRCUITS = [
-  'LitBladeL', 'LitBladeR', 'LitTurnL', 'LitTurnR', 'LitDipped', 'LitMain', 'LitTail', 'LitBrake', 'LitReverse', 'LitFog', 'LitPlate', 'LitCabin',
+  'LitBladeL', 'LitBladeR', 'LitTurnL', 'LitTurnR', 'LitDipped', 'LitMain', 'LitTail', 'LitBrake', 'LitBrakeHigh', 'LitReverse', 'LitFog', 'LitPlate',
+  'LitCabin',
 ] as const
 export type Circuit = (typeof CIRCUITS)[number]
 /** Those with a lamp on the outside of the car (the cabin lamp comes with the interior). */
@@ -63,6 +64,12 @@ export const BLADE_DIMMED = 0.15
 /** What the headlamps fall to while the starter pulls the battery down. */
 export const CRANK_SAG = 0.6
 export const PEDAL_ON = 0.02
+/**
+ * With the tail lamps on, the two brake chambers glow this much as tail lamps too, then go to full on the brake (user,
+ * 2026-12-22). Each is a lamp of two strengths, as many are: the glow is fed with the tail lamps (F06), full strength by the
+ * pedal (F08). The high brake light has no glow, so braking always shows as a third lamp lighting.
+ */
+export const TAIL_GLOW = 0.3
 /** Self-cancel: the wheel past `out`, then back within `back` of straight, rad. */
 export const CANCEL = { out: Math.PI / 2, back: (20 * Math.PI) / 180 }
 /** Emergency stop signal: speed above (m/s), braking harder than (m/s²), over when below, flashes a second. */
@@ -79,7 +86,7 @@ export const FUSES = {
   F04: { label: 'Headlamps', amps: 20, circuits: ['LitDipped', 'LitMain'] },
   F06: { label: 'Side and daytime lamps', amps: 10, circuits: ['LitBladeL', 'LitBladeR', 'LitTail', 'LitPlate'] },
   F07: { label: 'Indicators', amps: 10, circuits: ['LitTurnL', 'LitTurnR'] },
-  F08: { label: 'Brake lamps', amps: 10, circuits: ['LitBrake'] },
+  F08: { label: 'Brake lamps', amps: 10, circuits: ['LitBrake', 'LitBrakeHigh'] },
   F09: { label: 'Reversing lamps', amps: 5, circuits: ['LitReverse'] },
   F10: { label: 'Rear fog lamp', amps: 5, circuits: ['LitFog'] },
   F11: { label: 'Cabin lamp', amps: 5, circuits: ['LitCabin'] },
@@ -89,8 +96,8 @@ export const FUSE_IDS = Object.keys(FUSES) as FuseId[]
 
 export const newSwitches = (): LightSwitches => ({ head: 'auto', main: false, flash: false, indicator: null, hazards: false, fog: false, cabin: false })
 export const newOutput = (): LampOutput => ({
-  LitBladeL: 0, LitBladeR: 0, LitTurnL: 0, LitTurnR: 0, LitDipped: 0, LitMain: 0, LitTail: 0, LitBrake: 0, LitReverse: 0, LitFog: 0,
-  LitPlate: 0, LitCabin: 0, amberL: false, amberR: false,
+  LitBladeL: 0, LitBladeR: 0, LitTurnL: 0, LitTurnR: 0, LitDipped: 0, LitMain: 0, LitTail: 0, LitBrake: 0, LitBrakeHigh: 0, LitReverse: 0,
+  LitFog: 0, LitPlate: 0, LitCabin: 0, amberL: false, amberR: false,
 })
 
 export class Lights {
@@ -207,7 +214,7 @@ export class Lights {
 
     this.watchBraking(i)
     const braking = i.brake > PEDAL_ON
-    out.LitBrake = braking && (!this.stopSignal || lit(t - this.stopStart, STOP_SIGNAL.hz)) ? 1 : 0
+    out.LitBrake = out.LitBrakeHigh = braking && (!this.stopSignal || lit(t - this.stopStart, STOP_SIGNAL.hz)) ? 1 : 0
 
     this.watchSteering(i.steeringWheel)
     const flashing = this.hazards ? 'both' : this.key ? s.indicator : null
@@ -230,6 +237,8 @@ export class Lights {
     out.LitBladeR = right ? 1 : flashing === 'right' || flashing === 'both' || t - this.lastLit.right < FLASH.settle ? 0 : white
 
     for (const id of this.pulled) this.cut(id)
+    // After the fuses, as the glow and the full light have one each.
+    out.LitBrake = Math.max(out.LitBrake, out.LitTail * TAIL_GLOW)
     return out
   }
 
@@ -288,8 +297,9 @@ export class Lights {
 /** Half on and half off, starting lit: whether a flasher of `hz` flashes a second is lit `t` s after it began. */
 const lit = (t: number, hz: number) => Math.floor(t * hz * 2 + 1e-9) % 2 === 0
 
-// A replay keeps the lamps as one number, a bit for each thing that can be on.
-const PLAIN: Circuit[] = ['LitTurnL', 'LitTurnR', 'LitTail', 'LitBrake', 'LitReverse', 'LitFog', 'LitPlate', 'LitCabin']
+// A replay keeps the lamps as one number, a bit for each thing that can be on. The brake chambers are full exactly when the high
+// brake light is lit, and glow with the tail lamps otherwise, so they need no bit of their own.
+const PLAIN: Circuit[] = ['LitTurnL', 'LitTurnR', 'LitTail', 'LitBrakeHigh', 'LitReverse', 'LitFog', 'LitPlate', 'LitCabin']
 const BLADE_L = 1 << 8, BLADE_R = 1 << 9, AMBER_L = 1 << 10, AMBER_R = 1 << 11, DIM = 1 << 12, DIPPED = 1 << 13, MAIN = 1 << 14, SAG = 1 << 15
 
 export function packLamps(o: LampOutput): number {
@@ -308,6 +318,7 @@ export function packLamps(o: LampOutput): number {
 
 export function unpackLamps(bits: number, o: LampOutput): LampOutput {
   for (let i = 0; i < PLAIN.length; i++) o[PLAIN[i]] = bits & (1 << i) ? 1 : 0
+  o.LitBrake = o.LitBrakeHigh || o.LitTail * TAIL_GLOW
   o.amberL = (bits & AMBER_L) !== 0
   o.amberR = (bits & AMBER_R) !== 0
   const white = bits & DIM ? BLADE_DIMMED : 1

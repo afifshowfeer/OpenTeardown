@@ -27,8 +27,9 @@ const GLARE: Record<Circuit, { radius: number; light: number }> = {
   LitTurnR: { radius: 0.19, light: 0.75 },
   LitDipped: { radius: 0.24, light: 0.75 },
   LitMain: { radius: 0.3, light: 0.9 },
-  LitTail: { radius: 0.08, light: 0.2 },
+  LitTail: { radius: 0.1, light: 0.32 },
   LitBrake: { radius: 0.2, light: 0.75 },
+  LitBrakeHigh: { radius: 0.16, light: 0.6 },
   LitReverse: { radius: 0.15, light: 0.5 },
   LitFog: { radius: 0.22, light: 0.9 },
   LitPlate: { radius: 0.06, light: 0.2 },
@@ -38,7 +39,7 @@ const GLARE: Record<Circuit, { radius: number; light: number }> = {
 /** The glare's colours, added to the picture as it is on the screen (after the tone mapping). */
 const WHITE = new Color(0.92, 0.96, 1), WARM = new Color(1, 0.88, 0.7), ORANGE = new Color(1, 0.5, 0.04), RED = new Color(1, 0.06, 0.03)
 const glareColour = (c: Circuit, out: LampOutput) =>
-  lampLook(c, out) === AMBER || c === 'LitTurnR' ? ORANGE : c === 'LitTail' || c === 'LitBrake' || c === 'LitFog' ? RED
+  lampLook(c, out) === AMBER || c === 'LitTurnR' ? ORANGE : c === 'LitTail' || c === 'LitBrake' || c === 'LitBrakeHigh' || c === 'LitFog' ? RED
     : c === 'LitPlate' || c === 'LitCabin' ? WARM : WHITE
 
 /** A lamp longer than this is several spots, m. */

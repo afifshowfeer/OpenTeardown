@@ -13,7 +13,7 @@ import { flatGround } from '../src/world/ground.ts'
 
 test('by day everything is as it was: exposure 1, lamps and glare as tuned', () => {
   moveDusk(false, 0, true)
-  assert.deepEqual({ ...dusk }, { amount: 0, lamps: 1, glare: 1, beam: NIGHT.beam[0] })
+  assert.deepEqual({ ...dusk }, { amount: 0, lamps: 1, glare: 1, beam: NIGHT.beam[0], rear: 0 })
   for (const mode of ['chase', 'orbit', 'engine'] as const) assert.equal(exposureFor(mode), 1)
 })
 
@@ -78,6 +78,25 @@ test('the beam follows the car\'s body and its lamps, dipped and main apart, and
   beam.update({ ...newOutput(), LitDipped: 1 }, 1000)
   assert.ok(Math.abs((Math.asin(-way().y) * 180) / Math.PI - 2) < 1e-6)
   carBody.identity()
+  beam.dispose()
+})
+
+test('the rear lamps light the road behind by night only: red, stronger on the brake, white in reverse', () => {
+  const beam = new HeadlampBeam()
+  carBody.identity()
+  const tail = { ...newOutput(), LitTail: 1, LitBrake: 0.3, LitPlate: 1 }
+  beam.update(tail, NIGHT.beam[0], 0)
+  assert.deepEqual(beam.rear.color.toArray(), [0, 0, 0], 'nothing by day')
+  beam.update(tail, NIGHT.beam[1], NIGHT.rear)
+  const glow = beam.rear.color.r
+  assert.ok(glow > 0 && beam.rear.color.g < glow * 0.05, 'red')
+  beam.update({ ...tail, LitBrake: 1, LitBrakeHigh: 1 }, NIGHT.beam[1], NIGHT.rear)
+  assert.ok(beam.rear.color.r > 4 * glow, 'brighter on the brake')
+  beam.update({ ...newOutput(), LitReverse: 1 }, NIGHT.beam[1], NIGHT.rear)
+  assert.ok(beam.rear.color.b > 0.9 * beam.rear.color.r, 'white in reverse')
+  // Behind the car and down at the road.
+  const way = beam.rear.target.position.clone().sub(beam.rear.position).normalize()
+  assert.ok(way.z < -0.9 && way.y < -0.2)
   beam.dispose()
 })
 

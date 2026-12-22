@@ -420,7 +420,7 @@
       "name": "Front left door",
       "category": "exterior",
       "meshName": "Panel_DoorFL",
-      "description": "Door skin with a pull handle over a finger pocket, a keyless button, a black window frame with a bright strip along its foot, and the window glass.",
+      "description": "Door skin with a pull handle over a finger pocket, a keyless button, a black window frame with a bright strip along its foot, and the window glass. Inside, its door card.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -448,6 +448,36 @@
           "value": null,
           "unit": "kg",
           "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "door_fl_card",
+      "parentId": "door_fl",
+      "name": "Front left door card",
+      "category": "interior",
+      "meshName": "Panel_DoorFL_Card",
+      "description": "Trim on the inside of the door: a hard lower panel with a speaker grille and a bottle pocket, a padded armrest with a window switch and a grab bar, a fabric insert with the chrome release handle, and a soft top that meets the glass.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene, fabric insert",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Window switches",
+          "value": 1,
+          "sourceId": "design",
+          "status": "illustrative"
         }
       ]
     },
@@ -457,7 +487,7 @@
       "name": "Front right door (driver)",
       "category": "exterior",
       "meshName": "Panel_DoorFR",
-      "description": "Door skin with a pull handle over a finger pocket, a keyless button, a black window frame with a bright strip along its foot, and the window glass. The driver's door has the key barrel.",
+      "description": "Door skin with a pull handle over a finger pocket, a keyless button, a black window frame with a bright strip along its foot, and the window glass. The driver's door has the key barrel. Inside, its door card.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -489,12 +519,42 @@
       ]
     },
     {
+      "id": "door_fr_card",
+      "parentId": "door_fr",
+      "name": "Front right door card (driver)",
+      "category": "interior",
+      "meshName": "Panel_DoorFR_Card",
+      "description": "Trim on the inside of the door: a hard lower panel with a speaker grille and a bottle pocket, a padded armrest with the four window switches and a grab bar, a fabric insert with the chrome release handle, and a soft top that meets the glass.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene, fabric insert",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Window switches",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
       "id": "door_rl",
       "parentId": null,
       "name": "Rear left door",
       "category": "exterior",
       "meshName": "Panel_DoorRL",
-      "description": "Door skin with a pull handle over a finger pocket, a black window frame with a bright strip along its foot, and dark privacy glass. Its edge follows the wheel arch.",
+      "description": "Door skin with a pull handle over a finger pocket, a black window frame with a bright strip along its foot, and dark privacy glass. Its edge follows the wheel arch. Inside, its door card.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -526,12 +586,42 @@
       ]
     },
     {
+      "id": "door_rl_card",
+      "parentId": "door_rl",
+      "name": "Rear left door card",
+      "category": "interior",
+      "meshName": "Panel_DoorRL_Card",
+      "description": "Trim on the inside of the door: a hard lower panel with a speaker grille and a bottle pocket, a padded armrest with a window switch and a grab bar, a fabric insert with the chrome release handle, and a soft top that meets the glass. Its foot follows the door's edge round the wheel arch.",
+      "explode": {
+        "direction": [
+          -1,
+          0,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene, fabric insert",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Window switches",
+          "value": 1,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
       "id": "door_rr",
       "parentId": null,
       "name": "Rear right door",
       "category": "exterior",
       "meshName": "Panel_DoorRR",
-      "description": "Door skin with a pull handle over a finger pocket, a black window frame with a bright strip along its foot, and dark privacy glass. Its edge follows the wheel arch.",
+      "description": "Door skin with a pull handle over a finger pocket, a black window frame with a bright strip along its foot, and dark privacy glass. Its edge follows the wheel arch. Inside, its door card.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -559,6 +649,36 @@
           "value": null,
           "unit": "kg",
           "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "door_rr_card",
+      "parentId": "door_rr",
+      "name": "Rear right door card",
+      "category": "interior",
+      "meshName": "Panel_DoorRR_Card",
+      "description": "Trim on the inside of the door: a hard lower panel with a speaker grille and a bottle pocket, a padded armrest with a window switch and a grab bar, a fabric insert with the chrome release handle, and a soft top that meets the glass. Its foot follows the door's edge round the wheel arch.",
+      "explode": {
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Polypropylene, fabric insert",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Window switches",
+          "value": 1,
+          "sourceId": "design",
+          "status": "illustrative"
         }
       ]
     },
@@ -714,6 +834,30 @@
           "value": null,
           "unit": "kg",
           "status": "unavailable"
+        }
+      ]
+    },
+    {
+      "id": "tailgate_card",
+      "parentId": "tailgate",
+      "name": "Tailgate trim",
+      "category": "interior",
+      "meshName": "Panel_Tailgate_Card",
+      "description": "Charcoal lining over the inside of the tailgate below its glass, with a pull handle to close it from inside the boot.",
+      "explode": {
+        "direction": [
+          0,
+          0,
+          1
+        ],
+        "distance": 0.3
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Moulded polypropylene",
+          "sourceId": "design",
+          "status": "illustrative"
         }
       ]
     },
@@ -4801,7 +4945,7 @@
       "name": "Interior",
       "category": "interior",
       "meshName": "Interior_Assembly",
-      "description": "Seats and driver controls. Right-hand drive. Airbags are not modelled; heating and air conditioning are under Systems.",
+      "description": "Seats, driver controls and the trim that lines the cabin: carpet, headliner, pillar covers and the boot. Right-hand drive. Airbags are not modelled; heating and air conditioning are under Systems.",
       "group": "Systems",
       "explodeOnOpen": false,
       "viewDirection": [
@@ -4830,7 +4974,7 @@
       "name": "Dashboard",
       "category": "interior",
       "meshName": "Int_Dashboard",
-      "description": "Panel across the front of the cabin that houses the instruments and vents.",
+      "description": "Padded top from the foot of the windscreen to a brow that hoods the instruments, a full-width accent strip, outer vents and defroster slots, a knee panel round the steering column and a glovebox with its latch. The centre stack, turned 8 degrees to the driver, holds the screen and two more vents. It covers the heating and air-conditioning unit.",
       "explode": {
         "direction": [
           0,
@@ -4843,6 +4987,13 @@
         {
           "label": "Material",
           "value": "Soft-touch polymer",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Centre stack turned to the driver",
+          "value": 8,
+          "unit": "°",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5028,6 +5179,126 @@
         {
           "label": "Folding",
           "value": "60:40",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "carpet",
+      "parentId": "interior",
+      "name": "Carpet and mats",
+      "category": "interior",
+      "meshName": "Int_Carpet",
+      "description": "Moulded carpet over the floor, the tunnel and the seat crossmembers and up the bulkhead under the dashboard, with four mats, a footrest for the driver's left foot and a scuff plate over each sill, lettered at the front doors.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.15
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Needle-punched polyester",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Mats",
+          "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "headliner",
+      "parentId": "interior",
+      "name": "Headliner",
+      "category": "interior",
+      "meshName": "Int_Headliner",
+      "description": "Moulded lining under the roof, light grey so the cabin is not a dark hole behind the glass, with two sun visors, three grab handles and two roof lamps.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 1.1
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Fabric-faced moulded board",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Roof lamps",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "pillar_trim",
+      "parentId": "interior",
+      "name": "Pillar and rail trim",
+      "category": "interior",
+      "meshName": "Int_PillarTrim",
+      "description": "Covers over the A, B and C pillars and the roof rails: light grey above the windows' foot, charcoal below, the A pillars' covers tagged for their airbags. Kick panels close the footwells' outer corners and covers run over the rear wheelhouses beside the rear seat.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.85
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Moulded polypropylene",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Airbag tags",
+          "value": "A pillars",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "boot_trim",
+      "parentId": "interior",
+      "name": "Boot trim",
+      "category": "interior",
+      "meshName": "Int_BootTrim",
+      "description": "Carpeted floor board over the spare wheel well with a strap to lift it, side linings over the wheelhouses with ledges for the parcel shelf, the parcel shelf, a boot lamp and a cover over the boot's sill where luggage scrapes.",
+      "explode": {
+        "direction": [
+          0,
+          0.3,
+          -1
+        ],
+        "distance": 0.7
+      },
+      "specs": [
+        {
+          "label": "Material",
+          "value": "Moulded polypropylene, carpet board",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Parcel shelf",
+          "value": "Lifts out",
           "sourceId": "design",
           "status": "illustrative"
         }

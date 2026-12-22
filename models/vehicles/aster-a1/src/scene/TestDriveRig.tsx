@@ -55,11 +55,13 @@ const SHADOW_SIZE = 0.3
  * Parts inside the shell (cabin, engine bay under the bonnet, fuel system, steering rack, inner body structure):
  * with the body solid their shadow falls inside the shell's own, so they cast none (2026-12-16: 63 of the 109
  * casters changed no pixel in the chase, trackside and orbit cameras at five places; phone performance). The bonnet
- * itself and the outer panels, wheels, suspension, brakes and exhaust still cast.
+ * itself and the outer panels, wheels, suspension, brakes and exhaust still cast. The trim cards on the doors' and the
+ * tailgate's insides (phase 8) are inside the shell too, though they open with their door.
  */
 const ENCLOSED_SHADOWS = new Set([
   'Interior_Assembly', 'AC_Assembly', 'Fuel_Assembly', 'EngineBay_Assembly', 'Steer_Rack', 'Steer_IntermediateShaft',
   'Steer_Column', 'Body_Bulkhead', 'Body_FrontCrash', 'Body_FrontEnd', 'Body_FrontWheelhouses', 'Body_ArchLiners', 'Body_Rear',
+  'Panel_DoorFL_Card', 'Panel_DoorFR_Card', 'Panel_DoorRL_Card', 'Panel_DoorRR_Card', 'Panel_Tailgate_Card',
 ])
 const OPEN_SHADOWS = new Set(['Hood'])
 

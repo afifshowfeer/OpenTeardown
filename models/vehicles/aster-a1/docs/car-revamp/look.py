@@ -3,6 +3,8 @@
     blender -b --factory-startup -P look.py -- <model.glb> <folder> [--clay | --zebra] [names...]
 
 Without names it makes all eight: front34 rear34 side front face wheel cabin seats. Two more only by name: rear, top.
+The finished cabin (phase 8), by name or with --inside: driver dash rearseat doorfront doorrear footwell roof boot window.
+They have a lamp in the cabin, as a photographer would, so the trim's shape reads.
 It opens its own empty scene, so run it in a background Blender only, never in an open one.
 
 --clay shows the bare shape in plain grey. --zebra shows stripes mirrored in the paint: they must run smoothly, and
@@ -16,6 +18,9 @@ from mathutils import Vector
 
 src, out, *only = sys.argv[sys.argv.index("--") + 1:]
 mode = next((a[2:] for a in only if a in ("--clay", "--zebra")), None)
+INSIDE = ["driver", "dash", "rearseat", "doorfront", "doorrear", "footwell", "roof", "boot", "window"]
+if "--inside" in only:
+    only += INSIDE
 only = [a for a in only if not a.startswith("--")]
 out = Path(out).resolve()  # Blender would take a relative path from the root of the drive
 out.mkdir(parents=True, exist_ok=True)
@@ -103,9 +108,17 @@ scene.render.image_settings.file_format = "JPEG"
 scene.render.image_settings.quality = 85
 
 
+fill = bpy.data.objects.new("Fill", bpy.data.lights.new("Fill", "POINT"))
+fill.data.energy, fill.data.shadow_soft_size = 14, 0.25
+fill.location = (0, 0.35, 1.25)
+scene.collection.objects.link(fill)
+fill.hide_render = True
+
+
 def shot(name, at, to, lens, hide=(), extra=False):
     if name not in only and (only or extra):
         return
+    fill.hide_render = name not in INSIDE
     cam = bpy.data.cameras.new("C")
     cam.lens, cam.clip_start = lens, 0.02
     o = bpy.data.objects.new("C", cam)
@@ -133,4 +146,14 @@ shot("seats", (2.3, -0.5, 1.75), (0, 0.45, 0.72), 35,
      ("Panel_Door", "Panel_Roof", "Panel_Windscreen", "Body_Sides", "Mirror"))
 shot("rear", (0, 8.0, 1.1), (0, 0, 0.75), 85, extra=True)
 shot("top", (0.0, -5.2, 5.2), (0, -0.3, 0.7), 60, extra=True)
+# The cabin, from where people sit and look (Blender's axes: the car faces -Y, the driver sits at -X).
+shot("driver", (-0.36, 0.20, 1.17), (-0.15, -0.80, 0.82), 16, extra=True)
+shot("dash", (0.05, 0.45, 1.12), (0.0, -0.75, 0.78), 15, extra=True)
+shot("rearseat", (0.30, 1.05, 1.12), (-0.10, -0.60, 0.88), 15, extra=True)
+shot("doorfront", (-0.30, -0.15, 0.98), (0.78, -0.20, 0.68), 16, extra=True)
+shot("doorrear", (-0.25, 0.65, 0.98), (0.78, 0.72, 0.70), 16, extra=True)
+shot("footwell", (-0.30, -0.05, 0.86), (-0.38, -0.85, 0.36), 15, ("Int_FrontSeats",), extra=True)
+shot("roof", (0.0, 0.30, 0.95), (0.0, 0.55, 1.60), 13, extra=True)
+shot("boot", (0.0, 3.0, 1.30), (0.0, 1.45, 0.78), 26, ("Panel_Tailgate",), extra=True)
+shot("window", (2.2, 0.10, 1.30), (0.0, 0.25, 0.85), 30, extra=True)
 print("LOOKED", bpy.app.version_string, flush=True)

@@ -22,6 +22,8 @@ export const NIGHT = {
   beam: [25, 110000],
   /** How much wider a lamp's glare is in the dark. */
   glare: 1.7,
+  /** The rear lamps' light on the road behind by night, in the beam's units; none by day, where it could not be seen. */
+  rear: 300,
 } as const
 
 const between = (day: number, night: number, amount: number) => day * (night / day) ** amount
@@ -33,6 +35,7 @@ export const dusk = {
   lamps: 1,
   glare: 1,
   beam: NIGHT.beam[0] as number,
+  rear: 0,
 }
 
 /** Moves the dusk on by `dt` s towards night or day, or (`at` once) straight there. */
@@ -43,6 +46,7 @@ export function moveDusk(night: boolean, dt: number, at = false) {
   dusk.lamps = 1 / between(1, NIGHT.exposure, dusk.amount)
   dusk.glare = 1 + (NIGHT.glare - 1) * dusk.amount
   dusk.beam = between(NIGHT.beam[0], NIGHT.beam[1], dusk.amount)
+  dusk.rear = NIGHT.rear * dusk.amount ** 2
 }
 
 /** The exposure for a camera now, as a share of the day's. */

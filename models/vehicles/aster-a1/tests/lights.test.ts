@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  BLADE_DIMMED, CIRCUITS, CRANK_SAG, FUSES, Lights, newOutput, OUTSIDE, packLamps, unpackLamps, type LampOutput, type LightInputs,
+  BLADE_DIMMED, CIRCUITS, CRANK_SAG, FUSES, Lights, newOutput, OUTSIDE, packLamps, TAIL_GLOW, unpackLamps, type LampOutput, type LightInputs,
 } from '../src/sim/lights.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { flatGround } from '../src/world/ground.ts'
@@ -38,9 +38,45 @@ const litOf = (o: LampOutput) => CIRCUITS.filter((c) => o[c] > 0)
 test('brake lamps: past 2% of the pedal, with the key on or off', () => {
   const { set } = rig({ engine: 'off' })
   assert.deepEqual(litOf(set({ brake: 0.01 })), [])
-  assert.deepEqual(litOf(set({ brake: 0.05 })), ['LitBrake'])
+  assert.deepEqual(litOf(set({ brake: 0.05 })), ['LitBrake', 'LitBrakeHigh'])
   assert.equal(set({ engine: 'running' }).LitBrake, 1)
   assert.equal(set({ brake: 0 }).LitBrake, 0)
+})
+
+test('with the tail lamps on the brake lamps glow, then go to full on the pedal; the high brake light only on the pedal', () => {
+  const { lights, set } = rig({ engine: 'off' })
+  lights.setHead('side')
+  let o = set({})
+  assert.deepEqual([o.LitTail, o.LitBrake, o.LitBrakeHigh], [1, TAIL_GLOW, 0])
+  o = set({ brake: 0.5 })
+  assert.deepEqual([o.LitTail, o.LitBrake, o.LitBrakeHigh], [1, 1, 1])
+  // At night by Auto too, and out again with the tail lamps.
+  lights.setHead('auto')
+  o = set({ brake: 0, engine: 'running', night: true })
+  assert.deepEqual([o.LitDipped, o.LitBrake, o.LitBrakeHigh], [1, TAIL_GLOW, 0])
+  o = set({ night: false })
+  assert.deepEqual([o.LitTail, o.LitBrake], [0, 0])
+  // Each strength has its own fuse: the glow the side lamps', full light the brake lamps'.
+  lights.setHead('side')
+  lights.pulled.add('F08')
+  o = set({ brake: 1 })
+  assert.deepEqual([o.LitBrake, o.LitBrakeHigh], [TAIL_GLOW, 0])
+  lights.pulled.clear()
+  lights.pulled.add('F06')
+  assert.equal(set({ brake: 0 }).LitBrake, 0)
+  assert.equal(set({ brake: 1 }).LitBrake, 1)
+})
+
+test('the stop signal flashes the brake lamps between full and their glow with the tail lamps on', () => {
+  const r = rig({ speed: 60 * KMH, night: true })
+  const seen = new Set<string>()
+  r.set({ brake: 1 })
+  r.run(1.5, (t, o) => {
+    r.now.speed = Math.max(0, 60 * KMH - 8 * t)
+    seen.add(`${o.LitBrake} ${o.LitBrakeHigh}`)
+  })
+  assert.ok(r.lights.stopSignal || r.lights.autoHazards)
+  assert.deepEqual([...seen].sort(), [`${TAIL_GLOW} 0`, '1 1'])
 })
 
 test('reversing lamps: only in reverse with the key on', () => {
@@ -250,8 +286,10 @@ test('faults: a pulled fuse puts out its lamps and no others; a failed lamp doub
     lights.pulled.add(id as keyof typeof FUSES)
     const gone = all.filter((c) => !litOf(set({})).includes(c))
     // The amber of the blades hangs on the indicators' fuse, their white on the side lamps'.
-    const want = id === 'F07' ? ['LitBladeL', 'LitBladeR', ...f.circuits] : f.circuits.filter((c) => !/Blade/.test(c))
+    // The brake lamps still glow from the side lamps' fuse.
+    const want = id === 'F07' ? ['LitBladeL', 'LitBladeR', ...f.circuits] : id === 'F08' ? ['LitBrakeHigh'] : f.circuits.filter((c) => !/Blade/.test(c))
     assert.deepEqual(gone, want, id)
+    if (id === 'F08') assert.equal(lights.out.LitBrake, TAIL_GLOW)
     lights.pulled.clear()
   }
   lights.toggleHazards()
@@ -282,6 +320,13 @@ test('a replay\'s number gives every lamp back', () => {
   same()
   set({ engine: 'off', gear: 'R' })
   same()
+  // The brake lamps' glow, full, and the glow from a stop signal's dark half.
+  set({ brake: 0 })
+  assert.equal(lights.out.LitBrake, TAIL_GLOW)
+  same()
+  lights.setHead('off')
+  set({ brake: 1 })
+  same()
 })
 
 // The lamps in the model.
@@ -311,7 +356,8 @@ test('model: every outside circuit has its lamps, in the panels that should have
     LitDipped: ['Headlight_L', 'Headlight_R'],
     LitMain: ['Headlight_L', 'Headlight_R'],
     LitTail: ['Panel_Tailgate_Skin', 'TailLight_L', 'TailLight_R'],
-    LitBrake: ['Panel_Tailgate_Skin', 'TailLight_L', 'TailLight_R'],
+    LitBrake: ['TailLight_L', 'TailLight_R'],
+    LitBrakeHigh: ['Panel_Tailgate_Skin'],
     LitReverse: ['Panel_Tailgate_Skin'],
     LitFog: ['Panel_RearBumper_Skin'],
     LitPlate: ['Panel_Tailgate_Skin'],
