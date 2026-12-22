@@ -1,6 +1,6 @@
 # World revamp: quality, realism, physics, speed
 
-Status: **phases 1 to 4b done** (2026-12-19), phase 5 built but not finished (see section 7, "Phase 5: what is left"). Tracker task 7. This is the brief for the session that does the work.
+Status: **phases 1 to 7 done** (phase 7 on 2026-12-22); phase 8 next (section 8). Tracker task 7. This is the brief for the session that does the work.
 
 The user's request: take the existing test-drive island up a level in graphics and realism, on phones too. Make the plain
 land interesting, make the rocky roads much better, improve the physics, and keep it fast. **No new world, no new
@@ -22,7 +22,7 @@ Paths below are relative to `models/vehicles/aster-a1/` unless they start with `
 
 - **The map:** `wb/layout.py` `NODES`, `ROADS`, `KINDS`, `PADS`, `FLATS`, `SEED`. Road centrelines, grades and widths stay
   byte-identical in `roads.json`.
-- **The zones, the challenges and their rules.** Every design number in TEST_DRIVE 3.2 still holds.
+- **The zones, the challenges and their rules.** Every design number in TEST_DRIVE 3.2 still holds. *Exception (user, 2026-12-22): zone 4, the rock garden, is rebuilt in phase 8 (8A); its features, rules and numbers change with it.*
 - **Drawn = felt.** What a tyre feels is within 1 cm of what is drawn (`tests/terrain.test.ts` against `probes.json`). A
   shape a tyre would feel exists in both Blender and `src/world/terrain.ts`, from the same parameters.
 - **No 3D code in `src/sim/` or `src/world/terrain.ts`.** No allocation in the physics step.
@@ -473,6 +473,32 @@ Light: a quarter of the particles, no soft edges, tracks on.
 
 ### Phase 8: phones, polish, proof
 
+**Added by the user on 2026-12-22, done first in phase 8: 8A and 8B.**
+
+**8A. The rock garden rebuilt as real rock crawling.** Today it is a causeway with 52 small upright rocks (the "pillars"). The user wants it gone and
+replaced with a proper rock crawling area, in the spirit of the rock crawl areas in sim games like BeamNG.drive (use it as a reference for the *kind* of
+terrain, nothing copied): slabs, ledges, steps and boulder fields you pick a line through, with articulation, wheel lift and careful throttle.
+
+- **Hard but drivable.** Every section passable by the Aster A1 as built (open diffs, road tyres, its ground clearance, approach, breakover and departure angles), slowly and with a good line. No wall or step the car cannot physically climb.
+  Steps at most about a wheel radius on the easy line, larger on the hard line; slopes on rock within what the tyres grip. A wrong line may get stuck or scrape, the right line must not.
+- **No pillars:** the 52 small rocks and their diagonal pairs go. In their place, large connected rock forms: bedrock slabs, rock shelves, a ledge staircase, a twisting gully with a
+  side tilt, boulder chokes, a crest with a blind drop. Loose stones between, packed dirt in the low spots.
+- **Two lines,** an easier and a harder one, marked with paint dots or cairns as on real trails. The challenge changes with it: no sump touch on the easy line, time limit set from test drives.
+- **Same place, same roads:** stays within zone 4 and its entry and exit; `roads.json` unchanged elsewhere.
+- **Drawn = felt** still holds: the new rock shape is one formula (or height field) shared by Blender and `terrain.ts`, within 1 cm, with new probes. Rock rendered with the phase 5 rock materials, scuffs on the lines.
+- **Tests:** an autodrive along each line gets through; a scripted wrong line gets stuck or scrapes but never goes through the rock; replay and cameras unchanged. Update TEST_DRIVE 3.2 and 6.4 and `features.json`.
+
+**8B. Verify and fix how the car touches the ground.** The user suspects only the tyres collide with the ground. Found 2026-12-22 in `src/sim/vehicle.ts`: the tyres touch the ground,
+**six underbody points** (sump, gearbox, both rear beam ends, both sills) touch the ground, and the **hull points** (bumper corners and middles, doors) only touch *solids*, never the ground.
+So a rock between two underbody points, a bumper meeting a ledge, or a step against the wheel arch can pass through the car. In the new rock garden this will show at once.
+
+1. **Prove it first:** tests that drive the car slowly into a ledge taller than the bumper, over a rock under the floor between points, and down a drop onto the front overhang. Record what passes through today.
+2. **Fix:** check the body against the ground too, not only solids. A low-cost set of points (or a few boxes) covering the bumpers, the overhang
+   undersides, the floor between the axles and the wheel arches, with the underbody spring and friction; contacts named for the scrape sound and the challenge. Still no allocation in the step, still cheap (measure per frame on the trail and rock garden).
+3. **Then check:** the car hangs up on a crest (breakover), digs its bumper in on a steep entry (approach and departure), and nothing of the body sinks into rock in any camera, on a full lap of the new rock garden and in replay.
+   The car's sizes for these come from `model.glb`; the model itself does not change.
+
+
 *2026-12-21: part of steps 1 and 4 was done ahead of phase 7, at the user's wish: `PERFORMANCE.md` (Medium level, levels by graphics chip,
 sharpness that holds 60, far tiles in one draw). Measure from now on with `docs/performance/measure.mjs --chip weak`.*
 
@@ -509,8 +535,26 @@ If something has to go, cut from the bottom: phase 7.4, 6.6, 4.2's extra kinds, 
 | 5 Rocky roads | **done 2026-12-20** | Rock garden (orbit): 76 / 1.50 M, Light 76 / 0.82 M. Town (chase): 163 / 1.47 M, Light 140 / 0.71 M. Yard (chase): 116 / 1.47 M, Light 105 / 0.72 M. Forest: 87 / 1.06 M, Light 78 / 0.35 M. Heaviest, the trail's glade: 200 / 2.05 M, Light 159 / 0.78 M | `wb/stones.py` + `worldStones.ts`: loose stones beside and in the rough roads, the near ones only. `wb/ruts.py`: ruts that wander, with banks. `wb/zones/rock_sculpt.py`: the 52 rocks as broken rock, within 0.8 cm of their formula at every probe. Blocks and rubble beside the rock garden, wet mud and packed wheel lines on the trail, layered holes, crumbled edges and patches on the pothole lane, gravel shoulders that roll over into the land. **All 35 standard views are within budget** (Full at most 2.05 M, Light 0.82 M), and all but `rocks2` on Full, `rocks`, `rocks2` and `sight-stern` on Light draw fewer triangles than in phase 4b; the most seen on Light is 0.895 M, driving into the rock garden. **Phone emulation, the last commit and now in turn, four times each:** standing still level or faster (main thread busy, ms a frame: yard 12.4 to 12.3, rock garden 15.8 and 15.8, trail 14.1 to 11.9, heath 15.8 to 13.5, lane 15.5 to 12.4); at 10 m/s the same (yard 12.1 to 11.0, trail 10.5 to 10.1, heath 11.8 to 11.7, lane 10.7 to 9.9, rock garden 13.3 to 12.1), so the 0.7 ms lost before `Terrain.cull` is won back. Both hold 60 pictures a second nearly everywhere, so the busy time is what tells them apart; a few runs of both had spikes from other programs. **The last checks found three things, put right:** the bank left of the rock garden came up level with the shoulder (the levelling now starts at the shoulder's edge); two probes at the foot of small rocks were 1.1 and 1.3 cm off (more points round each rock, 18,000 triangles more); and `check.py` took the blocks laid beside the rock garden for strays (they have a check of their own now: 1.15 m free beside the shoulder). `roads.json` identical, the 52 rocks and 25 potholes the same; signs, posts and boards follow the new verge by a few centimetres. 415 world checks and 227 tests pass, typecheck and build pass. First load 28.4 MB (was 28.0), Light 16.5 (was 16.0). A real phone is still to be tried. Built headless. Pictures: `revamp/after-p5/`, `revamp/before-after-p5.jpg` (phase 4b on the left) |
 | 4b again: ruins instead of the fair | **done 2026-12-20** | Rock garden (orbit): 76 / 1.50 M, Light 76 / 0.82 M. Town (chase): 163 / 1.47 M, Light 140 / 0.71 M. Yard (chase): 116 / 1.47 M, Light 105 / 0.72 M. Forest: 87 / 1.06 M, Light 78 / 0.35 M. Heaviest, the trail's glade: 200 / 2.06 M, Light 159 / 0.79 M | The user liked the shipwreck and the lighthouse but not the fair, which does not suit this landscape. Every piece of it is gone and a ruin, a stone or an animal stands in its place (tables in section 5, phase 4b). New `wb/zones/sights_ruins.py`; `sights_fair.py` deleted, and with it the `hang` and `bob` movements. **Cost of all sights in any view:** at most 4 calls and 91 k triangles on Full (the fair: 138 k), 4 and 33 k on Light (45 k). Download 3.6 MB, all but the far versions (0.36 MB) after the first view. `roads.json` and every feature that is not a sight are identical. 415 world checks and 227 tests pass. Pictures: `revamp/after-ruins/`, `revamp/before-after-ruins.jpg` |
 | 6 Physics | **done 2026-12-20** | Unchanged but for the finer rows: trail 92 / 1.03 M (was 1.02), rock garden road 164 / 1.61 M (was 1.58), both from close up on Full | Branch `feature/world-revamp-physics`. Eight steps, each with its own test, ticked off with their figures below the table. `roads.json` identical; zones, challenges and older tests as they were, but for one test tightened (step 8). One measured figure in TEST_DRIVE 3.2 moved: the town's speed bumps at 10, 30 and 50 km/h now work the damper at 0.9, 2.0 and 2.4 m/s (1.2, 2.4 and 3.0), because the tyre wraps round them; the bump stop is still hit at 30 and 50. 246 tests (269 with the car revamp merged in) and all world checks pass, typecheck and build pass. Download 0.1 MB more. Built headless. Pictures: `revamp/after-p6/`, `revamp/before-after-p6.jpg` (the last commit on the left) |
-| 7 Effects | not started | | |
-| 8 Phones and proof | begun 2026-12-21 | | The performance part: `PERFORMANCE.md`. The rest is not started |
+| 7 Effects | **done 2026-12-22** | Two draw calls more while anything is thrown or a track is down (particles, tracks), nothing else: rock garden (chase, driving) 134 / 1.75 M (was 132 / 1.73 M), Light 80 / 0.83 M (78 / 0.82 M) | Branch `feature/world-revamp-effects`, worktree `OpenTeardown-world`. `src/sim/effects.ts` (no 3D, tested in `tests/effects.test.ts`): what each wheel throws by its slip, load, surface and speed, on simulated time, from a fixed seed; tracks; dirt. `src/scene/worldEffects.ts`: one instanced draw for dust, stones, clods, drops and spray from a pool (Full 2,048, Medium 1,536, Light 512, `graphics.ts` `effects`), their paths worked out in the vertex shader; one draw of track ribbons from a ring (8,192 pieces on Full, 2,048 on Light; 60 s, Light 20 s). **Right in replay and slow motion:** the frame and the replay now carry each tyre's contact point, the surfaces, the velocity and the underside's load; time going back clears what is in the air; every track piece knows when it was laid, so a replay shows only those laid by its moment. **Measured in turn with `main` while driving through dust** (four rounds, phone emulation, ms a frame, medians): rock garden 24.6 and 24.6, forest trail 18.7 and 18.7, busy time 19.8 to 19.7 and 12.3 to 12.9 (within the runs' spread); Full holds 60 a second, worst frame 23 ms both. `npm test` 294 pass (284 on `main`, and 10 new, one of them for the frame and the replay), typecheck and build pass. Export unchanged, so no world rebuild and no `check.py` run. Pictures: `revamp/after-p7/`, `revamp/before-after-p7.jpg` (phase 6 on the left; the standard views stand still, where nothing differs, so the set was not taken again) |
+| 8 Phones and proof | begun 2026-12-21 | | The performance part: `PERFORMANCE.md`. **New 2026-12-22: 8A rock garden rebuilt for rock crawling, 8B body touches the ground, both first.** The rest is not started |
+
+**Phase 7, what was built** (decisions *provisional*; every rate and colour is judged by eye, not measured):
+
+- [x] 1 Dust from dirt (most), sand, gravel, the escape lane, forest floor (a little) and grass (hardly any), by rolling speed (from 1.5 m/s, full by 13) and by sliding;
+  it slows in the air in about half a second, drifts with the south-west wind, rises a little and spreads to five times its size over 2 to 4 s. Lit as a soft ball by
+  the island's own sun and sky (so it darkens by night), brighter looking into the sun, and it fades where it meets the ground (not on Light)
+- [x] 2 Stones thrown by a rim turning faster than the ground (gravel, the escape lane, some from dirt and broken asphalt), mud clods from mud; drops and a mist of spray
+  from puddles, with a burst as a wheel goes in. *Water* is found where the drawn water is: `Terrain.waterLevel` from each puddle's `water_level`, looked for over the
+  tyre's footprint, because a tyre bridges a puddle's hollow and its contact point stays above the water (the four puddles are 1 to 5 cm deep)
+- [x] 3 Tracks: rubber on hard ground only from real slip (past 0.18 slip ratio or 0.11 rad, and sliding over 1.5 m/s: a firm corner leaves none, locked wheels do),
+  pressed tracks in gravel, dirt, mud, sand and grass whenever a tyre rolls there, each with its tread and colour. *Multiplied over the ground* rather than lit:
+  right in shade and by night for nothing. A piece every 0.3 m, longer with speed (at most 1.1 m), joined at bends
+- [x] 4 Dirt: dust over distance on dusty ground (about half after a kilometre of dirt), mud quickly in mud and from splashes, water washes dust off; a ragged line up
+  the sills and door bottoms, thicker behind each wheel, mud spots and muddy wheels; less shine where it lies. On the outside car only (`carProxy.ts`; the
+  inside parts have their own material and stay clean). Reset or any move of the car cleans it; a replay does not change it
+- [x] 5 Sound: the crunch's band follows the surface (gravel 2.3 kHz to mud 380 Hz), gravel rattles (a loop of small clicks, faster with speed), stones ping in the arches,
+  the underside scrapes, a splash going into water and a hiss while wading. All from the effects, so a replay sounds as it looks
+- Not done: no headlamp light on the dust by night (it is lit by the moon only); drops do not land on the car
 
 **Phase 6, step by step** (tick when its own test and the whole suite pass):
 
@@ -630,5 +674,5 @@ Look at your pictures at full size and keep improving until they look right, not
 ### Session 8: phase 8, phones and final proof
 
 ```text
-Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 8 only. Tune the phone level using my measurements, build the scripted lap and report mean, 99th percentile and worst frame. Then drive every road, list anything that still looks or feels wrong, and fix it. Finish all the docs and the final before/after set. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
+Read TRACKER.md, then `mod 2/OpenTeardown/models/vehicles/aster-a1/docs/WORLD_REVAMP.md` in full, and follow its "Must not change", standing rules and "Live in Blender". Do all Blender work live in world.blend in my open Blender, in small steps I can watch, and save it as you go. Continue task 7 with phase 8 only. First 8B's proving tests, then 8A (rebuild the rock garden as hard but drivable rock crawling, no small pillars), then 8B's fix and checks on the new rocks. Then tune the phone level using my measurements, build the scripted lap and report mean, 99th percentile and worst frame. Then drive every road, list anything that still looks or feels wrong, and fix it. Finish all the docs and the final before/after set. Do not ask me design questions: take the recommended option, mark it provisional and carry on. Compare screenshots with the last phase at full size and keep improving until it looks right, not only until tests pass. Finish with npm test, typecheck, build and check.py (after a world change), update section 7, the world README and the tracker, and show me before/after pictures. Do not commit or push until I say so.
 ```

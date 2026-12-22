@@ -55,6 +55,7 @@ import { Grass } from './worldGrass.ts'
 import { Sights } from './worldSights.ts'
 import { Stones } from './worldStones.ts'
 import { WorldMovables } from './worldMovables.ts'
+import { WorldEffects, worldEffects } from './worldEffects.ts'
 import { seaMaterial } from './worldSea.ts'
 import { drawnCar, REAL_LAYER } from './carProxy.ts'
 import { acrossTo, farBatches, isMeshWithIndex, type FarPiece } from './worldFar.ts'
@@ -85,6 +86,8 @@ interface Loaded {
   grass: Grass
   sights: Sights
   stones: Stones
+  /** Dust, stones, splashes and tracks (fed by the rig). */
+  effects: WorldEffects
   objects: Group | null
   /** The merged meshes of objects.glb, the box round each, and below Full a thinned copy for far away (worldFar.ts). */
   objectNodes: { mesh: Mesh; thin: FarPiece | null; box: Box3; detail: boolean }[]
@@ -290,14 +293,18 @@ export default function World() {
         const scatter = new Scatter(scatterFile, scatterGltf, impostors, map,
           { offsets, step: manifest.scatter.ground.step_m, levels: manifest.scatter.ground.levels }, terrain, softLeaves)
         scatter.setGraphics(currentGraphics())
-        for (const part of [terrain.group, objects.scene, scatter.group, grass.group, sights.group, stones.group]) {
+        const [sx, sy, sz] = atmo.sun.direction_gltf
+        // Chosen as the island opens, like the textures' size.
+        const effects = new WorldEffects(currentGraphics().effects, new Vector3(sx, sy, sz), sun, hemi)
+        made.push(effects)
+        for (const part of [terrain.group, objects.scene, scatter.group, grass.group, sights.group, stones.group, effects.group]) {
           island.add(part)
           rideOn(part, island)
         }
-        const [sx, sy, sz] = atmo.sun.direction_gltf
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
         const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
-        loaded.current = { terrain, scatter, grass, sights, stones, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
+        loaded.current = { terrain, scatter, grass, sights, stones, effects, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
+        worldEffects.now = effects
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
         console.error(e)
@@ -307,6 +314,7 @@ export default function World() {
 
     return () => {
       gone = true
+      worldEffects.now = null
       const l = loaded.current
       loaded.current = null
       if (l) {

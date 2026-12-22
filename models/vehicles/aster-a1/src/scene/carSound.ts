@@ -1,4 +1,5 @@
 import { listenerMix, newListener, newMix, soundMix, type ListenerMix, type SoundFrame, type SoundMix } from '../sim/sound.ts'
+import type { EffectsOut } from '../sim/effects.ts'
 import workletUrl from './engineWorklet.ts?worker&url'
 
 /**
@@ -15,6 +16,9 @@ import workletUrl from './engineWorklet.ts?worker&url'
  * - **Road roar and wind:** low and wide noise growing with speed.
  * - **Indicator relay:** a short click of filtered noise as it closes, and a duller one as it opens.
  * - **Knocks:** a short falling thump for a bump stop or the underbody touching, a heavier one for a solid.
+ * - **The ground (world revamp phase 7):** the crunch's band follows the surface (gravel bright, mud low); gravel rattles
+ *   (a loop of small clicks, faster with speed); thrown stones ping in the wheel arches; the underside scrapes; a wheel
+ *   going into a puddle splashes, and wading hisses. From sim/effects.ts, so a replay sounds as it looks.
  *
  * A browser only lets sound start after the person has pressed something. `CarSound` is made as the test drive
  * opens, suspended, so the engine's worklet has loaded by the time it is heard, and resumed by the first key, touch
@@ -58,6 +62,14 @@ export class CarSound {
   private readonly squealSine: OscillatorNode
   private readonly squealGain: GainNode
   private readonly crunchGain: GainNode
+  private readonly crunchBand: BiquadFilterNode
+  private readonly rattleGain: GainNode
+  private readonly rattle: AudioBufferSourceNode
+  private readonly scrapeGain: GainNode
+  private readonly scrapeBand: BiquadFilterNode
+  private readonly wadeGain: GainNode
+  /** Real time (s) before which no more pings are started this frame, so a spray of stones does not swamp the mix. */
+  private pingFree = 0
   private readonly roadGain: GainNode
   private readonly windGain: GainNode
   /** Everything heard from the car (all but the wind), through the listener's lowpass and distance gain. */
@@ -122,7 +134,22 @@ export class CarSound {
     this.squealSine.connect(gain(ctx, 0.12)).connect(this.squealGain)
 
     this.crunchGain = gain(ctx, 0)
-    noise.connect(filter(ctx, 'bandpass', 1400, 0.6)).connect(this.crunchGain).connect(this.carBus)
+    this.crunchBand = filter(ctx, 'bandpass', 1400, 0.6)
+    noise.connect(this.crunchBand).connect(this.crunchGain).connect(this.carBus)
+    // Gravel: a loop of small clicks, played faster with speed.
+    this.rattle = ctx.createBufferSource()
+    this.rattle.buffer = rattleBuffer(ctx)
+    this.rattle.loop = true
+    this.rattle.start()
+    this.rattleGain = gain(ctx, 0)
+    this.rattle.connect(filter(ctx, 'highpass', 700, 0.5)).connect(this.rattleGain).connect(this.carBus)
+    // The underside on the ground: a rough, mid noise whose band rises with speed.
+    this.scrapeBand = filter(ctx, 'bandpass', 700, 1.4)
+    this.scrapeGain = gain(ctx, 0)
+    noise.connect(this.scrapeBand).connect(this.scrapeGain).connect(this.carBus)
+    // Wading: water rushing past the tyres.
+    this.wadeGain = gain(ctx, 0)
+    noise.connect(filter(ctx, 'lowpass', 1100, 0.5)).connect(this.wadeGain).connect(this.carBus)
     this.roadGain = gain(ctx, 0)
     noise.connect(filter(ctx, 'lowpass', 260, 0.7)).connect(this.roadGain).connect(this.carBus)
     this.windGain = gain(ctx, 0)
@@ -207,8 +234,64 @@ export class CarSound {
     glide(this.squealSine.frequency, m.squealHz * pitch, t, SMOOTH)
     glide(this.squealGain.gain, m.squeal * 0.35, t, SMOOTH)
     glide(this.crunchGain.gain, m.crunch * 0.25, t, SMOOTH)
+    glide(this.crunchBand.frequency, m.crunchHz * pitch, t, SMOOTH_ROAD)
+    glide(this.rattleGain.gain, m.rattle * 0.3, t, SMOOTH)
+    glide(this.rattle.playbackRate, (0.6 + Math.abs(f.speed) / 18) * pitch, t, SMOOTH_ROAD)
     glide(this.roadGain.gain, m.road * 0.5, t, SMOOTH_ROAD)
     glide(this.windGain.gain, m.wind * 0.25, t, SMOOTH_ROAD)
+  }
+
+  /**
+   * The ground's own sounds from the effects (sim/effects.ts): stones hitting the arches, a scrape, a splash, wading. Call
+   * after `update`, with the car's speed, m/s, and `silent` as there.
+   */
+  ground(out: EffectsOut, speed: number, timeScale: number, silent: boolean) {
+    if (this.closed) return
+    const t = this.context.currentTime
+    const pitch = timeScale < 1 ? 0.55 + 0.45 * timeScale : 1
+    glide(this.scrapeGain.gain, silent ? 0 : out.scrape * 0.45, t, SMOOTH)
+    glide(this.scrapeBand.frequency, (450 + 70 * Math.min(speed, 15)) * pitch, t, SMOOTH_ROAD)
+    glide(this.wadeGain.gain, silent ? 0 : out.wade * 0.4, t, SMOOTH_ROAD)
+    if (silent) return
+    if (out.splash > 0) this.splash(out.splash)
+    // At most a few pings a frame, spread over it.
+    for (let k = 0; k < Math.min(out.hits, 4); k++) if (t + k * 0.004 >= this.pingFree) this.ping(t + k * 0.004 + Math.random() * 0.012)
+    if (out.hits) this.pingFree = t + 0.008
+  }
+
+  /** A stone striking the arch liner: a short bright tick. */
+  private ping(at: number) {
+    const ctx = this.context
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    const band = filter(ctx, 'bandpass', 2400 + Math.random() * 2600, 6)
+    const g = gain(ctx, 0)
+    src.connect(band).connect(g).connect(this.carBus)
+    const level = 0.25 + 0.35 * Math.random()
+    g.gain.setValueAtTime(0, at)
+    g.gain.linearRampToValueAtTime(level, at + 0.0008)
+    g.gain.exponentialRampToValueAtTime(0.0005, at + 0.03)
+    src.start(at, Math.random() * 1.5, 0.04)
+    src.onended = () => g.disconnect()
+  }
+
+  /** A wheel going into water: a rush of noise falling away, with a low thump. `strength` 0 to 1. */
+  private splash(strength: number) {
+    const ctx = this.context
+    const t = ctx.currentTime
+    const src = ctx.createBufferSource()
+    src.buffer = this.noise
+    const low = filter(ctx, 'lowpass', 2600, 0.6)
+    const g = gain(ctx, 0)
+    src.connect(low).connect(g).connect(this.carBus)
+    low.frequency.setValueAtTime(2600, t)
+    low.frequency.exponentialRampToValueAtTime(500, t + 0.5)
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.7 * strength, t + 0.015)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.6)
+    src.start(t, Math.random() * 1.2, 0.65)
+    src.onended = () => g.disconnect()
+    this.knock(0.25 * strength)
   }
 
   /** A short knock: `strength` 0 to 1 (a bump stop about 0.5, a solid 1). */
@@ -272,6 +355,24 @@ function filter(ctx: AudioContext, type: BiquadFilterType, hz: number, q: number
   f.frequency.value = hz
   f.Q.value = q
   return f
+}
+
+/**
+ * Two seconds of gravel: some 900 small clicks of noise at random times and strengths, each dying away in 1 to 5 ms,
+ * over a faint bed of noise. Looped, and played faster with speed.
+ */
+function rattleBuffer(ctx: AudioContext) {
+  const rate = ctx.sampleRate
+  const buffer = ctx.createBuffer(1, rate * 2, rate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.04
+  for (let k = 0; k < 900; k++) {
+    const at = Math.floor(Math.random() * data.length)
+    const decay = rate * (0.001 + 0.004 * Math.random())
+    const level = 0.2 + 0.8 * Math.random() ** 2
+    for (let j = 0; j < decay * 4 && at + j < data.length; j++) data[at + j] += (Math.random() * 2 - 1) * level * Math.exp(-j / decay)
+  }
+  return buffer
 }
 
 /** Two seconds of white noise, looped. */

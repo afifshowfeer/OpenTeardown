@@ -61,7 +61,11 @@ const ENGINE_TORQUE = 76
 const SLIP = 77 // 4: slip ratio
 const SLIP_ANGLE = 81 // 4
 const LIGHTS = 85
-export const WIDTH = 86
+const CONTACT = 86 // 12: each tyre's contact point
+const SURFACE = 98 // 4
+const VELOCITY = 102 // 3
+const UNDER = 105 // the underside's load, all points together
+export const WIDTH = 106
 
 const turn = new Float64Array(4)
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
@@ -119,7 +123,13 @@ export class Replay {
       d[o + F_ACROSS + i] = f.forceAcross[i]
       d[o + SLIP + i] = f.slip[i]
       d[o + SLIP_ANGLE + i] = f.slipAngle[i]
+      d[o + SURFACE + i] = f.surface[i]
     }
+    for (let i = 0; i < 12; i++) d[o + CONTACT + i] = f.contact[i]
+    for (let i = 0; i < 3; i++) d[o + VELOCITY + i] = f.velocity[i]
+    let under = 0
+    for (let i = 0; i < f.underbody.length; i++) under += f.underbody[i]
+    d[o + UNDER] = under
     d[o + CAR] = car.x
     d[o + CAR + 1] = car.y
     d[o + CAR + 2] = car.z
@@ -228,7 +238,13 @@ export class Replay {
       out.forceAcross[j] = L(F_ACROSS + j)
       out.slip[j] = L(SLIP + j)
       out.slipAngle[j] = L(SLIP_ANGLE + j)
+      out.surface[j] = d[a + SURFACE + j]
+      out.grounded[j] = out.load[j] > 0 ? 1 : 0
     }
+    for (let j = 0; j < 12; j++) out.contact[j] = L(CONTACT + j)
+    for (let j = 0; j < 3; j++) out.velocity[j] = L(VELOCITY + j)
+    out.underbody.fill(0)
+    if (out.underbody.length) out.underbody[0] = L(UNDER)
     car.x = L(CAR)
     car.y = L(CAR + 1)
     car.z = L(CAR + 2)
@@ -297,7 +313,7 @@ export function copyFrame(f: TestDriveFrame): TestDriveFrame {
     travelRate: f.travelRate.slice(), wheelSteer: f.wheelSteer.slice(), wheelAngle: f.wheelAngle.slice(),
     wheelSpeed: f.wheelSpeed.slice(), load: f.load.slice(), forceAlong: f.forceAlong.slice(),
     forceAcross: f.forceAcross.slice(), slip: f.slip.slice(), slipAngle: f.slipAngle.slice(), surface: f.surface.slice(),
-    grounded: f.grounded.slice(), atStop: f.atStop.slice(), brakeTorque: f.brakeTorque.slice(),
+    grounded: f.grounded.slice(), contact: f.contact.slice(), atStop: f.atStop.slice(), brakeTorque: f.brakeTorque.slice(),
     brakeTemp: f.brakeTemp.slice(), brakeFade: f.brakeFade.slice(), pressure: { ...f.pressure }, abs: { ...f.abs },
     steering: { ...f.steering }, pedals: { ...f.pedals }, underbody: f.underbody.slice(), events: [],
   }

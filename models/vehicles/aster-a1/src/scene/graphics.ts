@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { GrassSpec } from './worldGrass.ts'
+import type { EffectsSpec } from './worldEffects.ts'
 
 /**
  * How much the test drive draws (docs/PERFORMANCE.md). Three levels, picked by `auto` unless the player chooses one
@@ -52,6 +53,8 @@ export interface Graphics {
   thinObjects: number
   /** The blades of grass round the camera (worldGrass.ts). */
   grass: GrassSpec
+  /** Dust, stones, splashes and tracks (worldEffects.ts): Light throws a quarter of the particles, keeps tracks 20 s, no soft edges. */
+  effects: EffectsSpec
   /** Half-size textures, the plainer ground, sea, stones and sights, and the land's sky on the car. Chosen as the island opens. */
   half: boolean
 }
@@ -70,16 +73,19 @@ export const GRAPHICS: Record<GraphicsLevel, Graphics> = {
   full: {
     level: 'full', maxDpr: 2, minDpr: 0.75, shadowMap: 2048, shadowSize: 60, near: 1, mid: 1, far: 1, plants: 1, thinFrom: Infinity, thinTo: 1, details: 1000, thinObjects: Infinity,
     grass: { squares: [[9500, 18], [7000, 42], [4500, 95]], flowers: [[1500, 22], [1300, 60]], trail: 18, blades: 5 },
+    effects: { share: 1, particles: 2048, tracks: 8192, keep: 60, soft: true },
     half: false,
   },
   medium: {
     level: 'medium', maxDpr: 1.5, minDpr: 0.75, shadowMap: 1536, shadowSize: 48, near: 0.5, mid: 0.65, far: 0.9, plants: 0.9, thinFrom: 200, thinTo: 0.5, details: 500, thinObjects: 60,
     grass: { squares: [[5600, 17], [4200, 40], [2400, 80]], flowers: [[1000, 22], [700, 50]], trail: 14, blades: 5 },
+    effects: { share: 0.6, particles: 1536, tracks: 6144, keep: 60, soft: true },
     half: false,
   },
   light: {
     level: 'light', maxDpr: 1.5, minDpr: 0.75, shadowMap: 1024, shadowSize: 42, near: 0.35, mid: 0.5, far: 0.8, plants: 0.8, thinFrom: 150, thinTo: 0.35, details: 300, thinObjects: 30,
     grass: { squares: [[1700, 14], [1300, 38]], flowers: [[500, 20]], trail: 9, blades: 4 },
+    effects: { share: 0.25, particles: 512, tracks: 2048, keep: 20, soft: false },
     half: true,
   },
 }
