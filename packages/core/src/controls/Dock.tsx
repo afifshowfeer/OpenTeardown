@@ -26,8 +26,9 @@ function saveOpen(name: string, open: boolean) {
  * With `fold` the bar starts folded away (2026-12-22: on a laptop the test drive is driven from the keyboard, and the
  * full bar covered a third of the view): only `summary` shows, beside the Settings and Keys buttons and a small
  * Controls button that opens it; `folded` keeps a control or two faint at the sides. Whether it was left open is remembered under that name.
+ * `foldIcon` makes that button a symbol; `noKeys` leaves the Keys button out, for a view that lists its keys elsewhere.
  */
-export default function Dock({ children, settings, keys, note, fold, summary, folded }: {
+export default function Dock({ children, settings, keys, note, fold, summary, folded, foldIcon, noKeys }: {
   children: ReactNode
   settings?: ReactNode
   keys: Keymap
@@ -39,6 +40,10 @@ export default function Dock({ children, settings, keys, note, fold, summary, fo
   summary?: ReactNode
   /** Controls kept at the sides while folded, faint until the pointer is over them: [left, right]. */
   folded?: [ReactNode, ReactNode]
+  /** The fold button as a symbol (an Icon), its words on hover. */
+  foldIcon?: ReactNode
+  /** No Keys button: the view lists its keys itself. */
+  noKeys?: boolean
 }) {
   const [open, setOpen] = useState<'settings' | 'keys' | null>(null)
   const [shown, setShown] = useState(() => (fold ? readOpen(fold) : true))
@@ -53,20 +58,27 @@ export default function Dock({ children, settings, keys, note, fold, summary, fo
       {open === 'keys' && <KeysPanel keymap={keys} note={note} />}
       <div className="dock-tools">
         {!shown && summary && <span className="dock-summary">{summary}</span>}
-        {fold && (
+        {fold && (foldIcon ? (
+          <button className="dock-fold icon-button" aria-expanded={shown} onClick={() => show(!shown)}
+            aria-label={shown ? 'Hide the controls' : 'Show the controls'} title={shown ? 'Hide the on-screen controls' : 'On-screen controls'}>
+            {foldIcon}
+          </button>
+        ) : (
           <button className="dock-fold" aria-expanded={shown} onClick={() => show(!shown)}
             title={shown ? 'Fold the controls away' : 'Show the controls'}>
             {shown ? '▾ Hide controls' : '▴ Controls'}
           </button>
-        )}
+        ))}
         {settings && (
           <button aria-expanded={open === 'settings'} onClick={() => toggle('settings')}>
             ⚙ Settings
           </button>
         )}
-        <button className="keys-tool" aria-expanded={open === 'keys'} onClick={() => toggle('keys')}>
-          ⌨ Keys
-        </button>
+        {!noKeys && (
+          <button className="keys-tool" aria-expanded={open === 'keys'} onClick={() => toggle('keys')}>
+            ⌨ Keys
+          </button>
+        )}
       </div>
       {shown && <div className="dock-main">{children}</div>}
       {!shown && folded && (

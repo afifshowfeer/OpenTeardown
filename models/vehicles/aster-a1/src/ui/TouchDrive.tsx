@@ -1,13 +1,11 @@
 import { useState } from 'react'
-import { CAMERA_LABELS, DRIVING_CAMERAS, SYSTEM_CAMERAS, useTestDrive, type CameraMode } from '../sim/testDriveStore.ts'
-import { PipButton } from './PipControls.tsx'
-import { ReplayButton, ResetButton } from './OffCourse.tsx'
+import { Icon } from '@openteardown/core/controls'
+import { useTestDrive } from '../sim/testDriveStore.ts'
 import Shifter from './Shifter.tsx'
 import SteeringWheel from './SteeringWheel.tsx'
-import TestDriveSettings from './TestDriveSettings.tsx'
+import TestDriveBar from './TestDriveBar.tsx'
 import TouchClutch from './TouchClutch.tsx'
 import TouchFoot from './TouchFoot.tsx'
-import { Cluster, LightSwitchPanel } from './TestDriveLights.tsx'
 import { askForTilt, useTilt } from './tilt.ts'
 import { useTouchPrefs } from './touchPrefs.ts'
 
@@ -25,28 +23,24 @@ const td = () => useTestDrive.getState()
  *   to slide across to (the wheel stays turned while stopped); the right thumb has the brake and accelerator, the
  *   gear lever and the handbrake.
  *
- * Along the top: speed, revs and gear, the engine, the camera, the corner window, help and the settings. A card
- * explains the layout the first time (and from the ? button).
+ * Along the top, the bar shared with the laptop (TestDriveBar): settings, speed and gear, the engine and lamps, the
+ * camera, the corner window, replay and reset, each a symbol that works while the thumbs hold the controls. A card
+ * explains the layout the first time (and from Settings, How to drive).
  */
 export default function TouchDrive() {
   // Primitives only, so the layout redraws when a figure it shows changes, not on every readout (ten a second).
-  const engine = useTestDrive((s) => s.readout?.engine ?? 'off')
   const gear = useTestDrive((s) => s.readout?.gear ?? 'N')
   const speed = useTestDrive((s) => Math.round(s.readout?.speedKmh ?? 0))
-  const rpm = useTestDrive((s) => Math.round((s.readout?.rpm ?? 0) / 100) * 100)
   const clutchDown = useTestDrive((s) => s.readout?.pedals.clutch ?? 0)
   const handbrakeOn = useTestDrive((s) => (s.readout?.pedals.handbrake ?? 0) > 0.5)
   const brake = useTestDrive((s) => s.readout?.pedals.brake ?? 0)
   const throttle = useTestDrive((s) => s.readout?.pedals.throttle ?? 0)
   const steer = useTestDrive((s) => s.readout?.pedals.steer ?? 0)
   const pointer = useTestDrive((s) => s.pointer)
-  const mode = useTestDrive((s) => s.camera.mode)
   const steerMode = useTouchPrefs((s) => s.steer)
   const reverse = useTouchPrefs((s) => s.reverse)
   const coached = useTouchPrefs((s) => s.coached)
-  const [sheet, setSheet] = useState(false)
   const [help, setHelp] = useState(false)
-  const [lamps, setLamps] = useState(false)
   useTilt(steerMode === 'tilt', reverse)
   const { setPointer } = td()
   const tilt = steerMode === 'tilt'
@@ -64,39 +58,15 @@ export default function TouchDrive() {
         setPointer('handbrake', 1)
       }}
       onLostPointerCapture={() => setPointer('handbrake', 0)}
+      aria-label="Handbrake"
     >
-      Hand&shy;brake
+      <Icon name="handbrake" />
     </button>
   )
 
   return (
     <div className={`td-touch ${tilt ? 'tilt' : 'wheel'}`}>
-      <div className="td-touch-top">
-        <Cluster touch>
-          <span className="td-touch-hud">
-            <strong>{Math.abs(speed)}</strong> km/h
-            <strong>{rpm}</strong> rpm
-            <strong className="gear">{gear}</strong>
-          </span>
-        </Cluster>
-        <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
-          {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop'}
-        </button>
-        <ResetButton />
-        <ReplayButton />
-        <select className="td-touch-camera" aria-label="Camera" value={mode} onChange={(e) => td().pickCamera(e.target.value as CameraMode)}>
-          <optgroup label="Driving">
-            {DRIVING_CAMERAS.map((c) => <option key={c} value={c}>{CAMERA_LABELS[c]}</option>)}
-          </optgroup>
-          <optgroup label="Parts (through the body)">
-            {SYSTEM_CAMERAS.map((c) => <option key={c} value={c}>{CAMERA_LABELS[c]}</option>)}
-          </optgroup>
-        </select>
-        <PipButton />
-        <button aria-expanded={lamps} onClick={() => { setLamps(!lamps); setSheet(false) }}>Lights</button>
-        <button onClick={() => setHelp(true)} aria-label="How to drive">?</button>
-        <button aria-expanded={sheet} onClick={() => { setSheet(!sheet); setLamps(false) }} aria-label="Settings">⚙</button>
-      </div>
+      <TestDriveBar touch onHelp={() => setHelp(true)} />
 
       <div className="td-touch-left">
         {tilt ? (
@@ -124,19 +94,6 @@ export default function TouchDrive() {
         <div className="td-tilt" aria-live="off">
           <div className="td-tilt-bar"><span style={{ left: `${50 - steer * 50}%` }} /></div>
           Tilt to steer
-        </div>
-      )}
-
-      {lamps && (
-        <div className="td-lights" role="dialog" aria-label="Lights">
-          <LightSwitchPanel flash />
-        </div>
-      )}
-
-      {sheet && (
-        <div className="td-sheet" role="dialog" aria-label="Settings">
-          <button className="td-sheet-close" onClick={() => setSheet(false)} aria-label="Close settings">✕</button>
-          <TestDriveSettings touch />
         </div>
       )}
 
@@ -186,13 +143,22 @@ function Coach({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <p className="td-coach-how">
-          <b>Pulling away:</b> Start engine, clutch down, drag to 1, a touch of accelerator, then slide the clutch down slowly
-          until the car moves. {tilt && 'Hold the phone like a wheel; Settings can centre it.'}
+          <b>Pulling away:</b> start the engine (<Icon name="power" className="inline" />), clutch down, drag to 1, a touch of
+          accelerator, then slide the clutch down slowly until the car moves. {tilt && 'Hold the phone like a wheel; Settings can centre it.'}
         </p>
+        <ul className="td-coach-keys">
+          <li><Icon name="power" className="inline" /> Engine</li>
+          <li><Icon name="pip" className="inline" /> A part (the suspension) in a corner window</li>
+          <li><Icon name="camera" className="inline" /> Cameras</li>
+          <li><Icon name="replay" className="inline" /> Replay the newest moment</li>
+          <li><Icon name="reset" className="inline" /> Reset: on a road where it is, else to the nearest road</li>
+          <li><Icon name="handbrake" className="inline" /> Handbrake: tap for on or off, hold for a moment&rsquo;s pull</li>
+          <li><Icon name="settings" className="inline" /> Settings, pause and this card</li>
+        </ul>
         <p className="td-coach-how">
-          <b>⧉ Watch parts</b> shows the suspension (or any part) in a corner while you drive. Drag in the view or the
-          corner to look round (it stays, following the car); double-tap to put it back. <b>Handbrake</b>: tap for on or
-          off, hold for a moment's pull. <b>↺</b> resets the car: on a road, where it is; off it, to the nearest road. <b>⏪</b> replays the newest moment.
+          The lamp buttons each work with one tap: the headlamps step through Auto, Off, Side and Dipped; hold the main beam
+          to flash it. Every button at the top works while your thumbs hold the pedals or the wheel. Drag in the view or the
+          corner to look round (it stays, following the car); double-tap to put it back.
         </p>
         <button className="primary" onClick={onClose}>Drive</button>
       </div>

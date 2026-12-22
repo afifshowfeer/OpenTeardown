@@ -22,11 +22,11 @@ import { hidesInside, isOutside, LENS, TestDriveCameras, type CameraContext, typ
 
 /** The corner window as shares of the canvas width, and its offsets from the top and right, CSS px. */
 export const PIP = { width: 0.32, aspect: 1.6, top: 60, right: 12, border: 2 }
-/** On a touch screen it is smaller and higher, clear of the tall pedals (lower on a narrow phone, under the bar). */
-const TOUCH_PIP = { width: 0.24, top: 52, right: 10 }
+/** On a touch screen it is smaller and higher, clear of the tall pedals, just under the top bar (one row on every phone since 2026-12-22). */
+const TOUCH_PIP = { width: 0.24, top: 56, right: 10 }
 /** The corner's system cameras look a little above their parts, so the parts sit below the window's bar. */
 const PIP_LIFT = -0.05
-const TOUCH_NARROW_TOP = 84
+const TOUCH_NARROW_TOP = 56
 const touchQuery = typeof window !== 'undefined' ? window.matchMedia('(hover: none) and (pointer: coarse)') : null
 const narrowQuery = typeof window !== 'undefined' ? window.matchMedia('(hover: none) and (pointer: coarse) and (max-width: 920px)') : null
 

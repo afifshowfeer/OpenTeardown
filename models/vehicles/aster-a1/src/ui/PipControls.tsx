@@ -3,6 +3,7 @@ import {
   CAMERA_LABELS, DRIVING_CAMERAS, SYSTEM_CAMERAS, useTestDrive, type CameraMode,
 } from '../sim/testDriveStore.ts'
 import { useTouchPrefs } from './touchPrefs.ts'
+import BarButton from './BarButton.tsx'
 
 const td = () => useTestDrive.getState()
 
@@ -11,17 +12,12 @@ export function PipButton({ hotkey }: { hotkey?: string }) {
   const on = useTestDrive((s) => s.pip.on)
   const used = useTouchPrefs((s) => s.pipUsed)
   return (
-    <button
-      className={used ? 'td-pip-button' : 'td-pip-button fresh'}
-      aria-pressed={on}
-      title="Show a part (the suspension at first) in a corner window while you drive"
+    <BarButton icon="pip" hotkey={hotkey} pressed={on} className={used ? 'td-pip-button' : 'td-pip-button fresh'}
+      label={on ? 'Close the corner window' : 'Watch a part (the suspension at first) in a corner window'}
       onClick={() => {
         td().togglePip()
         useTouchPrefs.getState().setPipUsed()
-      }}
-    >
-      ⧉ {on ? 'Hide parts' : 'Watch parts'}{hotkey && <kbd>{hotkey}</kbd>}
-    </button>
+      }} />
   )
 }
 

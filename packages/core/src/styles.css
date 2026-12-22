@@ -162,17 +162,33 @@ nav button.drop[aria-expanded='true'] { color: #ff8a1f; }
   top: calc(0.5rem + env(safe-area-inset-top));
   left: calc(0.5rem + env(safe-area-inset-left)); right: calc(0.5rem + env(safe-area-inset-right));
 }
-.immersive-bar button { pointer-events: auto; background: #0b0e12cc; padding: 0.3rem 0.65rem; font-size: 0.85rem; white-space: nowrap; }
-.immersive-bar button[aria-expanded='true'], .immersive-bar button[aria-pressed='true'] { border-color: #ff8a1f; }
+.immersive-bar button { pointer-events: auto; }
 .immersive-spacer { flex: 1; }
+/* Where a view's own top bar may go, clear of the bar's buttons: one at the left, one or two at the right. */
+.app.immersive {
+  --icon-button: 2.4rem;
+  --bar-top: calc(0.5rem + env(safe-area-inset-top));
+  --bar-left: calc(0.9rem + var(--icon-button) + env(safe-area-inset-left));
+  --bar-right: calc(0.9rem + var(--icon-button) + env(safe-area-inset-right));
+}
+.app.immersive.offer-fullscreen { --bar-right: calc(1.3rem + 2 * var(--icon-button) + env(safe-area-inset-right)); }
 .app.immersive .dock {
   left: calc(0.8rem + env(safe-area-inset-left)); right: calc(0.8rem + env(safe-area-inset-right));
   bottom: calc(0.8rem + env(safe-area-inset-bottom));
 }
+/* A symbol button (2026-12-22): square, the symbol in the middle, its words in aria-label and on hover. */
+.icon { width: 1.25em; height: 1.25em; flex: none; display: block; }
+.icon-button {
+  position: relative; display: inline-grid; place-items: center; flex: none; padding: 0;
+  width: var(--icon-button, 2.4rem); height: var(--icon-button, 2.4rem); border-radius: 10px; font-size: 1rem;
+  background: #0b0e12cc; color: #dfe5ee; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.icon-button[aria-expanded='true'], .icon-button[aria-pressed='true'] { border-color: #ff8a1f; color: #ffd2a8; }
+.icon-button.exit:hover { border-color: #ff5a4a; color: #ffd0c4; }
 @media (max-width: 800px), (max-height: 520px) {
   .immersive-bar { gap: 0.3rem; }
-  .immersive-bar button { padding: 0.25rem 0.5rem; font-size: 0.78rem; }
-  .app.immersive aside { margin-top: calc(2.4rem + env(safe-area-inset-top)); max-height: calc(100% - 2.9rem - env(safe-area-inset-top)); font-size: 0.85rem; }
+  .app.immersive { --icon-button: 2.2rem; }
+  .app.immersive aside { margin-top: calc(3rem + env(safe-area-inset-top)); max-height: calc(100% - 3.5rem - env(safe-area-inset-top)); font-size: 0.85rem; }
   .app.immersive .dock {
     left: calc(0.3rem + env(safe-area-inset-left)); right: calc(0.3rem + env(safe-area-inset-right));
     bottom: calc(0.3rem + env(safe-area-inset-bottom));
