@@ -1,5 +1,5 @@
 import type { EngineState } from './drivetrain.ts'
-import { FLASH, FUSES, PEDAL_ON, type Circuit, type FuseId, type LampOutput, type LightsView, type Side } from './lights.ts'
+import { FLASH, FUSES, PEDAL_ON, TAIL_GLOW, type Circuit, type FuseId, type LampOutput, type LightsView, type Side } from './lights.ts'
 
 /**
  * The lamps' wiring as the lights view's panel draws it: battery, fuse, key, switch or relay, lamps. The car has no wiring
@@ -8,7 +8,7 @@ import { FLASH, FUSES, PEDAL_ON, type Circuit, type FuseId, type LampOutput, typ
 
 /** What the lamps of each circuit take when fully lit, W (all of the circuit's lamps together). */
 export const WATTS: Record<Circuit, number> = {
-  LitBladeL: 9, LitBladeR: 9, LitTurnL: 7, LitTurnR: 7, LitDipped: 50, LitMain: 60, LitTail: 8, LitBrake: 14, LitReverse: 12, LitFog: 5, LitPlate: 2, LitCabin: 5,
+  LitBladeL: 9, LitBladeR: 9, LitTurnL: 7, LitTurnR: 7, LitDipped: 50, LitMain: 60, LitTail: 8, LitBrake: 10, LitBrakeHigh: 4, LitReverse: 12, LitFog: 5, LitPlate: 2, LitCabin: 5,
 }
 export const VOLTS = 12
 
@@ -83,8 +83,9 @@ export function wiring(b: Bench, o: LampOutput): WireRow[] {
       !side && !running ? (b.engine === 'cranking' ? 'out while the starter needs the battery' : keyOff)
         : left || right ? `${both ? 'both are' : `the ${left ? 'left' : 'right'} one is`} an indicator for now, so ${both ? 'their' : 'its'} white light is off until the flashing ends`
           : side ? 'the side lamps are on, so the blades drop to 15% and serve as side lamps' : 'the engine is running, so they come on by themselves at full strength'),
-    row('side', 'Side lamps, number plate', 'F06', 'red', false, `Lamp switch: ${HEADS[s.head]}`, side, side, o.LitTail * WATTS.LitTail + o.LitPlate * WATTS.LitPlate,
-      side ? `${by}. They work with the key off` : s.head === 'auto' ? (key ? 'the switch is on Auto and it is light' : keyOff) : 'the switch is on Off'),
+    row('side', 'Side lamps, number plate, brake lamps glowing', 'F06', 'red', false, `Lamp switch: ${HEADS[s.head]}`, side, side,
+      o.LitTail * (WATTS.LitTail + TAIL_GLOW * WATTS.LitBrake) + o.LitPlate * WATTS.LitPlate,
+      side ? `${by}. The two brake lamps glow at ${TAIL_GLOW * 100}% with them, so the tail reads wide at night. They work with the key off` : s.head === 'auto' ? (key ? 'the switch is on Auto and it is light' : keyOff) : 'the switch is on Off'),
     row('dipped', 'Dipped headlamps', 'F04', 'white', true, 'Dipped relay', dipped, dipped, o.LitDipped * WATTS.LitDipped,
       !asksDipped ? (s.head === 'auto' ? 'the switch is on Auto and it is light' : `the switch is on ${HEADS[s.head]}`) : !key ? keyOff
         : b.engine === 'cranking' ? 'on, but at 60% while the starter drags the battery down' : by),
@@ -93,8 +94,10 @@ export function wiring(b: Bench, o: LampOutput): WireRow[] {
         : dipped ? 'the stalk is in its normal place' : 'it needs the dipped beam first'),
     turn('left', left, o.LitTurnL, o.amberL),
     turn('right', right, o.LitTurnR, o.amberR),
-    row('brake', 'Brake lamps', 'F08', 'red', false, 'Pedal switch', b.brake > PEDAL_ON, b.brake > PEDAL_ON, o.LitBrake * WATTS.LitBrake,
-      b.brake > PEDAL_ON ? `the brake pedal is down. They need no key${key ? '' : ', so they work now too'}` : 'the brake pedal is up. The handbrake does not light them'),
+    row('brake', 'Brake lamps, high brake light', 'F08', 'red', false, 'Pedal switch', b.brake > PEDAL_ON, b.brake > PEDAL_ON,
+      o.LitBrakeHigh * (WATTS.LitBrake + WATTS.LitBrakeHigh),
+      b.brake > PEDAL_ON ? `the brake pedal is down, so they go to full and the high one lights too. They need no key${key ? '' : ', so they work now too'}`
+        : side ? `the brake pedal is up. They glow at ${TAIL_GLOW * 100}% from the side lamps' feed, and the high one is dark` : 'the brake pedal is up. The handbrake does not light them'),
     row('reverse', 'Reversing lamps', 'F09', 'white', true, 'Gearbox switch', b.reverse, key && b.reverse, o.LitReverse * WATTS.LitReverse,
       !b.reverse ? 'the gearbox is not in reverse' : key ? 'the gearbox is in R and the key is on' : `the gearbox is in R, but ${keyOff}`),
     row('fog', 'Rear fog lamp', 'F10', 'red', true, 'Fog switch', s.fog, s.fog, o.LitFog * WATTS.LitFog,

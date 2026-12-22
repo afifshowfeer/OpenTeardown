@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from surface import (BODY_SHOULDER, BODY_W, CABIN_BASE_W, CABIN_END, CABIN_V, NOSE_END, ROUND, TAIL_END, TAIL_CREASE, body_point,  # noqa: E402
                      body_section, bonnet_crease_x, cabin_point, crease_z, ease, face_half, face_point, face_rim, face_top, face_y,
                      rim_levels, side_x, solve, station_at, top_z, v_at_x, v_at_z)
+import cabin  # noqa: E402  (the finished cabin: carpet, trim, headliner, dashboard)
 
 TRACK_X = 0.765
 AXLE_Y = 1.275
@@ -122,6 +123,7 @@ MIRROR = material("MirrorGlass", (0.55, 0.60, 0.66), metallic=1.0, roughness=0.0
 COOLANT = material("Coolant", (0.15, 0.75, 0.35), roughness=0.15, alpha=0.75)
 LIT_TAIL = material("LitTail", (0.9, 0.003, 0.020), roughness=0.1, emission=0.65)  # side lights: the light guides, a little lit
 LIT_BRAKE = material("LitBrake", (0.80, 0.55, 0.52), metallic=0.2, roughness=0.12)
+LIT_BRAKE_HIGH = material("LitBrakeHigh", (0.80, 0.55, 0.52), metallic=0.2, roughness=0.12)  # the spoiler's: dark until braking
 LIT_REVERSE = material("LitReverse", (0.78, 0.80, 0.82), metallic=0.2, roughness=0.12)
 LIT_FOG = material("LitFog", (0.80, 0.55, 0.52), metallic=0.2, roughness=0.12)
 LIT_PLATE = material("LitPlate", (0.80, 0.78, 0.72), roughness=0.2)
@@ -1150,6 +1152,8 @@ def wing_point(u, r, side):
 
 
 def build_panels():
+    global CARD
+    CARD = [cabin.TRIM, cabin.SOFT, cabin.FABRIC, CHROME]  # a door card's materials
     for side, lr in ((1, "L"), (-1, "R")):
         front, rear = f"F{lr}", f"R{lr}"
 
@@ -1193,10 +1197,12 @@ def build_panels():
         group(f"Panel_Door{front}", [
             ("Skin", door(-0.815, 0.388, -0.86, 0.33, 0.22, keyhole=side < 0), [PAINT, GLOSS_BLACK, CHROME, SILVER, RUBBER], 0),
             ("Glass", glass_part((-0.86, 0.335, 0.1, 1.76, side)), [GLASS], 0),
+            ("Card", cabin.door_card(-0.795, 0.372, side, False, side < 0), CARD, 0),
         ])
         group(f"Panel_Door{rear}", [
             ("Skin", door(0.388, REAR_DOOR_REACH, 0.445, REAR_DOOR_REACH - 0.026, 0.86), [PAINT, GLOSS_BLACK, CHROME, SILVER, RUBBER], 0),
             ("Glass", glass_part((0.44, REAR_DOOR_REACH - 0.028, 0.1, 1.76, side)), [GLASS_PRIVACY], 0),
+            ("Card", cabin.door_card(0.404, REAR_DOOR_REACH - 0.016, side, True, False), CARD, 0),
         ])
 
         def quarter(bm, side=side):
@@ -1414,7 +1420,7 @@ def build_panels():
     group("Panel_RearBumper", [("Skin", rear_bumper, [PAINT, CLADDING, SILVER, PLASTIC, LIT_FOG, TAIL_LENS, REFLECTOR], 0)])
 
     def tailgate(bm):
-        """0 paint, 1 satin silver, 2 gloss black, 3 black plastic, 4 tail light guides, 5 brake light, 6 reversing lamps, 7 number
+        """0 paint, 1 satin silver, 2 gloss black, 3 black plastic, 4 tail light guides, 5 high brake light, 6 reversing lamps, 7 number
         plate lamps, 8 number plate, 9 red lens, 10 clear lens, 11 rubber."""
         half, (low, high) = TAILGATE_X - GAP, TAIL_LAMP_Z
 
@@ -1527,8 +1533,9 @@ def build_panels():
         beam(bm, [p - (cap - on_glass(foot, 0.0, -0.005)) for p in blade], (0.0014, 0.0032), mat_index=11)
 
     group("Panel_Tailgate", [
-        ("Skin", tailgate, [PAINT, SILVER, GLOSS_BLACK, PLASTIC, LIT_TAIL, LIT_BRAKE, LIT_REVERSE, LIT_PLATE, PLATE, TAIL_LENS, LENS, RUBBER], 0),
+        ("Skin", tailgate, [PAINT, SILVER, GLOSS_BLACK, PLASTIC, LIT_TAIL, LIT_BRAKE_HIGH, LIT_REVERSE, LIT_PLATE, PLATE, TAIL_LENS, LENS, RUBBER], 0),
         ("Glass", screen_part(ROOF_END + 0.03, CABIN_END - 0.008, 2.18), [GLASS_PRIVACY], 0),
+        ("Card", cabin.tailgate_card, [cabin.TRIM], 0),
     ])
 
     def roof(bm):
@@ -2001,8 +2008,10 @@ def cluster(bm):
 
 
 def infotainment(bm):
-    box(bm, (-0.135, -0.69, 0.745), (0.135, -0.655, 0.905))
-    box(bm, (-0.118, -0.657, 0.76), (0.118, -0.650, 0.89), 1)
+    """Set in the centre stack, which is turned 8 degrees towards the driver."""
+    made = cabin.new_verts(bm, lambda bm: (box(bm, (-0.135, -0.69, 0.745), (0.135, -0.655, 0.905)),
+                                          box(bm, (-0.118, -0.657, 0.76), (0.118, -0.650, 0.89), 1)))
+    bmesh.ops.rotate(bm, verts=made, cent=(0, cabin.FACE_Y + 0.004, 0), matrix=Matrix.Rotation(cabin.STACK_TURN, 3, "Z"))
 
 
 def steering(bm):
@@ -2053,20 +2062,24 @@ def console(bm):
 
 
 def build_interior():
-    cabin = empty("Interior_Assembly")
-    wheel = child_group("Int_Steering", cabin)
+    assembly = empty("Interior_Assembly")
+    wheel = child_group("Int_Steering", assembly)
     # Turning the wheel anticlockwise (to the left) is a turn about the column, towards the driver.
     make("Int_SteeringWheel", steering, [PLASTIC, STEEL], wheel, pivot=STEERING_CENTRE,
          props={"steerMotion": "turn", "axis": gl(-COLUMN_AXIS), "ratio": 1.0})
     for name, builder, materials, bevel in [
-        ("Int_Dashboard", dashboard, [PLASTIC], 0.025),
+        ("Int_Dashboard", cabin.dashboard, [cabin.SOFT, cabin.TRIM, cabin.ACCENT, PLASTIC, GLOSS_BLACK], 0),
+        ("Int_Carpet", cabin.carpet, [cabin.CARPET, cabin.CARPET_MAT, SILVER, PLASTIC], 0),
+        ("Int_Headliner", cabin.headliner, [cabin.HEADLINER, PLASTIC, RESERVOIR, SILVER], 0),
+        ("Int_PillarTrim", cabin.pillar_trim, [cabin.HEADLINER, cabin.TRIM], 0),
+        ("Int_BootTrim", cabin.boot_trim, [cabin.CARPET, cabin.TRIM, RESERVOIR], 0),
         ("Int_Cluster", cluster, [PLASTIC, ALLOY], 0.012),
         ("Int_Infotainment", infotainment, [PLASTIC, SCREEN], 0.006),
         ("Int_Console", console, [PLASTIC], 0.014),
         ("Int_FrontSeats", front_seats, [SEAT, STEEL], 0.022),
         ("Int_RearSeat", rear_seat, [SEAT, STEEL], 0.022),
     ]:
-        make(name, builder, materials, cabin, bevel=bevel)
+        make(name, builder, materials, assembly, bevel=bevel)
 
 
 def build_body():
@@ -2375,6 +2388,32 @@ def check_bonnet():
 LOCKS = 39.1, 29.9  # how far the inner and outer wheels turn at full lock (src/sim/steering.ts)
 
 
+def check_cabin():
+    """No painted metal shows inside (docs/CAR_REVAMP.md, phase 8): rays from the four seats' eyes, all round, must land on
+    trim, glass or the parts in the cabin. A ray through glass is outside and ends there. What is left are slivers at
+    joins, a pixel or two wide."""
+    bare = ("Paint", "SteelMild", "SteelHighStrength", "SteelAdvanced", "SteelPressHardened")
+    graph = bpy.context.evaluated_depsgraph_get()
+    count = 3000
+    turn = math.pi * (3 - math.sqrt(5))
+    rays = [Vector((math.cos(turn * i) * math.sqrt(1 - z * z), math.sin(turn * i) * math.sqrt(1 - z * z), z))
+            for i, z in ((i, 1 - 2 * (i + 0.5) / count) for i in range(count))]
+    for seat, eye in (("driver", (DRIVER_X, 0.20, 1.17)), ("passenger", (-DRIVER_X, 0.20, 1.17)),
+                      ("rear left", (0.36, 1.0, 1.15)), ("rear right", (-0.36, 1.0, 1.15))):
+        seen = {}
+        for ray in rays:
+            hit, _, _, index, obj, _ = bpy.context.scene.ray_cast(graph, Vector(eye), ray)
+            if not hit:
+                continue
+            shown = obj.evaluated_get(graph)
+            mat = shown.material_slots[shown.data.polygons[index].material_index].material.name
+            if mat in bare:
+                seen[obj.name] = seen.get(obj.name, 0) + 1
+        share = sum(seen.values()) / count
+        print(f"CABIN {seat}: {share:.2%} of the view on painted metal", dict(sorted(seen.items(), key=lambda kv: -kv[1])[:4]))
+        assert share < 0.006, f"painted metal shows from the {seat}'s seat: {share:.2%}"
+
+
 def check_tyres():
     """The front tyres clear the cladding and the liners: at full lock either way, pushed right up or hanging down."""
     def tree(names, matrix=Matrix()):
@@ -2392,6 +2431,7 @@ def check_tyres():
     for travel in (-0.075, 0.0, 0.03, 0.06):
         lift = Matrix.Translation((0, 0, travel))
         assert not rear.overlap(tree(["RL_Tyre"], lift)), f"a rear tyre touches its arch at {travel}"
+        assert not tree(["Fuel_FillerNeck"]).overlap(tree(["RR_Tyre"], lift)), f"the right rear tyre touches the filler pipe at {travel}"
         for angle in (-LOCKS[1], -LOCKS[1] / 2, 0.0, LOCKS[0] / 2, LOCKS[0]):
             turn = Matrix.Translation(pivot) @ Matrix.Rotation(math.radians(angle), 4, axis) @ Matrix.Translation(-pivot)
             hits = around.overlap(tree(["FL_Tyre"], lift @ turn))
@@ -4936,16 +4976,26 @@ def fuel_lines(bm):
         box(bm, (FUEL_LINE_X - 0.012, y - 0.008, FUEL_LINE_Z + 0.004), (FUEL_LINE_X + 0.012, y + 0.008, 0.222), 1)
 
 
+# The filler pipe's way from the cap down to the tank, outside the cabin and the rear door: down behind the quarter 50 mm
+# inside the skin (clear of the boot's lining), through the wheelhouse's wall into the gap in front of the tyre, low enough
+# that the tyre clears it at full bump, and under the trailing arm's front pivot, behind the sill, into the tank's side.
+def _inside_skin(y, z):
+    return (-(side_x(y, z) - 0.05), y, z)
+
+
+FILLER_PATH = [(-0.52, 0.935, 0.235), (-0.62, 0.94, 0.228), (-0.72, 0.94, 0.228), (-0.775, 0.938, 0.245), (-0.78, 0.936, 0.33),
+               (-0.785, 0.942, 0.45), (-0.795, 1.00, 0.575), _inside_skin(1.065, 0.69), _inside_skin(1.12, 0.77),
+               _inside_skin(1.175, 0.805)]
+
+
 def filler_neck(bm):
-    """Filler pipe from the cap on the right rear quarter, forward of the wheelhouse and down into the
-    right half of the tank: 0 steel, 1 cap."""
+    """Filler pipe from the cap on the right rear quarter down in front of the rear wheel into the right half of the
+    tank: 0 steel, 1 cap."""
     out = Vector((-1, 0, 0))
-    path = [(-0.50, 0.80, TANK_Z[1] - 0.02), (-0.64, 0.80, 0.36), (-0.71, 0.83, 0.56), (-0.75, 0.90, 0.73),
-            (-0.77, 1.04, 0.80), FILLER_CAP - out * 0.06, FILLER_CAP - out * 0.02]
-    tube(bm, path, 0.02, segments=16)
+    tube(bm, FILLER_PATH + [FILLER_CAP - out * 0.018, FILLER_CAP - out * 0.008], 0.016, segments=16)
     rod(bm, FILLER_CAP - out * 0.022, FILLER_CAP + out * 0.004, 0.028, segments=24, mat_index=1)
-    tube(bm, [(-0.46, 0.79, TANK_Z[1] - 0.02), (-0.62, 0.785, 0.37), (-0.69, 0.815, 0.57), (-0.73, 0.885, 0.75),
-              (-0.75, 1.03, 0.825), FILLER_CAP + Vector((0.06, -0.03, 0.02))], 0.005, segments=8)  # vent pipe alongside
+    vent = [Vector(p) + Vector((-0.018, 0.0, -0.016)) for p in FILLER_PATH]  # the vent pipe alongside, under and outside it
+    tube(bm, vent + [FILLER_CAP + Vector((0.028, -0.03, 0.02))], 0.005, segments=8)
 
 
 def build_fuel_system():
@@ -5297,6 +5347,7 @@ def render(path, camera_position, target, lens=60):
     bpy.data.objects.remove(obj)
 
 
+cabin.use(globals())
 build_body()
 detailed_wheel()
 corner_wheel("FR", -TRACK_X, -AXLE_Y)
@@ -5312,6 +5363,7 @@ bpy.context.view_layer.update()
 check_bonnet()
 check_outline()
 check_tyres()
+check_cabin()
 
 output = PACK / "model.glb"
 output.parent.mkdir(parents=True, exist_ok=True)

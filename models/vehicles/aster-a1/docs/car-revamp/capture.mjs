@@ -41,6 +41,11 @@ const NIGHT = {
   chase: ['yard', ''], front: ['yard&cam=200,8,4', ''], dipped: ['straight', `S().pickCamera('bonnet')`],
   main: ['straight', `S().pickCamera('bonnet'); S().setMainBeam(true)`], forest: ['forest', `S().pickCamera('bonnet')`],
   town: ['town', ''], hazards: ['yard', `S().toggleHazards()`],
+  // The rear lamps (phase 8): tail lamps with the brake lamps' glow, then braking, near and as far as the orbit goes; and by day.
+  tail: ['yard&cam=0,7,6', ''], brake: ['yard&cam=0,7,6', `S().hold('brake', true)`],
+  'tail-far': ['yard&cam=0,3,30', ''], 'brake-far': ['yard&cam=0,3,30', `S().hold('brake', true)`],
+  'day-brake': ['yard&cam=0,7,6&day', `S().hold('brake', true)`],
+  'tail-close': ['yard&cam=0,4,4.8', ''], 'brake-close': ['yard&cam=0,4,4.8', `S().hold('brake', true)`],
 }
 const wanted = (name) => !only || only.includes(name)
 
@@ -119,7 +124,7 @@ for (const [name, query] of Object.entries(DRIVE)) {
 }
 for (const [name, [query, first]] of Object.entries(NIGHT)) {
   if (!wanted(`night-${name}`)) continue
-  await open(`${site}/?testdrive=${query}&night`, name)
+  await open(`${site}/?testdrive=${query}${query.includes('&day') ? '' : '&night'}`, name)
   await bare()
   await sleep(1500)
   await js(`(() => { const S = () => window.__testDrive.getState(); S().ignition() })()`)

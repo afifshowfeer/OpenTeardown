@@ -14,7 +14,7 @@ const run = (seconds: number) => { for (let i = 0; i < seconds * 60; i++) stepLi
 /** The lamps each row of the diagram feeds. */
 const FEEDS: Record<string, Circuit[]> = {
   side: ['LitTail', 'LitPlate'], dipped: ['LitDipped'], main: ['LitMain'], left: ['LitTurnL'], right: ['LitTurnR'],
-  brake: ['LitBrake'], reverse: ['LitReverse'], fog: ['LitFog'], cabin: ['LitCabin'],
+  brake: ['LitBrakeHigh'], reverse: ['LitReverse'], fog: ['LitFog'], cabin: ['LitCabin'],
 }
 
 test('the diagram says what the lamps do, whatever the switches, key and fuses', () => {

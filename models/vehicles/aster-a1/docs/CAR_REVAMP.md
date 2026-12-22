@@ -380,8 +380,8 @@ A *circuit* is a group of lamps that always light together. Each is one material
 | `LitTurnL`, `LitTurnR` | Rear indicators, mirror strips (the small lamps on today's front wings go) | Indicator or hazards | Amber |
 | `LitDipped` | Outer lens of each headlamp | Switch on dipped, or Auto at night. Needs the key on | White |
 | `LitMain` | Inner lens of each headlamp | Main beam with dipped on, or while the flash key is held | White |
-| `LitTail` | L-shaped light guides, lamp bar | Side lights, dipped or main | Red, about a fifth of the brake lamps |
-| `LitBrake` | Both brake chambers and the high brake light in the spoiler | Brake pedal past 2%, **key on or off**. Not the handbrake | Red |
+| `LitTail` | L-shaped light guides, lamp bar | Side lights, dipped or main | Red, about a fifth of the brake lamps. **Too faint as built: raise it (user, 2026-12-22)** |
+| `LitBrake` | Both brake chambers and the high brake light in the spoiler | Brake pedal past 2%, **key on or off**. Not the handbrake. **With the tail lamps on, the two brake chambers also glow partly (about 30%) as tail lamps, then go to full when braking; the high brake light stays dark until braking (user, 2026-12-22)** | Red |
 | `LitReverse` | Both reversing chambers | Gear R with the key on | White |
 | `LitFog` | One rear fog lamp, right side of the bumper | Its switch, with dipped on | Red |
 | `LitPlate` | Two number plate lamps | With `LitTail` | Warm white |
@@ -573,8 +573,16 @@ the parts of section 8 that live inside: the moving stalk, hazard button, warnin
 **Phase 10: textures, picker, proof.** Section 6.4's textures, the paint picker, phone level, budgets. Then the words: "hatchback" becomes "compact crossover" in `data.json`, `index.ts`,
 `package.json`, both READMEs and `apps/explorer/index.html`; overall sizes and wheel specs in `data.json`; new preview renders; a new `og-image.jpg`.
 
-**Optional, not part of this task:** a driver's-seat camera in the test drive. Today no driving camera sits inside, so the new cabin is only seen through glass or in the
-explorer. It would show it off best, but it needs a cabin drawn with textures while driving. Offer it once phase 9 is done.
+**Rear lamps by night (user, 2026-12-22), first thing in phase 8.** The tail lamps read too faint with dipped on. Raise `LitTail`, and make the two brake chambers
+glow partly (about 30%) whenever the tail lamps are on, going to full on the brake; the high brake light stays dark until braking (8.1). Brake must still be told from tail
+at a glance, by day and from 200 m at night, in every camera and in a replay. Update the logic's tests and the Lights view's wiring diagram. Small, so it goes before the cabin.
+
+**Added by the user on 2026-12-22, all three wanted:**
+
+- **Driver's-seat camera** in the test drive, after phase 9 (put it at the end of phase 9, or first in phase 10): a camera at the driver's eyes, right-hand seat, with the
+  new cabin drawn with its textures while driving. Watch the phone frame time; the bonnet camera is already the slowest (phase 7 notes).
+- **Red light on the road behind** (8.4, left out in phase 7): a faint red pool behind the car from tail and brake lamps, stronger on braking. Do it with the rear lamp change in phase 8.
+- **Lit windows in the town and a lamp in the yard** for the night. That is the world's work (task 7): note it in the tracker for that session; anything glowing multiplies by `dusk.lamps`.
 
 ## 11. Checks
 
@@ -642,9 +650,9 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 4 Sides and wheels | **done 2026-12-20** | 626,800, 2.1 MB; chase 472,972 in 6 calls, orbit 704,998 in 9; 16.7 ms a frame as before | 217 tests pass, types and build clean. Same 363 node names, none moved. Tyres checked at full lock and full bump by the build. Pictures in [after-p4/](car-revamp/after-p4/). Notes below |
 | 5 Rear, roof, underside | **done 2026-12-20** | 600,200, 2.1 MB; chase 448,112 in 6 calls, orbit 680,138 in 9; 16.7 ms a frame as before | 217 tests pass, types and build clean. Same 363 node names, none moved. Pictures in [after-p5/](car-revamp/after-p5/). Notes below |
 | 6 Working lights | **done 2026-12-20** | Model unchanged (600,200, 2.1 MB); chase 448,112 in 6 calls, orbit 680,138 in 9, and 1 call more for the glare when lamps are lit; 16.7 ms a frame as before | 238 tests pass (21 new), types and build clean. Pictures in [after-p6/](car-revamp/after-p6/), the lamps themselves in `lights/`. Notes below |
-| 7 Beams and night | **done 2026-12-20, not committed** | Model unchanged (600,200, 2.1 MB); same calls and triangles as phase 6; 16.7 ms a frame as before | 243 tests pass (5 new), types and build clean. Pictures in [after-p7/](car-revamp/after-p7/) (`night-*` by night). Notes below |
-| 8 Cabin shell | not started | | |
-| 9 Cabin detail | not started | | |
+| 7 Beams and night | **done 2026-12-20, committed db46ada, PR #18 merged** | Model unchanged (600,200, 2.1 MB); same calls and triangles as phase 6; 16.7 ms a frame as before | 243 tests pass (5 new), types and build clean. Pictures in [after-p7/](car-revamp/after-p7/) (`night-*` by night). Notes below |
+| 8 Rear lamps, red on the road, cabin shell | **done 2026-12-22, not committed** | 634,800, 2.3 MB; chase 482,116 in 6 calls, orbit 714,142 in 9; explorer 683 calls (was 650), 660 meshes of 680; 16.7 ms a frame as before | 287 tests pass, types and build clean. Same 363 node names, 9 new. The build checks the cabin from four seats (0.17 to 0.33% painted metal, slivers at joins). 9.3 done, 9.2 not (notes). Pictures in [after-p8/](car-revamp/after-p8/), the cabin in `inside/`. Branch `feature/car-revamp-cabin` from `main` (c1fa9ab). Notes below |
+| 9 Cabin detail, driver's-seat camera | not started | | |
 | 10 Textures, picker, proof | not started | | |
 
 **Phase 1, what to know for the next phases**
@@ -776,6 +784,34 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 - **For the world session (task 7):** `World.tsx`, `worldIsland.ts`, `worldSky.ts`, `PictureInPicture.tsx`, `TestDriveRig.tsx` and `testDriveStore.ts` changed. Tried against `feature/world-revamp-physics` (pull request #17): all of it goes in by itself except
   the import lines at the top of `World.tsx`, where both sides' lines stay. Dust and spray (its phase 7) should take light from the beam, or they will look grey in it.
 
+**Phase 8, what to know for the next phases**
+
+- **Rear lamps (user, 2026-12-22).** A new circuit `LitBrakeHigh` is the spoiler's high brake light, so `LitBrake` is now the two chambers in `TailLight_L/R` only. With the tail lamps on, the chambers glow at
+  `TAIL_GLOW` (0.3, `lights.ts`) and go to full on the pedal; the high brake light stays dark until braking. Each chamber is a lamp of two strengths: the glow is fed with the tail lamps (fuse F06), full light by the pedal
+  (F08), so pulling either fuse takes away only its half. The emergency stop signal flashes the chambers between full and their glow. A replay needs no new bit: the chambers are full exactly when the high light is lit.
+- Strengths now: `LitTail` 1 (was 0.45), its glare 0.1 m and 0.32; `LitBrake` and `LitBrakeHigh` 4 (was 3). Red still reads red, not orange. Pictures `night-tail`, `night-brake`, `-close`, `-far` and `night-day-brake` from `capture.mjs`.
+- **Red light on the road behind:** a second spot at the tail in `headlampBeam.ts` (`HeadlampBeam.rear`), with no picture, so it takes no texture unit; three puts spots with a picture first, so it is `spotLights[1]` in the
+  same patched light loop. Red from the tail (0.12), brake (1) and fog (0.7) lamps, white from the reversing lamps (1.2), times `dusk.rear` (`NIGHT.rear` 300, by night only: at day it is zero and costs one test).
+- The Lights view's diagram: the side lamps' row includes the brake lamps' glow and says so; the brake row is "Brake lamps, high brake light", lit only on the pedal.
+- **The cabin is in `blender/cabin.py`.** `build.py` imports it and calls `cabin.use(globals())` before building, which lends it every helper and makes its materials (`Carpet`, `CarpetMat`, `Headliner`,
+  `SoftTouch`, `TrimCharcoal`, `SeatFabric`, `Accent`; `Leatherette` too, unused until the seats). New nodes: `Int_Carpet`, `Int_Headliner`, `Int_PillarTrim`, `Int_BootTrim` under `Interior_Assembly`,
+  `Panel_Door{FL,FR,RL,RR}_Card` in each door's group and `Panel_Tailgate_Card` in the tailgate's, so they open and explode with them. `Int_Dashboard` is the new dashboard; `Int_Infotainment` is turned 8° with the stack.
+  Every piece lies on the body's surfaces (`side_x`, `cabin_point`, `face_point`) a fixed distance in, so it follows the shape.
+- **"No painted metal inside" is a check in the build** (`check_cabin`): 3,000 rays from each seat's eyes, a ray through glass counts as outside. It fails above 0.6% of a seat's view; today 0.17 to 0.33%, slivers at
+  joins (A pillar foot, B pillar beside the cards, the tailgate's inner frame). `look.py --inside` renders nine views of the cabin with a lamp in it.
+- **Outside the plan: the fuel filler pipe moved.** It ran forward through the rear door's space, where the door card now is. It now goes from the cap down behind the quarter, through the wheelhouse into the gap in front of
+  the tyre, under the trailing arm's front pivot and into the tank's side. The cap and tank have not moved. `check_tyres` now also checks the right rear tyre against it at full bump and droop.
+- **9.2 not done, on purpose (provisional).** Traced from 108 outside views through the glass, `Body_Sides` is 0.5 to 0.8% of the car's pixels from 5 m: it is the A pillars' outside surface, and shows in the
+  shut lines and at the C pillar. `Body_Underbody` and `Body_Sills` show in a few pixels and are only 300 triangles together, so hiding them gains nothing. None of the new trim can be hidden either: all of it
+  shows through the windows. The plan's "that pays for most of the new detail" was wrong.
+- **9.3 done:** the five cards are in `ENCLOSED_SHADOWS`. The rest of the cabin already was (`Interior_Assembly`).
+- **Room left for phase 9 is small.** Chase 482,116 of 492,000 (about 9,900), orbit 714,142 of 724,000, meshes 660 of 680 (20), interior 42,700 of 130,000 triangles. The trim cost 34,600 after thinning
+  (flat panels 10 mm thick so `panel` thins their backs; small blobs at 12 segments). Phase 9 must replace the old seats, console and cluster within that, and give new parts existing materials.
+- Differs from 7.1: no stitched edge on the dash (Accent is for four places only; a dark stitch is left for phase 9 with the seats' and wheel's), the patterned lower panel waits for phase 10's textures, the armrests
+  are `SoftTouch` and the speakers and switch pods charcoal (fewer meshes), and the roof lamps' lenses are plain `Reservoir` until phase 9 lights them. The old seats, console and cluster still stand on the old
+  floor, into the carpet, until phase 9 replaces them.
+- Selecting a door in the explorer now opens it as an assembly, with its card as the one part inside. The Blender scene could not be reached this session, so no `Draft_Aster` was shown in `world.blend`.
+
 Open for the user (carry on with the recommendation meanwhile):
 
 - The Aster becomes a "compact crossover" instead of a hatchback, at the same size. *Assumed yes.*
@@ -829,13 +865,14 @@ Open each session in the `openteardown` folder. If a session stops half way, pas
 
 ### Session 8: phase 8, a finished cabin
 
-> Read TRACKER.md and CAR_REVAMP.md in full and follow its rules. Do phase 8: carpet, door cards, headliner, pillar and boot trim and the new dashboard (section 7), with
+> Read TRACKER.md and CAR_REVAMP.md in full and follow its rules. First the rear lamps (section 10, "Rear lamps by night"): brighter tail lamps, brake chambers partly lit with the tail lamps,
+> and the red light on the road behind; tests and Lights view updated. Then phase 8: carpet, door cards, headliner, pillar and boot trim and the new dashboard (section 7), with
 > data.json entries for every new part, then 9.2 and 9.3. No painted metal may show inside. Run section 11, update section 13 and the tracker.
 
 ### Session 9: phase 9, the things you touch
 
 > Read TRACKER.md and CAR_REVAMP.md in full and follow its rules. Do phase 9: seats first (7.2), then the steering wheel, console, climate panel, stalks, screens, belts and
-> mirror, then connect the stalk, hazard button, warning symbols and roof lamps to the lights (section 8). Run section 11, update section 13 and the tracker.
+> mirror, then connect the stalk, hazard button, warning symbols and roof lamps to the lights (section 8). Then the driver's-seat camera (section 10). Run section 11, update section 13 and the tracker.
 
 ### Session 10: phase 10, textures, picker and proof
 

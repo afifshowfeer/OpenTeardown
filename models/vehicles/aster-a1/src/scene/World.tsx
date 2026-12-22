@@ -409,7 +409,7 @@ export default function World() {
     sun.target.updateMatrixWorld()
     l.turn.set(0, car.heading - Math.PI, 0)
     l.seaTime.value = performance.now() / 1000
-    beam.update(lampOutput(), dusk.beam)
+    beam.update(lampOutput(), dusk.beam, dusk.rear)
 
     // The camera in build axes, for the levels of detail and the scatter.
     island.worldToLocal(cam.copy(camera.position))
@@ -509,6 +509,8 @@ export default function World() {
       <primitive object={sun.target} />
       <primitive object={beam.light} />
       <primitive object={beam.light.target} />
+      <primitive object={beam.rear} />
+      <primitive object={beam.rear.target} />
       <primitive object={island} />
       <WorldBoards island={island} />
     </>

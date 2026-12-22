@@ -13,10 +13,24 @@ import { replace } from './shaderPatch.ts'
  *
  * `beamLight` puts our own reading of that light in place of three's in every lit shader of the island. A dark beam is one test
  * of two numbers, so by day it costs nothing and adds nothing.
+ *
+ * A second spot at the tail, with no picture, is the rear lamps' light on the road behind: red from the tail, brake and fog
+ * lamps, white from the reversing lamps. It is lit only by night (`dusk.rear`), so by day it too is one test.
  */
 
 /** Where the light comes from: between the headlamps, just ahead of their lenses, model axes, m. */
 const NOSE = { y: 0.62, z: 2.06 }
+/** The rear lamps' light: from just behind the tail lamps, aimed back and down at the road. */
+const TAIL = { y: 0.84, z: -2.08, aim: { y: -3.2, z: -10 } }
+const REAR_REACH = 16
+const REAR_CONE = 62
+/**
+ * How much of the rear light each lamp gives, with the brake lamps at full as 1: the tail lamps (and the brake lamps' glow with
+ * them) a fifth, the fog lamp a little less than the brake lamps, the reversing lamps more, in white.
+ */
+export const REAR_SHARE = { tail: 0.12, brake: 1, fog: 0.7, reverse: 1.2 }
+const RED = { r: 1, g: 0.02, b: 0.015 }
+const REVERSE = { r: 0.92, g: 0.96, b: 1 }
 /** It fades out over the last part of this distance, m. */
 const REACH = 190
 const PICTURE = 512
@@ -52,6 +66,19 @@ const BEAM = `#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )
 			RE_Direct( directLight, geometryPosition, normalize( geometryNormal + ${GRAIN} * directLight.direction ), geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 		}
 	}
+	#if ( NUM_SPOT_LIGHTS > 1 )
+	if ( spotLights[ 1 ].color.r > 0.0 ) {
+		vec3 toTail = spotLights[ 1 ].position - geometryPosition;
+		float tailAway = length( toTail );
+		directLight.direction = toTail / tailAway;
+		float cone = smoothstep( spotLights[ 1 ].coneCos, spotLights[ 1 ].penumbraCos, dot( directLight.direction, spotLights[ 1 ].direction ) );
+		if ( tailAway < spotLights[ 1 ].distance && cone > 0.0 ) {
+			directLight.color = spotLights[ 1 ].color * cone * ( 1.0 - smoothstep( 0.4, 1.0, tailAway / spotLights[ 1 ].distance ) ) / ( tailAway * tailAway + 1.0 );
+			directLight.visible = true;
+			RE_Direct( directLight, geometryPosition, normalize( geometryNormal + ${GRAIN} * directLight.direction ), geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+		}
+	}
+	#endif
 #endif
 #if 0`
 
@@ -81,6 +108,8 @@ function beamTexture() {
 
 export class HeadlampBeam {
   readonly light: SpotLight
+  /** The rear lamps' light on the road behind. Without a picture, so it comes second among the spot lights (three puts those with one first). */
+  readonly rear: SpotLight
   private readonly picture = beamTexture()
 
   constructor() {
@@ -88,25 +117,35 @@ export class HeadlampBeam {
     light.name = 'Headlamp_Beam'
     light.map = this.picture
     this.light = light
+    this.rear = new SpotLight(0x000000, 1, REAR_REACH, (REAR_CONE * Math.PI) / 180, 0.55)
+    this.rear.name = 'Rear_Lamps_Light'
   }
 
   /** Both beams on, for the warm-up's one frame: a graphics driver may put off work until a shader first takes a new path. */
   warm() {
     this.light.color.setRGB(1, 1, 0)
+    this.rear.color.setRGB(1, 0.02, 0.02)
   }
 
-  /** Follows the car and its lamps; `candela`: how strong a full beam is. */
-  update(lamps: LampOutput, candela: number) {
+  /** Follows the car and its lamps; `candela`: how strong a full beam is; `rear`: the brake lamps' light on the road behind. */
+  update(lamps: LampOutput, candela: number, rear = 0) {
     const { light } = this
     light.color.setRGB(lamps.LitDipped * candela, lamps.LitMain * candela * MAIN, 0)
     light.position.set(0, NOSE.y, NOSE.z).applyMatrix4(carBody)
     light.target.position.set(0, NOSE.y, NOSE.z + 10).applyMatrix4(carBody)
     // The picture rolls with the car.
     light.shadow.camera.up.setFromMatrixColumn(carBody, 1)
+
+    const red = rear * (REAR_SHARE.tail * lamps.LitTail + REAR_SHARE.brake * lamps.LitBrakeHigh + REAR_SHARE.fog * lamps.LitFog)
+    const white = rear * REAR_SHARE.reverse * lamps.LitReverse
+    this.rear.color.setRGB(red * RED.r + white * REVERSE.r, red * RED.g + white * REVERSE.g, red * RED.b + white * REVERSE.b)
+    this.rear.position.set(0, TAIL.y, TAIL.z).applyMatrix4(carBody)
+    this.rear.target.position.set(0, TAIL.y + TAIL.aim.y, TAIL.z + TAIL.aim.z).applyMatrix4(carBody)
   }
 
   dispose() {
     this.picture.dispose()
     this.light.dispose()
+    this.rear.dispose()
   }
 }
