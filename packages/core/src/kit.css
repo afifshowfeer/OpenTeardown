@@ -41,6 +41,24 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 .dock-tools { display: flex; gap: 0.3rem; }
 .dock-tools button { padding: 0.15rem 0.5rem; font-size: 0.8rem; background: #0b0e12d9; }
 .dock-tools button[aria-expanded='true'] { border-color: #ff8a1f; }
+/* A folded dock (Dock's `fold`): a slim line with what still matters and the button that opens it. */
+.dock-tools { align-items: center; }
+.dock-summary {
+  background: #0b0e12d9; border: 1px solid #222a34; border-radius: 6px; padding: 0.15rem 0.6rem;
+  font-size: 0.85rem; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.dock-tools .dock-fold[aria-expanded='true'] { border-color: #2c3541; }
+.dock-tools .dock-fold[aria-expanded='false'] { border-color: #ff8a1f; }
+.dock-aside {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end;
+  pointer-events: none;
+}
+.dock-aside > div {
+  pointer-events: auto; display: flex; align-items: flex-end; gap: 0.6rem; padding: 0.4rem 0.6rem;
+  background: #0b0e1266; border: 1px solid #222a3466; border-radius: 10px; opacity: 0.45; transition: opacity 0.2s;
+}
+.dock-aside > div:hover, .dock-aside > div:focus-within { opacity: 1; }
+.dock-aside > div:empty { display: none; }
 .dock-keys { display: grid; justify-items: center; gap: 0.5rem; font-size: 0.82rem; max-height: 45vh; overflow-y: auto; max-width: 40rem; }
 .dock-keys p { margin: 0; color: #98a4b5; }
 .dock-keys dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.15rem 1.2rem; width: 36rem; max-width: 100%; margin: 0; }

@@ -2,24 +2,63 @@ import { useState, type ReactNode } from 'react'
 import type { Keymap } from './keys.ts'
 import KeysPanel from './KeysPanel.tsx'
 
+/** Whether a folding dock was last left open, by its `fold` name (folded until the player opens it). */
+function readOpen(name: string) {
+  try {
+    return localStorage.getItem(`dock-open:${name}`) === '1'
+  } catch {
+    return false
+  }
+}
+
+function saveOpen(name: string, open: boolean) {
+  try {
+    localStorage.setItem(`dock-open:${name}`, open ? '1' : '0')
+  } catch {
+    // Private windows may refuse: the choice then lasts until the page closes.
+  }
+}
+
 /**
  * The control bar every working view shares, along the bottom of the 3D view. The controls used all the
  * time sit in the bar; camera looks and options are in a Settings drawer, and the keys are listed under Keys.
+ *
+ * With `fold` the bar starts folded away (2026-12-22: on a laptop the test drive is driven from the keyboard, and the
+ * full bar covered a third of the view): only `summary` shows, beside the Settings and Keys buttons and a small
+ * Controls button that opens it; `folded` keeps a control or two faint at the sides. Whether it was left open is remembered under that name.
  */
-export default function Dock({ children, settings, keys, note }: {
+export default function Dock({ children, settings, keys, note, fold, summary, folded }: {
   children: ReactNode
   settings?: ReactNode
   keys: Keymap
   /** Anything else worth knowing, shown under the keys. */
   note?: string
+  /** Starts folded away, remembered under this name. */
+  fold?: string
+  /** What stays on show while folded (the speed, say). */
+  summary?: ReactNode
+  /** Controls kept at the sides while folded, faint until the pointer is over them: [left, right]. */
+  folded?: [ReactNode, ReactNode]
 }) {
   const [open, setOpen] = useState<'settings' | 'keys' | null>(null)
+  const [shown, setShown] = useState(() => (fold ? readOpen(fold) : true))
   const toggle = (name: 'settings' | 'keys') => setOpen((now) => (now === name ? null : name))
+  const show = (on: boolean) => {
+    setShown(on)
+    if (fold) saveOpen(fold, on)
+  }
   return (
-    <div className="dock">
+    <div className={shown ? 'dock' : 'dock folded'}>
       {open === 'settings' && <div className="dock-drawer">{settings}</div>}
       {open === 'keys' && <KeysPanel keymap={keys} note={note} />}
       <div className="dock-tools">
+        {!shown && summary && <span className="dock-summary">{summary}</span>}
+        {fold && (
+          <button className="dock-fold" aria-expanded={shown} onClick={() => show(!shown)}
+            title={shown ? 'Fold the controls away' : 'Show the controls'}>
+            {shown ? '▾ Hide controls' : '▴ Controls'}
+          </button>
+        )}
         {settings && (
           <button aria-expanded={open === 'settings'} onClick={() => toggle('settings')}>
             ⚙ Settings
@@ -29,7 +68,13 @@ export default function Dock({ children, settings, keys, note }: {
           ⌨ Keys
         </button>
       </div>
-      <div className="dock-main">{children}</div>
+      {shown && <div className="dock-main">{children}</div>}
+      {!shown && folded && (
+        <div className="dock-aside">
+          <div>{folded[0]}</div>
+          <div>{folded[1]}</div>
+        </div>
+      )}
     </div>
   )
 }
