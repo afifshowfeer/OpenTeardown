@@ -11,6 +11,7 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   RGBAFormat,
+  Vector2,
   Vector3,
   type Camera,
   type Material,
@@ -42,6 +43,39 @@ import { replace } from './shaderPatch.ts'
  * Meshes whose vertices are moved (the anti-roll bar and the twist beam) are not copied: `live` ones are drawn as
  * they are for every camera.
  */
+
+/**
+ * Dirt on the outside of the car, 0 to 1: dust, mud (sim/effects.ts, world revamp phase 7). Shared by every copy's outer
+ * material; the inside parts stay clean.
+ */
+export const carDirt = { value: new Vector2() }
+
+/**
+ * Where dirt lies, in the car's frame (glTF axes: y up from the ground, z forward; wheel centres at ±0.765, 0.31, ±1.275):
+ * dust up to a ragged line from the sills to the door bottoms, thicker behind each wheel; mud in splashes, low down and
+ * on the wheels. A fragment shader piece; `vCarAt` is the car-frame position and `vCarOwn` the piece's own (a wheel's
+ * spots turn with it).
+ */
+const DIRT_FRAGMENT = /* glsl */ `
+{
+  vec3 at = vCarAt;
+  float n = carNoise( vCarOwn * 7.0 ) * 0.6 + carNoise( vCarOwn * 23.0 ) * 0.4;
+  float fine = carNoise( vCarOwn * 61.0 );
+  float dz = min( abs( at.z - 1.275 ), abs( at.z + 1.275 ) );
+  float wheel = step( 0.55, abs( at.x ) ) * ( 1.0 - smoothstep( 0.34, 0.37, length( vec2( dz, at.y - 0.31 ) ) ) );
+  // Behind a wheel the spray reaches higher.
+  float behind = max( smoothstep( 0.9, 0.3, abs( at.z + 1.275 + 0.45 ) ), smoothstep( 0.9, 0.3, abs( at.z - 1.275 + 0.45 ) ) * 0.6 );
+  float line = mix( 0.22, 0.62, carDirt.x ) + 0.12 * behind + ( n - 0.5 ) * 0.2;
+  float dust = ( 1.0 - smoothstep( line - 0.2, line, at.y ) ) * carDirt.x;
+  float mudLine = 0.12 + 0.42 * carDirt.y + 0.15 * behind + ( n - 0.5 ) * 0.3;
+  float spots = smoothstep( 0.62 - 0.35 * carDirt.y, 0.75 - 0.3 * carDirt.y, fine * 0.55 + n * 0.45 );
+  float mud = ( 1.0 - smoothstep( mudLine - 0.06, mudLine, at.y ) ) * spots * carDirt.y;
+  dust = max( dust, wheel * carDirt.x * 0.85 );
+  mud = max( mud, wheel * carDirt.y * ( 0.45 + 0.5 * fine ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.40, 0.34, 0.26 ) * ( 0.85 + 0.3 * n ), dust * 0.8 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.10, 0.072, 0.048 ), min( 1.0, mud * 1.1 ) );
+  carDirtAmount = max( dust * 0.9, mud );
+}`
 
 /** The copy that is standing in for the car now, for whoever draws the scene (World.tsx): see `leaveOut`. */
 export const drawnCar: { now: CarProxy | null } = { now: null }
@@ -319,11 +353,12 @@ export class CarProxy {
   build(parent: Object3D, casters: ReadonlySet<Mesh>, light = false) {
     if (this.meshes.length) return
     drawnCar.now = this
-    const solid = this.material(false, light)
+    const solid = this.material(false, light, true)
+    const solidInside = this.material(false, light)
     const clear = this.material(true, light)
     const pick = (inside: boolean, see: boolean) => this.parts.filter((p) => p.inside === inside && p.clear === see)
     const outer = this.batch('Car_Solid', pick(false, false), solid, true, light ? LIGHT_GRID : 0)
-    const inner = this.batch('Car_Inside', pick(true, false), solid, true, light ? LIGHT_GRID : 0)
+    const inner = this.batch('Car_Inside', pick(true, false), solidInside, true, light ? LIGHT_GRID : 0)
     const glass = this.batch('Car_Glass', pick(false, true), clear, false)
     const fluids = this.batch('Car_InsideFluids', pick(true, true), clear, false)
     this.insideMeshes = [inner, fluids].filter((m) => m !== null)
@@ -379,19 +414,26 @@ export class CarProxy {
    * coat is a second layer of reflections; on the Light level (phones) the paint is made smoother instead, which looks
    * near enough and costs nothing. Glass has no coat.
    */
-  private material(clear: boolean, light: boolean) {
+  private material(clear: boolean, light: boolean, dirty = false) {
     // Double-sided like the model's own.
     const look = { name: clear ? 'Car_Clear' : 'Car_Solid', side: 2 as const, transparent: clear, depthWrite: !clear }
     const coated = !clear && !light
     const material = coated ? new MeshPhysicalMaterial({ ...look, clearcoat: 1, clearcoatRoughness: 0.03 }) : new MeshStandardMaterial(look)
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { carPalette: { value: this.palette } })
+      Object.assign(shader.uniforms, { carPalette: { value: this.palette }, carDirt })
       shader.vertexShader = replace(replace(shader.vertexShader, '#include <common>', `#include <common>
 attribute float slot;
 uniform highp sampler2D carPalette;
 varying vec4 vCarColour;
 varying vec3 vCarGlow;
-varying vec3 vCarSurface;`), '#include <begin_vertex>', `#include <begin_vertex>
+varying vec3 vCarSurface;
+varying vec3 vCarAt;
+varying vec3 vCarOwn;`), '#include <begin_vertex>', `#include <begin_vertex>
+vCarOwn = transformed;
+vCarAt = transformed;
+#ifdef USE_BATCHING
+vCarAt = ( batchingMatrix * vec4( transformed, 1.0 ) ).xyz;
+#endif
 {
   int s = int( slot + 0.5 );
   vCarColour = texelFetch( carPalette, ivec2( s, ${COLOUR} ), 0 );
@@ -401,16 +443,27 @@ varying vec3 vCarSurface;`), '#include <begin_vertex>', `#include <begin_vertex>
       let f = replace(shader.fragmentShader, '#include <common>', `#include <common>
 varying vec4 vCarColour;
 varying vec3 vCarGlow;
-varying vec3 vCarSurface;`)
-      f = replace(f, '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor = vCarColour;')
-      f = replace(f, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = ${coated ? 'vCarSurface.x' : 'mix( vCarSurface.x, 0.14, vCarSurface.z )'};`)
-      f = replace(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vCarSurface.y;')
+varying vec3 vCarSurface;
+varying vec3 vCarAt;
+varying vec3 vCarOwn;
+uniform vec2 carDirt;
+float carDirtAmount = 0.0;
+float carHash( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+float carNoise( vec3 p ) {
+  vec3 i = floor( p ), f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( carHash( i ), carHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( carHash( i + vec3( 0, 1, 0 ) ), carHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+    mix( mix( carHash( i + vec3( 0, 0, 1 ) ), carHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( carHash( i + vec3( 0, 1, 1 ) ), carHash( i + 1.0 ), f.x ), f.y ), f.z );
+}`)
+      f = replace(f, '#include <color_fragment>', `#include <color_fragment>\ndiffuseColor = vCarColour;\n${dirty ? 'if ( carDirt.x + carDirt.y > 0.001 ) ' + DIRT_FRAGMENT : ''}`)
+      f = replace(f, '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = mix( ${coated ? 'vCarSurface.x' : 'mix( vCarSurface.x, 0.14, vCarSurface.z )'}, 0.92, carDirtAmount );`)
+      f = replace(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vCarSurface.y * ( 1.0 - carDirtAmount );')
       f = replace(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = vCarGlow;')
-      if (coated) f = replace(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = vCarSurface.z;')
+      if (coated) f = replace(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat = vCarSurface.z * ( 1.0 - carDirtAmount );')
       if (clear) f = replace(f, '#include <opaque_fragment>', `${GLASS_FRAGMENT}\n#include <opaque_fragment>`)
       shader.fragmentShader = f
     }
-    material.customProgramCacheKey = () => `car-proxy-${clear ? 'clear' : coated ? 'coated' : 'plain'}`
+    material.customProgramCacheKey = () => `car-proxy-${clear ? 'clear' : coated ? 'coated' : 'plain'}${dirty ? '-dirty' : ''}`
     return material
   }
 

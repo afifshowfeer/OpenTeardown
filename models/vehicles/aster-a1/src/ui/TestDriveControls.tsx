@@ -107,11 +107,26 @@ function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typ
   const engine = readout?.engine ?? 'off'
   const gear = readout?.gear ?? 'N'
   const pedals = readout?.pedals ?? { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
+  // Also kept, faint, at the sides while the dock is folded: the two a gear change needs.
+  const clutch = (
+    <Pedal label="Clutch" hotkey={keys.name('clutch')} tone="clutch" value={Math.max(pointer.clutch, pedals.clutch)}
+      set={(v) => setPointer('clutch', v)} />
+  )
+  const shifter = <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={[keys.name('down'), keys.name('up')]} />
   return (
     <Dock
       keys={keys}
       note="Drag on the view (or the corner window) to look round; the mouse wheel zooms; double-click puts the camera back. A look round stays and follows the car; double-click goes back to the camera it came from. Gears change with the clutch down. Handbrake: a tap puts it on or off, held it works only while held."
       settings={<TestDriveSettings name={keys.name} />}
+      fold="testdrive"
+      folded={[clutch, shifter]}
+      summary={
+        <>
+          <strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h
+          <span className="muted"> · {Math.round((readout?.rpm ?? 0) / 50) * 50} rpm · gear </span><strong>{gear}</strong>
+          {engine === 'off' && <span className="muted"> · engine off <kbd>{keys.name('ignition')}</kbd></span>}
+        </>
+      }
     >
       <Cluster hotkeys={[keys.name('indicateLeft'), keys.name('indicateRight')]}>
         <span className="td-speed"><strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h</span>
@@ -120,15 +135,14 @@ function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typ
       <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
         {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} <kbd>{keys.name('ignition')}</kbd>
       </button>
-      <Pedal label="Clutch" hotkey={keys.name('clutch')} tone="clutch" value={Math.max(pointer.clutch, pedals.clutch)}
-        set={(v) => setPointer('clutch', v)} />
+      {clutch}
       <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
         onChange={(v) => {
           setPointer('throttle', Math.max(0, v))
           setPointer('brake', Math.max(0, -v))
         }} />
       <SteerPad value={pointer.steer ?? 0} onChange={(v) => setPointer('steer', v)} hotkeys={[keys.name('left'), keys.name('right')]} />
-      <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={[keys.name('down'), keys.name('up')]} />
+      {shifter}
       <PipButton hotkey={keys.name('pip')} />
       <CameraPicker keys={{ main: `${keys.name('driving')} ${keys.name('system')}`, corner: keys.name('pip'), swap: keys.name('swap') }} />
       <div className="choices td-buttons" role="group" aria-label="Car and time">

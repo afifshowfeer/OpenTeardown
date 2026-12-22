@@ -22,12 +22,25 @@ export const SOUND = {
   tone: { base: 380, load: 2200, perRpm: 0.35 },
   /** Tyre squeal: from this slip angle (rad) or wheel slip ratio, full this much beyond it. */
   squeal: { angle: 0.07, ratio: 0.12, range: 0.12, pitch: 780 },
-  /** Loose ground under rolling tyres: full at this speed, m/s. */
+  /** Loose ground under rolling tyres: full at this speed, m/s; its band by surface, Hz (phase 7). */
   crunch: { full: 15 },
+  /** Gravel rattling in the arches and under the floor: full at this speed, m/s. */
+  rattle: { full: 12 },
   /** Road roar and wind: full at these speeds, m/s. */
   road: { full: 35 },
   wind: { full: 45 },
 }
+
+/**
+ * Where the noise of tyres on loose ground sits, by surface (world revamp phase 7, *provisional*): gravel bright, dirt and
+ * forest duller, grass a soft swish, sand a hiss, mud a low squelch. Surfaces not listed use `CRUNCH_HZ_DEFAULT`.
+ */
+export const CRUNCH_HZ: Record<number, number> = { 5: 2300, 14: 2000, 6: 950, 9: 750, 8: 3200, 11: 1700, 7: 380, 13: 500 }
+const CRUNCH_HZ_DEFAULT = 1400
+/** Surfaces whose stones rattle (gravel, the escape lane, broken asphalt), with how much. */
+export const RATTLE: Record<number, number> = { 5: 1, 14: 1, 4: 0.35, 6: 0.25 }
+/** How loud each loose surface is under a rolling tyre, against gravel's 1. */
+const CRUNCH_LEVEL: Record<number, number> = { 8: 0.45, 9: 0.7, 11: 0.6, 7: 0.8 }
 
 /** The levels (0 to 1) and pitches the sound engine sets each frame. */
 export interface SoundMix {
@@ -43,13 +56,16 @@ export interface SoundMix {
   /** Tyre squeal level and pitch, Hz. */
   squeal: number
   squealHz: number
-  /** Tyres on loose ground. */
+  /** Tyres on loose ground, and where the noise sits, Hz. */
   crunch: number
+  crunchHz: number
+  /** Gravel rattling. */
+  rattle: number
   road: number
   wind: number
 }
 
-export const newMix = (): SoundMix => ({ rpm: 0, load: 0, throttle: 0, firing: false, engineHz: 0, engine: 0, tone: SOUND.tone.base, squeal: 0, squealHz: SOUND.squeal.pitch, crunch: 0, road: 0, wind: 0 })
+export const newMix = (): SoundMix => ({ rpm: 0, load: 0, throttle: 0, firing: false, engineHz: 0, engine: 0, tone: SOUND.tone.base, squeal: 0, squealHz: SOUND.squeal.pitch, crunch: 0, crunchHz: CRUNCH_HZ_DEFAULT, rattle: 0, road: 0, wind: 0 })
 
 /** The parts of a frame the sound reads (TestDriveFrame has them all). */
 export interface SoundFrame {
@@ -89,6 +105,9 @@ export function soundMix(f: SoundFrame, out: SoundMix = newMix()): SoundMix {
   let squeal = 0
   let loose = 0
   let wheels = 0
+  let looseLevel = 0
+  let hz = 0
+  let rattle = 0
   for (let i = 0; i < 4; i++) {
     if (!f.grounded[i]) continue
     wheels++
@@ -102,11 +121,16 @@ export function soundMix(f: SoundFrame, out: SoundMix = newMix()): SoundMix {
       squeal = Math.max(squeal, clamp01(over) * share * clamp01((speed - 1) / 3))
     } else {
       loose++
+      looseLevel += CRUNCH_LEVEL[f.surface[i]] ?? 1
+      hz += CRUNCH_HZ[f.surface[i]] ?? CRUNCH_HZ_DEFAULT
     }
+    rattle += RATTLE[f.surface[i]] ?? 0
   }
   out.squeal = squeal
   out.squealHz = SOUND.squeal.pitch * (1 + 0.15 * squeal)
-  out.crunch = wheels ? (loose / wheels) * clamp01(speed / SOUND.crunch.full) : 0
+  out.crunch = wheels ? (looseLevel / wheels) * clamp01(speed / SOUND.crunch.full) : 0
+  if (loose) out.crunchHz = hz / loose
+  out.rattle = wheels ? (rattle / wheels) * clamp01(speed / SOUND.rattle.full) : 0
   out.road = wheels ? (1 - loose / wheels) * clamp01(speed / SOUND.road.full) : 0
   out.wind = clamp01(speed / SOUND.wind.full) ** 2
   return out
