@@ -112,6 +112,8 @@ export interface TestDriveFrame {
   slipAngle: Float64Array
   surface: Int32Array
   grounded: Uint8Array
+  /** Each tyre's contact point (x, y, z per corner), build axes: where its dust, tracks and splashes start. */
+  contact: Float64Array
   /** 1 at the bump stop, −1 at the rebound stop, 0 between. */
   atStop: Int8Array
   /** Brakes: torque N·m, disc or drum temperature °C, pad friction share; pressures front and rear, bar; ABS. */
@@ -540,6 +542,7 @@ export class TestDrive {
       fr.grounded[i] = v.load[i] > 0 ? 1 : 0
       fr.brakeFade[i] = fade(this.brakeTemp[i])
     }
+    fr.contact.set(v.contactPoint)
     fr.atStop.set(v.atStop)
     fr.brakeTorque.set(this.brakeTorque)
     fr.brakeTemp.set(this.brakeTemp)
@@ -612,6 +615,7 @@ function newFrame(steering: SteeringState, underbody: number): TestDriveFrame {
     slipAngle: f4(),
     surface: new Int32Array(4),
     grounded: new Uint8Array(4),
+    contact: new Float64Array(12),
     atStop: new Int8Array(4),
     brakeTorque: f4(),
     brakeTemp: f4(),

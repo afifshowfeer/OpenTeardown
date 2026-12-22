@@ -23,6 +23,7 @@ import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
 import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
 import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
 import { CarSound } from './carSound.ts'
+import { worldEffects } from './worldEffects.ts'
 import { pollGamepad } from '../ui/gamepad.ts'
 import { simFromCompass } from '../sim/testDriveLogic.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
@@ -422,6 +423,9 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     const dt = Math.min(delta, 0.1)
     pollGamepad(dt)
     const f = tick(dt)
+    // Dust, stones, splashes and tracks from the frame shown (live or replayed); tracks and dirt only while driving.
+    const effects = f ? worldEffects.now : null
+    if (f && effects) effects.update(f, !state.replay)
     if (sound.current) {
       if (f) {
         const silent = !state.sound || state.paused || document.hidden
@@ -431,6 +435,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
         const distance = toCamera.length()
         sound.current.setListener(state.camera.mode === 'bonnet', distance, distance > 0 ? rear.dot(toCamera) / distance : 0)
         sound.current.update(f, state.timeScale, silent)
+        if (effects) sound.current.ground(effects.sim.out, Math.abs(f.speed), state.timeScale, silent)
         const flash = lampOutput()
         const closed = flash.LitTurnL + flash.LitTurnR > 0
         if (closed !== relay.current) {

@@ -317,7 +317,7 @@ const atSpot = (id: string) => {
 // The simulation and what it needs, outside React state.
 let geometry: VehicleGeometry | null = null
 let ground: (Ground & { nearestRoad?: (x: number, y: number) => RoadPlace | null; road?: (name: string) => RoadLike | undefined;
-  startPosition?: [number, number, number] | null }) | null = null
+  startPosition?: [number, number, number] | null; waterLevel?: (x: number, y: number, reach?: number) => number }) | null = null
 let sim: TestDrive | null = null
 let challenges: Challenges | null = null
 let loading: Promise<void> | null = null
@@ -346,7 +346,7 @@ const lightInputs = { time: 0, brake: 0, gear: 'N' as Gear, engine: 'off' as Tes
 const beforeReplay = { camera: null as CameraState | null, timeScale: 1, paused: false }
 /** Zone visits, for showing each moment once per visit. */
 const visit = { zone: null as number | null, id: 0 }
-const live = { cardAt: Infinity, runKey: '', jumps: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera, parked: false,
+const live = { cardAt: Infinity, runKey: '', jumps: 0, resets: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera, parked: false,
   offRoadFor: 0, stuckFor: 0, braked: 0, handbrakeLatchHint: 0,
   /** The last place the simulation's numbers were all sound, for the guard in `tick`. */
   good: { x: 0, y: 0, heading: 0 } }
@@ -665,6 +665,7 @@ function workLights(f: TestDriveFrame) {
 
 /** After the simulation was put somewhere new: the floating origin and the chase camera jump with it. */
 function afterReset() {
+  live.resets++
   lights.moved()
   follow.ready = false
   live.jumps++
@@ -959,6 +960,28 @@ function publishRun() {
 
 /** Height of the ground at (x, y) in build axes, or NaN before it has loaded (the cameras keep above it). */
 export const groundHeight = (x: number, y: number) => (ground ? ground.height(x, y) : NaN)
+
+/** Half a tyre's footprint, m: where water is looked for round a contact point. */
+const FOOT = 0.1
+
+/**
+ * Depth of standing water (a puddle) a tyre at (x, y, z) runs through, build axes, m; 0 where dry (for splashes). A tyre
+ * bridges a small puddle's hollow, so its contact point can sit above the water while its footprint is in it: the deepest
+ * water over the ground at the contact point and four points round it counts.
+ */
+export const waterDepth = (x: number, y: number, z: number) => {
+  const g = ground
+  if (!g?.waterLevel || g.waterLevel(x, y, FOOT) === -Infinity) return 0
+  let deepest = g.waterLevel(x, y) - Math.min(z, g.height(x, y))
+  for (let k = 0; k < 4; k++) {
+    const px = x + (k === 0 ? FOOT : k === 1 ? -FOOT : 0), py = y + (k === 2 ? FOOT : k === 3 ? -FOOT : 0)
+    deepest = Math.max(deepest, g.waterLevel(px, py) - g.height(px, py))
+  }
+  return deepest > 0 ? deepest : 0
+}
+
+/** Times the car has been put somewhere new (a spot, Reset, the sea): what cleans it. */
+export const resets = () => live.resets
 
 /** The physics' share of the frame, ms (smoothed), for the debug readout and timing scripts. */
 export const physicsMs = () => live.physicsMs

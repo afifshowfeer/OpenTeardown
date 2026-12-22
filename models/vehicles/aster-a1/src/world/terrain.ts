@@ -234,6 +234,8 @@ export class Terrain implements Ground {
   private polys: PolyPad[] = []
   private ramps: Ramp[] = []
   private beds: Bed[] = []
+  /** Puddles' water: centre, axes' cos and sin, radii and the water's level (features.json "puddle"). */
+  private pools: { x: number; y: number; c: number; s: number; a: number; b: number; level: number }[] = []
   private corners: CornerSeg[] = []
   private fans: Fan[] = []
   private rocks: Rock[] = []
@@ -286,6 +288,10 @@ export class Terrain implements Ground {
     this.gravelId = this.idOf('gravel')
     this.roads = data.roads.roads.map((r, i) => buildRoad(r, i, (n) => this.idOf(n)))
     this.buildRoadFeatures(data.features)
+    for (const f of data.features) {
+      if (f.kind !== 'puddle' || typeof f.water_level !== 'number') continue
+      this.pools.push({ x: f.centre[0], y: f.centre[1], c: Math.cos(f.yaw), s: Math.sin(f.yaw), a: f.radii[0], b: f.radii[1], level: f.water_level })
+    }
     this.buildRoadItems()
     this.buildJunctions(data.roads)
     this.buildPads()
@@ -350,6 +356,20 @@ export class Terrain implements Ground {
     c = c < 0 ? 0 : c >= this.sw ? this.sw - 1 : c
     r = r < 0 ? 0 : r >= this.sh ? this.sh - 1 : r
     return this.sid[(this.sh - 1 - r) * this.sw + c]
+  }
+
+  /**
+   * Height of standing water's surface at (x, y), m: a puddle's level (its outline grown by `reach` m), or the sea's (0) out
+   * at sea; −Infinity where dry.
+   * For splashes (sim/effects.ts), not for the physics.
+   */
+  waterLevel(x: number, y: number, reach = 0): number {
+    for (const p of this.pools) {
+      const dx = x - p.x, dy = y - p.y
+      const u = (dx * p.c + dy * p.s) / (p.a + reach), v = (-dx * p.s + dy * p.c) / (p.b + reach)
+      if (u * u + v * v < 1) return p.level
+    }
+    return this.inSea(x, y) ? 0 : -Infinity
   }
 
   /** How far a tyre sinks into the escape lane's loose gravel at (x, y) (features.json arrester_bed "sink"); 0 elsewhere. */
