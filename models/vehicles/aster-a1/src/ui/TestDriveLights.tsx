@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
+import { tap } from './tap.ts'
 import { useTestDrive } from '../sim/testDriveStore.ts'
-import { HEAD_LABELS, HEAD_SWITCH, newOutput, unpackLamps, type LampOutput, type Side } from '../sim/lights.ts'
+import { newOutput, unpackLamps, type LampOutput, type Side } from '../sim/lights.ts'
 
 const td = () => useTestDrive.getState()
 const lamps: LampOutput = newOutput()
@@ -17,6 +18,19 @@ const SYMBOLS: Record<string, { label: string; colour: string; draw: ReactNode }
     <path d="M11 2.5C6 2.5 3 4.9 3 8s3 5.5 8 5.5c-1.6-3.5-1.6-7.5 0-11z" /><path d="M13.5 4H21M13.5 8H21M13.5 12H21M17 2c-1.2 2 1.2 4 0 6s1.2 4 0 6" /></> },
 }
 
+export type LampId = keyof typeof SYMBOLS
+
+/** A lamp symbol on its own, in the colour of the text round it: the symbol on a lamp switch's button. */
+export function LampSymbol({ id }: { id: LampId }) {
+  return <svg className="lamp-symbol" viewBox="0 0 24 16" aria-hidden focusable="false">{SYMBOLS[id].draw}</svg>
+}
+
+/** Which lamps are lit now (the car's own outputs, not the switches). */
+export function useLitLamps() {
+  const bits = useTestDrive((s) => s.lights.bits)
+  return unpackLamps(bits, lamps)
+}
+
 /** One telltale, lit or (unless `hideOff`) a faint outline keeping its place. */
 export function Telltale({ id, on, hideOff }: { id: keyof typeof SYMBOLS; on: boolean; hideOff?: boolean }) {
   const s = SYMBOLS[id]
@@ -30,7 +44,7 @@ export function Telltale({ id, on, hideOff }: { id: keyof typeof SYMBOLS; on: bo
 /** An indicator's arrow: a button that moves the stalk, green while that side's lamps are lit. */
 export function TurnArrow({ side, lit, set, onPress, hotkey }: { side: Side; lit: boolean; set: boolean; onPress: () => void; hotkey?: string }) {
   return (
-    <button className={`turn-arrow ${side}${lit ? ' lit' : ''}`} aria-pressed={set} aria-label={`Indicate ${side}`} title={`Indicate ${side}`} onClick={onPress}>
+    <button className={`turn-arrow ${side}${lit ? ' lit' : ''}`} aria-pressed={set} aria-label={`Indicate ${side}`} title={`Indicate ${side}`} {...tap(onPress)}>
       <svg viewBox="0 0 20 16" aria-hidden><path d="M1 8 10 1v4h9v6h-9v4z" /></svg>
       {hotkey && <kbd>{hotkey}</kbd>}
     </button>
@@ -59,37 +73,5 @@ export function Cluster({ children, touch, hotkeys }: { children: ReactNode; tou
       </div>
       {arrow('right')}
     </div>
-  )
-}
-
-/** Every lamp switch: in the settings, and in the touch layout's Lights panel. `name` gives a key's hint. */
-export function LightSwitchPanel({ name, flash }: { name?: (id: string) => string; flash?: boolean }) {
-  const lights = useTestDrive((s) => s.lights)
-  const night = useTestDrive((s) => s.night)
-  const kbd = (id: string) => (name ? <kbd>{name(id)}</kbd> : null)
-  return (
-    <>
-      <div className="choices" role="radiogroup" aria-label="Time of day">
-        {([[false, 'Day'], [true, 'Night']] as const).map(([dark, label]) => (
-          <button key={label} role="radio" aria-checked={night === dark} aria-pressed={night === dark} onClick={() => td().setNight(dark)}>{label}</button>
-        ))}
-      </div>
-      <div className="choices" role="radiogroup" aria-label="Headlamp switch">
-        {HEAD_SWITCH.map((h) => (
-          <button key={h} role="radio" aria-checked={lights.head === h} aria-pressed={lights.head === h} onClick={() => td().setHeadlamps(h)}>{HEAD_LABELS[h]}</button>
-        ))}
-        {kbd('headlamps')}
-      </div>
-      <div className="td-row">
-        <button aria-pressed={lights.main} onClick={() => td().setMainBeam(!lights.main)}>Main beam {kbd('mainBeam')}</button>
-        {flash && (
-          <button aria-pressed={lights.flash} onPointerDown={() => td().flashMain(true)} onPointerUp={() => td().flashMain(false)}
-            onPointerLeave={() => td().flashMain(false)} onPointerCancel={() => td().flashMain(false)}>Flash</button>
-        )}
-        <button aria-pressed={lights.hazards} className={lights.hazards ? 'hazard on' : 'hazard'} onClick={() => td().toggleHazards()}>△ Hazards {kbd('hazards')}</button>
-        <button aria-pressed={lights.fog} onClick={() => td().setFogLamp(!lights.fog)}>Rear fog lamp</button>
-      </div>
-      <p className="muted">Auto: daytime lamps by day, dipped headlamps by night, once the engine is started. Brake and reversing lamps follow the pedal and the gear lever.</p>
-    </>
   )
 }

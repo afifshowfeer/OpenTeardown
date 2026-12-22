@@ -1,3 +1,4 @@
+import BarButton from './BarButton.tsx'
 import { momentReplayable, replaySessionMoment, sessionLog, useTestDrive } from '../sim/testDriveStore.ts'
 
 const td = () => useTestDrive.getState()
@@ -17,14 +18,12 @@ export function OffCourse() {
   )
 }
 
-/** The small Reset button, always on screen: on a road it stays where it is; off the course, to the nearest road. */
+/** The small Reset button, always on screen: on a road it stays where it is; off the course, to the nearest road. It glows while off. */
 export function ResetButton({ hotkey, className = '' }: { hotkey?: string; className?: string }) {
   const off = useTestDrive((s) => !!s.offCourse)
   return (
-    <button className={`td-reset ${off ? 'attention' : ''} ${className}`} onClick={() => td().recover()} aria-label="Reset"
-      title="Reset: on a road, back on its wheels where it is; off the course, to the nearest road">
-      ↺{hotkey && <kbd>{hotkey}</kbd>}
-    </button>
+    <BarButton icon="reset" hotkey={hotkey} className={`td-reset ${off ? 'attention' : ''} ${className}`} onClick={() => td().recover()}
+      label={off ? 'Reset: to the nearest road' : 'Reset: back on its wheels where it is'} />
   )
 }
 
@@ -33,11 +32,8 @@ export function ReplayButton({ hotkey, className = '' }: { hotkey?: string; clas
   const replay = useTestDrive((s) => !!s.replay)
   const fresh = useTestDrive((s) => s.lastMoment)
   return (
-    <button className={`td-replay-button ${fresh ? 'fresh' : ''} ${className}`} aria-pressed={replay} onClick={() => td().replayRecent()}
-      aria-label={replay ? 'Drive on' : 'Replay'}
-      title={replay ? 'Back to driving' : fresh ? `Replay: ${fresh.text}` : 'Replay the last 12 s'}>
-      {replay ? '▶\uFE0E' : '⏪\uFE0E'}{hotkey && <kbd>{hotkey}</kbd>}
-    </button>
+    <BarButton icon={replay ? 'play' : 'replay'} hotkey={hotkey} pressed={replay} className={`td-replay-button ${fresh ? 'fresh' : ''} ${className}`}
+      onClick={() => td().replayRecent()} label={replay ? 'Drive on' : fresh ? `Replay: ${fresh.text}` : 'Replay the last 12 s'} />
   )
 }
 

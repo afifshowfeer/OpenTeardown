@@ -1,5 +1,7 @@
 import { Component, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { enterFullscreen, exitFullscreen, FULLSCREEN } from './fullscreen.ts'
+import { enterFullscreen, exitFullscreen, FULLSCREEN, TOUCH_SCREEN } from './fullscreen.ts'
+import Icon from './controls/Icon.tsx'
+import { tap } from './controls/tap.ts'
 import { buildIndex } from './data/hierarchy.ts'
 import { validateModel, type ModelFile } from './data/schema.ts'
 import Viewer from './scene/Viewer.tsx'
@@ -85,19 +87,24 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
     return () => window.removeEventListener('keydown', onKey)
   }, [reset, pack])
 
-  // Leaving a full-screen view leaves the browser's full screen too, and the readouts drawer starts closed.
+  // Leaving a full-screen view leaves the browser's full screen too, and the readouts drawer starts closed. On a touch
+  // screen, opening one takes the page full screen as well (2026-12-22: one exit, not a Leave and an Exit full screen
+  // button side by side); it works when the view was opened by a tap, and is quietly refused otherwise.
   const immersive = !!working?.immersive
+  const fullscreen = useFullscreen()
   useEffect(() => {
     setInfoOpen(false)
     if (!immersive) void exitFullscreen()
+    else if (window.matchMedia(TOUCH_SCREEN).matches) void enterFullscreen(true)
   }, [immersive])
+  const offerFullscreen = FULLSCREEN && !fullscreen
 
   if (error) return <p className="message">Could not load {pack.name}: {error}</p>
   if (!data || !index) return <p className="message">Loading {pack.name}…</p>
   const { model } = data
 
   return (
-    <div className={immersive ? 'app immersive' : partsHidden ? 'app no-parts' : 'app'}>
+    <div className={immersive ? `app immersive${offerFullscreen ? ' offer-fullscreen' : ''}` : partsHidden ? 'app no-parts' : 'app'}>
       {!immersive && <header>
         {onHome && (
           <button className="parts-toggle" onClick={onHome} title="Choose another model">
@@ -128,17 +135,25 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
       <main>
         {!immersive && <Breadcrumb index={index} modelName={model.name} />}
         {immersive && working && (
+          // One exit (it leaves the browser's full screen too); a full-screen button only while not full screen; the
+          // readouts drawer. Symbols, with their words for screen readers and on hover.
           <div className="immersive-bar">
-            <button onClick={() => {
+            <button className="icon-button exit" aria-label={working.leave} title={`${working.leave} (Esc)`} {...tap(() => {
               closeAll(pack.views)
               reset()
-            }}>
-              ✕ {working.leave} <kbd>Esc</kbd>
+            })}>
+              <Icon name="close" />
             </button>
             <span className="immersive-spacer" />
-            {FULLSCREEN && <FullscreenButton />}
-            <button aria-expanded={infoOpen} aria-controls="readouts" onClick={() => setInfoOpen(!infoOpen)}>
-              {infoOpen ? 'Hide readouts' : 'Readouts'}
+            {offerFullscreen && (
+              <button className="icon-button" aria-label="Full screen" title="Full screen (Esc comes back)"
+                {...tap(() => void enterFullscreen(window.matchMedia(COMPACT).matches))}>
+                <Icon name="fullscreen" />
+              </button>
+            )}
+            <button className="icon-button" aria-label="Readouts" title={infoOpen ? 'Hide readouts' : 'Readouts'} aria-expanded={infoOpen}
+              aria-controls="readouts" {...tap(() => setInfoOpen((open) => !open))}>
+              <Icon name="readouts" />
             </button>
           </div>
         )}
@@ -159,14 +174,13 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
   )
 }
 
-/** Takes the page itself full screen (and, on a phone, asks for landscape), or back. */
-function FullscreenButton() {
-  const [on, setOn] = useState(() => !!document.fullscreenElement)
+/** Whether the page is full screen now. */
+function useFullscreen() {
+  const [on, setOn] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement)
   useEffect(() => {
     const onChange = () => setOn(!!document.fullscreenElement)
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
-  const toggle = () => (document.fullscreenElement ? exitFullscreen() : enterFullscreen(window.matchMedia(COMPACT).matches))
-  return <button aria-pressed={on} onClick={() => void toggle()}>{on ? 'Exit full screen' : '⛶ Full screen'}</button>
+  return on
 }

@@ -1,18 +1,18 @@
 import { useSyncExternalStore } from 'react'
-import { Dock, Pedal, Stick, useKeys } from '@openteardown/core/controls'
+import { Dock, Icon, Pedal, Stick, useKeys } from '@openteardown/core/controls'
 import { replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
-import { PipBar, PipButton, PipTip } from './PipControls.tsx'
-import { OffCourse, ReplayButton, ResetButton } from './OffCourse.tsx'
+import { PipBar, PipTip } from './PipControls.tsx'
+import { OffCourse } from './OffCourse.tsx'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import { Performance } from './Performance.tsx'
 import SteerPad from './SteerPad.tsx'
 import { pipBox } from '../scene/PictureInPicture.tsx'
 import { ACTIONS } from './testDriveActions.ts'
-import CameraPicker from './CameraPicker.tsx'
-import TestDriveSettings, { SCALE_NAMES } from './TestDriveSettings.tsx'
+import { SCALE_NAMES } from './settingsParts.tsx'
 import TouchDrive from './TouchDrive.tsx'
-import { Cluster } from './TestDriveLights.tsx'
+import TestDriveBar from './TestDriveBar.tsx'
+import BarButton from './BarButton.tsx'
 import { TOUCH } from './touchPrefs.ts'
 
 const td = () => useTestDrive.getState()
@@ -30,8 +30,9 @@ function useMedia(query: string) {
 }
 
 /**
- * Driving controls for the test drive: on a touch screen the touch layout (TouchDrive); otherwise the dock with the
- * pedals, steering, gear lever, ignition and handbrake, the camera lists, and the settings in groups.
+ * Driving controls for the test drive: on a touch screen the touch layout (TouchDrive); otherwise the top bar
+ * (TestDriveBar: menu, speed, engine and lamps, cameras and replay) and, folded away until wanted, the dock with the
+ * pedals, steering, gear lever and handbrake for the mouse.
  */
 export default function TestDriveControls() {
   // Narrow selectors: the readout changes ten times a second and the world's figures twice, and this draws the
@@ -75,16 +76,22 @@ export default function TestDriveControls() {
       {replay && (
         <div className="td-replay" role="group" aria-label="Replay">
           <strong>Replay</strong>
-          <button onClick={() => td().togglePause()}>{paused ? 'Play' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
-          <button onClick={() => td().scrubReplay(replay.start)} aria-label="Back to the start">⏮</button>
+          <BarButton icon="replay" label="Back to the start" onClick={() => td().scrubReplay(replay.start)} />
+          <BarButton icon={paused ? 'play' : 'pause'} label={paused ? 'Play' : 'Pause'} hotkey={touch ? undefined : keys.name('pause')}
+            onClick={() => td().togglePause()} />
           <input type="range" aria-label="Replay time" min={replay.start} max={replay.end} step={1 / 120} value={replay.t}
             onChange={(e) => {
               td().scrubReplay(Number(e.target.value))
               if (!td().paused) td().togglePause()
             }} />
           <span className="muted">{(replay.t - replay.end).toFixed(1)} s</span>
-          <button onClick={() => td().cycleTimeScale()}>{SCALE_NAMES[timeScale] ?? timeScale} <kbd>{keys.name('slow')}</kbd></button>
-          <button onClick={() => td().stopReplay()}>Drive on <kbd>{keys.name('replay')}</kbd></button>
+          <BarButton icon="slow" label={`Speed: ${SCALE_NAMES[timeScale] ?? timeScale}. Tap for slower`} pressed={timeScale !== 1}
+            hotkey={touch ? undefined : keys.name('slow')} onClick={() => td().cycleTimeScale()}>
+            {timeScale !== 1 && <span className="lamp-badge wide" aria-hidden>{timeScale === 0.25 ? '¼' : '⅒'}</span>}
+          </BarButton>
+          <button className="td-replay-done" onClick={() => td().stopReplay()} title={touch ? undefined : `Drive on (${keys.name('replay')})`}>
+            <Icon name="car" />Drive on
+          </button>
         </div>
       )}
       {pip.on && (
@@ -94,74 +101,44 @@ export default function TestDriveControls() {
       )}
       <ChallengeCard />
       <PipTip />
-      {touch ? <TouchDrive /> : <DesktopDock keys={keys} timeScale={timeScale} paused={paused} replay={!!replay} />}
+      {touch ? <TouchDrive /> : <DesktopDrive keys={keys} />}
     </>
   )
 }
 
-/** The desktop dock: pedals, steering, gear lever, ignition, handbrake, cameras, time, and the settings. */
-function DesktopDock({ keys, timeScale, paused, replay }: { keys: ReturnType<typeof useKeys>; timeScale: number; paused: boolean; replay: boolean }) {
+/**
+ * On a laptop: the top bar, and the dock along the bottom with what the mouse drives with (clutch, accelerator and
+ * brake, steering, gear lever, handbrake), folded away at first since the keys do the same; clutch and lever stay
+ * faint at the sides while it is folded.
+ */
+function DesktopDrive({ keys }: { keys: ReturnType<typeof useKeys> }) {
   const pointer = useTestDrive((s) => s.pointer)
-  const readout = useTestDrive((s) => s.readout)
+  const gear = useTestDrive((s) => s.readout?.gear ?? 'N')
+  const pedals = useTestDrive((s) => s.readout?.pedals) ?? { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
   const { setPointer } = td()
-  const engine = readout?.engine ?? 'off'
-  const gear = readout?.gear ?? 'N'
-  const pedals = readout?.pedals ?? { throttle: 0, brake: 0, clutch: 0, handbrake: 0, steer: 0 }
-  // Also kept, faint, at the sides while the dock is folded: the two a gear change needs.
   const clutch = (
     <Pedal label="Clutch" hotkey={keys.name('clutch')} tone="clutch" value={Math.max(pointer.clutch, pedals.clutch)}
       set={(v) => setPointer('clutch', v)} />
   )
   const shifter = <Shifter gear={gear} onSelect={(g) => td().selectGear(g)} hotkeys={[keys.name('down'), keys.name('up')]} />
   return (
-    <Dock
-      keys={keys}
-      note="Drag on the view (or the corner window) to look round; the mouse wheel zooms; double-click puts the camera back. A look round stays and follows the car; double-click goes back to the camera it came from. Gears change with the clutch down. Handbrake: a tap puts it on or off, held it works only while held."
-      settings={<TestDriveSettings name={keys.name} />}
-      fold="testdrive"
-      folded={[clutch, shifter]}
-      summary={
-        <>
-          <strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h
-          <span className="muted"> · {Math.round((readout?.rpm ?? 0) / 50) * 50} rpm · gear </span><strong>{gear}</strong>
-          {engine === 'off' && <span className="muted"> · engine off <kbd>{keys.name('ignition')}</kbd></span>}
-        </>
-      }
-    >
-      <Cluster hotkeys={[keys.name('indicateLeft'), keys.name('indicateRight')]}>
-        <span className="td-speed"><strong>{Math.round(Math.abs(readout?.speedKmh ?? 0))}</strong> km/h</span>
-        <span className="td-revs"><strong>{Math.round((readout?.rpm ?? 0) / 50) * 50}</strong> rpm, gear <strong>{gear}</strong></span>
-      </Cluster>
-      <button className={`ignition ${engine}`} onClick={() => td().ignition()}>
-        {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} <kbd>{keys.name('ignition')}</kbd>
-      </button>
-      {clutch}
-      <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
-        onChange={(v) => {
-          setPointer('throttle', Math.max(0, v))
-          setPointer('brake', Math.max(0, -v))
-        }} />
-      <SteerPad value={pointer.steer ?? 0} onChange={(v) => setPointer('steer', v)} hotkeys={[keys.name('left'), keys.name('right')]} />
-      {shifter}
-      <PipButton hotkey={keys.name('pip')} />
-      <CameraPicker keys={{ main: `${keys.name('driving')} ${keys.name('system')}`, corner: keys.name('pip'), swap: keys.name('swap') }} />
-      <div className="choices td-buttons" role="group" aria-label="Car and time">
-        <button
-          aria-pressed={pedals.handbrake > 0.5}
-          title="A tap puts it on or off; held, it works only while held"
+    <>
+      <TestDriveBar keys={keys} />
+      <Dock keys={keys} noKeys fold="testdrive" foldIcon={<Icon name="pedals" />} folded={[clutch, shifter]}>
+        {clutch}
+        <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
+          onChange={(v) => {
+            setPointer('throttle', Math.max(0, v))
+            setPointer('brake', Math.max(0, -v))
+          }} />
+        <SteerPad value={pointer.steer ?? 0} onChange={(v) => setPointer('steer', v)} hotkeys={[keys.name('left'), keys.name('right')]} />
+        {shifter}
+        <BarButton icon="handbrake" className="td-handbrake-desk" label="Handbrake: a tap puts it on or off; held, only while held"
+          hotkey={keys.name('handbrake')} pressed={pedals.handbrake > 0.5}
           onPointerDown={() => setPointer('handbrake', 1)}
           onPointerUp={() => setPointer('handbrake', 0)}
-          onPointerLeave={() => setPointer('handbrake', 0)}
-        >
-          Handbrake <kbd>{keys.name('handbrake')}</kbd>
-        </button>
-        <button aria-pressed={timeScale !== 1} onClick={() => td().cycleTimeScale()}>
-          {SCALE_NAMES[timeScale] ?? timeScale} <kbd>{keys.name('slow')}</kbd>
-        </button>
-        <button aria-pressed={paused} onClick={() => td().togglePause()}>{paused ? 'Resume' : 'Pause'} <kbd>{keys.name('pause')}</kbd></button>
-        <ReplayButton hotkey={keys.name('replay')} />
-        <ResetButton hotkey={keys.name('recover')} />
-      </div>
-    </Dock>
+          onPointerLeave={() => setPointer('handbrake', 0)} />
+      </Dock>
+    </>
   )
 }
