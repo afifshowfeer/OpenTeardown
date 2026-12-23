@@ -3,7 +3,7 @@ import { AT_REST, glowFromDrawing, small, undoGlow, type ClusterReading, type Un
 
 /**
  * The infotainment screen's face (CAR_REVAMP.md phase 11: the tiles built as raised shapes in the model looked like a toy):
- * a 10-inch touch screen under glass, drawn here on a canvas and laid on the model's `InfoFace` material as its glow, as
+ * an 11-inch touch screen under glass, drawn here on a canvas and laid on the model's `InfoFace` material as its glow, as
  * the instruments are (clusterFace.ts). A moving map with the route and the next turn fills most of it; beside it what is
  * playing and the trip (range from the fuel left, the outside air); a status line along the top and a row of soft keys
  * along the foot.
