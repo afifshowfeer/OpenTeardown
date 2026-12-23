@@ -504,6 +504,11 @@ below (it was limited to about 70° each way), and zooms from 0.35 to 3 times it
 camera is a look round: let go while the car is moving and after 2.5 s the view goes back to the camera it came from
 (Orbit picked from the list stays). A double tap or double click puts the camera back.
 
+*Line of sight (world revamp phase 11, 2026-12-23, provisional):* a system camera low beside the car rises over ground that
+stands between it and its parts (rock in the rock garden hid them at about a quarter of the places along its lines),
+at once and only by what clears the lines from the parts' middle and both ends; it settles back at 0.8 m/s once clear,
+1.5 m at most (`testDriveCameras.ts` `SIGHT`). For pictures, `&camera=suspension` (any camera) opens the test drive in that camera.
+
 ## 6. The learning layer
 
 ### 6.1 Always-on readouts (the side panel)

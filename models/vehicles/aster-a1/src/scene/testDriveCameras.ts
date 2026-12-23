@@ -1,6 +1,6 @@
 import { Box3, Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3, type Camera } from 'three'
 import { chaseStep, newChase, newTrackside, sceneDirection, tracksideStep, worldToScene, type RoadNear } from '../sim/testDriveLogic.ts'
-import { type CameraState, type SystemCamera } from '../sim/testDriveStore.ts'
+import { type CameraMode, type CameraState, type SystemCamera } from '../sim/testDriveStore.ts'
 import { LOOKS } from '../sim/driveView.ts'
 import { STEER_LOOKS } from '../sim/steerView.ts'
 import { SUSP_LOOKS } from '../sim/suspView.ts'
@@ -107,7 +107,8 @@ export const SYSTEM_FRAMES: Record<SystemCamera, Frame> = {
   cooling: { frame: COOL_LOOKS.all.frame, from: COOL_LOOKS.all.from },
 }
 
-interface Aim { centre: Vector3; from: Vector3; distance: number }
+/** `reach`: how far the framed parts run forward and back of the centre (m, car frame), for the line of sight. */
+interface Aim { centre: Vector3; from: Vector3; distance: number; reach: number }
 
 /** Each system camera's aim point, direction and distance, from the model at rest (its root's own frame). */
 export function systemAims(root: Object3D): Record<SystemCamera, Aim> {
@@ -127,7 +128,8 @@ export function systemAims(root: Object3D): Record<SystemCamera, Aim> {
     if (box.isEmpty()) box.set(new Vector3(-1, 0, -2), new Vector3(1, 1.4, 2))
     const radius = box.getSize(new Vector3()).length() / 2
     const distance = (radius / Math.sin(((LENS.fov / 2) * Math.PI) / 180)) * (f.scale ?? 1)
-    out[id] = { centre: box.getCenter(new Vector3()), from: new Vector3(...f.from).normalize(), distance: Math.max(0.6, distance) }
+    const reach = box.getSize(new Vector3()).z * 0.4
+    out[id] = { centre: box.getCenter(new Vector3()), from: new Vector3(...f.from).normalize(), distance: Math.max(0.6, distance), reach }
   }
   return out
 }
@@ -176,6 +178,11 @@ export const newWorldPlace = (ground: (x: number, y: number) => number, road?: R
 /** Trackside lens: the car (about 4 m long) fills about a quarter of the picture's width, between these fields. */
 const TRACKSIDE_FOV = { min: 14, max: LENS.fov, size: 16 }
 
+/** A system camera's line of sight over the ground (`clearView`): where along the line from the aim point to the camera
+ * the ground is looked at (from that share of the way out), the clearance kept over it (m), the most it is lifted (m)
+ * and how fast it settles back (m/s). */
+export const SIGHT = { from: 0.2, samples: 10, clear: 0.08, most: 1.5, settle: 0.8 }
+
 /** Moves the camera for the current mode. Allocates nothing. */
 export class TestDriveCameras {
   private readonly chase = newChase()
@@ -184,6 +191,9 @@ export class TestDriveCameras {
   private readonly trackside = newTrackside()
   private readonly point = { x: 0, y: 0, z: 0 }
   private readonly aims: Record<SystemCamera, Aim>
+  /** How far a system camera is lifted to see over the ground (`clearView`), m. */
+  private sight = 0
+  private sightMode: CameraMode | null = null
 
   constructor(root: Object3D) {
     this.aims = systemAims(root)
@@ -203,6 +213,10 @@ export class TestDriveCameras {
   update(c: CameraState, ctx: CameraContext, lift = LIFT) {
     const camera = ctx.camera
     camera.up.copy(Y)
+    if (c.mode !== this.sightMode) {
+      this.sight = 0
+      this.sightMode = c.mode
+    }
     if (c.mode !== 'trackside') {
       this.trackside.ready = false
       this.lens(camera, LENS.fov, c.mode === 'driver' ? DRIVER_NEAR : LENS.near)
@@ -273,6 +287,7 @@ export class TestDriveCameras {
         v.applyQuaternion(q).multiplyScalar(aim.distance * (c.distance > 0 ? c.distance : 1))
         camera.position.copy(aim.centre).add(v).applyMatrix4(ctx.body)
         this.aboveGround(ctx, 0.06)
+        this.clearView(ctx, aim)
         // Aimed a little below the parts, so they sit in the upper part of the picture, clear of the controls.
         w.copy(aim.centre)
         w.y -= lift * v.length()
@@ -287,6 +302,30 @@ export class TestDriveCameras {
     camera.fov = fov
     camera.near = near
     camera.updateProjectionMatrix()
+  }
+
+  /**
+   * Lifts a system camera over ground that stands between it and the parts it frames: rock beside the car hides a
+   * camera low at the sills (world revamp phase 11, *provisional*). The ground is looked at along the lines from the
+   * framed parts' middle and their two ends (in the scene) to the camera, from a fifth of the way out; the camera rises
+   * at once by what clears them all, and settles back slowly once it is clear. Allocates nothing.
+   */
+  private clearView(ctx: CameraContext, aim: Aim) {
+    const p = ctx.camera.position
+    let need = 0
+    for (let e = -1; e <= 1; e++) {
+      const a = w.copy(aim.centre)
+      a.z += e * aim.reach
+      a.applyMatrix4(ctx.body)
+      for (let k = 0; k < SIGHT.samples; k++) {
+        const t = SIGHT.from + ((1 - SIGHT.from) * k) / (SIGHT.samples - 1)
+        const h = ctx.groundAt(a.x + (p.x - a.x) * t, a.z + (p.z - a.z) * t)
+        if (Number.isFinite(h)) need = Math.max(need, (h + SIGHT.clear - (a.y + (p.y - a.y) * t)) / t)
+      }
+    }
+    need = Math.min(need, SIGHT.most)
+    this.sight = need >= this.sight ? need : Math.max(need, this.sight - SIGHT.settle * ctx.dt)
+    p.y += this.sight
   }
 
   /** Keeps a driving camera `clearance` m above the ground under it. */
