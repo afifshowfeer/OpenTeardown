@@ -26,6 +26,7 @@ import type { Recorder } from './lib/record.ts'
 import {
   EMPTY, LADEN, brakeCut, brakeStages, descent, droop, fullLoadSweep, hillStart, idleStep, snap, spool,
 } from './engineBench.ts'
+import { allGears, shifts } from './gearboxBench.ts'
 import { ENGINE, ENGINE_BRAKE, TARGETS, CLUTCH } from '../../src/spec.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -231,6 +232,55 @@ const cases: Record<string, () => void> = {
     for (const [n, r] of [['gentle', good], ['slipped', bad]] as const) {
       console.log(`  hill start ${n}: ${r.rec.last('kmh').toFixed(2)} km/h, plates ${Math.max(...r.rec.column('clutchC')).toFixed(1)} °C max, engine ${r.p.engine.running ? 'running' : 'stalled'}`)
     }
+  },
+
+  gearbox() {
+    const titles: Record<keyof typeof shifts, [string, string]> = {
+      upshift: ['Double-clutched upshift, 8 to 9', 'Clutch down, lever to neutral, clutch up: the engine and input fall to the new gear\'s speed; clutch down, lever in, clutch up'],
+      downshift: ['Double-clutched downshift with a blip, 9 to 8', 'In neutral with the clutch up the accelerator lifts the engine and input above the lower gear\'s speed; they fall onto it as the lever goes in'],
+      float: ['Float shift, 12 to 13: no clutch', 'Eased to zero torque the lever comes out; the accelerator brings the engine down to the new gear\'s speed and the collar slides in'],
+      range: ['Range change, 10 to 11 (4 low to 5 = 1 high)', 'The switch is flicked first; as the lever crosses neutral the range\'s cone drags the mainshaft from low to high ratio in 0.4 s'],
+      split: ['Split, 13 to 14', 'Button, lift: the torque breaks and the splitter leaves; the engine brake, left on, brings the revs to the overdrive\'s speed, the cone matches the rest, it goes in, back on'],
+      grind: ['The clumsy driver: 15 to 14 with no blip, clutch held down', 'The input coasts too slow for the lower gear: the collar grinds, each knock bringing the speeds 10 % closer, until it can go in'],
+    }
+    for (const name of Object.keys(shifts) as (keyof typeof shifts)[]) {
+      const { rec, log } = shifts[name]()
+      saveCsv(`shift-${name}`, rec)
+      const t = rec.column('t')
+      const [title, sub] = titles[name]
+      const extra = name === 'grind' ? ` (${log.knocks} knocks)` : ''
+      save(`shift-${name}.svg`, svgPlot({
+        title, subtitle: sub + extra,
+        xLabel: 'time from the start of the shift, s', yLabel: 'shaft speed, rpm',
+        series: [
+          { name: 'engine', x: t, y: rec.column('rpm'), dashed: true },
+          { name: 'input', x: t, y: rec.column('input') },
+          { name: 'mainshaft', x: t, y: rec.column('mainshaft') },
+          { name: 'output', x: t, y: rec.column('output') },
+        ],
+      }))
+      console.log(`  ${name}: ${log.from} → ${log.to} ${log.ok ? 'in' : 'NOT in'}, ${(log.end - log.start).toFixed(2)} s, gap ${(log.in - log.out).toFixed(2)} s, ${log.knocks} knocks, ${log.refusals} refusals`)
+    }
+    const run = allGears()
+    saveCsv('gearbox-all-gears', run.rec)
+    const t = run.rec.column('t')
+    save('gearbox-all-gears-speed.svg', svgPlot({
+      title: 'The good driver through all 18 gears and back, empty, flat',
+      subtitle: `From a standstill in 1 up to 18, then braking down through every gear to 1: ${run.log.length} shifts, no grind`,
+      xLabel: 'time, s', yLabel: 'road speed, km/h', series: [{ name: 'speed', x: t, y: run.rec.column('kmh') }],
+    }))
+    save('gearbox-all-gears-rpm.svg', svgPlot({
+      title: 'Engine speed through all 18 gears and back',
+      subtitle: 'Up at 1,500 rpm, a 17 % drop each shift; down at 1,050 rpm, blipped back up onto each lower gear',
+      xLabel: 'time, s', yLabel: 'engine speed, rpm', yRange: [0, 2000],
+      series: [{ name: 'engine', x: t, y: run.rec.column('rpm') }],
+    }))
+    const head = 'kind,from,to,ok,start_s,whole_s,gap_s,range_s,split_s,knocks,refusals,stuck'
+    const rows = run.log.map((l) => [l.kind, l.from, l.to, l.ok, l.start.toFixed(3), (l.end - l.start).toFixed(3), (l.in - l.out).toFixed(3),
+      Number.isNaN(l.rangeTime) ? '' : l.rangeTime.toFixed(3), Number.isNaN(l.splitTime) ? '' : l.splitTime.toFixed(3), l.knocks, l.refusals, l.stuck].join(','))
+    save('gearbox-driver-log.csv', [head, ...rows].join('\n') + '\n')
+    const bad = run.log.filter((l) => !l.ok || l.knocks || l.refusals || l.stuck).length
+    console.log(`  all gears: ${run.log.length} shifts, ${bad} with a fault, ${run.rec.last('t').toFixed(1)} s`)
   },
 }
 

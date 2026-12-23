@@ -70,6 +70,16 @@ precise enough to build from. The changes are provisional, like everything else 
 | What the torque table means | full-load torque | **at the flywheel**, as published curves are | Fuel burns into the table's torque plus friction, so the flywheel gives the table. |
 | Clutch brake | acts on the pedal alone (a phase 0 draft) | **only with the main box in neutral**, as 3.2 says | Floored while rolling in neutral it still stops the input shaft, heats and is reported. |
 
+**Changed or added by phase 2** (provisional):
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Splitter | a dog collar | **a dog behind a small synchroniser cone** (400 N·m at the range shaft), air-pushed, going in only within 5 rpm (the blocker ring) | With a bare dog the light shafts behind a split (mainshaft, range shaft) could never be brought into the dog's window while the main box is in neutral. Real range-splitter boxes synchronise the splitter for this reason. |
+| Range cone | not given | **600 N·m** at the mainshaft, in within 5 rpm | Brings the mainshaft through the 3.73 change within the 0.4 s air time. |
+| Main collar travel, knock interval | not given | **0.05 s** to the teeth; a knock every **0.025 s** while grinding | So a careful driver can always shift cleanly, and a grind sounds like one. |
+| Lever | not given | moves at 8 gate units a second; the neutral rail and slots ±0.15 wide; the teeth met halfway along a slot | shifter.ts's gate. |
+| Target: split time | 0.2 ± 0.05 s | **kept, measured from the splitter leaving to going in** | Met with the driver's usual technique: on an up-split the engine brake is left on, so the revs fall quickly once the splitter is out. With a plain lift, up-splits in low range wait 0.3 to 0.4 s for the revs to fall on friction (tested too). |
+
 **Added by phase 0** (provisional; the brief left them open): front dampers 8 / 20 kN·s/m (bump / rebound), front anti-roll
 bars 150 kN·m/rad, Cd·A 6.0 m², spring brake torque 9 kN·m a wheel, the air tanks (60, 60, 20, 20 l), the compressor (600 l/min
 at 1,800 rpm), chamber volumes, protection valve pressures, the engine's friction curve, the engine brake's growth with rpm,
@@ -298,6 +308,25 @@ brakes. Phase 2's gearbox replaces the fixed ratio.
   turbo can help.
 - [Clutch heat on a laden 25 % hill start](bench/clutch-hill-heat.svg) and [the speeds](bench/clutch-hill-speeds.svg): in L
   with the hand throttle the plates warm 3 K; started in gear 4 and slipped for 10 s, 39 K.
+
+**Phase 2: the 18-speed gearbox** (`lib/geartrain.ts`, `drivers.ts`, `gearboxBench.ts`; `npm run bench -w @openteardown/titan -- gearbox`).
+The engine, clutch, lever and gearbox sit on a rolling road, with the truck's mass reflected at the output through the axle
+ratio. Scripted drivers work only the pedals, the lever (where the hand pulls it), the range switch and the splitter button.
+Each plot shows the engine, input shaft, mainshaft and output through one shift:
+
+- [Double-clutched upshift, 8 to 9](bench/shift-upshift.svg): the splitter changes while the lever is in neutral, the revs
+  fall onto the new gear's speed, and the engine is pulled up as the clutch comes up.
+- [Blipped downshift, 9 to 8](bench/shift-downshift.svg): the blip in neutral lifts the input above the lower gear, and it
+  falls onto it as the lever goes in.
+- [Float shift, 12 to 13](bench/shift-float.svg): no clutch; out at zero torque, the revs brought down with the accelerator.
+- [Range change, 10 to 11](bench/shift-range.svg): the cone drags the mainshaft from low to high ratio in 0.4 s while the
+  lever crosses neutral.
+- [Split, 13 to 14](bench/shift-split.svg): lift, the splitter leaves, the engine brake brings the revs down, and it goes in
+  after 0.2 s.
+- [The clumsy driver's grind, 15 to 14](bench/shift-grind.svg): no blip and the clutch held down. The collar grinds 11
+  times, each knock bringing the speeds 10 % closer, before it can go in.
+- [All 18 gears and back](bench/gearbox-all-gears-speed.svg) ([rpm](bench/gearbox-all-gears-rpm.svg)): 35 shifts, no
+  grind; the driver's log is [gearbox-driver-log.csv](bench/gearbox-driver-log.csv).
 
 ## 6. Contracts between the lanes
 
