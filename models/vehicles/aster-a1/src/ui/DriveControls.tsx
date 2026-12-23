@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Dock, Icon, Pedal, Section, Select, Stick, Switch, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Pedal, Pill, Select, Stick, Toggle, useKeys, ViewBar, ViewButton, type Action } from '@openteardown/core/controls'
 import { GEARS, type Gear } from '../sim/drivetrain.ts'
 import { car, useDrive, type PedalName } from '../sim/driveStore.ts'
 import { currentPedals, LOOKS } from '../sim/driveView.ts'
@@ -43,12 +43,12 @@ const ACTIONS: Action[] = [
   { id: 'release', label: 'Let go of all pedals', keys: ['KeyX'], press: releaseAll },
 ]
 
-/** The right mouse button, held anywhere on the dock, is the clutch: it leaves the left one for the stick or lever. */
+/** The right mouse button, held on the controls, is the clutch: it leaves the left one for the stick or lever. */
 function useRightButtonClutch() {
   useEffect(() => {
     let held = false
     let menu = false
-    const inDock = (e: Event) => e.target instanceof Element && !!e.target.closest('.dock')
+    const inDock = (e: Event) => e.target instanceof Element && !!e.target.closest('.vb-dock')
     const down = (e: MouseEvent) => {
       if (e.button !== 2 || !inDock(e)) return
       held = menu = true
@@ -75,8 +75,9 @@ function useRightButtonClutch() {
 }
 
 /**
- * The engine (2026-12-23): the key, then clutch and gear lever together (one hand works them together, and on a phone
- * on its side they sit under the left thumb), then the accelerator and brake stick (the right thumb).
+ * The engine as the test drive has it (2026-12-23): a slim bar with the key and the figures that matter (speed, rpm,
+ * gear), and the hands' controls at the sides, faint until used: clutch and gear lever on the left (one hand works
+ * them together; the left thumb on a phone), the accelerator and brake stick on the right (the right thumb).
  */
 export default function DriveControls() {
   const setPointer = useDrive((s) => s.setPointer)
@@ -98,32 +99,8 @@ export default function DriveControls() {
   const keys = useKeys('drive', ACTIONS)
   useRightButtonClutch()
 
-  return (
-    <Dock
-      looks={{ looks: LOOKS, value: look, onChange: setLook }}
-      settings={
-        <>
-          <Select label="Slow motion" value={slowMotion} onChange={setSlowMotion}
-            options={[[1, 'off'], [5, '5× slower'], [20, '20× slower'], [60, '60× slower']]} />
-          <Toggle label="Clutch anti-stall" checked={antiStall} onChange={setAntiStall} />
-          <Toggle label="See-through casings" checked={xray} onChange={setXray} />
-        </>
-      }
-      keys={keys}
-      note="The right mouse button, held on the controls, is also the clutch."
-    >
-      {/* The side panel is put away on a phone, so the figures needed to drive show here. */}
-      <div className="hud">
-        <span><strong>{speed}</strong> km/h</span>
-        <span><strong>{rpm}</strong> rpm</span>
-        <span>gear <strong>{gear}</strong></span>
-        {message && <span className="warn" role="status">{message}</span>}
-      </div>
-      <Section title="Engine">
-        <Switch on={engine !== 'off'} tone="green" icon={<Icon name="power" />} hotkey={keys.name('ignition')} onToggle={ignition}
-          label={engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} />
-      </Section>
-      <Section title="Clutch and gears">
+  const left = (
+    <div className="drive-left">
       <Pedal
         label="Clutch"
         hotkey={keys.name('clutch')}
@@ -136,15 +113,42 @@ export default function DriveControls() {
         }}
         onDoubleClick={() => {}}
       />
-        <Shifter gear={gear} onSelect={selectGear} hotkeys={[keys.name('down'), keys.name('up')]} />
-      </Section>
-      <Section title="Accelerator and brake">
-      <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
-        onChange={(value) => {
-          setPointer('throttle', Math.max(0, value))
-          setPointer('brake', Math.max(0, -value))
-        }} />
-      </Section>
-    </Dock>
+      <Shifter gear={gear} onSelect={selectGear} hotkeys={[keys.name('down'), keys.name('up')]} />
+    </div>
+  )
+  const right = (
+    <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
+      onChange={(value) => {
+        setPointer('throttle', Math.max(0, value))
+        setPointer('brake', Math.max(0, -value))
+      }} />
+  )
+
+  return (
+    <ViewBar
+      looks={{ looks: LOOKS, value: look, onChange: setLook }}
+      settings={
+        <>
+          <Select label="Slow motion" value={slowMotion} onChange={setSlowMotion}
+            options={[[1, 'off'], [5, '5× slower'], [20, '20× slower'], [60, '60× slower']]} />
+          <Toggle label="Clutch anti-stall" checked={antiStall} onChange={setAntiStall} />
+          <Toggle label="See-through casings" checked={xray} onChange={setXray} />
+        </>
+      }
+      keys={keys}
+      note="The right mouse button, held on the controls, is also the clutch."
+      aside={[left, right]}
+      status={message || undefined}
+    >
+      <Pill label="Engine">
+        <ViewButton icon="power" tone="green" pressed={engine !== 'off'} hotkey={keys.name('ignition')} onClick={ignition}
+          label={engine === 'off' ? 'Start the engine' : engine === 'cranking' ? 'Cranking…' : 'Stop the engine'} />
+      </Pill>
+      <Pill label="Gauges" className="vb-gauges">
+        <span><strong>{speed}</strong> km/h</span>
+        <span><strong>{rpm}</strong> rpm</span>
+        <span className="vb-gear" title="Gear">{gear}</span>
+      </Pill>
+    </ViewBar>
   )
 }

@@ -1,5 +1,4 @@
-import { useRef } from 'react'
-import { Dock, Icon, Section, Segmented, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Choices, Select, Slider, Toggle, useKeys, ViewBar, ViewButton, type Action, type IconName } from '@openteardown/core/controls'
 import { PICKED, useSusp, type SuspLook, type SuspPick } from '../sim/suspStore.ts'
 import { SUSP_LOOKS } from '../sim/suspView.ts'
 import type { Scenario } from '../sim/suspension.ts'
@@ -41,30 +40,23 @@ const ACTIONS: Action[] = [
   { id: 'centre', label: 'Centre', keys: ['KeyC'], press: () => useSusp.getState().centre() },
 ]
 
+const ROAD: Record<Scenario, IconName> = { hump: 'hump', pothole: 'pothole', corner: 'corner', rough: 'rough' }
+
 /**
- * The suspension, left to right as the test goes (2026-12-23): pick a wheel (the four laid out as seen from above,
- * front at the top, or two or four together), push it up or down, or else drive over a road and watch.
+ * The suspension as one slim bar, left to right as the test goes (2026-12-23): pick a wheel (FL FR RL RR, or both
+ * front, both rear, all four), push it up or down on the travel slider, or else drive over a road and watch.
  */
 export default function SuspControls() {
   const s = useSusp()
-  const track = useRef<HTMLDivElement>(null)
   const picked = PICKED[s.pick]
   // While a road plays, the slider shows where the road has pushed the wheel.
   const travel = s.scenario && s.readout ? s.readout.corners[picked[0]].travel : s.target[picked[0]]
+  const mm = Math.round(travel * 1000)
 
   const keys = useKeys('suspension', ACTIONS)
 
-  /** The track runs from full bump at the top to full rebound at the bottom. */
-  const fromPointer = (clientY: number) => {
-    const box = track.current!.getBoundingClientRect()
-    const t = Math.max(0, Math.min(1, (clientY - box.top) / box.height))
-    s.setTravel(BUMP - t * (BUMP + REBOUND))
-  }
-  const restAt = (BUMP / (BUMP + REBOUND)) * 100
-  const at = ((BUMP - travel) / (BUMP + REBOUND)) * 100
-
   return (
-    <Dock
+    <ViewBar
       looks={{ looks: SUSP_LOOKS, value: s.look, onChange: (look: SuspLook) => s.setLook(look) }}
       settings={
         <>
@@ -75,53 +67,21 @@ export default function SuspControls() {
       }
       keys={keys}
     >
-      <Section title="Wheel" className="stacked">
-        <div className="susp-wheels" role="radiogroup" aria-label="Wheel to move, seen from above">
-          {WHEELS.map((w) => (
-            <button key={w.pick} role="radio" aria-checked={s.pick === w.pick} className={picked.includes(w.pick as never) ? 'current' : ''}
-              title={w.label} onClick={() => s.setPick(w.pick)}>
-              {w.pick} <kbd>{keys.name(w.pick)}</kbd>
-            </button>
-          ))}
-        </div>
-        <Segmented label="Wheels together" value={s.pick} onChange={s.setPick}
-          choices={GROUPS.map((g) => ({ value: g.pick, label: g.label, hotkey: keys.name(g.pick) }))} />
-      </Section>
-      <Section title="Push it">
-        <div className="pedal">
-          <div
-            ref={track}
-            className="pedal-track susp-track"
-            role="slider"
-            tabIndex={0}
-            aria-label="Wheel travel"
-            aria-valuemin={-REBOUND * 1000}
-            aria-valuemax={BUMP * 1000}
-            aria-valuenow={Math.round(travel * 1000)}
-            aria-valuetext={`${(travel * 1000).toFixed(0)} mm ${travel >= 0 ? 'up' : 'down'}`}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId)
-              fromPointer(e.clientY)
-            }}
-            onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && fromPointer(e.clientY)}
-          >
-            <div className="susp-rest" style={{ top: `${restAt}%` }} />
-            <div className="susp-fill" style={{ top: `${Math.min(at, restAt)}%`, height: `${Math.abs(at - restAt)}%` }} />
-            <div className="susp-knob" style={{ top: `${at}%` }} />
-          </div>
-          <span className="pedal-value"><kbd>{keys.name('up')}</kbd> <kbd>{keys.name('down')}</kbd></span>
-          <strong>{travel >= 0 ? '+' : ''}{(travel * 1000).toFixed(0)} mm</strong>
-        </div>
-        <button className="dock-button" onClick={s.centre} title="Back to where it rests">
-          <Icon name="centre" />
-          <span>Centre</span>
-          <kbd>{keys.name('centre')}</kbd>
-        </button>
-      </Section>
-      <Section title="Or drive over">
-        <Segmented column label="Roads to drive over" value={s.scenario ?? null} onChange={(kind: Scenario) => s.play(kind)}
-          choices={SCENARIOS.map((x) => ({ value: x.kind, label: x.label, hotkey: keys.name(x.kind) }))} />
-      </Section>
-    </Dock>
+      <Choices label="Wheel to move" lead="wheel" value={s.pick} onChange={s.setPick}
+        options={[...WHEELS, ...GROUPS].map((w) => ({
+          value: w.pick,
+          label: w.label,
+          text: w.pick.length === 2 ? w.pick : w.pick === 'all' ? 'All' : w.pick === 'front' ? 'F' : 'R',
+          hotkey: keys.name(w.pick),
+        }))} />
+      <Slider icon="updown" label={`Wheel travel, up is bump (${keys.name('up')} and ${keys.name('down')})`} value={travel}
+        min={-REBOUND} max={BUMP} step={0.001} width="6rem" onChange={s.setTravel}
+        show={<>{mm > 0 ? '+' : ''}{mm} <small>mm</small></>}
+        marks={[{ value: 0, label: 'Where it rests', hotkey: keys.name('centre') }]}>
+        <ViewButton icon="centre" label="Back to where it rests" hotkey={keys.name('centre')} onClick={s.centre} />
+      </Slider>
+      <Choices label="Drive over" lead="road" value={s.scenario ?? null} onChange={(kind: Scenario) => s.play(kind)}
+        options={SCENARIOS.map((x) => ({ value: x.kind, label: x.label, icon: ROAD[x.kind], hotkey: keys.name(x.kind) }))} />
+    </ViewBar>
   )
 }

@@ -99,13 +99,16 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
     else if (window.matchMedia(TOUCH_SCREEN).matches) void enterFullscreen(true)
   }, [immersive])
   const offerFullscreen = FULLSCREEN && !fullscreen
+  // A working view's readouts are a drawer over the 3D view (2026-12-23, as the test drive has them), closed at first:
+  // the controls and the car get the room.
+  useEffect(() => setInfoOpen(false), [working])
 
   if (error) return <p className="message">Could not load {pack.name}: {error}</p>
   if (!data || !index) return <p className="message">Loading {pack.name}…</p>
   const { model } = data
 
   return (
-    <div className={immersive ? `app immersive${offerFullscreen ? ' offer-fullscreen' : ''}` : partsHidden ? 'app no-parts' : 'app'}>
+    <div className={immersive ? `app immersive${offerFullscreen ? ' offer-fullscreen' : ''}` : `app${partsHidden ? ' no-parts' : ''}${working ? ' in-view' : ''}`}>
       {!immersive && <header>
         {/* Left, the way round the page: back to every model, and the parts list. Then what this is. Last, at the
             right, the site's own buttons and (on a phone) the drawer with the side panel. 2026-12-23. */}
@@ -130,11 +133,14 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
         {model.notice && <p className="notice">{model.notice}</p>}
         <div className="head-end">
           {headerExtra}
-          <button className={selectedId || working ? 'head-button info-toggle has-info' : 'head-button info-toggle'} aria-expanded={infoOpen}
-            aria-controls="readouts" onClick={() => setInfoOpen(!infoOpen)} title={infoOpen ? 'Hide the information' : 'Information on what is shown'}>
-            <Icon name="info" />
-            <span>Info</span>
-          </button>
+          {/* In a working view its readouts have their own switch, with the view's tools. */}
+          {!working && (
+            <button className={selectedId ? 'head-button info-toggle has-info' : 'head-button info-toggle'} aria-expanded={infoOpen}
+              aria-controls="readouts" onClick={() => setInfoOpen(!infoOpen)} title={infoOpen ? 'Hide the information' : 'Information on what is shown'}>
+              <Icon name="info" />
+              <span>Info</span>
+            </button>
+          )}
         </div>
       </header>}
       {!partsHidden && !immersive && (
@@ -169,16 +175,17 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
         )}
         {webgl ? (
           <ViewerBoundary>
-            <Viewer index={index} pack={pack} />
+            <Viewer index={index} pack={pack}
+              readouts={working && !immersive ? { open: infoOpen, toggle: () => setInfoOpen((open) => !open) } : undefined} />
           </ViewerBoundary>
         ) : (
           <p className="message">3D is not available on this device. Use the parts list.</p>
         )}
       </main>
-      <aside id="readouts" aria-label={immersive ? 'Readouts' : 'Specifications'} className={infoOpen ? 'open' : undefined}>
+      <aside id="readouts" aria-label={working ? 'Readouts' : 'Specifications'} className={infoOpen ? 'open' : undefined}>
         {model.notice && <p className="notice only-compact">{model.notice}</p>}
         {/* A closed drawer draws nothing: the figures change many times a second. */}
-        {working ? (infoOpen || !immersive) && <working.Readouts />
+        {working ? infoOpen && <working.Readouts />
           : <SpecPanel index={index} sources={data.sources} intro={<Welcome pack={pack} name={model.name} />} />}
       </aside>
     </div>

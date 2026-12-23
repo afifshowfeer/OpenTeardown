@@ -78,6 +78,18 @@ const PATHS = {
   centre: <><circle cx="12" cy="12" r="3" /><path d="M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21" /></>,
   'turn-left': <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9" />,
   key: <><circle cx="8" cy="12" r="3.8" /><path d="M11.8 12H21M17.5 12v3M20.3 12v2.6" /></>,
+  // The views' slim bars (2026-12-23, second take): roads, what the car is doing, gauges.
+  brake: <><circle cx="12" cy="12" r="6" /><path d="M4 6.5a9 9 0 0 0 0 11M20 6.5a9 9 0 0 1 0 11M12 8.8v3.8M12 15.2v.1" /></>,
+  hump: <path d="M2.5 17h5c2.2 0 2.4-7 4.5-7s2.3 7 4.5 7h5" />,
+  pothole: <path d="M2.5 9.5h6c1.3 0 1.4 6 3.5 6s2.2-6 3.5-6h6" />,
+  corner: <path d="M5.5 20.5V14a6.5 6.5 0 0 1 6.5-6.5h7.5M16.5 4.5l3 3-3 3" />,
+  rough: <path d="M2.5 15l2.4-3 2.3 3 2.4-3.5 2.4 3.5 2.3-3 2.4 3.5 2.3-3.5 2.5 3" />,
+  parked: <><rect x="4" y="4" width="16" height="16" rx="3.5" /><path d="M10 17V8h3a2.6 2.6 0 0 1 0 5.2h-3" /></>,
+  town: <path d="M3.5 20.5h17M5 20.5V10h4.5v10.5M9.5 20.5v-15h6v15M15.5 20.5V12H19v8.5M11.8 8.5h1.4M11.8 11.5h1.4M11.8 14.5h1.4" />,
+  hill: <path d="M3 19.5h18V8.5zM8 14.5l5.5-3.2M13.5 11.3l-2.8-.4M13.5 11.3l-1.2 2.5" />,
+  thermo: <path d="M10 14.2V5.5a2 2 0 0 1 4 0v8.7a3.8 3.8 0 1 1-4 0zM12 9.5v6.5" />,
+  speed: <path d="M4 16.5a8 8 0 1 1 16 0M12 16.5l4-5M12 16.5h.01M6.5 11.2l1.1.6M12 7v1.2M17.5 11.2l-1.1.6" />,
+  updown: <path d="M12 3.5v17M8 7.2l4-3.7 4 3.7M8 16.8l4 3.7 4-3.7" />,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof PATHS

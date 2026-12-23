@@ -18,7 +18,8 @@ function Loading() {
   return active ? <div className="loading">Loading model… {Math.round(progress)}%</div> : null
 }
 
-export default function Viewer({ index, pack }: { index: Index; pack: ModelPack }) {
+/** `readouts`: in a working view, the switch for its readouts drawer (the explorer keeps whether it is open). */
+export default function Viewer({ index, pack, readouts }: { index: Index; pack: ModelPack; readouts?: { open: boolean; toggle: () => void } }) {
   const { focusId, hoveredId, hoveredPart, exploded, drawing, setExploded, toggleDrawing, reset } = useStore()
   const [pointer, setPointer] = useState({ x: 0, y: 0 })
   const [painting, setPainting] = useState(false)
@@ -130,8 +131,16 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
       )}
       {!working?.immersive && (
         // How the car is shown, apart from what it does: a column of tools at the right edge, as 3D viewers keep them.
-        // Taking it apart and the paint only with no view open; the drawing style and the way home always.
+        // Taking it apart and the paint only with no view open; in a view, the switch for its readouts; the drawing style
+        // and the way home always.
         <div className="view-tools" role="toolbar" aria-label="View" aria-orientation="vertical">
+          {readouts && (
+            <button className="tool" data-tool="readouts" aria-expanded={readouts.open} aria-controls="readouts" onClick={readouts.toggle}
+              title={readouts.open ? 'Hide the readouts' : 'Show the readouts: the figures as it works'}>
+              <Icon name="readouts" />
+              <span>Readouts</span>
+            </button>
+          )}
           {!working && (
             <button className="tool" data-tool="explode" disabled={!canExplode} aria-pressed={exploded} onClick={() => setExploded(!exploded)}
               title={exploded ? 'Put the parts back together' : canExplode ? 'Pull the parts apart' : 'Nothing here to pull apart'}>
