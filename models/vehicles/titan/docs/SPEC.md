@@ -58,9 +58,17 @@ precise enough to build from. The changes are provisional, like everything else 
 | Breakover angle | about 25° | **about 48°** | The tangent construction between axles 2 and 3, with 0.62 m under the frame and 0.60 m tyres. It is not a target. |
 | Target: crawl in gear 1 at idle | 1.8 to 2.2 km/h | **1.5 to 1.7 km/h** | 600 rpm in gear 1 is 1.59 km/h. |
 | Target: turning circle | 21 to 24 m | **20 to 23 m** | The geometry (45° inside lock, centre at the bogie's middle, bumper corner) gives 20.8 m wall to wall. |
-| Target: engine brake | stage 2 holds 60 km/h at 2,000 rpm in gear 14 on 6 %, empty | **laden: stage 2 holds 60 km/h on 8 %; empty: stage 0 holds it on 6 %** | 60 km/h in gear 14 is 2,220 rpm, not 2,000. And empty on 6 %, the exhaust brake alone already holds the truck (10.5 %), so the old target tested nothing. |
+| Target: engine brake | stage 2 holds 60 km/h at 2,000 rpm in gear 14 on 6 %, empty | **laden: stage 2 holds 60 km/h on 8 %; empty: stage 0 holds it on 6 %** | 60 km/h in gear 14 is 2,220 rpm, not 2,000. And empty on 6 %, the exhaust brake alone already holds the truck (11.4 % since phase 1's friction), so the old target tested nothing. |
 | Target: spring brakes | hold empty on 25 % | **empty: 25 % facing uphill, 18 % facing downhill; laden: 18 % either way** | Nose-heavy and facing downhill, the empty truck's bogie carries too little to grip on 25 % (23 % is its limit on dry asphalt). 18 % is the EU's figure for a laden truck. |
 | Tyre's nominal load | not given | **24 kN** | The load at which grip is 0.8 on dry asphalt: a front wheel's static load, empty. |
+
+**Changed by phase 1** (provisional):
+
+| Figure | Phase 0 | Now | Why |
+|---|---|---|---|
+| Friction and pumping | 70 N·m at idle, 140 at 1,800, 170 at 2,150 | **155 at idle, 185 at 1,200, 220 at 1,800, 245 at 2,150** | Idling on 2.5 l/h burns about 25 kW of fuel, 10 kW at the crank: about 160 N·m at 600 rpm, as a friction mean effective pressure of 1.5 to 2.5 bar gives 12.8 l. With the old curve the engine took 5 s to fall from 2,150 rpm to idle; now about 3. The engine brake's hold grades rise a little (stage 0 empty 10.5 → 11.4 %, stage 2 laden 11.1 → 11.5 %). |
+| What the torque table means | full-load torque | **at the flywheel**, as published curves are | Fuel burns into the table's torque plus friction, so the flywheel gives the table. |
+| Clutch brake | acts on the pedal alone (a phase 0 draft) | **only with the main box in neutral**, as 3.2 says | Floored while rolling in neutral it still stops the input shaft, heats and is reported. |
 
 **Added by phase 0** (provisional; the brief left them open): front dampers 8 / 20 kN·s/m (bump / rebound), front anti-roll
 bars 150 kN·m/rad, Cd·A 6.0 m², spring brake torque 9 kN·m a wheel, the air tanks (60, 60, 20, 20 l), the compressor (600 l/min
@@ -171,10 +179,10 @@ Retarding torque grows in proportion to rpm above 700; engine friction adds to i
 
 |  | kW at 2,100 rpm | kW at 2224 rpm | grade held, empty | grade held, full ballast |
 |---|---|---|---|---|
-| Off (engine friction only) | – | 41 | 3.4 % | – |
-| Stage 0 | 120 | 138 | 10.5 % | 5.2 % |
-| Stage 1 | 220 | 254 | 16.5 % | 8.0 % |
-| Stage 2 | 330 | 380 | 23.4 % | 11.1 % |
+| Off (engine friction only) | – | 59 | 4.3 % | – |
+| Stage 0 | 120 | 138 | 11.4 % | 5.7 % |
+| Stage 1 | 220 | 254 | 17.4 % | 8.4 % |
+| Stage 2 | 330 | 380 | 24.3 % | 11.5 % |
 
 ### Natural frequencies, and what they ask of the 1 kHz step
 
@@ -269,6 +277,27 @@ uses it, unchanged and imported. A scripted driver starts the engine, pulls away
 - [Hill start on 15 %](bench/car-hill15.svg): it holds on the brake, then pulls away.
 - [One front wheel on ice](bench/car-split.svg): the open differential spins the icy wheel to the limiter while the car
   creeps. Phase 3's locks must make this case climb.
+
+**Phase 1: the engine and clutch** (`lib/powertrain.ts`, `engineBench.ts`; `npm run bench -w @openteardown/titan -- engine clutch`).
+The engine and clutch sit on a dyno holding the crank at an rpm, on the gearbox's input shaft alone (neutral, with a pump
+on the crank for load steps), or on a rolling road: the input shaft geared rigidly to the truck's mass through one gear's
+ratio and efficiency (losses on the way out and on the way back), with grade, air drag, rolling resistance and service
+brakes. Phase 2's gearbox replaces the fixed ratio.
+
+- [Full-load torque](bench/engine-torque.svg) and [power](bench/engine-power.svg): 2,300 N·m from 1,000 to 1,400 rpm, a
+  constant-power plateau of 338 kW to 1,900, then the governor's fade to nothing at 2,150.
+- [Turbo spool](bench/turbo-boost.svg) and [turbo lag](bench/turbo-torque.svg): floored at 1,000 rpm, 90 % of full torque
+  after 1.25 s; at 1,500 rpm after 0.65 s.
+- [The governor's droop](bench/governor-droop.svg) and [a free-revving snap](bench/engine-snap.svg).
+- [The engine brake's stages against rpm](bench/engine-brake-stages.svg) and [how it cuts and comes back](bench/engine-brake-cut.svg)
+  when the accelerator is touched or the clutch pressed (gone within 0.1 s, back within 0.15 s).
+- Descents from 60 km/h in gear 14 at each stalk position: [laden 8 % speed](bench/descent-laden-speed.svg),
+  [rpm](bench/descent-laden-rpm.svg); [empty 6 % speed](bench/descent-empty-speed.svg), [rpm](bench/descent-empty-rpm.svg).
+  Laden, stage 2 holds and slows to 46 km/h, stage 1 just holds 60, stage 0 and off run away. Empty, stage 0 holds.
+- [Idle under a load step](bench/idle-load-step.svg): up to 500 N·m it dips and recovers; 700 N·m stalls it before the
+  turbo can help.
+- [Clutch heat on a laden 25 % hill start](bench/clutch-hill-heat.svg) and [the speeds](bench/clutch-hill-speeds.svg): in L
+  with the hand throttle the plates warm 3 K; started in gear 4 and slipped for 10 s, 39 K.
 
 ## 6. Contracts between the lanes
 
