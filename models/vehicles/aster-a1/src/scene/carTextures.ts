@@ -2,6 +2,7 @@ import { Mesh, NoColorSpace, RepeatWrapping, Vector2, type MeshStandardMaterial,
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 import { patchTelltales } from './telltaleShader.ts'
 import { ClusterFace, clusterFaces } from './clusterFace.ts'
+import { InfoFace, infoFaces } from './infoFace.ts'
 
 /**
  * The cabin's and the cladding's surface textures (CAR_REVAMP.md 6.4): normal maps made by textures/make_textures.mjs,
@@ -19,6 +20,7 @@ type Name = 'grain' | 'leather' | 'fabric' | 'carpet' | 'felt'
 export const SURFACES: Record<string, { texture: Name; tile: number; strength: number }> = {
   SoftTouch: { texture: 'grain', tile: 0.09, strength: 0.45 },
   TrimCharcoal: { texture: 'grain', tile: 0.09, strength: 0.4 },
+  Accent: { texture: 'grain', tile: 0.05, strength: 0.2 },
   Cladding: { texture: 'grain', tile: 0.12, strength: 0.6 },
   SeatFabric: { texture: 'fabric', tile: 0.07, strength: 0.9 },
   Leatherette: { texture: 'leather', tile: 0.11, strength: 0.3 },
@@ -48,11 +50,13 @@ function load(name: Name, renderer: WebGLRenderer) {
 
 /**
  * Lays the textures on the model's own materials (ModelPack.dress), lets the instruments' symbols light one by one
- * (telltaleShader.ts) and draws the instruments' face (clusterFace.ts); gives back what takes them off again.
+ * (telltaleShader.ts) and draws the instruments' face (clusterFace.ts) and the infotainment screen (infoFace.ts); gives back
+ * what takes them off again.
  */
 export function dressCar(root: Object3D, renderer: WebGLRenderer) {
   const users: { material: MeshStandardMaterial; name: string }[] = []
   const faces: ClusterFace[] = []
+  const screens: InfoFace[] = []
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return
     const material = o.material as MeshStandardMaterial
@@ -62,6 +66,11 @@ export function dressCar(root: Object3D, renderer: WebGLRenderer) {
       const face = new ClusterFace(material, renderer)
       faces.push(face)
       clusterFaces.add(face)
+    }
+    if (material.name === 'InfoFace' && !screens.some((f) => f.texture === material.emissiveMap)) {
+      const screen = new InfoFace(material, renderer)
+      screens.push(screen)
+      infoFaces.add(screen)
     }
     if (SURFACES[material.name] && o.geometry.attributes.uv) users.push({ material, name: material.name })
   })
@@ -92,6 +101,10 @@ export function dressCar(root: Object3D, renderer: WebGLRenderer) {
     for (const face of faces) {
       clusterFaces.delete(face)
       face.dispose()
+    }
+    for (const screen of screens) {
+      infoFaces.delete(screen)
+      screen.dispose()
     }
     for (const { material } of users) {
       material.normalMap = null

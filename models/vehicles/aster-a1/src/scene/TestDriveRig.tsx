@@ -24,6 +24,7 @@ import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
 import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
 import { forgetCabin, placeCabin } from './cabinCut.ts'
 import { AT_REST, showCluster, type ClusterReading } from './clusterFace.ts'
+import { showInfo } from './infoFace.ts'
 import { driverLook, hidesInside, InsideParts, isOutside, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
 import { CarSound } from './carSound.ts'
 import { worldEffects } from './worldEffects.ts'
@@ -173,6 +174,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   useEffect(() => () => {
     forgetCabin()
     showCluster(AT_REST, 0, true)
+    showInfo(AT_REST, 0, true)
   }, [])
   const odometer = useRef(AT_REST.odometer)
   const reading = useRef<ClusterReading>({ ...AT_REST })
@@ -591,7 +593,8 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     rig.lamps.pose(lamps, drawing, null, dusk.lamps)
     const keyOn = f ? f.engine === 'cranking' || f.engine === 'running' : false
     rig.cabin.pose(cabinOutput(rig.brakePose.handbrake ?? 0, keyOn), drawing, dusk.lamps)
-    // The instruments read the car: live wherever they can be seen (the driver's seat, in either window).
+    // The instruments and the infotainment screen read the car: live wherever they can be seen (the driver's seat, in either
+    // window).
     if (f) {
       if (!state.replay) odometer.current += (Math.abs(f.speed) * dt) / 1000
       if (mode === 'driver' || (state.pip.on && state.pip.inset.mode === 'driver')) {
@@ -604,6 +607,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
         r.coolant = f.coolant
         r.odometer = odometer.current
         showCluster(r, performance.now() / 1000)
+        showInfo(r, performance.now() / 1000)
       }
     }
     if (drawing) glareRef.current?.hide()

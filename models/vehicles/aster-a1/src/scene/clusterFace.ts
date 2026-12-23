@@ -277,14 +277,52 @@ function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number,
   c.closePath()
 }
 
-const small = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+export const small = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
+/** What `glowFromDrawing` changed on a material, to put back. */
+export interface Undrawn {
+  compile: MeshStandardMaterial['onBeforeCompile']
+  key: MeshStandardMaterial['customProgramCacheKey']
+  map: MeshStandardMaterial['emissiveMap']
+}
+
+/**
+ * Makes a screen material's light the drawing's own (the instruments, the infotainment screen). The material keeps its glow
+ * colour as built, dark as a screen switched off (the explorer puts it back from the model after every hover, and the
+ * test drive's cheap copy reads it), and that colour only says how bright the drawing shines: as built 1, stronger for a
+ * darker exposure (pose/cabin.ts), and the explorer's hover and drawing-style tints brighten it as they do any part (at
+ * most 12 times: the night's boost).
+ */
+export function glowFromDrawing(material: MeshStandardMaterial, texture: CanvasTexture, key: string): Undrawn {
+  const was = { compile: material.onBeforeCompile, key: material.customProgramCacheKey, map: material.emissiveMap }
+  const e = material.emissive
+  const asBuilt = Math.max(1e-4, (e.r + e.g + e.b) * material.emissiveIntensity)
+  material.emissiveMap = texture
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.faceAsBuilt = { value: asBuilt }
+    shader.fragmentShader = replace(shader.fragmentShader, '#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
+totalEmissiveRadiance = texture2D( emissiveMap, vEmissiveMapUv ).rgb * min( 12.0, ( emissive.r + emissive.g + emissive.b ) / faceAsBuilt );
+#endif`).replace('#include <common>', '#include <common>\nuniform float faceAsBuilt;')
+  }
+  material.customProgramCacheKey = () => key
+  material.needsUpdate = true
+  return was
+}
+
+/** Puts back what `glowFromDrawing` changed. */
+export function undoGlow(material: MeshStandardMaterial, was: Undrawn) {
+  material.emissiveMap = was.map
+  material.onBeforeCompile = was.compile
+  material.customProgramCacheKey = was.key
+  material.needsUpdate = true
+}
 
 /** The face on one model's ClusterFace material: its canvas, and the needles as last drawn. */
 export class ClusterFace {
   private readonly canvas = document.createElement('canvas')
   private readonly c: CanvasRenderingContext2D
   readonly texture: CanvasTexture
-  private readonly was: { compile: MeshStandardMaterial['onBeforeCompile']; key: MeshStandardMaterial['customProgramCacheKey']; map: MeshStandardMaterial['emissiveMap'] }
+  private readonly was: Undrawn
   /** What is drawn now, needles damped towards the reading. */
   private readonly shown: ClusterReading = { ...AT_REST }
   /** When the face was last drawn, and last stepped (s). */
@@ -306,22 +344,7 @@ export class ClusterFace {
     // As glTF's textures: the model's texture coordinates count down from the top.
     this.texture.flipY = false
     this.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
-    this.was = { compile: material.onBeforeCompile, key: material.customProgramCacheKey, map: material.emissiveMap }
-    // The face's light is the drawing's own. The material keeps its glow colour as built, dark as a screen switched off
-    // (the explorer puts it back from the model after every hover, and the test drive's cheap copy reads it), and that
-    // colour only says how bright the drawing shines: as built 1, stronger for a darker exposure (pose/cabin.ts), and
-    // the explorer's hover and drawing-style tints brighten it as they do any part (at most 12 times: the night's boost).
-    const e = material.emissive
-    const asBuilt = Math.max(1e-4, (e.r + e.g + e.b) * material.emissiveIntensity)
-    material.emissiveMap = this.texture
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.faceAsBuilt = { value: asBuilt }
-      shader.fragmentShader = replace(shader.fragmentShader, '#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
-totalEmissiveRadiance = texture2D( emissiveMap, vEmissiveMapUv ).rgb * min( 12.0, ( emissive.r + emissive.g + emissive.b ) / faceAsBuilt );
-#endif`).replace('#include <common>', '#include <common>\nuniform float faceAsBuilt;')
-    }
-    material.customProgramCacheKey = () => 'aster-cluster-face'
-    material.needsUpdate = true
+    this.was = glowFromDrawing(material, this.texture, 'aster-cluster-face')
     this.draw()
   }
 
@@ -355,10 +378,7 @@ totalEmissiveRadiance = texture2D( emissiveMap, vEmissiveMapUv ).rgb * min( 12.0
   }
 
   dispose() {
-    this.material.emissiveMap = this.was.map
-    this.material.onBeforeCompile = this.was.compile
-    this.material.customProgramCacheKey = this.was.key
-    this.material.needsUpdate = true
+    undoGlow(this.material, this.was)
     this.texture.dispose()
   }
 }

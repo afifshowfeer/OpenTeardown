@@ -20,8 +20,9 @@ def use(names):
     for key, value in names.items():
         if not key.startswith("__") and key not in globals():
             globals()[key] = value
-    global CARPET, CARPET_MAT, HEADLINER, SOFT, TRIM, FABRIC, LEATHER, ACCENT
-    # Section 7.3: dark charcoal below, mid grey seat centres, light grey headliner and pillars, one warm accent.
+    global CARPET, CARPET_MAT, HEADLINER, SOFT, TRIM, FABRIC, LEATHER, ACCENT, STITCH
+    # Section 7.3: dark charcoal below, mid grey seat centres, light grey headliner and pillars; phase 11 made the warm
+    # accent a dark graphite satin trim and the stitching light grey thread, as in most cars (provisional, section 13).
     CARPET = material("Carpet", srgb("#2E3033"), roughness=0.95, textured=True)
     CARPET_MAT = material("CarpetMat", srgb("#232528"), roughness=0.98, textured=True)
     HEADLINER = material("Headliner", srgb("#B9B7B1"), roughness=0.9, textured=True)
@@ -29,7 +30,8 @@ def use(names):
     TRIM = material("TrimCharcoal", srgb("#26282B"), roughness=0.66, textured=True)
     FABRIC = material("SeatFabric", srgb("#5A5D61"), roughness=0.92, textured=True)
     LEATHER = material("Leatherette", srgb("#2F3033"), roughness=0.5, textured=True)
-    ACCENT = material("Accent", srgb("#D9A21B"), roughness=0.4)
+    ACCENT = material("Accent", srgb("#3A3D42"), metallic=0.3, roughness=0.45, textured=True)
+    STITCH = material("Stitching", srgb("#A9ACB0"), roughness=0.85)
 
 
 def smooth_max(a, b, r=0.012):
@@ -180,6 +182,35 @@ def carpet(bm):
         sign_on(lambda u, v: Vector((s * (0.72 - v), u, 0.3455)), -0.25, 0.0, "ASTER", 0.026, 0.0008, 3, flip=s < 0)
 
 
+def bezel(bm, point, x0, x1, z0, z1, radius, width, towards, mat_index=0, lift=0.0018, depth=0.004):
+    """A trim ring round an opening x0..x1, z0..z1 in a surface: its inner edge a rounded rectangle (`radius` at the
+    corners), `width` wide, standing `lift` off the surface, its lip turning `depth` into the opening (phase 11: the square
+    rings looked cut from tape)."""
+    def outline(grow, r):
+        a0, a1, b0, b1 = x0 - grow, x1 + grow, z0 - grow, z1 + grow
+        pts = []
+        corners = [(a1 - r, b0 + r, -math.pi / 2), (a1 - r, b1 - r, 0.0), (a0 + r, b1 - r, math.pi / 2), (a0 + r, b0 + r, math.pi)]
+        for k, (cu, cv, start) in enumerate(corners):
+            for j in range(5):
+                a = start + (math.pi / 2) * j / 4
+                pts.append((cu + r * math.cos(a), cv + r * math.sin(a)))
+            nu, nv, _ = corners[(k + 1) % 4]
+            eu, ev = cu + r * math.cos(start + math.pi / 2), cv + r * math.sin(start + math.pi / 2)
+            fu, fv = nu + r * math.cos(corners[(k + 1) % 4][2]), nv + r * math.sin(corners[(k + 1) % 4][2])
+            pts += [(eu + (fu - eu) * t, ev + (fv - ev) * t) for t in (0.25, 0.5, 0.75)]
+        return pts
+
+    inner, outer = outline(0.0, radius), outline(width, radius + width)
+    rings = [[bm.verts.new(off(point, u, v, -depth, towards)) for u, v in inner],
+             [bm.verts.new(off(point, u, v, lift, towards)) for u, v in inner],
+             [bm.verts.new(off(point, u, v, lift * 0.85, towards)) for u, v in outline(width * 0.5, radius + width * 0.5)],
+             [bm.verts.new(off(point, u, v, -0.0004, towards)) for u, v in outer]]
+    n = len(inner)
+    for a, b in zip(rings, rings[1:] + rings[:1]):  # closed under the surface, so its faces turn outwards
+        for k in range(n):
+            bm.faces.new((a[k], b[k], b[(k + 1) % n], a[(k + 1) % n])).material_index = mat_index
+
+
 # --- door cards ---------------------------------------------------------------------------------
 # On each door's inside, a child of the door so it opens and explodes with it. From the bottom: a lower panel in hard
 # charcoal with a bottle pocket and a speaker, a padded armrest, a fabric insert, and a soft rolled top that meets the
@@ -206,7 +237,6 @@ def card_point(side, rear, arm):
         ]
         i = min(int(k), len(rows) - 2)
         t = k - i
-        (d0, z0), (d1, z1) = rows[i], rows[i + 1]
         bottom = low(y)
         top = cabin_point(y, 0.13)  # just above the glass's lower edge, so the door's steel never shows under it
         top_x, top_z = top.x, top.z
@@ -221,9 +251,12 @@ def card_point(side, rear, arm):
                 return top_x - 0.010, z
             return side_x(y, min(z, top_z - 0.01)) - d, z
 
-        x0, z0 = resolve(d0, z0, i)
-        x1, z1 = resolve(d1, z1, i + 1)
-        return Vector((side * (x0 + (x1 - x0) * t), y, z0 + (z1 - z0) * t))
+        # A smooth curve through the rows (phase 11: straight between them, the card looked folded from board), keeping
+        # the bottom and the top where they are.
+        p = [Vector(resolve(*rows[j], j)) for j in (max(i - 1, 0), i, i + 1, min(i + 2, len(rows) - 1))]
+        q = 0.5 * ((2 * p[1]) + (-p[0] + p[2]) * t + (2 * p[0] - 5 * p[1] + 4 * p[2] - p[3]) * t * t
+                   + (-p[0] + 3 * p[1] - 3 * p[2] + p[3]) * t ** 3)
+        return Vector((side * q.x, y, q.y))
 
     return inset
 
@@ -234,9 +267,9 @@ def door_card(y0, y1, side, rear, driver):
 
     def build(bm):
         point = card_point(side, rear, arm)
-        ys = steps(y0, y1, 12)
+        ys = steps(y0, y1, 14)
         inward = Vector((-side, 0, 0))
-        for k0, k1, n, mat_index, edges in ((0, 4, 5, 0, "uUv"), (4, 9, 8, 1, "uU"), (9, 12, 3, 2, "uU"), (12, 15, 4, 1, "uUV")):
+        for k0, k1, n, mat_index, edges in ((0, 4, 6, 0, "uUv"), (4, 9, 11, 1, "uU"), (9, 12, 4, 2, "uU"), (12, 15, 6, 1, "uUV")):
             panel(bm, point, ys, steps(k0, k1, n), offset=0.0, thickness=0.010, edges=edges, mat_index=mat_index, outward=inward)
 
         def on(y, z, out=0.0):
@@ -288,10 +321,13 @@ def door_card(y0, y1, side, rear, driver):
         top.z = point(sy + 0.05, 7.2).z
         x_out = point(sy + 0.05, 6.6).x
         pod_x0, pod_x1 = sorted((x_out + side * 0.006, x_out + side * 0.062))
-        box(bm, (pod_x0, sy, top.z - 0.004), (pod_x1, sy + 0.035 * count + 0.02, top.z + 0.012), 0)
+        pod_y1 = sy + 0.035 * count + 0.02
+        blob(bm, ((pod_x0 + pod_x1) / 2, (sy + pod_y1) / 2, top.z + 0.004), ((pod_x1 - pod_x0) / 2, (pod_y1 - sy) / 2, 0.008), power=4.0,
+             segments=24, rings=8, mat_index=0)
         for i in range(count):
             a = sy + 0.012 + 0.035 * i
-            box(bm, (pod_x0 + 0.010, a, top.z + 0.012), (pod_x1 - 0.010, a + 0.024, top.z + 0.020), 0)
+            blob(bm, ((pod_x0 + pod_x1) / 2, a + 0.012, top.z + 0.0125), ((pod_x1 - pod_x0) / 2 - 0.010, 0.012, 0.0045), power=3.0,
+                 segments=16, rings=6, mat_index=0)
 
     return build
 
@@ -555,8 +591,8 @@ def stack_point(x, z):
 
 def dashboard(bm):
     """0 soft top, 1 charcoal lower panels, 2 accent, 3 black plastic, 4 gloss black."""
-    xs = sorted({*steps(-DASH_X, DASH_X, 22), *steps(CLUSTER[0] - 0.06, CLUSTER[1] + 0.06, 6)})
-    panel(bm, top_point, xs, steps(0, 1.4, 8), offset=0.0, thickness=0.010, edges="uU", outward=Vector((0, 0.3, 1)))
+    xs = sorted({*steps(-DASH_X, DASH_X, 26), *steps(CLUSTER[0] - 0.06, CLUSTER[1] + 0.06, 8)})
+    panel(bm, top_point, xs, steps(0, 1.4, 12), offset=0.0, thickness=0.010, edges="uU", outward=Vector((0, 0.3, 1)))
     # Defroster slots at the foot of the glass, and demisters at each end for the side windows.
     for x0, x1 in ((-0.46, 0.46), (0.60, 0.69), (-0.69, -0.60)):
         panel(bm, top_point, steps(x0, x1, 24), steps(0.07, 0.15, 2), offset=0.0016, thickness=0.002, edges="uUvV", mat_index=3,
@@ -569,7 +605,10 @@ def dashboard(bm):
     def face(x, z):
         by, bz = brow(x)
         w = ease(bz - 0.048, bz - 0.020, z)  # its top turns back to meet the brow, under the hood a visor
-        return Vector((x, face_y(x, z) * (1 - w) + by * w, min(z, bz - 0.020)))
+        # A soft swell across its middle (phase 11), easing off beside the stack, which stands in front of it.
+        t = min(1.0, max(0.0, (z - STRIP[1]) / (bz - 0.020 - STRIP[1])))
+        swell = 0.008 * math.sin(math.pi * t) * ease(STACK_X, STACK_X + 0.06, abs(x))
+        return Vector((x, face_y(x, z) * (1 - w) + by * w + swell * (1 - w), min(z, bz - 0.020)))
 
     def open_upper(x, z):
         if CLUSTER[0] < x < CLUSTER[1] and CLUSTER[2] < z < CLUSTER[3]:
@@ -577,9 +616,9 @@ def dashboard(bm):
         return not any(min(a, b) < x < max(a, b) and VENT_Z[0] < z < VENT_Z[1] for a, b in VENTS)
 
     for x0, x1 in ((-DASH_X, -STACK_X + 0.004), (STACK_X - 0.004, DASH_X)):
-        xs = sorted({*steps(x0, x1, 12), *(v for a, b in VENTS for v in (a, b) if x0 < v < x1),
+        xs = sorted({*steps(x0, x1, 16), *(v for a, b in VENTS for v in (a, b) if x0 < v < x1),
                      *(v for v in CLUSTER[:2] if x0 < v < x1)})
-        zs = sorted({*steps(STRIP[1], 0.919, 4), *VENT_Z, *CLUSTER[2:]})
+        zs = sorted({*steps(STRIP[1], 0.919, 8), *VENT_Z, *CLUSTER[2:]})
         panel(bm, face, xs, zs, offset=0.0, thickness=0.006, edges="uU", outward=Vector((0, 1, 0)), keep=open_upper)
         # The accent strip, sunk 2 mm, then the lower face.
         panel(bm, lambda x, z: face(x, z) + Vector((0, -0.002, 0)), steps(x0, x1, 15), steps(*STRIP, 1), offset=0.0, thickness=0.003,
@@ -591,8 +630,7 @@ def dashboard(bm):
     for a, b in VENTS:
         x0, x1 = sorted((a, b))
         inner_well(bm, face, steps(x0, x1, 4), steps(*VENT_Z, 1), 0.030, rearward, mat_index=3)
-        panel(bm, face, sorted({*steps(x0 - 0.006, x1 + 0.006, 4), x0, x1}), [VENT_Z[0] - 0.006, VENT_Z[0], VENT_Z[1], VENT_Z[1] + 0.006], offset=0.0018, thickness=0.002,
-              mat_index=2, outward=Vector((0, 1, 0)), keep=lambda x, z, x0=x0, x1=x1: not (x0 < x < x1 and VENT_Z[0] < z < VENT_Z[1]))
+        bezel(bm, face, x0, x1, *VENT_Z, 0.010, 0.0055, rearward, mat_index=2)
         for z in steps(VENT_Z[0] + 0.009, VENT_Z[1] - 0.009, 3):
             inner_slat(bm, face, (x0, z), (x1, z), 0.0022, 0.006, 0.014, rearward, mat_index=3)
 
@@ -601,34 +639,36 @@ def dashboard(bm):
     column_at = STEERING_CENTRE + COLUMN_AXIS * ((FACE_Y + 0.005 - STEERING_CENTRE.y) / COLUMN_AXIS.y)
 
     def knee(x, z):
-        return Vector((x, FACE_Y - 0.004 - 0.20 * (STRIP[0] - z), z))
+        t = min(1.0, max(0.0, (STRIP[0] - z) / (STRIP[0] - 0.585)))
+        return Vector((x, FACE_Y - 0.004 - 0.20 * (STRIP[0] - z) - 0.010 * math.sin(math.pi * t), z))
 
     def glove_face(x, z):
-        return Vector((x, FACE_Y - 0.004 - 0.020 * (STRIP[0] - z), z))
+        t = min(1.0, max(0.0, (STRIP[0] - z) / (STRIP[0] - 0.468)))
+        return Vector((x, FACE_Y - 0.004 - 0.020 * (STRIP[0] - z) + 0.008 * math.sin(math.pi * t), z))
 
     hole = 0.062
-    panel(bm, knee, sorted({*steps(-DASH_X, -STACK_X + 0.004, 8), *steps(column_at.x - hole - 0.01, column_at.x + hole + 0.01, 8)}),
-          sorted({*steps(0.585, STRIP[0], 3), *steps(column_at.z - hole - 0.01, column_at.z + hole + 0.01, 6)}), offset=0.0, thickness=0.006,
+    panel(bm, knee, sorted({*steps(-DASH_X, -STACK_X + 0.004, 12), *steps(column_at.x - hole - 0.01, column_at.x + hole + 0.01, 12)}),
+          sorted({*steps(0.585, STRIP[0], 6), *steps(column_at.z - hole - 0.01, column_at.z + hole + 0.01, 10)}), offset=0.0, thickness=0.006,
           edges="uUv", mat_index=1, outward=Vector((0, 1, 0)),
           keep=lambda x, z: math.hypot(x - column_at.x, z - column_at.z) > hole)
     panel(bm, lambda x, y: Vector((x, y, 0.585)), steps(-DASH_X, -STACK_X + 0.004, 6), steps(knee(0, 0.585).y, -0.765, 1), offset=0.0,
           thickness=0.006, edges="uUV", mat_index=1, outward=Vector((0, 0, -1)))
     gx0, gx1, gz0, gz1 = GLOVEBOX
-    panel(bm, glove_face, sorted({*steps(STACK_X - 0.004, DASH_X, 8), gx0, gx1}), sorted({*steps(0.468, STRIP[0], 3), gz0, gz1}),
+    panel(bm, glove_face, sorted({*steps(STACK_X - 0.004, DASH_X, 12), gx0, gx1}), sorted({*steps(0.468, STRIP[0], 6), gz0, gz1}),
           offset=0.0, thickness=0.006, edges="uUv", mat_index=1, outward=Vector((0, 1, 0)),
           keep=lambda x, z: not (gx0 < x < gx1 and gz0 < z < gz1))
     panel(bm, lambda x, y: Vector((x, y, 0.468)), steps(STACK_X - 0.004, DASH_X, 6), steps(glove_face(0, 0.468).y, BULKHEAD_Y + 0.012, 2),
           offset=0.0, thickness=0.006, edges="uUV", mat_index=1, outward=Vector((0, 0, -1)))
     # The glovebox lid in its opening, 3 mm all round, with its latch.
     gap = 0.003
-    panel(bm, glove_face, steps(gx0 + gap, gx1 - gap, 6), steps(gz0 + gap, gz1 - gap, 4), offset=0.0, thickness=0.010, edges="uUvV",
+    panel(bm, glove_face, steps(gx0 + gap, gx1 - gap, 8), steps(gz0 + gap, gz1 - gap, 8), offset=0.0, thickness=0.010, edges="uUvV",
           mat_index=1, outward=Vector((0, 1, 0)))
     latch = glove_face((gx0 + gx1) / 2, gz1 - 0.035)
     box(bm, (latch.x - 0.05, latch.y + 0.001, latch.z - 0.012), (latch.x + 0.05, latch.y + 0.012, latch.z + 0.012), 1)
     box(bm, (latch.x - 0.04, latch.y + 0.012, latch.z - 0.004), (latch.x + 0.04, latch.y + 0.016, latch.z + 0.008), 3)
 
     # The column's shroud, from the knee panel to just short of the wheel's hub.
-    verts = new_verts(bm, lambda bm: blob(bm, (0, 0, 0), (0.071, 0.071, 0.085), power=3.0, segments=20, rings=8, mat_index=1))
+    verts = new_verts(bm, lambda bm: blob(bm, (0, 0, 0), (0.071, 0.071, 0.085), power=3.0, segments=28, rings=12, mat_index=1))
     rotation = Vector((0, 0, 1)).rotation_difference(COLUMN_AXIS).to_matrix()
     bmesh.ops.rotate(bm, verts=verts, cent=(0, 0, 0), matrix=rotation)
     bmesh.ops.translate(bm, verts=verts, vec=STEERING_CENTRE + COLUMN_AXIS * 0.160)
@@ -642,15 +682,14 @@ def dashboard(bm):
     def open_stack(x, z):
         return not any(a < x < b and vz[0] < z < vz[1] for a, b in stack_vents)
 
-    zs = sorted({*steps(0.432, 0.62, 3), *steps(0.62, brow(0)[1] - 0.02, 6), *vz, 0.745})
-    xs = sorted({*steps(-STACK_X, STACK_X, 8), *(v for ab in stack_vents for v in ab)})
+    zs = sorted({*steps(0.432, 0.62, 5), *steps(0.62, brow(0)[1] - 0.02, 10), *vz, 0.745})
+    xs = sorted({*steps(-STACK_X, STACK_X, 12), *(v for ab in stack_vents for v in ab)})
     panel(bm, stack, xs, [z for z in zs if z >= 0.745], offset=0.0, thickness=0.006, edges="uU", mat_index=4, outward=Vector((0, 1, 0)))
     panel(bm, stack, xs, [z for z in zs if z <= 0.745], offset=0.0, thickness=0.006, edges="uUv", mat_index=1, outward=Vector((0, 1, 0)),
           keep=open_stack)
     for a, b in stack_vents:
         inner_well(bm, stack, steps(a, b, 4), steps(*vz, 1), 0.030, rearward, mat_index=3)
-        panel(bm, stack, sorted({*steps(a - 0.006, b + 0.006, 4), a, b}), [vz[0] - 0.006, vz[0], vz[1], vz[1] + 0.006], offset=0.0018, thickness=0.002, mat_index=2,
-              outward=Vector((0, 1, 0)), keep=lambda x, z, a=a, b=b: not (a < x < b and vz[0] < z < vz[1]))
+        bezel(bm, stack, a, b, *vz, 0.010, 0.0055, rearward, mat_index=2)
         for z in steps(vz[0] + 0.009, vz[1] - 0.009, 3):
             inner_slat(bm, stack, (a, z), (b, z), 0.0022, 0.006, 0.014, rearward, mat_index=3)
     # Its sides run forward to the bulkhead, down to the carpet over the tunnel.
@@ -669,10 +708,10 @@ def dashboard(bm):
     for s in (1, -1):
         x = s * DASH_X
         path = [top_point(x, k) for k in steps(0, 1.4, 10)]
-        path += [face(x, z) for z in steps(brow(x)[1] - 0.02, STRIP[1], 3)]
+        path += [face(x, z) for z in steps(brow(x)[1] - 0.02, STRIP[1], 6)]
         lower = knee if s < 0 else glove_face
         bottom = 0.585 if s < 0 else 0.468
-        path += [lower(x, z) for z in steps(STRIP[0], bottom, 4)]
+        path += [lower(x, z) for z in steps(STRIP[0], bottom, 8)]
         path += [Vector((x, -0.765 if s < 0 else BULKHEAD_Y + 0.012, bottom)), Vector((x, BULKHEAD_Y + 0.012, 0.62))]
         outline = [(p.y, p.z) for p in path]
         a, b = sorted((x - s * 0.010, x))

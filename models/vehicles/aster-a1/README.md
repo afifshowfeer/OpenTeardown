@@ -59,8 +59,10 @@ The body is a five-door compact crossover: an upright nose with a light band of 
 grille with real depth below, black cladding round the arches and along the sills, flush door handles, body-coloured mirrors
 with indicator strips, roof rails, a fuel flap, tail lamps joined by a light band, and a roof spoiler carrying the high brake
 light. **Paint** in the toolbar picks one of six colours and a black roof; the choice is kept in the browser. The cabin is
-finished: carpet, door cards, headliner, a padded dashboard, an 8 inch instrument screen and an 11 inch centre screen, a
-stitched steering wheel, seats with fabric centres and leatherette bolsters, and a 60:40 rear bench, with grained,
+finished: carpet, smooth door cards, headliner, a padded dashboard with satin-rimmed vents, an 8 inch instrument screen
+and an 11 inch centre screen (both drawn live while driving: dials, and a moving map, media and range), a stitched
+steering wheel, sewn seats with channelled fabric centres, leatherette bolsters and grey topstitching, and a 60:40 rear
+bench, with grained,
 woven and carpet surfaces (`textures/`, made by `textures/make_textures.mjs`). Open **Body structure** to see the steel unibody under the panels, coloured by
 steel grade the way car makers show it (grey mild, green high-strength, yellow advanced high-strength, red
 press-hardened, silver aluminium): the crash rails and bumper beams, strut towers and wheelhouses, bulkhead, floor and

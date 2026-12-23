@@ -96,9 +96,18 @@ const LIGHT_GRID = 0.008
 /**
  * The grid the cabin's parts are thinned to on every level, m (CAR_REVAMP.md phase 9). Seen only through the glass, from 3 m
  * at the nearest (orbit) and 5 m behind (chase), a pixel there is 4 to 7 mm across: the stitching, the switches and the
- * lettering are under one, and the cabin's triangles can be spent where they show in the explorer.
+ * lettering are under one, and the cabin's triangles can be spent where they show in the explorer. Phase 11's sewn seats
+ * and smoother dashboard and doors put their channels and seams 4 mm apart: 9 mm keeps their shapes and the budget.
  */
-const CABIN_GRID = 0.005
+const CABIN_GRID = 0.015
+
+/**
+ * The grid the seats are thinned to (phase 11): their sewn covers are many small faces over large, softly curved shapes, which
+ * a 2 cm grid keeps from outside; the channels and stitching it loses are under a pixel there.
+ */
+const SEAT_GRID = 0.025
+const SEATS = /^Int_(FrontSeats|RearSeat)/
+const isSeat = (mesh: Mesh) => SEATS.test(mesh.name) || SEATS.test(mesh.parent?.name ?? '')
 
 /** The grid the shadow casters are thinned to, m. */
 const SHADOW_GRID = 0.025
@@ -310,7 +319,7 @@ export class CarProxy {
   readonly meshes: Mesh[] = []
   private readonly root: Object3D
   private readonly pieces: Piece[]
-  private readonly parts: { mesh: Mesh; piece: number; matrix: Matrix4; slot: number; inside: boolean; clear: boolean; cabin: boolean }[] = []
+  private readonly parts: { mesh: Mesh; piece: number; matrix: Matrix4; slot: number; inside: boolean; clear: boolean; cabin: boolean; seat: boolean }[] = []
   private readonly live: Mesh[]
   private readonly slots: Slot[] = []
   /** The palette the shaders read: `MAX_SLOTS` across, a row each for colour, glow and surface. */
@@ -353,7 +362,8 @@ export class CarProxy {
       }
       const piece = pieceOf.get(mesh)!
       const matrix = pieces[piece].rest.clone().invert().multiply(toRoot).multiply(mesh.matrixWorld)
-      this.parts.push({ mesh, piece, matrix, slot, inside: inside(mesh), clear: material.transparent, cabin: cabin(mesh) })
+      const inCabin = cabin(mesh)
+      this.parts.push({ mesh, piece, matrix, slot, inside: inside(mesh), clear: material.transparent, cabin: inCabin, seat: inCabin && isSeat(mesh) })
     })
   }
 
@@ -393,17 +403,18 @@ export class CarProxy {
   private batch(name: string, parts: CarProxy['parts'], material: Material, join: boolean, grid = 0) {
     if (!parts.length) return null
     // One geometry per piece; the glass keeps a geometry per pane, so panes can be sorted. A piece's cabin parts are a
-    // geometry of their own, thinned more (the shadow's grid is coarser still, and the glass is never thinned).
+    // geometry of their own, thinned more, its seats another, thinned more again (the shadow's grid is coarser still, and the
+    // glass is never thinned).
     const coarse = join && grid !== SHADOW_GRID
     const groups = new Map<number | Mesh | string, CarProxy['parts']>()
     for (const p of parts) {
-      const key = !join ? p.mesh : coarse && p.cabin ? `cabin ${p.piece}` : p.piece
+      const key = !join ? p.mesh : coarse && p.cabin ? `${p.seat ? 'seat' : 'cabin'} ${p.piece}` : p.piece
       groups.set(key, [...(groups.get(key) ?? []), p])
     }
     const made = [...groups.values()].map((g) => {
       const joined = joinMeshes(g.map((p) => ({ geometry: p.mesh.geometry, matrix: p.matrix, slot: p.slot })))
-      const cell = coarse && g[0].cabin ? Math.max(grid, CABIN_GRID) : grid
-      return { piece: g[0].piece, geometry: cell ? thin(joined, cell, cell !== SHADOW_GRID) : joined }
+      const cell = coarse && g[0].cabin ? Math.max(grid, g[0].seat ? SEAT_GRID : CABIN_GRID) : grid
+      return { piece: g[0].piece, geometry: cell ? thin(joined, cell, grid !== SHADOW_GRID) : joined }
     }).filter((g) => g.geometry.index!.count > 0)
     const total = (f: (g: BufferGeometry) => number) => made.reduce((n, g) => n + f(g.geometry), 0)
     const mesh = new BatchedMesh(made.length, total((g) => g.getAttribute('position').count), total((g) => g.index!.count), material)
