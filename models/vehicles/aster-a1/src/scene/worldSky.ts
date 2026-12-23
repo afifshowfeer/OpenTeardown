@@ -23,6 +23,7 @@ import { linear, WORLD_URL, type Atmosphere } from './worldData.ts'
 import { haze } from './worldAir.ts'
 import type { IslandMap } from './worldIsland.ts'
 import { replace } from './shaderPatch.ts'
+import { facadeMaterial, floorShift } from './worldFacade.ts'
 
 /**
  * The sky and how the static world's materials are set up. The sky is a photograph (world/wb/sky.py) on a dome, with
@@ -183,6 +184,8 @@ const FLAT = /^WB_(concrete|kerb|line_|pavement|yk_paint|yk_slab|town_yellow|wat
 
 /** The merged plain colours: colour in COLOR_0, roughness and metalness in _SURF (world/wb/bake.py). */
 const PLAIN = /^WB_plain/
+/** The town's walls, drawn by worldFacade.ts. */
+const FACADES = /^WB_town_facade/
 
 /** Reads a material's roughness and metalness from the mesh's `_surf` attribute. */
 function vertexSurface(material: MeshStandardMaterial) {
@@ -210,7 +213,14 @@ export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: 
   root.traverse((o) => {
     const mesh = o as Mesh
     if (!mesh.isMesh) return
-    const material = mesh.material as MeshStandardMaterial
+    let material = mesh.material as MeshStandardMaterial
+    if (FACADES.test(material.name)) {
+      // One material for every tile's walls of a colour, but each tile's UVs were shifted on their own.
+      const shift = floorShift(mesh.geometry.getAttribute('uv'))
+      if (material.userData.floorShift !== undefined && material.userData.floorShift !== shift) mesh.material = material = material.clone()
+      material.userData.floorShift = shift
+      facadeMaterial(material, shift)
+    }
     if (material.name === 'WB_water') {
       mesh.material = sea
       mesh.receiveShadow = false

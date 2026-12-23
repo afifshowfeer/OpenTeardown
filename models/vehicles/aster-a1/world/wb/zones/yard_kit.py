@@ -246,7 +246,9 @@ def library(ctx):
     m["yk_roof"] = ribbed("WB_yk_roof", (0.30, 0.31, 0.32), 0.25, "X", 0.4, 0.6)
     m["yk_roller"] = ribbed("WB_yk_roller", (0.55, 0.56, 0.56), 0.08, "Z", 0.35, 0.8, 0.8)
     m["yk_trim"] = materials.flat("WB_yk_trim", (0.75, 0.75, 0.73), 0.4, 0.2)
-    m["yk_glass"] = materials.flat("WB_yk_glass", (0.02, 0.025, 0.03), 0.08, 0.0)
+    # Lit from inside by night (worldLamps.ts WINDOWS, which holds it dark by day); its emission also keeps it out of
+    # the export's shared plain material, so the page can find it.
+    m["yk_glass"] = materials.flat("WB_yk_glass", (0.02, 0.025, 0.03), 0.08, 0.0, emission=(1.0, 0.8, 0.55))
     m["yk_steel"] = materials.flat("WB_yk_steel", (0.55, 0.56, 0.57), 0.35, 1.0)
     m["yk_dark_steel"] = materials.flat("WB_yk_dark_steel", (0.08, 0.085, 0.09), 0.5, 0.8)
     m["yk_green"] = materials.flat("WB_yk_green", (0.02, 0.17, 0.08), 0.45)
@@ -256,4 +258,5 @@ def library(ctx):
     m["yk_orange"] = materials.flat("WB_yk_orange", (0.85, 0.16, 0.02), 0.45)
     m["yk_red"] = materials.flat("WB_yk_red", (0.55, 0.04, 0.03), 0.5)
     m["yk_lamp"] = materials.flat("WB_yk_lamp", (0.9, 0.9, 0.8), 0.2, emission=(1.0, 0.95, 0.8))
+    m["yk_flood"] = materials.flat("WB_yk_flood", (0.9, 0.9, 0.85), 0.15, emission=(1.0, 0.95, 0.85))
     return m
