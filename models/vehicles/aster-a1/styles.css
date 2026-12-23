@@ -68,7 +68,6 @@
 .swatch { display: inline-block; width: 0.8rem; height: 0.5rem; border-radius: 2px; margin-left: 0.3rem; }
 
 /* Wipers view */
-.stalk button.current { background: #3aa0ff; border-color: #3aa0ff; color: #10141a; }
 .wiper-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .wiper-diagram .glass { stroke: #3a6a8a; stroke-width: 2; stroke-dasharray: 5 4; }
 .wiper-diagram .arm { stroke: #56606e; stroke-width: 6; stroke-linecap: round; }
@@ -82,12 +81,6 @@
 .wiper-diagram .label { fill: #98a4b5; font-size: 8px; text-anchor: middle; }
 
 /* Air-conditioning view */
-.climate { flex-direction: column; align-items: stretch; gap: 0.45rem; }
-.ac-button { font-weight: 700; font-size: 1rem; }
-.ac-button.on { background: #39c6ff; border-color: #39c6ff; color: #10141a; }
-.climate .fan, .engine-speed { display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; }
-.climate .fan button, .engine-speed button { padding: 0.15rem 0.45rem; font-size: 0.8rem; }
-.climate button.current, .engine-speed button.current { border-color: #39c6ff; color: #39c6ff; }
 .ac-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .ac-diagram .side { fill: none; stroke-dasharray: 4 3; }
 .ac-diagram .side.high { stroke: #6b3a2a; }
@@ -104,21 +97,8 @@
 .ac-diagram .label.tiny { font-size: 6.5px; fill: #c9d3e0; }
 .ac-diagram .pipe.idle { stroke-dasharray: 3 3; opacity: 0.5; }
 .ac-diagram + .ac-diagram { margin-top: 0.4rem; }
-.temperature-knob { display: grid; gap: 0.2rem; font-size: 0.8rem; color: #98a4b5; }
-.temperature-knob input {
-  width: 100%;
-  padding: 0;
-  accent-color: #ff8a1f;
-  background: linear-gradient(90deg, #39c6ff, #c9d3e0 50%, #ff5a2a);
-  height: 0.45rem;
-  border-radius: 4px;
-}
-.temperature-knob strong { color: #e6eaf0; }
 
 /* Engine cooling view */
-.ac-button.heat.on { background: #ff8a1f; border-color: #ff8a1f; color: #10141a; }
-.engine-speed.driving { flex-direction: column; align-items: stretch; }
-.engine-speed.driving button { text-align: left; }
 .legend { display: flex; gap: 2px; margin: 0.2rem 0 0.4rem; }
 .legend span { flex: 1; font-size: 0.7rem; color: #10141a; font-weight: 600; text-align: center; border-radius: 3px; padding: 1px 0; }
 .cool-gauge { display: block; width: 150px; margin: 0 auto 0.3rem; }
@@ -147,14 +127,6 @@
 .cool-diagram .label.tiny { font-size: 6.5px; fill: #c9d3e0; }
 
 /* Suspension view */
-.susp-pick { display: grid; gap: 0.4rem; width: 13rem; }
-.susp-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; }
-.susp-wheels button { padding: 0.3rem 0; font-weight: 600; }
-.susp-wheels button.current, .susp-pick .engine-speed button.current { border-color: #ff8a1f; color: #ff8a1f; }
-.susp-track { height: 10rem; cursor: ns-resize; }
-.susp-rest { position: absolute; left: 0; right: 0; border-top: 1px dashed #56606e; }
-.susp-fill { position: absolute; left: 0; right: 0; background: #ff8a1f; opacity: 0.3; }
-.susp-knob { position: absolute; left: 0.3rem; right: 0.3rem; height: 0.5rem; margin-top: -0.25rem; border-radius: 3px; background: #ff8a1f; }
 .susp-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .susp-diagram + .susp-diagram { margin-top: 0.4rem; }
 .susp-diagram .label { fill: #98a4b5; font-size: 7.5px; text-anchor: middle; }
@@ -184,22 +156,10 @@
 .susp-diagram .travel.stop { fill: #ff2a1a; }
 .susp-diagram .tyre.outline { fill: none; stroke-dasharray: 5 3; }
 
-/* Dock controls */
+/* Choices in a row (the touch coach's). */
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
 .choices button { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
 .choices button[aria-pressed='true'], .choices button.current { border-color: #ff8a1f; }
-.choices.stalk button { min-width: 5rem; }
-.choices.stalk button.current { background: #3aa0ff; border-color: #3aa0ff; color: #10141a; }
-.dock .ignition { align-self: center; }
-.dock .ac-button, .dock-main > button { align-self: center; }
-.dock-main > .engine-speed.driving { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; max-width: 30rem; }
-.dock .susp-pick { width: auto; grid-template-columns: 9rem auto auto; align-items: end; }
-.dock .susp-pick > .engine-speed { flex-direction: column; align-items: stretch; }
-.dock .susp-track { height: 8.5rem; }
-.dock .temperature-knob { width: 12rem; align-self: center; }
-.dock .fan { align-self: center; }
-.ac-panel { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6rem; }
-.dock .steer-wheel { width: 9rem; }
 .shifter { width: 8.5rem; cursor: grab; touch-action: none; user-select: none; }
 .shifter:active { cursor: grabbing; }
 .shifter .slot { fill: none; stroke: #39424e; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
@@ -208,30 +168,27 @@
 .shifter .knob { fill: #ff8a1f; stroke: #10141a; stroke-width: 2; }
 .pedal-track.clutch { cursor: pointer; }
 
-/* The dock on a phone */
-.hud { display: none; }
+/* The views' slim bars (2026-12-23, second take; the parts are in kit.css). */
+/* Steering: the small wheel is the slider's symbol, and can be dragged round itself. */
+.vb-slider .steer-wheel { width: 1.9rem; height: 1.9rem; flex: none; }
+.vb-slider .steer-wheel .rim { stroke: #8e9aab; stroke-width: 11; }
+.vb-slider .steer-wheel .spoke { stroke: #8e9aab; stroke-width: 9; }
+.vb-slider .steer-wheel .hub { fill: #8e9aab; stroke: none; }
+.vb-slider .steer-wheel:hover .rim, .vb-slider .steer-wheel:hover .spoke { stroke: #e6eaf0; }
+/* Lights: the indicator arrows (the right one turned round), green while their lamps are lit; the flash button's
+   beam drawn broken, as a flash is short. */
+.vb-arrow { width: 1.15rem; height: 0.95rem; fill: currentColor; }
+.vb-arrow.right { scale: -1 1; }
+.vb-button.lamp-lit { color: #5fd38d; }
+.vb-button .lamp-symbol { width: 1.35rem; height: 0.95rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.vb-button.vb-flash .lamp-symbol path + path { stroke-dasharray: 2.2 1.6; }
+/* Engine: the gauges in the bar, the gear the big figure; clutch and lever together at the left. */
+.vb-gauges { gap: 0.75rem; padding: 0 0.75rem; color: #8e9aab; font-size: 0.78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vb-gauges strong { color: #e6eaf0; font-size: 0.95rem; }
+.vb-gauges .vb-gear { min-width: 1.1rem; color: #ff8a1f; font-size: 1.1rem; font-weight: 700; text-align: center; }
+.drive-left { display: flex; align-items: flex-end; gap: 0.5rem; }
 @media (max-width: 800px), (max-height: 520px) {
-  .hud { display: flex; flex-basis: 100%; justify-content: center; gap: 0.3rem 0.8rem; flex-wrap: wrap; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-  .hud strong { color: #ff8a1f; }
-  .hud .warn { flex-basis: 100%; text-align: center; color: #ffe2b0; }
-  .dock .steer-wheel { width: 7rem; }
-  .dock .susp-track { height: 6.5rem; }
-  .dock .susp-pick { grid-template-columns: 7rem auto auto; gap: 0.25rem; }
-  .dock .susp-pick button { padding: 0.15rem 0.35rem; font-size: 0.75rem; }
-  .dock .temperature-knob { width: 9rem; }
   .shifter { width: 6.8rem; }
-  /* Lists of choices wrap into rows: a phone has no height to spare. */
-  .dock .segmented.column { flex-direction: row; max-width: 17rem; }
-  .dock .segmented.column button { flex: 1 1 auto; }
-  .dock .dock-section .susp-track { height: 6rem; }
-}
-/* Drive, phone on its side: clutch and lever under the left thumb, the stick under the right, road between. */
-@media (max-height: 520px) and (min-width: 600px) {
-  .dock-main:has(.stick) { width: 100%; justify-content: flex-start; background: none; border: 0; max-height: none; }
-  .dock-main:has(.stick) > .dock-section { background: #0b0e12d9; border: 0; border-radius: 8px; padding: 0.3rem 0.45rem; }
-  .dock-main:has(.stick) > .dock-section + .dock-section { margin-left: 0.3rem; }
-  .dock-main:has(.stick) > .dock-section:has(.stick) { margin-left: auto; }
-  .dock-main:has(.stick) > .hud { order: -1; }
 }
 
 /* Test drive: messages over the view, the steering pad, the corner table. */
@@ -483,9 +440,6 @@ button.hazard.on { border-color: #ff5a4a; color: #ffd0c4; }
 .td-cluster.touch .telltales { position: absolute; top: calc(100% + 0.3rem); left: 0; background: #0b0e12cc; border-radius: 6px; padding: 0.25rem 0.35rem; pointer-events: none; }
 
 /* The lights view */
-.lights-group { display: grid; gap: 0.4rem; align-self: center; }
-.lights-turn { display: flex; align-items: center; gap: 0.35rem; align-self: center; }
-.lights-turn .hazard { padding: 0.4rem 0.6rem; font-size: 0.85rem; }
 .light-diagram { width: 100%; background: #10151c; border-radius: 6px; user-select: none; }
 .light-diagram .path { cursor: pointer; }
 .light-diagram .back { fill: transparent; }
@@ -729,16 +683,3 @@ button.hazard.on { border-color: #ff5a4a; color: #ffd0c4; }
 @media (min-width: 761px) { .td-menu-crumb { display: none; } }
 /* A touch screen: the buttons as big as the phone's height allows (thumb-sized on most, still fitting a small one). */
 @media (hover: none) and (pointer: coarse) { .app.immersive:has(.td-bar) { --icon-button: clamp(2rem, 10.5vh, 2.6rem); } }
-
-/* The views' docks in sections (2026-12-23, see kit.css). */
-.dock .steer-section .dock-section-body { display: grid; grid-template-columns: auto auto auto; justify-items: center; gap: 0.3rem 0.6rem; }
-.dock .steer-section .steer-centre { grid-column: 2; }
-.dock .segmented.stalk button { min-width: 4.6rem; }
-.dock .segmented.stalk strong { font-size: 0.95rem; }
-.dock .dock-section .susp-wheels { width: 7.5rem; margin-inline: auto; }
-.dock .dock-section .susp-wheels button { position: relative; }
-.dock .dock-section .susp-wheels button[aria-checked='true'], .dock .dock-section .susp-wheels button.current { background: #2a1d10; border-color: #ff8a1f; color: #ffd2a8; }
-.dock .dock-section .temperature-knob { width: 11rem; }
-.dock .dock-section .temperature-knob kbd { position: static; }
-.dock .dock-section .susp-track { height: 7.5rem; }
-.dock .dock-section .turn-arrow { position: relative; }

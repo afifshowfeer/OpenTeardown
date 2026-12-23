@@ -1,4 +1,4 @@
-import { Dock, Section, Segmented, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Choices, Select, Toggle, useKeys, ViewBar, type Action } from '@openteardown/core/controls'
 import type { WiperMode } from '../sim/wipers.ts'
 import { useWipers, type WiperLook } from '../sim/wiperStore.ts'
 import { WIPER_LOOKS } from '../sim/wiperView.ts'
@@ -24,7 +24,7 @@ const ACTIONS: Action[] = [
   { id: 'down', label: 'Stalk down', keys: ['KeyS', 'ArrowDown'], press: () => step(-1) },
 ]
 
-/** The wiper stalk as printed on it, each position's full name under it (2026-12-23). */
+/** The wiper stalk as one pill (2026-12-23): its positions as printed on it, the full name on hover. */
 export default function WiperControls() {
   const mode = useWipers((s) => s.mode)
   const setMode = useWipers((s) => s.setMode)
@@ -38,7 +38,7 @@ export default function WiperControls() {
   const keys = useKeys('wipers', ACTIONS)
 
   return (
-    <Dock
+    <ViewBar
       looks={{ looks: WIPER_LOOKS, value: look, onChange: setLook }}
       settings={
         <>
@@ -49,10 +49,8 @@ export default function WiperControls() {
       }
       keys={keys}
     >
-      <Section title="Wiper stalk">
-        <Segmented label="Wiper switch" value={mode} onChange={setMode} className="stalk"
-          choices={POSITIONS.map((p) => ({ value: p.mode, label: <strong>{p.label}</strong>, note: p.name, hotkey: keys.name(p.mode) }))} />
-      </Section>
-    </Dock>
+      <Choices label="Wiper stalk" value={mode} onChange={setMode}
+        options={POSITIONS.map((p) => ({ value: p.mode, label: p.name, text: p.label, hotkey: keys.name(p.mode) }))} />
+    </ViewBar>
   )
 }

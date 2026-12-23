@@ -1,4 +1,4 @@
-import { Dock, Icon, Section, Segmented, Select, Switch, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Choices, Pill, Select, Slider, Toggle, useKeys, ViewBar, ViewButton, type Action } from '@openteardown/core/controls'
 import { useAc, type AcLook, type EngineSpeed } from '../sim/acStore.ts'
 import { AC_LOOKS } from '../sim/acView.ts'
 
@@ -20,18 +20,18 @@ const ACTIONS: Action[] = [
 ]
 
 /**
- * Climate (2026-12-23): first the conditions (the engine, which turns the compressor, and the weather outside), then the
- * climate panel in the order a dashboard has it: temperature, fan, then the A/C and recirculation buttons.
+ * Climate as one slim bar (2026-12-23): the conditions first (the engine, which turns the compressor, and the air
+ * outside), then the panel as a dashboard has it: temperature (blue to red), fan, A/C, recirculation.
  */
 export default function AcControls() {
   const s = useAc()
   const set = s.set
 
   const keys = useKeys('climate', ACTIONS)
-  const heat = s.temperature === 0 ? 'full cold' : s.temperature === 1 ? 'full hot' : `${Math.round(s.temperature * 100)}% hot`
+  const heat = s.temperature === 0 ? 'cold' : s.temperature === 1 ? 'hot' : `${Math.round(s.temperature * 100)}%`
 
   return (
-    <Dock
+    <ViewBar
       looks={{ looks: AC_LOOKS, value: s.look, onChange: (look: AcLook) => set({ look }) }}
       settings={
         <>
@@ -45,32 +45,20 @@ export default function AcControls() {
       }
       keys={keys}
     >
-      <Section title="Car and weather" className="stacked">
-        <Segmented label="Engine speed" value={s.engine} onChange={(engine: EngineSpeed) => set({ engine })}
-          choices={ENGINE.map(({ value, label }) => ({ value, label, note: value === 'cruise' || value === 'high' ? 'rpm' : 'engine' }))} />
-        <label className="dock-range">
-          <span>Outside <strong>{s.outside} °C</strong></span>
-          <input type="range" min={-15} max={45} step={1} value={s.outside} aria-label="Outside air temperature"
-            onChange={(e) => set({ outside: Number(e.target.value) })} />
-        </label>
-      </Section>
-      <Section title="Temperature">
-        <label className="temperature-knob">
-          <span><strong>{heat}</strong> <kbd>{keys.name('colder')}</kbd> <kbd>{keys.name('warmer')}</kbd></span>
-          <input type="range" min={0} max={1} step={0.05} value={s.temperature} aria-label="Temperature knob"
-            onChange={(e) => set({ temperature: Number(e.target.value) })} />
-        </label>
-      </Section>
-      <Section title="Fan">
-        <Segmented label="Fan speed" value={s.fan} onChange={(fan: number) => set({ fan })}
-          choices={[0, 1, 2, 3, 4].map((f) => ({ value: f, label: f === 0 ? 'Off' : String(f), hotkey: keys.name(`fan${f}`) }))} />
-      </Section>
-      <Section title="Air" className="stacked">
-        <Switch on={s.ac} label="A/C" icon={<Icon name="climate" />} tone="blue" hotkey={keys.name('ac')} onToggle={() => set({ ac: !s.ac })}
-          title="Air conditioning: the compressor cools and dries the air" />
-        <Switch on={s.recirculate} label="Recirculate" icon={<Icon name="recirculate" />} hotkey={keys.name('recirculate')}
-          onToggle={() => set({ recirculate: !s.recirculate })} title="Take the air from the cabin instead of from outside" />
-      </Section>
-    </Dock>
+      <Choices label="Engine speed" lead="engine" value={s.engine} onChange={(engine: EngineSpeed) => set({ engine })}
+        options={ENGINE.map(({ value, label }) => ({ value, text: label, label: value === 'off' || value === 'idle' ? `Engine ${label.toLowerCase()}` : `Engine at ${label} rpm` }))} />
+      <Slider icon="thermo" label="Outside air temperature" value={s.outside} min={-15} max={45} step={1} className="cold-hot" width="4.5rem"
+        show={`${s.outside} °C`} onChange={(outside) => set({ outside })} />
+      <Slider icon="heat" label="Temperature knob" value={s.temperature} min={0} max={1} step={0.05} className="cold-hot" width="5rem"
+        show={heat} hotkeys={[keys.name('colder'), keys.name('warmer')]} onChange={(temperature) => set({ temperature })} />
+      <Choices label="Fan speed" lead="fan" value={s.fan} onChange={(fan: number) => set({ fan })}
+        options={[0, 1, 2, 3, 4].map((f) => ({ value: f, text: f === 0 ? 'Off' : String(f), label: f ? `Fan ${f}` : 'Fan off', hotkey: f ? undefined : keys.name('fan0') }))} />
+      <Pill label="Air">
+        <ViewButton icon="climate" tone="blue" pressed={s.ac} hotkey={keys.name('ac')} onClick={() => set({ ac: !s.ac })}
+          label={s.ac ? 'A/C on: the compressor cools and dries the air' : 'A/C off'} />
+        <ViewButton icon="recirculate" tone="green" pressed={s.recirculate} hotkey={keys.name('recirculate')} onClick={() => set({ recirculate: !s.recirculate })}
+          label={s.recirculate ? 'Recirculating the cabin air' : 'Fresh air from outside (press to recirculate)'} />
+      </Pill>
+    </ViewBar>
   )
 }
