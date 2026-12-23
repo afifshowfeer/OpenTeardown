@@ -241,6 +241,8 @@ def ramp(ctx, coll):
 
 # ---------------------------------------------------------------- the workshop
 
+FLOOD_HEIGHT = 4.4  # the floodlight's lens above the workshop's floor (worldLamps.ts LAMPS.WB_yk_flood.drop)
+
 def workshop(ctx, coll):
     ws = Y.WORKSHOP
     x0, x1 = ws["x"]
@@ -249,7 +251,7 @@ def workshop(ctx, coll):
     zb = _z((x0 + x1) / 2, ym) + Y.SLAB
     ze, zr = zb + ws["eaves"], zb + ws["ridge"]
     M = {"clad": 0, "clad_y": 1, "roof": 2, "roller": 3, "trim": 4, "glass": 5, "steel": 6, "dark": 7, "conc": 8,
-         "white": 9, "black": 10, "lamp": 11}
+         "white": 9, "black": 10, "lamp": 11, "flood": 12}
     b = kit.Buf()
     # Plinth and walls (the gables reach the ridge).
     v, f = kit.box(((x0 + x1) / 2, ym, zb - 0.35), (x1 - x0 + 0.12, y1 - y0 + 0.12, 0.6))
@@ -308,10 +310,18 @@ def workshop(ctx, coll):
     b.add(v, f, M["white"])
     v, f = kit.place_text("WORKSHOP", 0.72, (x1 + 0.07, ym, zb + 3.38), (0, 1, 0), (0, 0, 1))
     b.add(v, f, M["black"])
+    # The yard's floodlight, under the gable's eaves, over the name board: it lights the yard by night (worldLamps.ts).
+    fx, fz = x1 + 0.5, zb + FLOOD_HEIGHT
+    v, f = kit.beam((x1, ym, fz + 0.12), (fx, ym, fz + 0.12), 0.08, 0.08)
+    b.add(v, f, M["dark"])
+    v, f = kit.box((fx, ym, fz), (0.5, 0.7, 0.24))
+    b.add(v, f, M["dark"])
+    v, f = kit.box((fx, ym, fz - 0.02), (0.42, 0.6, 0.03))
+    b.add(v, f, M["flood"])
     m = ctx.mats
     b.object("Zone_Yard_Workshop", coll, [m["yk_cladding"], m["yk_cladding_y"], m["yk_roof"], m["yk_roller"], m["yk_trim"],
                                          m["yk_glass"], m["yk_steel"], m["yk_dark_steel"], m["yk_concrete_box"],
-                                         m["yk_sign_white"], m["yk_paint_black"], m["yk_lamp"]], uv="box")
+                                         m["yk_sign_white"], m["yk_paint_black"], m["yk_lamp"], m["yk_flood"]], uv="box")
     return [{"kind": "solid", "zone": Y.ZONE, "name": "workshop", "shape": "box",
              "centre": _r3(((x0 + x1) / 2, ym, zb + ws["ridge"] / 2)),
              "size": [round(x1 - x0 + 0.12, 3), round(y1 - y0 + 0.12, 3), ws["ridge"]], "yaw": 0.0}]
