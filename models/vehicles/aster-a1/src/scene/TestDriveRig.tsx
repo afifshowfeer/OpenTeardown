@@ -9,12 +9,13 @@ import { Buzz } from '../sim/feel.ts'
 import { buzzOnce, engineBeat, stopEngineBeat } from '../ui/haptics.ts'
 import { useTouchPrefs } from '../ui/touchPrefs.ts'
 import {
-  attachGeometry, bodyLift, CHASE, groundHeight, roadAt, isSystemCamera, jumps, lampOutput, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,
+  attachGeometry, bodyLift, cabinOutput, CHASE, groundHeight, roadAt, isSystemCamera, jumps, lampOutput, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,
 } from '../sim/testDriveStore.ts'
 import { DrivelinePoser } from './pose/driveline.ts'
 import { SteeringPoser } from './pose/steering.ts'
 import { SuspensionPoser, type SteeringInput } from './pose/suspension.ts'
 import { BrakePoser, type BrakePose } from './pose/brakes.ts'
+import { CabinPoser } from './pose/cabin.ts'
 import { LampPoser } from './pose/lamps.ts'
 import { LampGlare, seeGlare } from './lampGlare.ts'
 import { carBody } from './headlampBeam.ts'
@@ -74,7 +75,16 @@ function enclosedShadow(mesh: Object3D, root: Object3D) {
   return false
 }
 
+/** The cabin and the trim on the doors' insides, seen from outside only through the glass. */
+const CABIN = new Set(['Interior_Assembly', 'Panel_DoorFL_Card', 'Panel_DoorFR_Card', 'Panel_DoorRL_Card', 'Panel_DoorRR_Card', 'Panel_Tailgate_Card'])
+function isCabin(mesh: Object3D, root: Object3D) {
+  for (let o: Object3D | null = mesh; o && o !== root; o = o.parent) if (CABIN.has(o.name)) return true
+  return false
+}
+
 /** A caster's shadow: a casing casts unless see-through; an enclosed part only when the shell is see-through. */
+/** The cameras in the cabin, where the engine is heard through the bulkhead and the relay ticks close by. */
+const inCabin = (mode: CameraMode) => mode === 'bonnet' || mode === 'driver'
 const casts = (c: { casing: boolean; enclosed: boolean }, seeThrough: boolean) => (seeThrough ? !c.casing : !c.enclosed)
 
 const Y = new Vector3(0, 1, 0)
@@ -116,6 +126,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     const steering = new SteeringPoser(root)
     const brakes = new BrakePoser(root)
     const lamps = new LampPoser(root)
+    const cabin = new CabinPoser(root)
     const inside = new InsideParts(root)
     // The cheap copy for the cameras outside the car (carProxy.ts). Read now, while every part is at rest and plain.
     const proxy = new CarProxy({
@@ -128,6 +139,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
         ...brakes.abs.map((m) => [m, 'abs'] as const), ...lamps.glowing,
       ]),
       inside: (mesh) => inside.has(mesh),
+      cabin: (mesh) => isCabin(mesh, root),
     })
     return {
       geometry,
@@ -136,6 +148,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       susp,
       brakes,
       lamps,
+      cabin,
       inside,
       proxy,
       cameras: new TestDriveCameras(root),
@@ -186,6 +199,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     rig.driveline.restore()
     rig.driveline.setRigged(false)
     rig.lamps.restore()
+    rig.cabin.restore()
     glareRef.current?.hide()
     arrowsRef.current?.update(null)
   }), [rig])
@@ -435,14 +449,14 @@ export default function TestDriveRig({ root, pose }: RigProps) {
         rear.set(0, 0, -1).applyQuaternion(pose.quaternion)
         toCamera.subVectors(camera.position, pose.position)
         const distance = toCamera.length()
-        sound.current.setListener(state.camera.mode === 'bonnet', distance, distance > 0 ? rear.dot(toCamera) / distance : 0)
+        sound.current.setListener(inCabin(state.camera.mode), distance, distance > 0 ? rear.dot(toCamera) / distance : 0)
         sound.current.update(f, state.timeScale, silent)
         if (effects) sound.current.ground(effects.sim.out, Math.abs(f.speed), state.timeScale, silent)
         const flash = lampOutput()
         const closed = flash.LitTurnL + flash.LitTurnR > 0
         if (closed !== relay.current) {
           relay.current = closed
-          if (!silent) sound.current.relay(closed, state.camera.mode === 'bonnet' ? 1 : 0.25 * Math.max(0, 1 - distance / 6))
+          if (!silent) sound.current.relay(closed, inCabin(state.camera.mode) ? 1 : 0.25 * Math.max(0, 1 - distance / 6))
         }
         if (!silent && !state.replay) {
           for (const e of f.events) {
@@ -556,6 +570,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     const { drawing, hoveredId } = useStore.getState()
     const lamps = lampOutput()
     rig.lamps.pose(lamps, drawing, null, dusk.lamps)
+    rig.cabin.pose(cabinOutput(rig.brakePose.handbrake ?? 0, f ? f.engine === 'cranking' || f.engine === 'running' : false), drawing, dusk.lamps)
     if (drawing) glareRef.current?.hide()
     else glareRef.current?.update(lamps, dusk.glare)
     seeGlare(camera, !state.xray)

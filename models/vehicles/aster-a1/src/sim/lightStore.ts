@@ -1,8 +1,10 @@
 import { create } from 'zustand'
 import type { EngineState } from './drivetrain.ts'
-import { Lights, viewLights, type FuseId, type HeadSwitch, type LampOutput, type LightsView, type Side } from './lights.ts'
+import {
+  Lights, newTelltales, viewLights, type CabinOutput, type FuseId, type HeadSwitch, type LampOutput, type LightsView, type Side,
+} from './lights.ts'
 
-export type LightLook = 'all' | 'front' | 'rear' | 'wall'
+export type LightLook = 'all' | 'front' | 'rear' | 'dash' | 'wall'
 
 /**
  * The lights view: the same lamps and rules as the test drive's (lights.ts), worked by hand on a car standing in a dark
@@ -108,6 +110,10 @@ export const useLights = create<LightState>((set, get) => {
 
 /** The lamps as they are now, for the garage's lights. */
 export const lampOnBench = (): LampOutput => bench.out
+
+const benchCabin: CabinOutput = { indicator: null, hazards: false, telltales: newTelltales() }
+/** The stalk, the hazard button and the telltales as they are now. The car here has no handbrake on. */
+export const cabinOnBench = (): CabinOutput => bench.cabin(0, benchCabin)
 
 /** Moves the bench on by `dt` s of real time and publishes the lamps when they changed. */
 export function stepLights(dt: number): LampOutput {

@@ -12,7 +12,9 @@ import {
   type Held, type KeyControls, type Message, type MomentReplay, type PadControls, type PointerControls,
 } from './testDriveLogic.ts'
 import { Replay, copyFrame, type ReplayCar } from './replay.ts'
-import { Lights, newOutput, packLamps, unpackLamps, viewLights, type HeadSwitch, type LampOutput, type LightsView, type Side } from './lights.ts'
+import {
+  Lights, newOutput, newTelltales, packLamps, telltales, unpackLamps, viewLights, type CabinOutput, type HeadSwitch, type LampOutput, type LightsView, type Side,
+} from './lights.ts'
 
 /**
  * The test drive view's store (docs/TEST_DRIVE.md 8.1): opens the view, loads the island's ground for the physics,
@@ -58,7 +60,7 @@ export const SPOTS: Record<string, Spot> = {
 }
 
 /** Driving cameras (`V` cycles) and the cameras fixed to the car that look at one system (`C` cycles). */
-export const DRIVING_CAMERAS = ['chase', 'bonnet', 'orbit', 'trackside'] as const
+export const DRIVING_CAMERAS = ['chase', 'bonnet', 'driver', 'orbit', 'trackside'] as const
 export const SYSTEM_CAMERAS = ['suspension', 'frontLeft', 'frontRight', 'rear', 'antiRollBar', 'steering', 'engine', 'gearbox', 'differential', 'brakes', 'cooling'] as const
 export type DrivingCamera = (typeof DRIVING_CAMERAS)[number]
 export type SystemCamera = (typeof SYSTEM_CAMERAS)[number]
@@ -66,7 +68,7 @@ export type CameraMode = DrivingCamera | SystemCamera
 export const isSystemCamera = (mode: CameraMode): mode is SystemCamera => (SYSTEM_CAMERAS as readonly string[]).includes(mode)
 
 export const CAMERA_LABELS: Record<CameraMode, string> = {
-  chase: 'Chase', bonnet: 'Bonnet', orbit: 'Orbit', trackside: 'Trackside',
+  chase: 'Chase', bonnet: 'Bonnet', driver: "Driver's seat", orbit: 'Orbit', trackside: 'Trackside',
   suspension: 'Suspension, all four', frontLeft: 'Suspension, front left', frontRight: 'Suspension, front right',
   rear: 'Suspension, rear', antiRollBar: 'Anti-roll bar', steering: 'Steering', engine: 'Engine', gearbox: 'Clutch and gearbox',
   differential: 'Differential', brakes: 'Brakes', cooling: 'Cooling',
@@ -647,6 +649,20 @@ function publishLights(bits?: number) {
 
 /** The lamps as they are now, or as the replay showing had them. */
 export const lampOutput = (): LampOutput => (useTestDrive.getState().replay ? replayLamps : lights.out)
+
+const cabinNow: CabinOutput = { indicator: null, hazards: false, telltales: newTelltales() }
+/**
+ * The indicator stalk, the hazard button and the telltales (CAR_REVAMP.md phase 9), live or as a replay shows them. A replay
+ * keeps the lamps but not the switches, so there the stalk and the button rest while the telltales follow the lamps.
+ * `handbrake` is the lever's travel, 0 to 1; `keyOn` whether the frame's engine is cranking or running.
+ */
+export function cabinOutput(handbrake: number, keyOn: boolean): CabinOutput {
+  if (!useTestDrive.getState().replay) return lights.cabin(handbrake, cabinNow)
+  cabinNow.indicator = null
+  cabinNow.hazards = false
+  telltales(replayLamps, handbrake, keyOn, cabinNow.telltales)
+  return cabinNow
+}
 
 /** Works the lamps from the frame. They only read it: nothing here reaches the simulation. */
 function workLights(f: TestDriveFrame) {
