@@ -220,12 +220,17 @@
   .dock .susp-pick button { padding: 0.15rem 0.35rem; font-size: 0.75rem; }
   .dock .temperature-knob { width: 9rem; }
   .shifter { width: 6.8rem; }
+  /* Lists of choices wrap into rows: a phone has no height to spare. */
+  .dock .segmented.column { flex-direction: row; max-width: 17rem; }
+  .dock .segmented.column button { flex: 1 1 auto; }
+  .dock .dock-section .susp-track { height: 6rem; }
 }
 /* Drive, phone on its side: clutch and lever under the left thumb, the stick under the right, road between. */
 @media (max-height: 520px) and (min-width: 600px) {
   .dock-main:has(.stick) { width: 100%; justify-content: flex-start; background: none; border: 0; max-height: none; }
-  .dock-main:has(.stick) > .pedal { background: #0b0e12d9; border-radius: 8px; padding: 0.3rem; }
-  .dock-main:has(.stick) > .pedal:has(.stick) { order: 2; margin-left: auto; }
+  .dock-main:has(.stick) > .dock-section { background: #0b0e12d9; border: 0; border-radius: 8px; padding: 0.3rem 0.45rem; }
+  .dock-main:has(.stick) > .dock-section + .dock-section { margin-left: 0.3rem; }
+  .dock-main:has(.stick) > .dock-section:has(.stick) { margin-left: auto; }
   .dock-main:has(.stick) > .hud { order: -1; }
 }
 
@@ -724,3 +729,16 @@ button.hazard.on { border-color: #ff5a4a; color: #ffd0c4; }
 @media (min-width: 761px) { .td-menu-crumb { display: none; } }
 /* A touch screen: the buttons as big as the phone's height allows (thumb-sized on most, still fitting a small one). */
 @media (hover: none) and (pointer: coarse) { .app.immersive:has(.td-bar) { --icon-button: clamp(2rem, 10.5vh, 2.6rem); } }
+
+/* The views' docks in sections (2026-12-23, see kit.css). */
+.dock .steer-section .dock-section-body { display: grid; grid-template-columns: auto auto auto; justify-items: center; gap: 0.3rem 0.6rem; }
+.dock .steer-section .steer-centre { grid-column: 2; }
+.dock .segmented.stalk button { min-width: 4.6rem; }
+.dock .segmented.stalk strong { font-size: 0.95rem; }
+.dock .dock-section .susp-wheels { width: 7.5rem; margin-inline: auto; }
+.dock .dock-section .susp-wheels button { position: relative; }
+.dock .dock-section .susp-wheels button[aria-checked='true'], .dock .dock-section .susp-wheels button.current { background: #2a1d10; border-color: #ff8a1f; color: #ffd2a8; }
+.dock .dock-section .temperature-knob { width: 11rem; }
+.dock .dock-section .temperature-knob kbd { position: static; }
+.dock .dock-section .susp-track { height: 7.5rem; }
+.dock .dock-section .turn-arrow { position: relative; }

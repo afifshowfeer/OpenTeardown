@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Dock, Looks, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Dock, Icon, Section, Segmented, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
 import { PICKED, useSusp, type SuspLook, type SuspPick } from '../sim/suspStore.ts'
 import { SUSP_LOOKS } from '../sim/suspView.ts'
 import type { Scenario } from '../sim/suspension.ts'
@@ -41,7 +41,10 @@ const ACTIONS: Action[] = [
   { id: 'centre', label: 'Centre', keys: ['KeyC'], press: () => useSusp.getState().centre() },
 ]
 
-/** Controls for the suspension view: which wheel, how far up or down, and roads to drive over. */
+/**
+ * The suspension, left to right as the test goes (2026-12-23): pick a wheel (the four laid out as seen from above,
+ * front at the top, or two or four together), push it up or down, or else drive over a road and watch.
+ */
 export default function SuspControls() {
   const s = useSusp()
   const track = useRef<HTMLDivElement>(null)
@@ -62,42 +65,29 @@ export default function SuspControls() {
 
   return (
     <Dock
+      looks={{ looks: SUSP_LOOKS, value: s.look, onChange: (look: SuspLook) => s.setLook(look) }}
       settings={
         <>
-          <Looks looks={SUSP_LOOKS} value={s.look} onChange={s.setLook} />
-          <Select label="Roads" value={s.slowMotion} onChange={s.setSlowMotion}
-            options={[[1, 'real speed'], [3, '3× slower'], [8, '8× slower']]} />
+          <Select label="Slow motion (roads)" value={s.slowMotion} onChange={s.setSlowMotion}
+            options={[[1, 'off'], [3, '3× slower'], [8, '8× slower']]} />
           <Toggle label="See-through wheel arches" checked={s.xray} onChange={s.setXray} />
         </>
       }
       keys={keys}
     >
-        <div className="susp-pick">
-          <div className="susp-wheels" role="radiogroup" aria-label="Wheel to move">
-            {WHEELS.map((w) => (
-              <button key={w.pick} role="radio" aria-checked={s.pick === w.pick} className={picked.includes(w.pick as never) ? 'current' : ''}
-                title={w.label} onClick={() => s.setPick(w.pick)}>
-                {w.pick} <kbd>{keys.name(w.pick)}</kbd>
-              </button>
-            ))}
-          </div>
-          <div className="engine-speed" role="radiogroup" aria-label="Wheels together">
-            {GROUPS.map((g) => (
-              <button key={g.pick} role="radio" aria-checked={s.pick === g.pick} className={s.pick === g.pick ? 'current' : ''}
-                onClick={() => s.setPick(g.pick)}>
-                {g.label} <kbd>{keys.name(g.pick)}</kbd>
-              </button>
-            ))}
-          </div>
-          <div className="engine-speed driving" role="group" aria-label="Drive over">
-            <span className="muted small">Drive over</span>
-            {SCENARIOS.map((x) => (
-              <button key={x.kind} className={s.scenario === x.kind ? 'current' : ''} onClick={() => s.play(x.kind)}>
-                {x.label} <kbd>{keys.name(x.kind)}</kbd>
-              </button>
-            ))}
-          </div>
+      <Section title="Wheel" className="stacked">
+        <div className="susp-wheels" role="radiogroup" aria-label="Wheel to move, seen from above">
+          {WHEELS.map((w) => (
+            <button key={w.pick} role="radio" aria-checked={s.pick === w.pick} className={picked.includes(w.pick as never) ? 'current' : ''}
+              title={w.label} onClick={() => s.setPick(w.pick)}>
+              {w.pick} <kbd>{keys.name(w.pick)}</kbd>
+            </button>
+          ))}
         </div>
+        <Segmented label="Wheels together" value={s.pick} onChange={s.setPick}
+          choices={GROUPS.map((g) => ({ value: g.pick, label: g.label, hotkey: keys.name(g.pick) }))} />
+      </Section>
+      <Section title="Push it">
         <div className="pedal">
           <div
             ref={track}
@@ -119,14 +109,19 @@ export default function SuspControls() {
             <div className="susp-fill" style={{ top: `${Math.min(at, restAt)}%`, height: `${Math.abs(at - restAt)}%` }} />
             <div className="susp-knob" style={{ top: `${at}%` }} />
           </div>
-          <span>
-            <kbd>{keys.name('up')}</kbd> <kbd>{keys.name('down')}</kbd>
-          </span>
+          <span className="pedal-value"><kbd>{keys.name('up')}</kbd> <kbd>{keys.name('down')}</kbd></span>
           <strong>{travel >= 0 ? '+' : ''}{(travel * 1000).toFixed(0)} mm</strong>
-          <button onClick={s.centre}>
-            Centre <kbd>{keys.name('centre')}</kbd>
-          </button>
         </div>
+        <button className="dock-button" onClick={s.centre} title="Back to where it rests">
+          <Icon name="centre" />
+          <span>Centre</span>
+          <kbd>{keys.name('centre')}</kbd>
+        </button>
+      </Section>
+      <Section title="Or drive over">
+        <Segmented column label="Roads to drive over" value={s.scenario ?? null} onChange={(kind: Scenario) => s.play(kind)}
+          choices={SCENARIOS.map((x) => ({ value: x.kind, label: x.label, hotkey: keys.name(x.kind) }))} />
+      </Section>
     </Dock>
   )
 }
