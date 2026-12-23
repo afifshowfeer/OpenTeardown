@@ -117,9 +117,9 @@ export function boardText(zone: number, params: Record<string, any> = {}): Board
       'Rule: reach the end with no bump stop hits. Timed.',
       'A deep hole hits the stop slow or fast: steer round it.'] }
     case 4: return { title: 'Rock garden', lines: [
-      'One wheel up, its opposite down: the suspension twists.',
-      'The open differential spins the light wheel: low gear, gentle clutch.',
-      `Rule: the sump never touches; drive never lost over ${n('max_drive_loss_s', 2)} s.`] }
+      'Yellow dots mark the easy line, red the hard one (20 cm ledges).',
+      'One wheel up, its opposite down: the open diff spins the light one.',
+      `Rule: sump clear, across in ${n('max_time_s', 150)} s, no wheel spin over ${n('max_drive_loss_s', 2)} s.`] }
     case 5: return { title: 'Hill climb', lines: [
       '1 km rising from 8 % to 22 %: change down before the engine labours.',
       'Watch the thermostat open and the fans come on.',
@@ -398,6 +398,11 @@ class RockCrossing extends Rule {
       this.was[k] = now ? 1 : 0
     }
     const max = this.spec.params.max_drive_loss_s ?? 2
+    const limit = this.spec.params.max_time_s
+    if (typeof limit === 'number' && ctx.elapsed > limit) {
+      this.fail(`Over the ${limit} s limit: pick a line before you reach the rock and keep the car moving; stopping to think on a ledge is where the time goes.`)
+      return
+    }
     this.note = this.loss > 0 ? `wheel spinning ${r1(this.loss)} s` : `${this.lifts} wheel lift${this.lifts === 1 ? '' : 's'}`
     if (this.loss > max) this.fail(`Drive lost for over ${max} s: a front wheel spun while the car stood still. The open differential sends the torque to the light wheel; use a low gear and a gentle clutch, and pick a line that keeps both fronts down.`)
   }
@@ -410,7 +415,7 @@ class RockCrossing extends Rule {
     const others = t[1] + t[2] + t[3] + t[4] + t[5]
     return {
       reason: passed ? `Across in ${r1(ctx.elapsed)} s with the sump clear; the longest the wheels spun with the car stopped was ${r1(this.longest)} s.${others > 0 ? ' The sills or the beam brushed rocks in the wheel tracks: that is allowed, they sit outboard where the rocks pass under.' : ''}` : this.failure!,
-      figures: [fig('Time', ctx.elapsed, 's'), fig('Longest drive loss', this.longest, 's'), fig('Wheel lifts', this.lifts),
+      figures: [fig('Time', ctx.elapsed, 's'), fig('Limit', this.spec.params.max_time_s ?? '-', 's'), fig('Longest drive loss', this.longest, 's'), fig('Wheel lifts', this.lifts),
         fig('Sump touched', t[0] ? `${t[0]}×` : 'no'), fig('Gearbox touched', t[1] ? `${t[1]}×` : 'no'),
         fig('Rear beam touched', t[2] + t[3] ? `${t[2] + t[3]}×` : 'no'), fig('Sills touched', t[4] + t[5] ? `${t[4] + t[5]}×` : 'no')],
     }

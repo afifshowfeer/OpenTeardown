@@ -80,7 +80,7 @@ and small-scale noise is added by a fixed seed, so every visit is the same world
 | 1 | **Workshop yard** | Flat concrete, 60 × 40 m | Start, stop, clutch take-up, hill-start ramp (a 15 % ramp 20 m long), turning circle (a painted circle the size `turningCircle()` gives for full lock) |
 | 2 | **Skid pad and slalom** | Flat asphalt, 80 m circle, cones at 18 m | Steering geometry (Ackermann: inner wheel turns more), body roll, load moving to the outside wheels, the anti-roll bar twisting, understeer |
 | 3 | **Pothole lane** | Broken asphalt, 250 m | Single-wheel hits: potholes 0.3–0.8 m wide, 4–15 cm deep. Bump stops, dampers in bump and rebound, the tyre wrapping round a sharp edge |
-| 4 | **Rock garden** | Rocks 10–35 cm on packed dirt, 120 m | Articulation: one wheel up, its opposite down. Anti-roll bar and twist beam twisting, the open differential spinning the light wheel, low gear and clutch control |
+| 4 | **Rock garden** | A rock crawl over 77 m of a 120 m dirt track (world revamp 8A): bedrock slabs, a ledge staircase, a twisting gully, a boulder choke, a crest with a blind drop and diagonal humps, packed dirt and loose stones between. Two lines marked with paint dots and cairns: yellow (easy: ledges to 15 cm, nothing touches) and red (hard: 20 cm ledges, the floor scrapes) | Articulation, ground clearance, approach, departure and breakover angles: one wheel up, its opposite down, the twist beam and anti-roll bar twisting, the open differential spinning the light wheel; reading a line, low gear and clutch control |
 | 5 | **Hill climb** | Asphalt, rising 8 % to 22 % over 1 km (10 m to 140 m) | Engine load: revs falling, full throttle, changing down, lugging, the stall. Coolant warming, thermostat opening, fans. Weight moving back so the front (driven) wheels lose grip |
 | 6 | **Switchbacks** | Asphalt, 7 hairpins of 12 m radius (widened up to 2.5 m), legs 13 %, hairpins 7 % | Full steering lock, rack at its stops, low-speed clutch work uphill and downhill |
 | 7 | **Ridge descent** | Asphalt, 840 m from the summit (140 m) to 29 m; 760 m of it at 14 % | Brake heat and fade, engine braking in a low gear, the difference between them |
@@ -122,7 +122,7 @@ Each point of the ground has a surface. The surface sets the tyre's grip, its ro
 | Concrete | 0.95 | 0.7 | 0.011 | Workshop yard |
 | Broken asphalt | 0.9 | 0.7 | 0.016 | Pothole lane |
 | Gravel | 0.6 | 0.5 | 0.03 | Forest trail; the peak comes at larger slip |
-| Packed dirt | 0.7 | 0.55 | 0.025 | Rock garden floor |
+| Packed dirt | 0.7 | 0.55 | 0.025 | Rock garden's low spots and its track |
 | Mud | 0.35 | 0.3 | 0.08 | Patches on the forest trail; drags hard |
 | Grass | 0.5 | 0.4 | 0.05 | Off-road everywhere else |
 | Rock | 0.8 | 0.6 | 0.012 | Rock tops |
@@ -156,8 +156,14 @@ The tyre-scale features and their physics shapes:
 
 - *Pothole:* an ellipse with a flat floor and a steep wall (45–70°), depth 4–15 cm. Drawn with broken edges, cracks
   running out from it, loose stones on its floor and sometimes standing water; the physics uses the clean ellipse.
-- *Rock:* a rounded lump, `h·(1 − (d/r)²)^0.6`, radius 0.2–0.6 m, height 10–35 cm. Drawn sculpted, with facets and
-  strata, fitted to the shape to within 1 cm where a tyre can touch it. Its top surface is rock.
+- *Rock crawl* (world revamp 8A, `world/wb/zones/rock_crawl.py`, `src/world/rockField.ts`): zone 4's rock is one shape
+  too large and too varied for parameters, so the drawn mesh itself is felt: a 5 cm height field made into about 135 000
+  triangles (within 8 mm of it; split to 20 cm where rock meets dirt and at the edges of the lines' wheel tracks, so the
+  rock is drawn where it is felt), written to `rock_field.bin` and drawn as `RockGarden_field`. Inside its rectangle the
+  physics asks those triangles first, with their surface (rock, packed dirt, loose stones) from a 10 cm map; the loose
+  stones are drawn as the stones pressed into the mesh and the soil's pebbles. Where soil lies over rock less than 1.5 cm
+  proud it is drawn as the dirt beside it, so the rock's edge, which follows its triangles, does not show. At its edges
+  it meets the track and the land within a few millimetres. (Until phase 8A: 52 rounded lumps, `h·(1 − (d/r)²)^0.6`.)
 - *Speed bump:* a circular-arc hump across the road, 7.5 cm high, 0.4 m long (and a 3.6 m long, 7 cm "speed table"
   in the town). Drawn with painted chevrons and wear.
 - *Kerb:* 12 cm step with a 45° chamfer, painted red and white on the switchbacks.
@@ -165,8 +171,8 @@ The tyre-scale features and their physics shapes:
 - *Dip and crest:* long-wave cosine bumps 20 m long, ± 0.4 m, on the forest trail.
 
 - *Rough ground* (world revamp 6.3, `world/wb/roughness.py`, `src/world/roughness.ts`): the same sine waves in both, by
-  ISO 8608: class C on the forest trail's gravel (4.9 mm rms), class D on the rock garden's dirt (9.7 mm), fading out
-  within 15 cm of a rock, at junctions, gates and the washboard. Waves of 1 to 10 m are drawn and felt; those of 0.5 to
+  ISO 8608: class C on the forest trail's gravel (4.9 mm rms; the rock garden's dirt, class D until phase 8A, is now in
+  its rock crawl's mesh), fading out at junctions, gates and the washboard. Waves of 1 to 10 m are drawn and felt; those of 0.5 to
   1 m, at most 3 mm, are felt only. On the shoulders of the other roads only those short ones. None on asphalt.
 - *Low things* (world revamp 6.4, `world/wb/low_things.py`, `src/world/lowThings.ts`): the 2,745 stones, logs and stumps
   lower than 0.45 m are ground to climb, each with its model's own shape on a 2 cm grid (`top` in `scatter.json`).
@@ -268,7 +274,7 @@ the running log, what is left and the merge to-do list are in `world/README.md` 
 |---|---|---|
 | 4a | Workshop yard (start) | Concrete slabs with joints, the 15 % hill-start ramp, painted turning circle, workshop building, gate, signposts, tyre stacks |
 | 4b | Pothole lane | 20–30 potholes of mixed size and depth, broken edges, crack networks, patches, loose gravel, water in some, warning signs |
-| 4c | Rock garden | 40–60 sculpted rocks (10–35 cm), packed-dirt floor, ruts, marker posts showing the line, a ground-clearance gauge |
+| 4c | Rock garden | 40–60 sculpted rocks (10–35 cm), packed-dirt floor, ruts, marker posts showing the line, a ground-clearance gauge (rebuilt as a rock crawl in world revamp 8A: see 3.2) |
 | 4d | Hill climb, switchbacks, ridge descent | Graded road, crash barriers, gradient signs (8 %, 14 %, 22 %), escape lane, hairpin kerbs, summit lookout |
 | 4e | Skid pad and slalom | Wide asphalt pad, painted circle, cones, timing gates, run-off |
 | 4f | Town block | Street grid, six speed bumps and a speed table, stop lines, pavements, simple buildings, street furniture |
@@ -392,10 +398,16 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
   cannot pass through. Contact pushes
   the body back with a soft spring and lots of damping and takes away its speed into the wall: the car stops, it does
   not bounce, nothing breaks.
-- **The underbody:** six points under the floor (the sump, the gearbox, the rear beam, the sills) are checked against the
-  ground. When one touches, it slides with high friction and the touching part flashes: grounding out on a rock is
-  a lesson about ground clearance, not a crash. Each point carries at most 40 kN (the floor gives), or a stump under the
-  car would throw it.
+- **The body against the ground** (world revamp 8B, `src/sim/vehicle.ts` `BODY_OUTLINE`, `tests/bodyContact.test.ts`): the
+  six underbody points (the sump, the gearbox, the rear beam, the sills) and about 90 more on the body's lower outline as
+  measured from `model.glb` (bumpers and their faces, the front underside and arch liners, the floor and its rails, the
+  fuel tank, the exhaust), each looking over a small patch of body. A point on the floor is pushed up and out; one on a
+  bumper's face meeting a ledge is pushed back along the ground's slope, so the nose stops at a step it cannot climb
+  (about 19° approach, 11.6° breakover, a 15 cm step under both front wheels or 20 cm under one). The floor together
+  carries at most 80 kN and the faces 200 kN, so a stump under the car does not throw it. A point only looks at the
+  ground when it could reach it within the next steps, which keeps the cost down (`tests/cost.test.ts`). When one touches,
+  the touching part flashes and the message says which (approach, departure, breakover): grounding out is a lesson about
+  ground clearance, not a crash.
 - **Cones and photocell stands** (world revamp 6.6, `src/sim/movables.ts`): 28 light things on the skid pad and the slalom that the
   car knocks over. Each is one simple body (3 to 4 kg) pushed by the bumper and the wheels, at most 16 moving at once. The car
   feels nothing of them, so no challenge changes. Any reset of the car stands them up; a replay shows them as they were.
@@ -566,9 +578,10 @@ One per zone, started by driving through its gate, timed or scored, with a resul
 - **Yard:** hill start on the 15 % ramp without rolling back more than 20 cm.
 - **Skid pad:** hold the circle at 40 km/h; the card shows the roll angle and the load on each tyre.
 - **Pothole lane:** reach the end with no bump stop hits, as fast as possible.
-- **Rock garden:** cross without grounding the sump, and without losing drive for more than 2 s. Only the sump fails
-  it: rocks in the wheel tracks pass under the sills and the beam ends as the car rolls over them, and those touches
-  are listed on the card.
+- **Rock garden:** cross the rock crawl inside 150 s without grounding the sump and without losing drive for more than
+  2 s (the time limit is provisional, from the test drives: the scripted driver takes the easy line in about a minute).
+  The easy (yellow) line can be driven with nothing touching; on the hard (red) one the floor and the tank scrape, which
+  is allowed: only the sump fails it, and every touch is listed on the card.
 - **Hill climb:** summit without stalling and without the coolant passing 105 °C.
 - **Switchbacks:** up and down without hitting the kerbs.
 - **Ridge descent:** bottom with front discs under 150 °C. One run on the brakes alone ends near 180 °C; in second or

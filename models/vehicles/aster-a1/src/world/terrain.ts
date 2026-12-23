@@ -20,6 +20,7 @@
 
 import { movable, type Ground, type MovableSpec, type Solid, type SurfaceGrip } from './ground.ts'
 import { decodeGreyPngAsync, inflateAsync, unpackHeights } from './terrainPng.ts'
+import { RockField, type RockFieldHeader } from './rockField.ts'
 import {
   addKerb, Ask, BACK, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod, roughMod, segmentBoxes,
   type RoadModel,
@@ -251,6 +252,9 @@ export class Terrain implements Ground {
   private qz = 0
   private qsurf = -1
   private qroad = false
+  /** Zone 4's rock crawl (rockField.ts): inside its rectangle it is the ground, before anything else. */
+  readonly rockField: RockField | null = null
+  private fieldIds = new Int32Array(0)
   private gravelId = 0
   private runoff = -1
 
@@ -286,6 +290,10 @@ export class Terrain implements Ground {
     if (start) this.startPosition = [start.position[0], start.position[1], start.position[2]]
 
     this.gravelId = this.idOf('gravel')
+    if (data.rockField) {
+      this.rockField = new RockField(data.rockField.header as RockFieldHeader, data.rockField.bytes)
+      this.fieldIds = Int32Array.from(this.rockField.header.surfaces, (n) => this.idOf(n))
+    }
     this.roads = data.roads.roads.map((r, i) => buildRoad(r, i, (n) => this.idOf(n)))
     this.buildRoadFeatures(data.features)
     for (const f of data.features) {
@@ -434,6 +442,18 @@ export class Terrain implements Ground {
   // ---------------------------------------------------------------- the query
 
   private query(x: number, y: number): void {
+    const field = this.rockField
+    if (field !== null) {
+      // On the rock crawl its triangles are the ground (the track and the land under it are drawn below it).
+      const h = field.height(x, y)
+      if (h === h) {
+        this.qz = h
+        this.qsurf = Ask.surface ? this.fieldIds[field.surfaceCode(x, y)] : -1
+        this.qroad = false
+        this.runoff = -1
+        return
+      }
+    }
     let best = this.landHeight(x, y)
     let surf = -1
     this.qroad = false
@@ -1102,9 +1122,11 @@ export async function loadTerrain(base: string, fetchFn: typeof fetch = fetch): 
     json<RoadsJson>('roads.json'), json<{ features: Feature[] }>('features.json'),
     json<ScatterJson>('scatter.json').catch(() => null),
   ])
-  const [img, inflated] = await Promise.all([decodeGreyPngAsync(png), inflateAsync(heightBytes)])
+  const field = features.features.find((f) => f.kind === 'rock_field')
+  const [img, inflated, fieldBytes] = await Promise.all([decodeGreyPngAsync(png), inflateAsync(heightBytes),
+    field ? bytes(field.file).then(inflateAsync) : Promise.resolve(null)])
   return new Terrain({
     heightHeader, heights: unpackHeights(inflated, heightHeader.size[0], heightHeader.size[1]), surfaceHeader, surfaceIds: img.pixels, roads,
-    features: features.features, scatter,
+    features: features.features, scatter, rockField: field && fieldBytes ? { header: field, bytes: fieldBytes } : null,
   })
 }

@@ -23,7 +23,7 @@ const FEATURES: Feature[] = [
   ch(1, 'yard', 'hill_start', { max_rollback_m: 0.2 }, [[34.5, -71.8, 10], [34.5, -76.2, 10]], [[60.5, -71.8, 13], [60.5, -76.2, 13]]),
   ch(2, 'skid_pad', 'hold_circle', { speed_kmh: 40, circle_radius_m: 40 }, [[336, -285, 6], [344, -285, 6]], [[336, -285, 6], [344, -285, 6]], { area: circle }),
   ch(3, 'potholes', 'no_bump_stop', { timed: true, max_bump_stop_hits: 0 }, [[1000, 3, 0], [1000, -3, 0]], [[1200, 3, 0], [1200, -3, 0]]),
-  ch(4, 'rock_garden', 'rock_crossing', { max_drive_loss_s: 2, no_grounding: true }, [[2000, 3, 0], [2000, -3, 0]], [[2100, 3, 0], [2100, -3, 0]]),
+  ch(4, 'rock_garden', 'rock_crossing', { max_drive_loss_s: 2, no_grounding: true, max_time_s: 150 }, [[2000, 3, 0], [2000, -3, 0]], [[2100, 3, 0], [2100, -3, 0]]),
   ch(5, 'hill_climb', 'hill_climb', { max_coolant_c: 105, no_stall: true }, [[3000, 3, 0], [3000, -3, 0]], [[3300, 3, 0], [3300, -3, 0]]),
   // Northwards: a = west end, so forward is north.
   { ...ch(6, 'switchbacks', 'switchbacks', { no_kerb: true, both_ways: true }, [[-3, 5000, 0], [3, 5000, 0]], [[-3, 5100, 0], [3, 5100, 0]]), road: 'switchbacks' },
@@ -192,7 +192,7 @@ test('pothole lane: a clean run passes with its time; a bump stop hit fails nami
   assert.equal(figure(hit, 'Most travel FR'), 60)
 })
 
-test('rock garden: crossing passes; spinning a wheel 3 s while stopped, or grounding the sump, fails', () => {
+test('rock garden: crossing passes; spinning a wheel 3 s while stopped, grounding the sump, or taking over the limit fails', () => {
   const ok = new Script(1990, 0, 0).go(2050, 0, 6).hold(1.5).go(2110, 0, 6).only()
   assert.ok(ok.passed, ok.reason)
   const s = new Script(1990, 0, 0).go(2050, 0, 6)
@@ -205,6 +205,9 @@ test('rock garden: crossing passes; spinning a wheel 3 s while stopped, or groun
   g.hook = (fr, d) => { fr.underbody[0] = d > 50 && d < 51 ? 800 : 0 }
   const grounded = g.go(2110, 0, 6).only()
   assert.ok(!grounded.passed && /sump touched/.test(grounded.reason), grounded.reason)
+  const slow = new Script(1990, 0, 0).go(2050, 0, 6).hold(150).go(2110, 0, 6).only()
+  assert.ok(!slow.passed && /150 s limit/.test(slow.reason), slow.reason)
+  assert.equal(figure(ok, 'Limit'), 150)
 })
 
 test('hill climb: the summit at 98 °C passes; the coolant past 105 °C or a stall fails', () => {
