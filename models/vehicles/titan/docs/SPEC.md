@@ -1,0 +1,288 @@
+# Titan: specification and hand calculations
+
+The Titan is a fictional 8x8 heavy chassis cab, built to show real truck mechanics: a turbo diesel with engine brake, a
+twin-plate clutch with a clutch brake, an 18-speed range-splitter gearbox, a transfer case with lockable differentials,
+air brakes with spring parking brakes, leaf-sprung solid front axles and a walking-beam bogie. The brief is `TRUCK.md`
+(task 12). This file is phase 0's: what the specification is, how it was checked by hand, and what phase 0 changed.
+
+Every figure lives in one place, [`src/spec.ts`](../src/spec.ts). The simulation, the tests, the bench and (from phase 8)
+the Blender build all read it. To change a figure: change it there, note it in `TRUCK.md` section 8, and run
+`npm run bench -w @openteardown/titan -- spec`. That rewrites the calculations below, and `npm test` checks them against
+section 4's targets (`tests/spec.test.ts`).
+
+All figures are illustrative and plausible for a 2020s European 8x8 off-road chassis cab. None is a real truck's.
+
+## 1. Frame of reference
+
+As the car's: X to the truck's left, Y up, Z forward, metres. The origin is on the ground on the centre line, midway between
+axle 1 and axle 4, with the truck empty and at rest. Axles sit at Z = +3.10, +1.40, −1.65 and −3.10; the bogie's trunnions
+are at −2.375. Wheels are numbered axle by axle, left then right (0 = 1L … 7 = 4R).
+
+## 2. From the reference pictures
+
+The three pictures in `mod 2/truck reference/` stay out of the repo. They look like screenshots from a commercial game.
+
+**Taken from them (the kind of machine, its layout and proportions only):**
+
+- A cab-over rigid truck with four axles: the front two steered and close together, a long gap, then a rear tandem close together.
+- Single wide tyres on every wheel: road tread in picture 1, off-road tread in pictures 2 and 3. Wheel diameter about a third
+  of the cab's roof height (1.20 m against 3.35 m).
+- A day cab (no sleeper) set high over axle 1, its floor well above the tyres, with big mirrors and a low grille between the lamps.
+- Behind the cab a bare ladder frame (pictures 2 and 3) or a flatbed (picture 1). A fuel tank hangs on the frame's side between
+  axles 2 and 3. Air tanks and boxes sit along the frame. A coil-sprung damper is visible at the front, and the front axles are
+  on leaf springs.
+- A deep front bumper with towing points, high enough for steep approaches. Beacons on the cab roof (picture 3).
+- Picture 3: climbing a rock face with the axles twisted against each other. This is the articulation the walking-beam bogie
+  and solid axles must give (section 4, "Articulation").
+
+**Not taken:** any name, logo, badge, lettering or number ("450", the operator's mark, the maker's badge), number plates, the
+exact shapes of the cab, grille, lamps, bumper or mirrors, and the paint and liveries. The plain model (phase 8) is a simple
+box cab correctly sized. The look comes in a later task, from our own design.
+
+## 3. What phase 0 changed, and why
+
+Phase 0 checked every figure of TRUCK.md section 2 against the calculations below. These did not hold up, or were not
+precise enough to build from. The changes are provisional, like everything else here.
+
+| Figure | Brief | Now | Why |
+|---|---|---|---|
+| Axle loads, empty | 3,700 / 3,700 / 3,400 / 3,400 kg | **4,960 / 4,960 / 2,140 / 2,140 kg** | Summed from the parts table (task 10's mass-from-parts method), with the cab, engine, cooling package and bumper where a cab-over truck has them: the centre of mass is 2.24 m behind axle 1, not the 2.9 m the brief's split needed. Real empty chassis cabs are this nose-heavy (about 70 / 30). The front axles' springs are preloaded to share equally, as twin-steer designs do. |
+| Centre of mass height, empty | 1.15 m | **1.08 m** | From the parts table. |
+| Body (sprung) inertia | about 9,000 / 62,000 / 64,000 kg·m² | **6,680 / 59,900 / 59,900**, Iyz 5,880 | From the parts table. Roll is lower because the heavy parts sit near the centre line. The roll-yaw product tips the principal roll axis 6° nose down; the chassis keeps the full tensor. |
+| Bogie centre behind axle 2 | 4.025 m | **3.775 m** | Arithmetic: 3.05 + 1.45 / 2. |
+| Crown wheel | 1.93 | **29:15 = 1.933** | So that 1.933 × 3.00 gives the 5.80 the gear table uses (1.93 × 3.00 is 5.79). |
+| Turbo spool | "about 1.2 s at 1,000 rpm, 0.4 s at 1,800" | **time constants 0.70 s and 0.24 s** | The same thing, stated so it can be built: those are the times to 90 % of full torque, which is 1.70 time constants with the smoke limit's 45 % floor. |
+| Steering box | 22:1 | **24.4:1** | With 5.5 turns lock to lock and the left wheel swinging 45° + 36° = 81°, the ratio must be 24.4. |
+| Axle 2's inside lock | about 30° | **34.6°** | Ackermann about a centre level with the bogie's middle. |
+| Service brake torque | 10 kN·m a wheel at 8 bar | **18 kN·m** | At 10 kN·m a laden truck could brake at only 0.47 g. At 18 kN·m it reaches 0.84 g, past the tyres' grip, as a real one does at its gross weight. |
+| Breakover angle | about 25° | **about 48°** | The tangent construction between axles 2 and 3, with 0.62 m under the frame and 0.60 m tyres. It is not a target. |
+| Target: crawl in gear 1 at idle | 1.8 to 2.2 km/h | **1.5 to 1.7 km/h** | 600 rpm in gear 1 is 1.59 km/h. |
+| Target: turning circle | 21 to 24 m | **20 to 23 m** | The geometry (45° inside lock, centre at the bogie's middle, bumper corner) gives 20.8 m wall to wall. |
+| Target: engine brake | stage 2 holds 60 km/h at 2,000 rpm in gear 14 on 6 %, empty | **laden: stage 2 holds 60 km/h on 8 %; empty: stage 0 holds it on 6 %** | 60 km/h in gear 14 is 2,220 rpm, not 2,000. And empty on 6 %, the exhaust brake alone already holds the truck (10.5 %), so the old target tested nothing. |
+| Target: spring brakes | hold empty on 25 % | **empty: 25 % facing uphill, 18 % facing downhill; laden: 18 % either way** | Nose-heavy and facing downhill, the empty truck's bogie carries too little to grip on 25 % (23 % is its limit on dry asphalt). 18 % is the EU's figure for a laden truck. |
+| Tyre's nominal load | not given | **24 kN** | The load at which grip is 0.8 on dry asphalt: a front wheel's static load, empty. |
+
+**Added by phase 0** (provisional; the brief left them open): front dampers 8 / 20 kN·s/m (bump / rebound), front anti-roll
+bars 150 kN·m/rad, Cd·A 6.0 m², spring brake torque 9 kN·m a wheel, the air tanks (60, 60, 20, 20 l), the compressor (600 l/min
+at 1,800 rpm), chamber volumes, protection valve pressures, the engine's friction curve, the engine brake's growth with rpm,
+the fuel map's shape, clutch heat, the dog collars' windows, propshaft give, lock window, relaxation lengths, the contact
+patch spring, the ballast's place (centre 1.0 m behind the origin, a 3.0 × 2.3 m concrete block). The calculations also
+assume ABS holds 90 % of the tyres' peak and a roll axis about 0.8 m up. Phases 1 to 7 measure what these assume.
+
+**Worth knowing for later phases:**
+
+- Empty, the bogie carries only 4,280 kg. In 8x4 on dry asphalt the empty truck can climb 32 % at most, and it spins its rear
+  wheels when pulling away hard. That is realistic, and it is why 8x8 and the locks matter.
+- Laden, the tilt-table estimate is 31.9°. Section 4 asks 33° only empty (42.8°), but phase 6 should report the laden figure.
+- The ballast is shared by a rigid frame on three springy supports, so it loads axle 2 (7,790 kg) more than axle 1
+  (7,030 kg). Every tyre stays under 4,000 kg, within a 14.00R20's rating.
+- Every mode of axle and body is under 10 Hz: the 1 kHz body step needs no sub-stepping (ω·h ≤ 0.062).
+
+## 4. Calculations
+
+Written by the bench from `src/spec.ts` (`tests/bench/handCalc.ts`). The single figures are also in
+[`bench/spec-figures.json`](bench/spec-figures.json).
+
+<!-- calc:begin (written by `npm run bench -w @openteardown/titan -- spec`; do not edit by hand) -->
+
+### Mass, centre of mass and inertia, summed from the parts table
+
+Inertia about the centre of mass: roll about Z, pitch about X, yaw about Y; Iyz is the roll-yaw product (the principal roll axis is tipped nose down by 6.2°). Z is from the origin midway between axles 1 and 4; axle 1 is at +3.10 m. The body is the sprung mass.
+
+|  | kg | CG Z, m | CG height, m | roll, kg·m² | pitch, kg·m² | yaw, kg·m² | Iyz, kg·m² |
+|---|---|---|---|---|---|---|---|
+| Sprung body, empty | 10600 | 1.213 | 1.255 | 6680 | 59925 | 59920 | 5883 |
+| Sprung body, full ballast | 26600 | -0.118 | 1.542 | 16441 | 105866 | 110214 | -870 |
+| Whole truck, empty | 14200 | 0.857 | 1.084 | 9192 | 87921 | 87929 | 8429 |
+| Whole truck, full ballast | 30200 | -0.127 | 1.428 | 20666 | 130293 | 132938 | -647 |
+
+### Static axle and wheel loads, spring and tyre deflections
+
+Empty: the axle loads of spec.ts (the parts table gives 4962, 4962, 2138, 2138 kg with the front axles' springs preloaded to share equally, as a twin-steer design does). Ballast: shared by a rigid frame on three springy supports (axle 1, axle 2, the bogie), the bogie's spring progressive; so the ballast loads axle 2 more than axle 1.
+
+| Ballast | axle 1, kg | axle 2, kg | axle 3, kg | axle 4, kg | sum, kg | front wheel, kN | rear wheel, kN | front spring, mm | bogie spring, mm | most tyre, mm |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Empty | 4960 | 4960 | 2140 | 2140 | 14200 | 24.3 | 10.5 | 78 | 19 | 22 |
+| Half | 5980 | 6395 | 4913 | 4913 | 22200 | 29.3 | 24.1 | 97 | 62 | 29 |
+| Full | 7026 | 7791 | 7691 | 7691 | 30200 | 34.5 | 37.7 | 117 | 100 | 35 |
+
+### Speed and tractive force in every gear
+
+Axle ratio 5.800, rolling radius 0.58 m. Force at the tyres at 2,300 N·m (the plateau) through every mesh (1.5 % each) and three differentials (1 % each). Grades are what the engine could climb with rolling resistance 0.006; grip decides first in low gears (next table). ∞: more force than the weight.
+
+| Gear | lever, range, split | ratio | step | overall | km/h at 1,000 | at 1,500 | at 1,800 | efficiency | force, kN | grade, empty | grade, laden |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | L low lo | 14.211 | – | 82.4 | 2.7 | 4.0 | 4.8 | 0.847 | 277 | ∞ | 258 % |
+| 2 | L low hi | 12.108 | 17 % | 70.2 | 3.1 | 4.7 | 5.6 | 0.822 | 229 | ∞ | 120 % |
+| 3 | 1 low lo | 8.579 | 41 % | 49.8 | 4.4 | 6.6 | 7.9 | 0.847 | 167 | ∞ | 67 % |
+| 4 | 1 low hi | 7.309 | 17 % | 42.4 | 5.2 | 7.7 | 9.3 | 0.822 | 138 | 733 % | 52 % |
+| 5 | 2 low lo | 6.117 | 19 % | 35.5 | 6.2 | 9.2 | 11.1 | 0.847 | 119 | 163 % | 43 % |
+| 6 | 2 low hi | 5.212 | 17 % | 30.2 | 7.2 | 10.9 | 13.0 | 0.822 | 98 | 99 % | 35 % |
+| 7 | 3 low lo | 4.401 | 18 % | 25.5 | 8.6 | 12.8 | 15.4 | 0.847 | 86 | 77 % | 30 % |
+| 8 | 3 low hi | 3.750 | 17 % | 21.7 | 10.1 | 15.1 | 18.1 | 0.822 | 71 | 58 % | 24 % |
+| 9 | 4 low lo | 3.208 | 17 % | 18.6 | 11.8 | 17.6 | 21.2 | 0.847 | 62 | 49 % | 21 % |
+| 10 | 4 low hi | 2.733 | 17 % | 15.9 | 13.8 | 20.7 | 24.8 | 0.822 | 52 | 39 % | 17 % |
+| 11 | 1 high lo | 2.300 | 19 % | 13.3 | 16.4 | 24.6 | 29.5 | 0.873 | 46 | 34 % | 15 % |
+| 12 | 1 high hi | 1.960 | 17 % | 11.4 | 19.2 | 28.9 | 34.6 | 0.847 | 38 | 28 % | 12 % |
+| 13 | 2 high lo | 1.640 | 19 % | 9.5 | 23.0 | 34.5 | 41.4 | 0.873 | 33 | 24 % | 11 % |
+| 14 | 2 high hi | 1.397 | 17 % | 8.1 | 27.0 | 40.5 | 48.6 | 0.847 | 27 | 19 % | 9 % |
+| 15 | 3 high lo | 1.180 | 18 % | 6.8 | 31.9 | 47.9 | 57.5 | 0.873 | 24 | 17 % | 7 % |
+| 16 | 3 high hi | 1.005 | 17 % | 5.8 | 37.5 | 56.2 | 67.5 | 0.847 | 20 | 14 % | 6 % |
+| 17 | 4 high lo | 0.860 | 17 % | 5.0 | 43.8 | 65.8 | 78.9 | 0.873 | 17 | 12 % | 5 % |
+| 18 | 4 high hi | 0.733 | 17 % | 4.2 | 51.5 | 77.2 | 92.6 | 0.847 | 14 | 10 % | 4 % |
+| R1 | R low lo | 13.092 | – | 75.9 | 2.9 | 4.3 | 5.2 | 0.834 | 251 | ∞ | 158 % |
+| R2 | R low hi | 11.155 | – | 64.7 | 3.4 | 5.1 | 6.1 | 0.809 | 208 | ∞ | 97 % |
+| R3 | R high lo | 3.510 | – | 20.4 | 10.7 | 16.1 | 19.3 | 0.860 | 69 | 57 % | 23 % |
+| R4 | R high hi | 2.991 | – | 17.3 | 12.6 | 18.9 | 22.7 | 0.834 | 57 | 44 % | 19 % |
+
+### Hill starts: grip against the engine in L
+
+Grip 0.8 on dry asphalt at 24 kN a wheel, 8 % less per doubling of load; with 8x4 only the bogie drives, and its load rises on the climb by the centre of mass's height over the span between the front pair and the bogie. The engine at 2,300 N·m in L is far beyond grip: the truck starts in L on any grade it can grip. The clutch hardly warms on a start in L.
+
+|  | grip limit | engine in L | target |
+|---|---|---|---|
+| Empty, 8x8 | 85 % | ∞ | 40 % |
+| Empty, 8x4 | 32 % | ∞ | – |
+| Full ballast, 8x8 | 78 % | 258 % | 25 % |
+| Full ballast, 8x4 | 49 % | 258 % | – |
+| Clutch heat, laden start in L on 25 % | 687 N·m at the clutch | 72 kJ | +4.0 °C |
+
+### Spring brakes (axles 3 and 4) holding on a grade
+
+9 kN·m a wheel with the chamber empty; the hold is the lesser of the brake and the bogie's grip. Facing downhill the weight moves off the bogie, so an empty truck, nose-heavy, slides first.
+
+|  | brake alone | grip, facing uphill | grip, facing downhill | holds, uphill | holds, downhill | target up / down |
+|---|---|---|---|---|---|---|
+| Empty | 50 % | 33 % | 23 % | 33 % | 23 % | 25 % / 18 % |
+| Full ballast | 21 % | 50 % | 32 % | 21 % | 21 % | 18 % / 18 % |
+
+### Service brakes: 80 to 0 km/h on dry asphalt with ABS
+
+18 kN·m a wheel at 8 bar; ABS holds about 90 % of the tyres' peak (provisional); the chamber lag (time constant 0.1 s, about 0.3 s to full) costs v × τ. Driver's reaction not counted.
+
+|  | brake capacity | deceleration | distance | target |
+|---|---|---|---|---|
+| Empty | 1.78 g | 7.28 m/s² | 36.1 m | ≤ 45 m |
+| Full ballast | 0.84 g | 6.70 m/s² | 39.1 m | – |
+
+### Engine brake: the steepest downhill held at 60 km/h in gear 14 (2224 rpm) with no pedal
+
+Retarding torque grows in proportion to rpm above 700; engine friction adds to it, and so do the driveline's losses; air drag 1000 N (Cd·A 6 m²).
+
+|  | kW at 2,100 rpm | kW at 2224 rpm | grade held, empty | grade held, full ballast |
+|---|---|---|---|---|
+| Off (engine friction only) | – | 41 | 3.4 % | – |
+| Stage 0 | 120 | 138 | 10.5 % | 5.2 % |
+| Stage 1 | 220 | 254 | 16.5 % | 8.0 % |
+| Stage 2 | 330 | 380 | 23.4 % | 11.1 % |
+
+### Natural frequencies, and what they ask of the 1 kHz step
+
+Springs in series with the tyres for the body; tyres and springs in parallel for the axles. ω·h is the step's share of a radian at 1 kHz: under 0.1 is comfortable for the explicit body step; nothing here needs sub-stepping. Leaf friction (5 % of the load) stiffens small movements further and is not counted.
+
+| Mode | Hz | ω·h at 1 kHz |
+|---|---|---|
+| Body, empty: bounce and pitch (coupled) | 1.54 | 0.010 |
+|  | 2.77 | 0.017 |
+| Body, full ballast | 1.33 | 0.008 |
+|  | 1.64 | 0.010 |
+| Front axle hop | 9.00 | 0.057 |
+| Front axle tramp (roll) | 9.84 | 0.062 |
+| Rear axle hop (both together) | 8.64 | 0.054 |
+| Rear axles against each other (beam pitch) | 7.66 | 0.048 |
+| Rear axle tramp | 8.89 | 0.056 |
+
+### Static rollover threshold (tilt table)
+
+Rigid: atan(half track / CG height). Estimate: the body rolls on its springs and tyres about a roll axis near 0.8 m (roll stiffness 761 kN·m/rad for the whole truck), moving its centre of mass outwards; tyre side-wall give not counted.
+
+|  | rigid | with body roll (estimate) | target |
+|---|---|---|---|
+| Empty | 43.4° | 42.8° | ≥ 33° |
+| Full ballast | 35.7° | 31.9° | – |
+
+### Angles and turning
+
+Tyre radius 0.6 m unloaded. Breakover between axles 2 and 3 under the lowest thing there (0.62 m); between the other pairs the tyres nearly touch. The turning centre is level with the bogie's middle; the bogie's tyres scrub about it.
+
+|  | value | brief |
+|---|---|---|
+| Approach angle (bumper's lower edge 0.75 m) | 30.2° | about 30° |
+| Departure angle (rear crossmember 0.62 m) | 40.4° | about 40° |
+| Breakover angle (axles 2 to 3) | 47.8° | about 25° |
+| Axle 1 lock, inside / outside | 45° / 36.0° | 45° |
+| Axle 2 lock, inside / outside (Ackermann) | 34.6° / 26.6° | about 30° |
+| Handwheel turns lock to lock at 24.4:1 | 5.49 | 5.5 |
+| Turning circle, kerb to kerb | 19.0 m | – |
+| Turning circle, wall to wall | 20.8 m | about 22 m |
+
+### Air: use per brake application, and filling from empty
+
+Service circuits 60 l each, four 1 l chambers each; Boyle's law, the compressor stopped. Filling: 600 l/min of free air at 1800 rpm in proportion to rpm, 80 % of it at cut-out; parking opens at 6 bar in the service circuits, auxiliary at 6.5.
+
+|  | value |
+|---|---|
+| Pressure drop of one full application from 8.5 bar | 0.53 bar |
+| Full applications from cut-out to the low air warning (5 bar) | 9 |
+| From empty at idle (600 rpm): spring brakes released (5.5 bar) | 6.9 min |
+| From empty at idle: every tank at cut-out | 7.7 min |
+| From empty at 1,200 rpm: spring brakes released | 3.4 min |
+| From empty at 1,200 rpm: every tank at cut-out | 3.8 min |
+
+### Crawl, acceleration, top speed, turbo lag
+
+0 to 60 km/h: a quasi-static run, empty, 8x4 on dry asphalt; start in gear 3, full throttle to 1,800 rpm, then the highest gear that lands at 1,250 rpm or more (skipping), each shift a torque break of 1.2 s (main box) or 0.3 s (split only); torque limited by the bogie's grip with load transfer; the engine's and wheels' inertia counted; boost falls away in each torque break and builds again with the turbo's time constant.
+
+|  | value | target |
+|---|---|---|
+| Crawl in gear 1 at idle (600 rpm), no slip | 1.59 km/h | 1.5 to 1.7 km/h |
+| 0 to 60 km/h, empty, 8x4 (estimate) | 20.2 s, gears 3, 5, 7, 9, 11, 13, 15, 17 | 20 to 30 s |
+| Engine speed at 90 km/h in gear 18 | 1749 rpm | limiter at 90 km/h |
+| Power needed at 90 km/h on the flat, empty | 91 kW of 338 | – |
+| Time to 90 % torque from no boost at 1,000 rpm | 1.19 s | 1 to 1.6 s |
+
+<!-- calc:end -->
+
+## 5. The bench
+
+`tests/bench/` runs any module, or later the whole truck, headless under Node, faster than real time. It writes CSV and SVG
+plots to [`docs/bench/`](bench/). It uses no browser and no dependency.
+
+```
+npm run bench -w @openteardown/titan              every case
+npm run bench -w @openteardown/titan -- car       one case
+```
+
+- `lib/road.ts`: the roads. A point-mass vehicle with any number of driven wheels on the flat, a slope, split grip (each
+  wheel its own grip) or a rolling road. Its tyres give each wheel the outside torque and stiffness that `contracts.ts`'s
+  `WheelLoads` carries, so a driveline under test is joined exactly as the chassis will join it. Weight transfer is not
+  modelled. Phase 6 adds the tilt table, ramps and the real island.
+- `lib/plot.ts`, `lib/record.ts`: SVG line plots (one axis each, the dataviz skill's validated colours) and CSV.
+- `handCalc.ts`: the calculations above. `carRunUp.ts`: the bench's proof on the car.
+
+**Proved on the car** (phase 0 step 5). The Aster A1's own `drivetrain.ts` runs with its open differential, as the test drive
+uses it, unchanged and imported. A scripted driver starts the engine, pulls away and changes up at 6,000 rpm:
+
+- [Run-up through the gears](bench/car-runup-speed.svg): 0 to 100 km/h in about 17 s, first gear to 49 km/h.
+- [Engine and gearbox input through each change](bench/car-runup-rpm.svg): the input shaft is brought to the next gear's
+  speed and the engine follows as the clutch comes up.
+- [Hill start on 15 %](bench/car-hill15.svg): it holds on the brake, then pulls away.
+- [One front wheel on ice](bench/car-split.svg): the open differential spins the icy wheel to the limiter while the car
+  creeps. Phase 3's locks must make this case climb.
+
+## 6. Contracts between the lanes
+
+[`src/sim/contracts.ts`](../src/sim/contracts.ts) fixes how lane A (engine, clutch, gearbox, driveline, air, brakes) meets
+lane B (chassis, axles, bogie, steering, tyres), so both can work at once:
+
+- **Chassis → driveline, every 1/4000 s:** `WheelLoads`, eight wheels' outside torque and its stiffness. This is the car's
+  `WheelLoad` widened from two wheels to eight, with the same signs. Brakes and rolling resistance add theirs with
+  `addFriction`, which is the car's rule (a damper of capacity / max(|ω|, 1e-4)).
+- **Driveline → chassis:** every wheel's speed, each axle housing's torque reaction (axle wrap, the bogie's load shift), and
+  the engine's reaction on the frame.
+- **Controls:** one flat record of numbers per body step (pedals, the hand on the lever as a position in the gate, range,
+  splitter, stalk, locks, front drive, assists), packed for replays and the bug recorder.
+- **State:** one Float64Array for the whole truck. Each module reserves its slices and keeps views, so a snapshot, a replay,
+  a determinism check or task 10's worker copies one buffer.
+- **Time steps:** the car's. Body, axles, contacts and air at 1 kHz, driveline at 4 kHz, assists at 100 Hz.
+- The ground type is imported from the car's pack for now. Phase 5 moves it to `packages/drive`.

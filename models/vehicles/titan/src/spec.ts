@@ -1,0 +1,509 @@
+/**
+ * The Titan's specification (TRUCK.md section 2): every figure the simulation, the tests, the bench and the Blender build read.
+ * A change is made here, noted in TRUCK.md section 8, and the bench and docs/SPEC.md's calculations run again
+ * (`npm run bench -w @openteardown/titan -- spec`).
+ *
+ * All figures are illustrative: the truck is fictional, chosen to be plausible for a 2020s European 8x8 off-road chassis
+ * cab. Units are SI (m, kg, s, N, N·m, rad) unless a name says otherwise (rpm, bar, kW, l, °C, km/h, degrees).
+ * `provisional` in a comment marks a figure the brief left open or phase 0 chose; docs/SPEC.md says why.
+ *
+ * The truck's frame is the car's (glTF axes): X to the truck's left, Y up, Z forward. Its origin is on the ground, on the
+ * centre line, midway between axle 1 and axle 4, with the truck empty and at rest.
+ *
+ * No 3D code and no imports: Node, the browser, the worker and Blender's exporter all read this file as plain data.
+ */
+
+const G = 9.81
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2.1 Size and mass
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Axle positions along the truck, Z, m: axle 1 (front) to axle 4. Spacing 1.70, 3.05, 1.45 m. */
+export const AXLE_Z = [3.1, 1.4, -1.65, -3.1] as const
+
+export const GEOMETRY = {
+  /** Axle spacing, m: 1 to 2, 2 to 3, 3 to 4. */
+  spacing: [1.7, 3.05, 1.45],
+  /** The bogie's centre (its trunnions), Z, m: midway between axles 3 and 4, 3.775 m behind axle 2 (the brief said 4.025: a
+   *  slip; 3.05 + 1.45 / 2 = 3.775). */
+  bogieZ: -2.375,
+  /** Overhangs past axle 1 and axle 4, m; overall length, width, cab roof height and frame top, m. */
+  frontOverhang: 1.45,
+  rearOverhang: 0.95,
+  length: 8.6,
+  width: 2.55,
+  cabRoof: 3.35,
+  frameTop: 1.25,
+  /** Frame rails: depth, and their centres either side of the centre line, m. */
+  railDepth: 0.32,
+  railX: 0.45,
+  /** Track, every axle, wheel centre to wheel centre, m. */
+  track: 2.05,
+  /** Lowest points, m above flat ground at rest: axle housings (differentials); anything hung under the frame between
+   *  axles 2 and 3 (transfer case, fuel tank); the front bumper's lower edge at its front face; the rear crossmember's
+   *  lower edge at the frame's end. */
+  clearanceAxle: 0.4,
+  clearanceFrame: 0.62,
+  bumperLow: 0.75,
+  rearLow: 0.62,
+  /** Front of the bumper and back of the frame, Z, m. */
+  frontZ: 3.1 + 1.45,
+  rearZ: -3.1 - 0.95,
+  /** The cab: its back wall Z, its floor height, m (cab-over: it sits over axle 1). */
+  cabBackZ: 2.4,
+  cabFloor: 1.45,
+  /** The coupling point on the rear crossmember for a later trailer (3.12), truck frame, m. */
+  coupling: [0, 0.95, -4.05],
+}
+
+/** Ballast settings (2.1): a strapped concrete block on the frame between axles 2 and 4. */
+export const BALLAST = {
+  /** kg for none, half and full payload. Gross with full: 30,200 kg. */
+  mass: [0, 8000, 16000],
+  /** Centre of the block along the truck, Z, m (2.4 m behind axle 2, 2.1 m ahead of axle 4). provisional */
+  z: -1.0,
+  /** Footprint on the frame, m: across, along. Height follows from 2,400 kg/m³. */
+  width: 2.3,
+  length: 3.0,
+  density: 2400,
+}
+
+/** Masses (2.1). The axle loads are the design's targets; the parts table below must sum to them (tests/spec.test.ts). */
+export const MASS = {
+  /** Empty, full fuel, driver, kg. */
+  total: 14200,
+  /** Static axle loads, empty, kg: axles 1 to 4. From the parts table (the brief's 3,700 / 3,700 / 3,400 / 3,400 put the centre
+   *  of mass 2.9 m behind axle 1; a cab-over's cab, engine, cooling and bumper put it 2.24 m behind: nose-heavy, as real
+   *  empty chassis cabs are). The front axles' springs are preloaded to share equally. */
+  axleLoad: [4960, 4960, 2140, 2140],
+  /** Unsprung mass per axle, kg: beam, hub reductions, drums, two wheels. Front axles 1-2, rear axles 3-4. */
+  unsprung: { front: 850, rear: 950 },
+  /** Centre of mass height, empty, m (from the parts table; the brief said 1.15). */
+  cgHeight: 1.08,
+  /** The unsprung masses' centre height: the wheel centres, m. */
+  unsprungHeight: 0.58,
+  /** Each axle's roll inertia about its own centre, kg·m² (wheels at the track's ends and the beam). */
+  axleRollInertia: { front: 675, rear: 740 },
+  /** Fuel: 400 l of diesel at 0.835 kg/l, full at the start of a drive. */
+  fuelLitres: 400,
+  fuelDensity: 0.835,
+  driver: 75,
+}
+
+/**
+ * The sprung parts (task 10's mass-from-parts method): each a box of uniform density, `pos` its centre, `size` its extent
+ * along X, Y, Z, truck frame, m. Summed in src/sim/massProps.ts into the sprung mass, its centre and inertia. The axles,
+ * wheels and hub reductions are unsprung (MASS.unsprung) and are not here. Fuel is in the tank's line, full.
+ */
+export interface Part {
+  name: string
+  mass: number
+  pos: readonly [number, number, number]
+  size: readonly [number, number, number]
+}
+
+export const PARTS: readonly Part[] = [
+  { name: 'frame rail, left (with liner)', mass: 1000, pos: [0.45, 1.09, 0.2], size: [0.1, 0.32, 8.5] },
+  { name: 'frame rail, right (with liner)', mass: 1000, pos: [-0.45, 1.09, 0.2], size: [0.1, 0.32, 8.5] },
+  { name: 'crossmembers and gussets', mass: 400, pos: [0, 1.09, 0.2], size: [0.9, 0.25, 8.0] },
+  { name: 'cab shell, doors, glass, interior', mass: 1450, pos: [0, 2.4, 3.5], size: [2.5, 1.9, 2.1] },
+  { name: 'driver', mass: 75, pos: [0.6, 2.25, 3.35], size: [0.45, 0.9, 0.45] },
+  { name: 'cab mounts and tilt frame', mass: 150, pos: [0, 1.4, 3.5], size: [1.6, 0.2, 1.8] },
+  { name: 'engine, wet, with turbo, compressor and ancillaries', mass: 1450, pos: [0, 1.15, 2.35], size: [0.9, 1.1, 1.5] },
+  { name: 'clutch housing and 18-speed gearbox with oil', mass: 470, pos: [0, 0.98, 1.15], size: [0.6, 0.6, 1.0] },
+  { name: 'transfer case', mass: 480, pos: [0, 0.85, -0.1], size: [0.7, 0.5, 0.6] },
+  { name: 'cooling package (radiator, intercooler, fan)', mass: 300, pos: [0, 1.3, 3.8], size: [1.1, 1.1, 0.4] },
+  { name: 'front bumper, towing eye, steps, under-run guard', mass: 480, pos: [0, 0.98, 4.4], size: [2.5, 0.5, 0.3] },
+  { name: 'fuel tank, full (400 l)', mass: 404, pos: [-0.98, 0.95, 0.2], size: [0.6, 0.65, 1.4] },
+  { name: 'air tanks, valves, lines', mass: 180, pos: [0.92, 0.92, -0.3], size: [0.45, 0.45, 1.6] },
+  { name: 'batteries and box', mass: 160, pos: [0.95, 0.95, 0.85], size: [0.5, 0.4, 0.6] },
+  { name: 'exhaust, silencer and aftertreatment', mass: 300, pos: [0.95, 1.0, 1.75], size: [0.55, 0.6, 1.0] },
+  { name: 'spare wheel and carrier behind the cab', mass: 240, pos: [0, 1.75, 2.05], size: [1.2, 1.2, 0.4] },
+  { name: 'bogie trunnions, cross-tube, hangers', mass: 800, pos: [0, 0.85, -2.375], size: [2.0, 0.4, 0.5] },
+  { name: 'front spring hangers, steering box, pump', mass: 360, pos: [0, 0.95, 2.25], size: [1.0, 0.4, 2.4] },
+  { name: 'propshafts (sprung half)', mass: 90, pos: [0, 0.72, 0.0], size: [0.2, 0.2, 5.0] },
+  { name: 'rear crossmember, coupling point, lamps', mass: 180, pos: [0, 0.9, -3.95], size: [2.2, 0.35, 0.2] },
+  { name: 'wiring, mudguards, brackets, fluids', mass: 631, pos: [0, 1.2, 0.0], size: [2.4, 0.6, 7.0] },
+]
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2.2 Engine
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const ENGINE = {
+  /** 12.8 l straight six, four valves a cylinder, turbocharged and intercooled, common rail. */
+  displacement: 0.0128,
+  cylinders: 6,
+  firingOrder: [1, 5, 3, 6, 2, 4],
+  /** Full-load torque with full boost, N·m, against rpm (before the high-speed governor): 2,300 N·m from 1,000 to
+   *  1,400 rpm, then constant power, 337 to 338 kW, to 1,800 rpm. Linear between points. */
+  torqueCurve: {
+    rpm: [500, 600, 700, 800, 900, 1000, 1400, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200],
+    nm: [900, 1150, 1450, 1780, 2080, 2300, 2300, 2150, 2015, 1898, 1793, 1690, 1590, 1480, 1380],
+  },
+  idleRpm: 600,
+  greenBand: [1000, 1500],
+  peakPowerRpm: 1800,
+  /** High-speed governor: torque fades from `governorStart` to zero at `cutRpm` (no load). */
+  governorStart: 1900,
+  cutRpm: 2150,
+  stallRpm: 300,
+  /** Crank, flywheel and clutch pressure plates, kg·m². */
+  inertia: 3.2,
+  /** Friction and pumping, N·m: at idle, at 1,800 rpm and at the cut-off (linear between). provisional */
+  friction: { rpm: [0, 600, 1800, 2150, 2600], nm: [60, 70, 140, 170, 210] },
+  /** Starter: the torque it turns the crank with, N·m, and how long a start takes, s. It cranks at about 180 rpm and
+   *  the engine fires from `fireRpm`. provisional */
+  starter: { torque: 450, time: 1.0, fireRpm: 120 },
+  /** Idle governor: a PI controller on rpm, giving a share of full torque. provisional, tuned in phase 1 */
+  idleGovernor: { kp: 0.004, ki: 0.01 },
+  /** Road speed limiter: torque fades out over the last `fade` km/h before `limitKmh`. */
+  speedLimiter: { limitKmh: 90, fadeKmh: 2 },
+  /** Hand throttle: the all-speed rpm hold (crawling), lowest and highest rpm it can be set to. provisional */
+  handThrottle: { min: 600, max: 1500 },
+  /** Specific fuel consumption, g/kWh: best at `bestRpm` and `bestLoad` (share of full torque), rising to `worst` at
+   *  the corners of the map; idle burns `idleLph` litres an hour. */
+  bsfc: { best: 190, worst: 230, bestRpm: 1200, bestLoad: 0.75, idleLph: 2.5 },
+}
+
+/** Turbo (2.2, 3.1). */
+export const TURBO = {
+  /** Boost at full load, bar above the air: reached in steady running at each rpm. 2.4 bar from 1,200 rpm. */
+  boostFull: { rpm: [500, 600, 800, 1000, 1200, 2200], bar: [0.2, 0.3, 0.9, 1.9, 2.4, 2.4] },
+  /** Without boost the engine can burn enough fuel for this share of full torque (the smoke limit). */
+  smokeFloor: 0.45,
+  /**
+   * The boost's time constant, s, against rpm. The brief's "spool time about 1.2 s at 1,000 rpm, 0.4 s at 1,800" is the
+   * time to 90 % of full torque from no boost: with torque = full × (0.45 + 0.55 × boost / boostFull), 90 % torque is
+   * 82 % boost, 1.70 time constants: so 0.70 s at 1,000 rpm and 0.24 s at 1,800.
+   */
+  tau: { rpm: [600, 1000, 1400, 1800, 2200], s: [1.0, 0.7, 0.4, 0.24, 0.2] },
+}
+
+/**
+ * Endurance brakes (2.2, 2.8): the exhaust brake is stage 0, the two compression-release stages add to it. Retarding
+ * power at 2,100 rpm, kW; the torque grows from nothing at `fromRpm` in proportion to rpm above it. Works only with the
+ * accelerator off, above `minRpm`, and only while the clutch passes torque.
+ */
+export const ENGINE_BRAKE = {
+  stageKw: [120, 220, 330],
+  atRpm: 2100,
+  fromRpm: 700,
+  minRpm: 900,
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2.3 Clutch
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const CLUTCH = {
+  plates: 2,
+  diameter: 0.43,
+  /** Torque it holds fully clamped, N·m: 1.4 times the engine's. */
+  capacity: 3200,
+  /** Pedal 0 = up, 1 = floored. The clamp starts to fall at `biteStart` travel and is gone at... it is written the
+   *  other way round as the car's: engagement = ((biteStart − pedal) / biteSpan)², full below biteStart − biteSpan. */
+  biteStart: 0.85,
+  biteSpan: 0.75,
+  /** Slip speed over which the friction torque reaches its capacity (tanh), rad/s. */
+  slipScale: 3,
+  /** Clutch brake: in the last 5 % of the pedal's travel, a friction disc on the input shaft, N·m. */
+  brakeFrom: 0.95,
+  brakeTorque: 80,
+  /** Heat: plates' heat capacity, J/K; cooling share a second; warning and damage, °C. provisional */
+  heatCapacity: 18000,
+  cooling: 0.03,
+  warnC: 250,
+  damageC: 350,
+  /** Input shaft, clutch discs, countershafts and every main box gear, as seen at the input, kg·m². */
+  inputInertia: 0.9,
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2.4 Gearbox: 18 speeds (three sections, each a dog clutch or synchroniser)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export type MainGear = 'L' | 1 | 2 | 3 | 4 | 'R'
+export type Range = 'low' | 'high'
+export type Split = 'lo' | 'hi'
+
+export const GEARBOX = {
+  /** Main box, not synchronised. */
+  main: { L: 3.81, 1: 2.3, 2: 1.64, 3: 1.18, 4: 0.86, R: 3.51 } as Record<MainGear, number>,
+  /** Range (planetary, synchronised, air-shifted). */
+  range: { low: 3.73, high: 1.0 } as Record<Range, number>,
+  /** Splitter (dog clutch, air-shifted): low is direct, high overdrive (a 17 % step). */
+  split: { lo: 1.0, hi: 0.852 } as Record<Split, number>,
+  /** Gear meshes each section adds (for losses): main box through the countershaft 2, the range's planetary in low 2,
+   *  the splitter's overdrive pair 2; direct is none. */
+  meshes: { main: 2, rangeLow: 2, rangeHigh: 0, splitLo: 0, splitHi: 2 },
+  /** Loss per gear mesh. provisional */
+  meshLoss: 0.015,
+  /** Mainshaft, range section, output shaft, kg·m² (each at its own shaft). */
+  inertia: { mainshaft: 0.3, range: 0.15, output: 0.1 },
+  /** Dog collars: speed across the teeth, rpm, under which a collar slides in cleanly; up to which it grinds; above,
+   *  it refuses. Each grinding knock brings the speeds `knock` of the way closer. provisional, tuned in phase 2 */
+  dog: { clean: 40, grind: 150, knock: 0.1, hysteresis: 10 },
+  /** A main collar carrying more than this at the input cannot be pulled out, N·m (float shifting needs less). */
+  holdTorque: 250,
+  /** Range shift by air: time, s, and the least air pressure it works with, bar. */
+  rangeTime: 0.4,
+  rangeMinBar: 5,
+  /** Splitter shift by air: time, s; least pressure, bar; the torque through it under which it moves, N·m at the input. */
+  splitTime: 0.2,
+  splitMinBar: 5,
+  splitTorque: 100,
+  /** Reverse only below this speed, km/h; L only in low range. */
+  reverseKmh: 2,
+}
+
+/** The 18 forward gears, 1 to 18, as lever, range and split (2.4's table). */
+export const FORWARD: readonly { gear: number; lever: MainGear; range: Range; split: Split }[] = (() => {
+  const out: { gear: number; lever: MainGear; range: Range; split: Split }[] = []
+  const levers: MainGear[] = ['L', 1, 2, 3, 4]
+  for (const lever of levers) for (const split of ['lo', 'hi'] as Split[]) out.push({ gear: out.length + 1, lever, range: 'low', split })
+  for (const lever of [1, 2, 3, 4] as MainGear[]) for (const split of ['lo', 'hi'] as Split[]) out.push({ gear: out.length + 1, lever, range: 'high', split })
+  return out
+})()
+
+/** Reverse gears R1 to R4: low range lo / hi, high range lo / hi. */
+export const REVERSE: readonly { gear: string; lever: MainGear; range: Range; split: Split }[] = [
+  { gear: 'R1', lever: 'R', range: 'low', split: 'lo' },
+  { gear: 'R2', lever: 'R', range: 'low', split: 'hi' },
+  { gear: 'R3', lever: 'R', range: 'high', split: 'lo' },
+  { gear: 'R4', lever: 'R', range: 'high', split: 'hi' },
+]
+
+/** Overall gearbox ratio for a lever, range and split. */
+export function gearboxRatio(lever: MainGear, range: Range, split: Split) {
+  return GEARBOX.main[lever] * GEARBOX.range[range] * GEARBOX.split[split]
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2.5 Driveline after the gearbox
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const DRIVELINE = {
+  transferRatio: 1.0,
+  /** Centre differential: share of torque to the front pair (axles 1-2). */
+  centreFront: 0.4,
+  /** Inter-axle differentials in each tandem: share to the first axle of the pair. */
+  interAxle: 0.5,
+  /** Axle ratio 5.80: crown wheel 29:15 (1.933) times hub reduction 3.00 (the brief's "1.93 × 3.00" rounded 5.79). */
+  crownTeeth: [29, 15],
+  hubReduction: 3.0,
+  /** Lock switch positions: 0 none; 1 longitudinal (centre and both inter-axle); 2 plus rear cross-axle; 3 plus front. */
+  lockPositions: 4,
+  /** A lock goes in only when the speed across it is under this, rpm at the lock. provisional */
+  lockWindowRpm: 10,
+  /** Above this speed with any lock in, a warning shows, km/h. provisional: locks are not dropped by speed. */
+  lockWarnKmh: 30,
+  /** Propshafts' torsional give: N·m/rad and N·m·s/rad; each shaft's inertia, kg·m². provisional */
+  propStiffness: 40000,
+  propDamping: 40,
+  propInertia: 0.05,
+  /** Losses: transfer case meshes, each differential, the crown wheel and the hub reduction's meshes. provisional */
+  meshes: { transfer: 2, crown: 1, hub: 2 },
+  diffLoss: 0.01,
+  /** Oil churning, N·m per rad/s, per shaft. provisional */
+  churning: 0.002,
+}
+
+/** Axle ratio: crown wheel times hub reduction. */
+export const AXLE_RATIO = (DRIVELINE.crownTeeth[0] / DRIVELINE.crownTeeth[1]) * DRIVELINE.hubReduction
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2.6 Axles, suspension, steering
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const SUSPENSION = {
+  /** Front axles 1 and 2: parabolic leaf springs, rate per side, N/m; their seats either side of the centre line, m. */
+  frontSpring: 260000,
+  frontSeatX: 0.475,
+  /** Travel from static, m: bump (up) and rebound (down). Rubber bump stops; rebound straps. */
+  frontBump: 0.12,
+  frontRebound: 0.14,
+  /** Dampers at the wheel, per side, N·s/m: bump and rebound (about 0.2 and 0.5 of critical). provisional */
+  frontDamper: { bump: 8000, rebound: 20000 },
+  /** Anti-roll bar, each front axle, N·m/rad of axle roll against the frame. provisional */
+  frontBar: 150000,
+  /** Rear bogie: a walking beam (the leaf spring) on each side, pivoting on a trunnion at the bogie's centre. Rate per
+   *  side at the trunnion, N/m, rising by `progressive` per metre of deflection past the static (empty). */
+  rearSpring: 600000,
+  rearProgressive: 3,
+  rearSeatX: 0.5,
+  /** Trunnion travel from static, m (bump, rebound), and the most one axle's end may be above the other's, m. provisional */
+  rearBump: 0.15,
+  rearRebound: 0.12,
+  beamTwist: 0.25,
+  /** Leaf friction, a share of the spring's load, smoothed over this travel speed... over 2 mm of travel. */
+  leafFriction: 0.05,
+  leafFrictionSmooth: 0.002,
+  /** Frame twist between front and rear halves, N·m per degree (optional, phase 6). */
+  frameTwist: 6000,
+}
+
+export const STEERING = {
+  /** Power-assisted recirculating ball box. Overall ratio, handwheel to axle 1's left wheel (the brief said 22:1; with
+   *  5.5 turns lock to lock and the left wheel's 45° + 36° = 81°, it must be 24.4:1). */
+  ratio: 24.4,
+  turnsLockToLock: 5.5,
+  /** Inside wheel's lock, degrees: axle 1 (by the drag link) and axle 2 (by the relay; Ackermann about the bogie's
+   *  middle gives 34.6°, the brief's "about 30°"). Outside wheels follow Ackermann about the same centre. */
+  innerLock: [45, 34.6],
+  /** The pump limits how fast the handwheel can turn, turns a second. provisional */
+  maxTurnsPerSecond: 1.5,
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2.7 Tyres and wheels
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const TYRE = {
+  size: '14.00R20',
+  /** Unloaded radius, loaded rolling radius, tread width, m. */
+  radius: 0.6,
+  rollingRadius: 0.58,
+  width: 0.375,
+  /** Wheel with tyre and rim, kg; with the drum and hub, kg·m² about its axle. Ten studs. */
+  wheelMass: 170,
+  wheelInertia: 36,
+  studs: 10,
+  /** Vertical stiffness at 7 bar, N/m, and damping, N·s/m. provisional damping */
+  stiffness: 1_100_000,
+  damping: 2000,
+  pressureBar: 7,
+  /** Peak grip as a share of the surface's (asphalt peak 1.0, so 0.8 on dry asphalt). Grip falls 8 % per doubling of
+   *  load from `nominalLoad` (and rises as much per halving), as tyre.ts does; `nominalLoad` is a front wheel's static load,
+   *  empty. */
+  gripShare: 0.8,
+  nominalLoad: 24000,
+  loadSensitivity: Math.log2(0.92),
+  /** Relaxation lengths, m (longer than the car's 0.15 and 0.35). provisional */
+  relaxation: { road: { along: 0.35, across: 0.8 }, loose: { along: 0.5, across: 1.0 } },
+  /** Rolling resistance as a share of the surface's (asphalt 0.012 for the car, so 0.006). */
+  rollingShare: 0.5,
+  /** Contact patch spring at walking pace, per tyre: N/m and N·s/m. provisional */
+  patchStiffness: 700_000,
+  patchDamping: 30_000,
+  /** Central tyre inflation (optional, phase 6): pressure range, bar, and the speed limit when low, km/h. */
+  inflation: { min: 2, max: 7, lowLimitKmh: 30 },
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 2.8 Air, brakes and electrics
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const AIR = {
+  /** Compressor: free air, l/min, at 1,800 engine rpm, in proportion to rpm, falling to `atCutOut` of it at the
+   *  cut-out pressure. provisional */
+  flowLpm: 600,
+  flowRpm: 1800,
+  atCutOut: 0.8,
+  /** Governor, bar (gauge): cuts in, cuts out (the dryer purges at each cut-out). */
+  cutIn: 7.2,
+  cutOut: 8.5,
+  /** Reservoirs, l: two service circuits (front axles, rear axles), parking, auxiliary (shift cylinders, clutch assist,
+   *  horn, locks). A closed trailer supply for later (3.12). */
+  tanks: { serviceFront: 60, serviceRear: 60, parking: 20, auxiliary: 20, trailer: 0 },
+  /** Four-circuit protection valve: the service circuits fill first; parking opens when they reach `parkingOpen`, the
+   *  auxiliary at `auxOpen`, bar. provisional */
+  parkingOpen: 6.0,
+  auxOpen: 6.5,
+  /** Air each user takes, l of its own volume at the pressure it works at: a service chamber at full stroke, a spring
+   *  brake chamber, a range shift, a splitter shift, the clutch assist per press, a lock; the horn, l/s. provisional */
+  use: { serviceChamber: 1.0, springChamber: 1.6, range: 0.15, splitter: 0.1, clutch: 0.4, lock: 0.2, hornPerS: 2 },
+  /** Low air warning (lamp and buzzer), bar. */
+  lowWarning: 5.0,
+  /** Start of a drive: tanks full, spring brakes on. "Start cold" starts them empty. */
+  startFull: true,
+}
+
+export const BRAKES = {
+  /** Air-over drum brakes, 420 mm, every wheel: torque at 8 bar in the chamber, N·m (the brief said 10 kN·m: too little
+   *  to stop the truck laden; 18 kN·m gives 0.84 g laden, past the tyres' grip). */
+  drumDiameter: 0.42,
+  torqueAt8Bar: 18000,
+  fullBar: 8,
+  /** Chamber pressure chases the valve's demand: time constant, s (about 0.3 s to full). */
+  lag: 0.1,
+  /** Each drum's heat capacity, J/K; cooling, share a second at rest and per m/s. provisional */
+  heatCapacity: 22500,
+  cooling: 0.003,
+  coolingPerSpeed: 0.0002,
+  /** Fade: friction falls from 1 at `fadeStart` to `fadeMin` at `fadeEnd`, °C. */
+  fadeStart: 300,
+  fadeEnd: 500,
+  fadeMin: 0.7,
+  /** Spring brakes on axles 3 and 4: torque per wheel with the chamber empty, N·m, gone above `releaseBar`. provisional */
+  springTorque: 9000,
+  releaseBar: 5.5,
+  /** Endurance brake stalk positions: off, stage 0 (exhaust), 1, 2. Blended with the brake pedal's first travel. */
+  stalk: 4,
+  blendPedal: 0.15,
+}
+
+export const ELECTRICS = {
+  volts: 24,
+  lamps: ['dipped', 'main', 'tail', 'brake', 'reversing', 'indicators', 'beacon'],
+}
+
+/** Air drag: Cd × frontal area, m² (a bare chassis cab: about 0.7 × 8.5 m²). provisional */
+export const AERO = { cda: 6.0, density: 1.2 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Targets (section 4, as phase 0's calculations corrected them)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const TARGETS = {
+  idleRpm: [585, 615],
+  fullLoadTolerance: 0.02,
+  cutRpm: [2125, 2175],
+  /** From closed accelerator at 1,000 rpm, 90 % of full torque within, s. */
+  turboLag: [1.0, 1.6],
+  /** Gear 1 on the flat at idle, no accelerator, km/h (the brief said 1.8 to 2.2: 600 rpm in gear 1 is 1.59 km/h). */
+  crawlKmh: [1.5, 1.7],
+  /** Shift times, s. */
+  rangeShift: [0.3, 0.5],
+  splitShift: [0.15, 0.25],
+  doubleClutch: [1.0, 1.8],
+  /** 0 to 60 km/h, empty, 8x4, dry asphalt, good shifts (Helped), s; top speed, km/h. */
+  zeroTo60: [20, 30],
+  topKmh: 90,
+  /** Hill starts from rest, grade (rise over run): empty 8x8 in L; laden; spring brakes hold empty. */
+  hillEmpty: 0.4,
+  hillLaden: 0.25,
+  /** Spring brakes hold, empty: facing uphill, and facing downhill (the brief said 25 % with no direction; nose-heavy, facing
+   *  downhill the bogie is too light to grip on 25 %: 18 % is the EU's laden figure); laden, either way. */
+  springHoldUp: 0.25,
+  springHoldDown: 0.18,
+  springHoldLaden: 0.18,
+  /** 80 to 0 km/h, empty, dry asphalt, ABS: at most, m; within this of the line, m. */
+  stop80: 45,
+  stopLine: 0.5,
+  /** Engine brake: laden (full ballast), stage 2 in gear 14 holds 60 km/h (about 2,220 rpm) on this downhill grade with no
+   *  pedal; empty, stage 0 holds it on `engineBrakeEmpty` (the brief's "2,000 rpm, 6 % empty, stage 2" was too easy:
+   *  stage 0 alone does that, and 60 km/h in 14 is 2,220 rpm). */
+  engineBrakeLaden: 0.08,
+  engineBrakeEmpty: 0.06,
+  staticSum: 0.005,
+  staticAxle: 0.02,
+  articulationKeep: 0.3,
+  bogieShare: 0.1,
+  tiltDeg: 33,
+  /** Turning circle wall to wall, m (the brief said 21 to 24; the geometry gives 20.8). */
+  turningCircle: [20, 23],
+  dropBounce: 0.15,
+  dropSettle: 2,
+  dropDepth: 0.03,
+  physicsMs: 1.5,
+}
+
+/** Everything above in one object, for the Blender build's JSON export (phase 8). */
+export const TITAN_SPEC = {
+  AXLE_Z, GEOMETRY, BALLAST, MASS, PARTS, ENGINE, TURBO, ENGINE_BRAKE, CLUTCH, GEARBOX, FORWARD, REVERSE, DRIVELINE, AXLE_RATIO,
+  SUSPENSION, STEERING, TYRE, AIR, BRAKES, ELECTRICS, AERO, TARGETS, G,
+}
+
+export { G }
