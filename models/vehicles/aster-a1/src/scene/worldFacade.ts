@@ -175,11 +175,27 @@ const FRAGMENT_BODY = /* glsl */ `
         vec3 room = t == tb ? paint : t == tx ? paint * 0.78 : ( d.y > 0.0 ? vec3( 0.8 ) : vec3( 0.2, 0.13, 0.08 ) );
         // A cupboard or a picture against the back wall.
         float piece = fHash( vec2( roomId, 7.0 ) );
-        if ( t == tb ) room = mix( room, room * 0.45, fBox( h.xy, vec4( 0.3 + piece, 0.02, 1.1 + piece, piece < 0.5 ? 1.9 : 0.9 ), 0.01 ) );
+        if ( t == tb && ! shop ) room = mix( room, room * 0.45, fBox( h.xy, vec4( 0.3 + piece, 0.02, 1.1 + piece, piece < 0.5 ? 1.9 : 0.9 ), 0.01 ) );
+        // A shop's shelves along its back and side walls, goods of many colours on them.
+        if ( shop && t != ty && h.y > 0.3 && h.y < 2.25 ) {
+          float along = t == tb ? h.x : t * d.z;
+          float row = floor( ( h.y - 0.3 ) / 0.45 ), up = fract( ( h.y - 0.3 ) / 0.45 );
+          float slot = floor( along / 0.18 + row * 3.7 );
+          vec3 goods = vec3( fHash( vec2( slot, row + roomId ) ), fHash( vec2( slot + 3.1, row ) ), fHash( vec2( slot, row + 7.7 ) ) ) * 0.7 + 0.1;
+          float filled = step( 0.25, fHash( vec2( slot * 1.3, row + wid ) ) ) * step( 0.06, up ) * step( up, 0.2 + 0.5 * fHash( vec2( slot, row * 2.1 ) ) );
+          room = mix( room * 0.55, goods, filled );
+          room = mix( room, vec3( 0.55, 0.5, 0.42 ), 1.0 - step( 0.04, up ) );
+        }
         // Rooms are dim beside the day outside; lit ones glow by night.
         vec3 light = mix( vec3( 1.0 ), vec3( 1.0, 0.78, 0.52 ), fNight * lit );
         // Daylight in a room is a fifth or less of what falls on the wall outside, and less the further in.
         inside = room * ( 0.045 + 0.03 * fHash( vec2( roomId, 9.0 ) ) ) / ( 1.0 + 0.35 * t );
+        // By night a lit room has a lamp under its ceiling: bright round it and on the ceiling above, dim in the corners.
+        vec3 lamp = vec3( BAY * 0.5, STOREY - 0.45, ROOM * 0.45 );
+        vec3 at3 = vec3( h.xy, t * d.z );
+        float near = dot( at3 - lamp, at3 - lamp );
+        float pool = 0.25 + 1.9 / ( 1.0 + 0.55 * near ) + ( t == ty && d.y > 0.0 ? 2.0 * exp( - 6.0 * near ) : 0.0 );
+        inside *= mix( 1.0, pool, fNight * lit );
         // Curtains just behind the glass, or a blind pulled part way down.
         vec2 c = q + d.xy * ( 0.12 / d.z );
         float hang = fHash( vec2( roomId, 11.0 ) );

@@ -1,0 +1,17 @@
+{
+ "note": "Draw calls and triangles with everything drawn, from each capture (the capture keeps only the last view whole).",
+ "town-night": {
+  "all": {
+   "calls": 93,
+   "triangles": 707867
+  },
+  "level": "light"
+ },
+ "town-side-night": {
+  "all": {
+   "calls": 79,
+   "triangles": 724575
+  },
+  "level": "light"
+ }
+}

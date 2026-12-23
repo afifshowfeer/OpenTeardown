@@ -1,0 +1,45 @@
+{
+ "note": "Draw calls and triangles with everything drawn, from each capture (the capture keeps only the last view whole).",
+ "town": {
+  "all": {
+   "calls": 163,
+   "triangles": 1489884
+  },
+  "level": "full"
+ },
+ "town-side": {
+  "all": {
+   "calls": 100,
+   "triangles": 1366693
+  },
+  "level": "full"
+ },
+ "town-night": {
+  "all": {
+   "calls": 165,
+   "triangles": 1489996
+  },
+  "level": "full"
+ },
+ "town-side-night": {
+  "all": {
+   "calls": 102,
+   "triangles": 1366805
+  },
+  "level": "full"
+ },
+ "yard-night": {
+  "all": {
+   "calls": 120,
+   "triangles": 1505416
+  },
+  "level": "full"
+ },
+ "yard-side-night": {
+  "all": {
+   "calls": 142,
+   "triangles": 1882420
+  },
+  "level": "full"
+ }
+}
