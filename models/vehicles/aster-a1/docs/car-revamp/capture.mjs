@@ -1,6 +1,7 @@
 /**
  * The car in the app itself, the same pictures every time (CAR_REVAMP.md, section 11): the explorer's home view from
- * six places, and the test drive from its outside cameras, by day and by night, with what the car costs to draw there. It drives an
+ * six places, the Lights view's dashboard (phase 9), and the test drive from its outside cameras and the driver's seat, by day and by night, with what the
+ * car costs to draw there. It drives an
  * installed Chrome (docs/revamp/chrome.mjs).
  *
  *   npx vite --config apps/explorer/vite.config.ts --port 5197 --strictPort      (in another terminal)
@@ -46,7 +47,14 @@ const NIGHT = {
   'tail-far': ['yard&cam=0,3,30', ''], 'brake-far': ['yard&cam=0,3,30', `S().hold('brake', true)`],
   'day-brake': ['yard&cam=0,7,6&day', `S().hold('brake', true)`],
   'tail-close': ['yard&cam=0,4,4.8', ''], 'brake-close': ['yard&cam=0,4,4.8', `S().hold('brake', true)`],
+  // The driver's-seat camera (phase 9), by night with the left indicator on, and by day.
+  driver: ['straight', `S().pickCamera('driver'); S().indicate('left')`], 'day-driver': ['straight&day', `S().pickCamera('driver')`],
 }
+/**
+ * From phase 9: the Lights view's Dashboard look, showing the indicator stalk, the hazard button and the warning lights. Each
+ * is the keys to press (LightControls.tsx), pressed again afterwards to undo them.
+ */
+const DASH = { idle: [], left: [['Comma', ',', 188]], hazards: [['KeyK', 'k', 75]], main: [['KeyF', 'f', 70], ['KeyO', 'o', 79], ['KeyC', 'c', 67]] }
 const wanted = (name) => !only || only.includes(name)
 
 const { send, js, open, close, log } = await openChrome({ phone })
@@ -61,7 +69,8 @@ const shoot = async (name) => {
 }
 const bare = () => js(`(() => { const s = document.createElement('style'); s.textContent = 'body *:not(:has(canvas)):not(canvas){visibility:hidden!important}'; document.head.append(s) })()`)
 
-if (Object.keys(HOME).some((n) => wanted(`home-${n}`)) || Object.keys(MODES).some((n) => wanted(`mode-${n}`))) {
+if (Object.keys(HOME).some((n) => wanted(`home-${n}`)) || Object.keys(MODES).some((n) => wanted(`mode-${n}`)) ||
+  Object.keys(DASH).some((n) => wanted(`dash-${n}`))) {
   await send('Page.navigate', { url: `${site}/${value('--query') ?? ''}` })
   // The canvas's own state, from the page's copy of react-three-fiber.
   for (let i = 0; i < 60; i++) {
@@ -98,6 +107,29 @@ if (Object.keys(HOME).some((n) => wanted(`home-${n}`)) || Object.keys(MODES).som
     else if (name === 'drawing') await press(label)
     else await js(`document.querySelector('.toolbar-group[aria-label="Working views"] button[aria-pressed="true"]')?.click()`)
     await sleep(1200)
+  }
+  if (Object.keys(DASH).some((n) => wanted(`dash-${n}`))) {
+    const key = async ([code, key, vk]) => {
+      for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: vk })
+    }
+    await press('Lights')
+    await sleep(2600)
+    // The looks are in the view's Settings drawer.
+    const settings = `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Settings'))?.click()`
+    await js(settings)
+    await sleep(300)
+    await js(`(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Dashboard')?.click() })()`)
+    await js(settings)
+    await sleep(2200)
+    for (const [name, keys] of Object.entries(DASH)) {
+      if (!wanted(`dash-${name}`)) continue
+      for (const k of keys) await key(k)
+      // Indicators start lit: catch the first flash.
+      await sleep(name === 'idle' ? 600 : 150)
+      await shoot(`dash-${name}`)
+      for (const k of [...keys].reverse()) await key(k)
+      await sleep(900)
+    }
   }
 }
 

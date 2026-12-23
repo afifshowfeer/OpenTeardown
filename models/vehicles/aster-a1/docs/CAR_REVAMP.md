@@ -386,7 +386,7 @@ A *circuit* is a group of lamps that always light together. Each is one material
 | `LitFog` | One rear fog lamp, right side of the bumper | Its switch, with dipped on | Red |
 | `LitPlate` | Two number plate lamps | With `LitTail` | Warm white |
 | `LitCabin` | Roof lamps, boot lamp | Switch in the Lights view; on for 5 s after the engine stops | Warm white |
-| `LitTelltale` | Symbols in the instrument hood | As their circuits: green arrows, green dipped, blue main, amber fog, red handbrake | Set per symbol; the test drive's copy of the car leaves them dark, as no camera outside can read them |
+| `Telltale…` (phase 9: one material per symbol, `TelltaleTurnL`, `TurnR`, `Dipped`, `Main`, `Fog`, `Handbrake`; planned as one `LitTelltale`) | Symbols in the instrument screen | As their circuits: green arrows, green dipped, blue main, amber fog, red handbrake (handbrake on, key on) | Set per symbol; the test drive's copy of the car leaves them dark, as no camera outside can read them |
 
 Rules:
 
@@ -652,7 +652,7 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 6 Working lights | **done 2026-12-20** | Model unchanged (600,200, 2.1 MB); chase 448,112 in 6 calls, orbit 680,138 in 9, and 1 call more for the glare when lamps are lit; 16.7 ms a frame as before | 238 tests pass (21 new), types and build clean. Pictures in [after-p6/](car-revamp/after-p6/), the lamps themselves in `lights/`. Notes below |
 | 7 Beams and night | **done 2026-12-20, committed db46ada, PR #18 merged** | Model unchanged (600,200, 2.1 MB); same calls and triangles as phase 6; 16.7 ms a frame as before | 243 tests pass (5 new), types and build clean. Pictures in [after-p7/](car-revamp/after-p7/) (`night-*` by night). Notes below |
 | 8 Rear lamps, red on the road, cabin shell | **done 2026-12-22, committed e9fc4a2, PR #22 open** | 634,800, 2.3 MB; chase 482,116 in 6 calls, orbit 714,142 in 9; explorer 683 calls (was 650), 660 meshes of 680; 16.7 ms a frame as before | 287 tests pass, types and build clean. Same 363 node names, 9 new. The build checks the cabin from four seats (0.17 to 0.33% painted metal, slivers at joins). 9.3 done, 9.2 not (notes). Pictures in [after-p8/](car-revamp/after-p8/), the cabin in `inside/`. Branch `feature/car-revamp-cabin` from `main` (c1fa9ab). Notes below |
-| 9 Cabin detail, driver's-seat camera | not started | | |
+| 9 Cabin detail, driver's-seat camera | **done 2026-12-23, not committed** | 647,900, 2.3 MB; chase 486,624 in 6 calls, orbit 718,650 in 9; explorer 709 calls (was 683), **686 meshes of 680 (provisional, notes)**; interior 55,000 of 130,000; 16.7 ms a frame as before | 301 tests pass (14 new), types and build clean. Same node names, 6 new. The cabin check passes from four seats (0.33 to 0.53%). Driver's-seat camera in the test drive, as fast as the bonnet camera on phones. Pictures in [after-p9/](car-revamp/after-p9/), the cabin in `inside/`, the Lights view's Dashboard look in `app/dash-*`, the driver's seat in `app/night-driver` and `night-day-driver`. Branch `feature/car-revamp-touch` from `main` (7a48aa3). Notes below |
 | 10 Textures, picker, proof | not started | | |
 
 **Phase 1, what to know for the next phases**
@@ -811,6 +811,43 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
   are `SoftTouch` and the speakers and switch pods charcoal (fewer meshes), and the roof lamps' lenses are plain `Reservoir` until phase 9 lights them. The old seats, console and cluster still stand on the old
   floor, into the carpet, until phase 9 replaces them.
 - Selecting a door in the explorer now opens it as an assembly, with its card as the one part inside. The Blender scene could not be reached this session, so no `Draft_Aster` was shown in `world.blend`.
+
+**Phase 9, what to know for the next phases**
+
+- **The things you touch are in `blender/cockpit.py`**, beside `cabin.py`; `build.py` calls `cockpit.use(globals())` after `cabin.use`. Its helpers: `pad` (a rounded cushion with optional stitching, taper and `cone`), `flat` (a raised
+  outline: screen graphics, symbols), `frame_matrix` and `axes_matrix` (a frame from a point and two directions; z is x × y, so give x as the viewer's right). The old seats, wheel, console, cluster and
+  screens are gone from `build.py`; `DRIVER_X`, `STEERING_CENTRE` and `COLUMN_AXIS` stay there.
+- **Seats (7.2):** fabric centres in six slabs between stitched leatherette bolsters, raked backs, headrests on posts, side shields and rails; the rear bench is 60:40 with three headrests, ISOFIX tags and straps, and bolsters
+  over the wheelhouses. Steering wheel: flat-bottomed, thumb rests, stitched, three spokes with switch pads, badge; same node, pivot and properties. Console: gaiter, lever with the 5-speed pattern, handbrake slot, cups,
+  tray, armrest. Climate panel: three knurled knobs with displays and a switch row. Cluster: 8 in screen, two dials at rest, fuel and temperature bars, gear letter, the six warning symbols. Infotainment: 11 in with a home
+  screen, five keys and a knob. Belts with buckles and reels, a frameless mirror on its stem.
+- **New nodes:** `Int_Stalks` (wiper stalk, start button) with its child `Int_IndicatorStalk`, `Int_ClimatePanel` with its child `Int_HazardButton`, `Int_SeatBelts`, `Int_RearMirror`. All have `data.json` entries,
+  `illustrative`; the old cluster, wheel, console and seat entries have new words and specs.
+- **Lit inside (8.1, 8.2):** the stalk carries `cabinMotion: "indicator"` with its axis and 6°, the button `cabinMotion: "press"` with its axis and 2 mm. `src/scene/pose/cabin.ts` (`CabinPoser`) moves them and lights the
+  telltales; `Lights.cabin()` in `lights.ts` gives what they show (`telltales()`: arrows as the indicators flash, dipped, main, fog, handbrake above 5% with the key on). The test drive, the Lights view and a replay
+  use it; in a replay the stalk and button rest and the symbols follow the recorded lamps. The roof and boot lamps are `LitCabin` (the circuit was already there) and light with the cabin lamp switch.
+- **Screens glow by night:** `CabinPoser` multiplies `Screen` and `ScreenInk` by `dusk.lamps` as the telltales are, so the cabin is dark but its screens are not.
+- **The Lights view's Dashboard look** frames the cluster only, from the direction of the driver's eyes; framing the wheel too put the camera inside the headrest. Pictures `dash-idle`, `-left`, `-hazards`, `-main`.
+- **The warning symbols sit below the middle of the screen,** with the gear letter above them: from the driver's eyes the rim covers the screen's top quarter, where they first were.
+- **Driver's-seat camera** (section 10): `driver` in `DRIVING_CAMERAS`, "Driver's seat", between bonnet and orbit on `V`, at the eyes the cabin check uses (x −0.36, 1.16 m up, 0.38 m behind the axle line), 5° down,
+  fixed to the body. It draws the real car, not the copy, so it hides what a driver cannot see: everything the outside cameras leave out under the bonnet, plus `UNSEEN` in `testDriveCameras.ts` (wheels, brakes,
+  suspension, lower steering, fuel, exhaust, underside, the lamps and bumpers at both ends, the radiator and heater box). That took it from 348 draw calls to 159 and, in phone emulation, from 38 to 41 ms a frame to
+  24 to 28, level with the bonnet camera's 25 to 27 in the same runs. The pedals, column and handbrake lever stay. Sound and the relay's tick are heard as in the bonnet camera. **Fixed, no looking round
+  (provisional):** mouse or finger look could come in phase 10.
+- **Budget, provisional: 686 meshes of 680.** The six telltales each need their own material to light separately; everything else was saved (seat steel, stalk silver, the cluster's housing and the console's plastic
+  became shared materials). Phase 10 can win it back by giving the symbols one material and lighting them through the palette or a texture.
+- **The test drive's copy thins the cabin at 5 mm** (`CABIN_GRID` in `carProxy.ts`, its own group in each piece), against 8 mm for the rest on phones and none for desktops. Without it the chase camera drew
+  495,264 of 492,000. From outside, through the glass, the difference does not show.
+- **The cabin check's eyes moved (provisional):** the front ones to y 0.38, where a driver's eyes are with these seats, and the rear ones to y 1.08. From 1.13, inside the new rear headrests, slivers of phase 8's
+  tailgate frame reached 0.60%.
+- **Decided without asking, easy to change:** headrest posts, stalks and the start button are black plastic, not silver (meshes); the hazard triangle is `TerminalRed`; the wheel is 370 mm; the indicator stalk is on the
+  left of the column, as section 13 assumed.
+- Still wrong: the steering column shaft and the brake pedal's arm show under the wheel from some angles (older parts, not changed here); the mirror looks large from `look.py`'s driver camera, but right from the
+  driver's seat in the app. The seats' fabric and the dash's lower panel wait for phase 10's textures.
+- Checked in the browser: home and its six places, exploded, drawing style, the nine working views (pictures), the Lights view's dashboard with the indicator, hazards, main, fog and cabin lamp; the test drive from
+  chase, front, side, town, forest, straight, night and the driver's seat, desktop and phone emulation. In the test drive the stalk turns 6° on the indicator, the button sinks 2 mm on the hazards and each symbol lights
+  (read from the scene). Not checked: all six paints and the black roof, the wipers' sweep and full lock by hand (nothing near them changed; the build checks the tyres), a replay from the driver's seat, a real phone.
+- The Blender scene could not be reached this session (no MCP server running), so no `Draft_Aster` was shown in `world.blend`.
 
 Open for the user (carry on with the recommendation meanwhile):
 
