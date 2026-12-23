@@ -1,5 +1,5 @@
 import { useRef, type PointerEvent } from 'react'
-import { Dock, Looks, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Dock, Icon, Section, Toggle, useKeys, type Action } from '@openteardown/core/controls'
 import { useSteer } from '../sim/steerStore.ts'
 import { STEER_LOOKS } from '../sim/steerView.ts'
 
@@ -13,7 +13,7 @@ const ACTIONS: Action[] = [
   { id: 'centre', label: 'Centre', keys: ['KeyC', 'Home'], press: () => useSteer.getState().setTarget(0) },
 ]
 
-/** A steering wheel to drag round, with buttons for full lock and centre. */
+/** A steering wheel to drag round, full lock either side of it and Centre under it (2026-12-23). */
 export default function SteerControls() {
   const wheel = useSteer((s) => s.readout.wheel)
   const max = useSteer((s) => s.readout.maxDegrees)
@@ -35,15 +35,19 @@ export default function SteerControls() {
 
   return (
     <Dock
+      looks={{ looks: STEER_LOOKS, value: look, onChange: setLook }}
       settings={
         <>
-          <Looks looks={STEER_LOOKS} value={look} onChange={setLook} />
           <Toggle label="See-through rack and column" checked={xray} onChange={setXray} />
         </>
       }
       keys={keys}
     >
-      <button onClick={() => setTarget(lock)}>Full left</button>
+      <Section title="Steering wheel" className="steer-section">
+      <button className="dock-button" onClick={() => setTarget(lock)} title="Turn the wheel all the way left">
+        <Icon name="turn-left" />
+        <span>Full left</span>
+      </button>
       <svg
         className="steer-wheel"
         viewBox="-60 -60 120 120"
@@ -77,10 +81,16 @@ export default function SteerControls() {
           <rect x={-3} y={-56} width={6} height={10} rx={2} className="mark" />
         </g>
       </svg>
-      <button onClick={() => setTarget(-lock)}>Full right</button>
-      <button onClick={() => setTarget(0)}>
-        Centre <kbd>{keys.name('centre')}</kbd>
+      <button className="dock-button" onClick={() => setTarget(-lock)} title="Turn the wheel all the way right">
+        <Icon name="rotate" />
+        <span>Full right</span>
       </button>
+      <button className="dock-button steer-centre" onClick={() => setTarget(0)} title="Straight ahead (or double-click the wheel)">
+        <Icon name="centre" />
+        <span>Centre</span>
+        <kbd>{keys.name('centre')}</kbd>
+      </button>
+      </Section>
     </Dock>
   )
 }

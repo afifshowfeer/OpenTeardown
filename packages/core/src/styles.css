@@ -93,7 +93,7 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 
 /* While a view is open the row sits at the top, slimmer (symbol beside name), after the one way back to the car. */
 .systems.in-view { top: 0.6rem; bottom: auto; padding: 0.25rem; }
-.systems.in-view .system { display: flex; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.3rem 0.5rem; font-size: 0.8rem; }
+.systems.in-view .system { display: flex; flex: none; align-items: center; gap: 0.35rem; min-width: 0; padding: 0.3rem 0.5rem; font-size: 0.8rem; }
 .systems.in-view .system .icon { width: 1.1rem; height: 1.1rem; }
 .systems.in-view .systems-exit {
   display: flex; align-items: center; gap: 0.3rem; flex: none; padding: 0.3rem 0.65rem 0.3rem 0.45rem; border-radius: 10px; font-size: 0.85rem; font-weight: 600;

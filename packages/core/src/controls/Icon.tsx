@@ -66,6 +66,18 @@ const PATHS = {
   lights: <path d="M10.5 6C7 6 4.5 8.7 4.5 12s2.5 6 6 6zM14 8h6.5M14 12h6.5M14 16h6.5" />,
   wipers: <path d="M3.5 18.5 6 6h12l2.5 12.5zM9.5 17.5 6.8 9.5M15.5 17.5l-2.7-8" />,
   climate: <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" />,
+  // The working views' docks (2026-12-23): after the car's own tell-tales where there is one.
+  dipped: <path d="M10.5 6C7 6 4.5 8.7 4.5 12s2.5 6 6 6zM14 7.5l6.5 2M14 11.5l6.5 2M14 15.5l6.5 2" />,
+  fog: <path d="M13.5 6c3.5 0 6 2.7 6 6s-2.5 6-6 6zM3.5 8h7M3.5 12h7M3.5 16h7M7 5.5c-1.2 2 1.2 4.3 0 6.5s1.2 4.5 0 6.5" />,
+  heat: <path d="M8 19.5c-1.6-2 1.6-4 0-6s1.6-4 0-6M12 19.5c-1.6-2 1.6-4 0-6s1.6-4 0-6M16 19.5c-1.6-2 1.6-4 0-6s1.6-4 0-6M6 4.5h12" />,
+  recirculate: <path d="M3.5 18.5h17M5 18.5l2.2-6.5h9.6l2.2 6.5M9 9.5a3.6 3.6 0 1 1 6.6 2M15.8 8.6v3h-3" />,
+  fan: <><circle cx="12" cy="12" r="1.8" /><path d="M12 10.2c-.4-3.4.8-6.2 3.2-6.2 2.6 0 2.5 3.6-1.6 6.6M13.7 12.8c3 1.3 4.9 3.8 3.7 5.9-1.3 2.2-4.3.4-4.8-4.6M10.4 12.9c-2.7 2-5.8 2.3-7-.2-1.1-2.3 2.2-3.9 6.5-1.9" /></>,
+  abs: <><circle cx="12" cy="12" r="9.5" /><text x="12" y="14.6" fontSize="7.2" fontWeight="700" textAnchor="middle" fill="currentColor" stroke="none">ABS</text></>,
+  cabin: <path d="M5 13.5h14M7 13.5a5 5 0 0 1 10 0M12 16.5v3M7.5 16l-1.5 2.5M16.5 16l1.5 2.5" />,
+  reverse: <><rect x="4" y="4" width="16" height="16" rx="3.5" /><text x="12" y="16.2" fontSize="11" fontWeight="700" textAnchor="middle" fill="currentColor" stroke="none">R</text></>,
+  centre: <><circle cx="12" cy="12" r="3" /><path d="M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21" /></>,
+  'turn-left': <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9" />,
+  key: <><circle cx="8" cy="12" r="3.8" /><path d="M11.8 12H21M17.5 12v3M20.3 12v2.6" /></>,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof PATHS
