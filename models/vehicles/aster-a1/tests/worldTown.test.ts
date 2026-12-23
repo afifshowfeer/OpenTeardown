@@ -68,12 +68,17 @@ test('lamps: dark by day; by night the glass glows, the pools lie on the ground 
 
   const at = (pool: InstancedMesh, i: number) => new Vector3().setFromMatrixPosition(new Matrix4().fromArray(pool.instanceMatrix.array, i * 16))
   for (const pool of pools) {
-    assert.equal(pool.count, 3)
+    assert.equal(pool.count, 4, 'the floodlight lights its wall too')
     assert.ok(at(pool, 1).distanceTo(new Vector3(125, 0.04, 0)) < 1e-4, 'under its head, carried with its mesh')
     // Thrown 6 m along the build's x, out into the yard, on the ground 10 m up.
     assert.ok(at(pool, 2).distanceTo(new Vector3(-6.5, 10.04, 45.5)) < 1e-4)
     const scale = new Vector3().setFromMatrixScale(new Matrix4().fromArray(pool.instanceMatrix.array, 2 * 16))
     assert.ok(Math.abs(scale.x - LAMPS.WB_yk_flood.reach) < 1e-6)
+    // On the gable behind it, standing up and facing out (east, the build's +x), below the lamp.
+    const wall = LAMPS.WB_yk_flood.wall!
+    assert.ok(at(pool, 3).distanceTo(new Vector3(-12.5 - wall.back, 10 + LAMPS.WB_yk_flood.drop - wall.down, 45.5)) < 1e-4)
+    const facing = new Vector3(0, 1, 0).applyMatrix4(new Matrix4().extractRotation(new Matrix4().fromArray(pool.instanceMatrix.array, 3 * 16)))
+    assert.ok(facing.distanceTo(new Vector3(1, 0, 0)) < 1e-6)
   }
 
   const glass = street.material as MeshStandardMaterial

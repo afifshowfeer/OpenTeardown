@@ -1,11 +1,12 @@
 import {
   AddEquation, AdditiveBlending, Color, CustomBlending, DataTexture, DstColorFactor, InstancedMesh, LinearFilter, Matrix4,
-  MeshBasicMaterial, OneFactor, PlaneGeometry, RGBAFormat, Vector3, ZeroFactor, type Mesh, type MeshStandardMaterial, type Object3D,
+  MeshBasicMaterial, OneFactor, PlaneGeometry, Quaternion, RGBAFormat, Vector3, ZeroFactor, type Mesh, type MeshStandardMaterial, type Object3D,
 } from 'three'
 
 /**
  * The island's lamps by night (world revamp phase 9): the town's street lamps and the lamp over the workshop's side
- * door in the yard. Their glass glows only by night, and each throws a pool of warm light on the ground under it.
+ * door in the yard. Their glass glows only by night, and each throws a pool of warm light on the ground under it; the
+yard's lamps light the wall they hang on too (phase 10).
  *
  * The pools are not lights (a light would cost every material on the island a little, all day): one instanced draw of
  * soft discs over the ground, hidden by day, that brighten what is drawn under them: the picture times one plus the
@@ -16,14 +17,19 @@ import {
 
 /** Per lamp glass material: how far its head is above the ground under it (m), the pool's radius (m), its strength
  * (0 to 1: by night the picture in the pool's middle is brightened by 1 + power, at most 2 as the canvas holds 0 to 1,
- * and a faint warm wash is added) and, for a lamp that throws its light
- * sideways, how far the pool's middle is from the head (m, along the world build's x and y). */
-export const LAMPS: Record<string, { drop: number, reach: number, power: number, throw?: [number, number] }> = {
+ * and a faint warm wash is added), for a lamp that throws its light sideways, how far the pool's middle is from the
+ * head (m, along the world build's x and y), and for a lamp on a wall, the light on the wall: the way the wall faces
+ * (build axes), how far the wall is behind the head's middle and the light's middle below its foot (m), its radius. */
+export const LAMPS: Record<string, {
+  drop: number, reach: number, power: number, throw?: [number, number],
+  wall?: { face: [number, number], back: number, down: number, reach: number },
+}> = {
   WB_town_lamp: { drop: 5.92, reach: 7.5, power: 1.0 },
   // Over the workshop's side door, on its south wall: the pool's middle a metre out from the wall.
-  WB_yk_lamp: { drop: 2.5, reach: 4.0, power: 1.0, throw: [0, -1.0] },
+  WB_yk_lamp: { drop: 2.5, reach: 4.0, power: 1.0, throw: [0, -1.0], wall: { face: [0, -1], back: 0.07, down: 0.9, reach: 2.4 } },
   // The floodlight under the workshop's east gable (yard_build.FLOOD_HEIGHT), aimed down into the yard.
-  WB_yk_flood: { drop: 4.4, reach: 13.0, power: 1.0, throw: [6.0, 0] },
+  // Its light on the gable lights the name board under it.
+  WB_yk_flood: { drop: 4.4, reach: 13.0, power: 1.0, throw: [6.0, 0], wall: { face: [1, 0], back: 0.41, down: 1.3, reach: 4.0 } },
 }
 /** Window glass lit from inside by night: its glow, times `dusk.lamps`. */
 export const WINDOWS: Record<string, number> = { WB_yk_glass: 0.5 }
@@ -78,7 +84,8 @@ export interface Lamps {
 export function setUpLamps(root: Object3D): Lamps {
   const glass: MeshStandardMaterial[] = []
   const windows: MeshStandardMaterial[] = []
-  const heads: { at: Vector3, reach: number, power: number }[] = []
+  const heads: { at: Vector3, turn: Quaternion, reach: number, power: number }[] = []
+  const up = new Vector3(0, 1, 0)
   root.updateMatrixWorld(true)
   const toRoot = root.matrixWorld.clone().invert()
   root.traverse((o) => {
@@ -92,7 +99,17 @@ export function setUpLamps(root: Object3D): Lamps {
       for (const h of lampHeads(mesh.geometry.getAttribute('position'))) {
         // glTF's space: the build's x, its z up, its y as -z. From the lamp mesh's space into the root's.
         const at = new Vector3(h.x + (spec.throw?.[0] ?? 0), h.low - spec.drop + 0.04, h.z - (spec.throw?.[1] ?? 0))
-        heads.push({ at: at.applyMatrix4(mesh.matrixWorld).applyMatrix4(toRoot), reach: spec.reach, power: spec.power })
+        heads.push({ at: at.applyMatrix4(mesh.matrixWorld).applyMatrix4(toRoot), turn: new Quaternion(), reach: spec.reach, power: spec.power })
+        const w = spec.wall
+        if (w) {
+          // Stood up against the wall, facing out of it, a few centimetres in front.
+          const on = new Vector3(h.x - w.face[0] * w.back, h.low - w.down, h.z + w.face[1] * w.back)
+          const out = new Vector3(w.face[0], 0, -w.face[1]).transformDirection(mesh.matrixWorld).transformDirection(toRoot)
+          heads.push({
+            at: on.applyMatrix4(mesh.matrixWorld).applyMatrix4(toRoot), turn: new Quaternion().setFromUnitVectors(up, out),
+            reach: w.reach, power: spec.power,
+          })
+        }
       }
     }
     if (material.name in WINDOWS && !windows.includes(material)) {
@@ -118,9 +135,9 @@ export function setUpLamps(root: Object3D): Lamps {
   ].map((look, i) => {
     look.name = i === 0 ? 'WB_lamp_pool' : 'WB_lamp_wash'
     const pool = new InstancedMesh(disc, look, heads.length)
-    const m = new Matrix4(), c = new Color()
+    const m = new Matrix4(), c = new Color(), scale = new Vector3()
     heads.forEach((h, k) => {
-      pool.setMatrixAt(k, m.makeScale(h.reach, 1, h.reach).setPosition(h.at))
+      pool.setMatrixAt(k, m.compose(h.at, h.turn, scale.set(h.reach, 1, h.reach)))
       pool.setColorAt(k, c.setScalar(h.power))
     })
     pool.name = i === 0 ? 'LampPools' : 'LampWash'
