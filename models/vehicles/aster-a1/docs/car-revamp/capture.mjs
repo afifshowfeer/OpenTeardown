@@ -29,10 +29,11 @@ const HOME = {
   front: [[0, 0.95, 6.8], [0, 0.72, 0]], face: [[1.2, 0.95, 3.6], [0.2, 0.58, 1.9]], wheel: [[2.4, 0.55, 2.0], [0.8, 0.36, 1.27]],
   top: [[0.8, 3.6, 3.2], [0, 0.9, 0.3]], lamp: [[1.5, 1.3, 2.7], [0.72, 0.74, 1.75]], cabin: [[1.9, 1.5, 0.9], [0, 0.85, 0]], default: null,
 }
-/** Other states of the explorer: the toolbar button to press first, and the part to open. */
+/** Other states of the explorer: the button to press first (a view tool by `data-tool`, a working view by `data-view`). */
 const MODES = {
-  exploded: 'Explode', drawing: 'Drawing style', drive: 'Drive', brake: 'Brake', steer: 'Steer', suspension: 'Suspension',
-  wipers: 'Wipers', lights: 'Lights', climate: 'AC & Heater', cooling: 'Engine Cooling',
+  exploded: '[data-tool="explode"]', drawing: '[data-tool="drawing"]', drive: '[data-view="drive"]', brake: '[data-view="brake"]',
+  steer: '[data-view="steer"]', suspension: '[data-view="suspension"]', wipers: '[data-view="wipers"]', lights: '[data-view="lights"]',
+  climate: '[data-view="climate"]', cooling: '[data-view="cooling"]',
 }
 const DRIVE = {
   yard: 'yard', front: 'yard&cam=200,8,4', side: 'yard&cam=90,6,5', town: 'town', forest: 'forest', straight: 'straight',
@@ -97,22 +98,21 @@ if (Object.keys(HOME).some((n) => wanted(`home-${n}`)) || Object.keys(MODES).som
     stats[`home-${name}`] = await js(`(() => { const r = window.__home.gl.info.render; return { calls: r.calls, triangles: r.triangles } })()`)
     await shoot(`home-${name}`)
   }
-  const press = (label) => js(`(() => { const b = [...document.querySelectorAll('.toolbar button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)}); b?.click(); return !!b })()`)
-  for (const [name, label] of Object.entries(MODES)) {
+  const press = (selector) => js(`(() => { const b = document.querySelector(${JSON.stringify(selector)}); b?.click(); return !!b })()`)
+  for (const [name, selector] of Object.entries(MODES)) {
     if (!wanted(`mode-${name}`)) continue
-    if (!(await press(label))) console.error(`no button "${label}"`)
+    if (!(await press(selector))) console.error(`no button ${selector}`)
     await sleep(2600)
     await shoot(`mode-${name}`)
-    if (name === 'exploded') await press('Assemble')
-    else if (name === 'drawing') await press(label)
-    else await js(`document.querySelector('.toolbar-group[aria-label="Working views"] button[aria-pressed="true"]')?.click()`)
+    if (name === 'exploded' || name === 'drawing') await press(selector)
+    else await press('[data-view-exit]')
     await sleep(1200)
   }
   if (Object.keys(DASH).some((n) => wanted(`dash-${n}`))) {
     const key = async ([code, key, vk]) => {
       for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: vk })
     }
-    await press('Lights')
+    await press('[data-view="lights"]')
     await sleep(2600)
     // The looks are in the view's Settings drawer.
     const settings = `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('Settings'))?.click()`

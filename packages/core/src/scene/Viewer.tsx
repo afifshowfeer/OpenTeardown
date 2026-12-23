@@ -1,5 +1,4 @@
-import { Suspense, useRef, useState } from 'react'
-import { enterFullscreen, TOUCH_SCREEN } from '../fullscreen.ts'
+import { Fragment, Suspense, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, useProgress } from '@react-three/drei'
 import { canExplodeCar, hasChildren, pathTo, type Index } from '../data/hierarchy.ts'
@@ -8,8 +7,10 @@ import CameraRig, { HOME_POSITION, HOME_TARGET } from './CameraRig.tsx'
 import ModelView from './ModelView.tsx'
 import Stage from './Stage.tsx'
 import Studio, { Floor } from './Studio.tsx'
-import { closeAll, stageFor, useActiveView, type ModelPack } from '../views.ts'
+import { stageFor, useActiveView, type ModelPack } from '../views.ts'
+import { leaveView, openView } from '../openView.ts'
 import { PaintButton, PaintPanel } from '../ui/PaintPicker.tsx'
+import Icon from '../controls/Icon.tsx'
 
 /** Plain DOM overlay, so loading never creates a second React root inside the canvas. */
 function Loading() {
@@ -34,6 +35,7 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
   // A view with a world of its own brings its own light and sky; a view may also move the camera itself.
   const stage = stageFor(working)
   const World = working?.World
+  const leave = () => leaveView(pack.views)
 
   return (
     <div
@@ -90,46 +92,68 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
           {part && part.id !== hovered.id && <span className="tooltip-path">Click to open {hovered.name}</span>}
         </div>
       )}
-      {painting && !working?.immersive && <PaintPanel pack={pack} onClose={() => setPainting(false)} />}
-      {!working?.immersive && <div className="toolbar">
-        {pack.views.length > 0 && (
-          <>
-            <div className="toolbar-group" role="group" aria-label="Working views">
-              {pack.views.map((view) => {
-                const open = view === working
-                return (
-                  <button
-                    key={view.id}
-                    aria-pressed={open}
-                    onClick={() => {
-                      reset()
-                      closeAll(pack.views)
-                      if (!open) {
-                        // A view that fills the screen, opened from a tap on a phone: full screen and landscape.
-                        if (view.immersive && window.matchMedia(TOUCH_SCREEN).matches) void enterFullscreen(true)
-                        view.store.getState().open()
-                      }
-                    }}
-                  >
-                    {open ? view.leave : view.label}
-                  </button>
-                )
-              })}
-            </div>
-            <div className="toolbar-divider" aria-hidden="true" />
-          </>
-        )}
-        <div className="toolbar-group" role="group" aria-label="View">
-        <button disabled={working !== null || !canExplode} onClick={() => setExploded(!exploded)}>
-          {exploded ? 'Assemble' : 'Explode'}
-        </button>
-        <button aria-pressed={drawing} onClick={toggleDrawing}>
-          Drawing style
-        </button>
-        <button onClick={reset}>Reset view</button>
-        <PaintButton pack={pack} open={painting} onToggle={() => setPainting(!painting)} />
+      {painting && !working && <PaintPanel pack={pack} onClose={() => setPainting(false)} />}
+      {!working?.immersive && (
+        // The working views along the bottom (2026-12-23): a symbol over its name, the featured one (the test drive)
+        // first and in colour, the rest in their groups. While a view is open the row moves to the top, slimmer, after
+        // one way back to the car; the view's own controls then have the bottom.
+        <div className={working ? 'systems in-view' : 'systems'} role="group" aria-label="Working views">
+          {working && (
+            <button className="systems-exit" data-view-exit aria-label={working.leave} title={`${working.leave} (Esc)`} onClick={leave}>
+              <Icon name="back" />
+              <span>Car</span>
+            </button>
+          )}
+          {pack.views.map((view, i) => {
+            const open = view === working
+            const before = pack.views[i - 1]
+            const divider = !!before && (before.featured !== view.featured || (before.group ?? '') !== (view.group ?? ''))
+            return (
+              <Fragment key={view.id}>
+                {divider && <span className="systems-divider" aria-hidden="true" />}
+                <button className={view.featured ? 'system featured' : 'system'} data-view={view.id} aria-pressed={open}
+                  aria-label={open ? view.leave : view.label}
+                  title={open ? `${view.leave} (Esc)` : view.blurb ? `${view.label}: ${view.blurb}` : view.label}
+                  onClick={() => {
+                    if (open) return leave()
+                    setPainting(false)
+                    openView(pack.views, view)
+                  }}
+                >
+                  {view.icon && <span className="system-icon">{view.icon}</span>}
+                  <span className="system-label">{view.short ?? view.label}</span>
+                </button>
+              </Fragment>
+            )
+          })}
         </div>
-      </div>}
+      )}
+      {!working?.immersive && (
+        // How the car is shown, apart from what it does: a column of tools at the right edge, as 3D viewers keep them.
+        // Taking it apart and the paint only with no view open; the drawing style and the way home always.
+        <div className="view-tools" role="toolbar" aria-label="View" aria-orientation="vertical">
+          {!working && (
+            <button className="tool" data-tool="explode" disabled={!canExplode} aria-pressed={exploded} onClick={() => setExploded(!exploded)}
+              title={exploded ? 'Put the parts back together' : canExplode ? 'Pull the parts apart' : 'Nothing here to pull apart'}>
+              <Icon name={exploded ? 'assemble' : 'explode'} />
+              <span>{exploded ? 'Assemble' : 'Explode'}</span>
+            </button>
+          )}
+          {!working && <PaintButton pack={pack} open={painting} onToggle={() => setPainting(!painting)} />}
+          <button className="tool" data-tool="drawing" aria-pressed={drawing} onClick={toggleDrawing}
+            title={drawing ? 'Back to the rendered look' : 'Show it as a technical line drawing'}>
+            <Icon name="drawing" />
+            <span>Drawing</span>
+          </button>
+          <button className="tool" data-tool="reset" onClick={() => {
+            reset()
+            setPainting(false)
+          }} title="Reset view: the whole car again, from the start position">
+            <Icon name="reset" />
+            <span>Reset</span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }

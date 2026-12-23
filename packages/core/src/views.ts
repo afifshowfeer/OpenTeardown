@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ComponentType } from 'react'
+import { useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { Object3D, WebGLRenderer } from 'three'
 
 /** How a mesh takes part in a working view: shown, shown see-through, or hidden (null). */
@@ -32,13 +32,23 @@ export interface ViewStore {
 /**
  * A working view: a mode that takes over the 3D view to show part of the model working, with its own
  * controls and side panel (the car's Drive, Brake and Suspension views are examples). A model pack
- * lists its views; the explorer gives each a toolbar button and does the rest.
+ * lists its views, in toolbar order; the explorer gives each a toolbar button and does the rest.
  */
 export interface WorkingView {
   id: string
   /** Toolbar button, and its label while the view is open. */
   label: string
   leave: string
+  /** A shorter name for its button, where `label` is long (the button's words are always shown, under the symbol). */
+  short?: string
+  /** Its symbol on the button: an `Icon` from the controls kit, say. */
+  icon?: ReactNode
+  /** What it shows, in a line: the button's hover text. */
+  blurb?: string
+  /** Views of one group sit together in the toolbar, with a divider between groups (the car's: go, handle, body). */
+  group?: string
+  /** The model's main event (the car's test drive): its button comes first and stands out. */
+  featured?: boolean
   store: ViewStore
   /** Which meshes the view shows, and which are casings to draw see-through. */
   role: (object: Object3D) => Role
