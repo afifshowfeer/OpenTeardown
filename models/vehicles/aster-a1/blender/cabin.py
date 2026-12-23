@@ -134,7 +134,9 @@ def floor_z(x, y):
     if a > 0.14:  # the seat crossmembers, under the runners
         base += 0.047 * max(plateau(y, c - 0.030, c + 0.030, 0.028) for c in CROSSMEMBERS) * ease(0.14, 0.175, a)
     base = max(base, PAN_Z + (SEAT_PAN_Z - PAN_Z) * ease(*HEEL, y))
-    base = max(base, SEAT_PAN_Z + 0.042 * plateau(y, *SEAT_RAIL, 0.010))  # the rear seat's mounting rail, across the floor
+    # The rear seat's mounting rail, across the floor behind the heel kick. (It was a max with the seat pan's height, which
+    # lifted the whole front floor 11 cm, over the seat rails and the pedals' pads, until phase 12.)
+    base += 0.042 * plateau(y, *SEAT_RAIL, 0.010)
     z = base + CARPET_T
     if BULKHEAD_Y < y < 0.62:
         # The tunnel: level on top, its sides sloping out to the floor, the carpet 8 mm out from the steel.
@@ -148,19 +150,35 @@ def carpet(bm):
     """0 carpet, 1 mats, 2 scuff plates (satin silver), 3 their black plastic."""
     xs = sorted({*steps(-0.652, 0.652, 14), *(s * x for s in (1, -1) for x in steps(0.096, 0.18, 6))})
     ys = sorted({*steps(BULKHEAD_Y + 0.009, 0.86, 18), *steps(TOE_Y - 0.03, TOE_Y + 0.02, 3), *steps(HEEL[0] - 0.01, HEEL[1] + 0.012, 5), *steps(SEAT_RAIL[0] - 0.012, SEAT_RAIL[1] + 0.012, 5),
-                 *(c + d for c in CROSSMEMBERS for d in steps(-0.06, 0.06, 6))})
-    floor = lambda x, y: Vector((x, y, floor_z(x, y)))  # noqa: E731
+                 *(c + d for c in CROSSMEMBERS for d in steps(-0.06, 0.06, 4))})
+    def floor(x, y):
+        """The carpet's top. Its outer front corners, on the toe pan by the bulkhead, come in to the front wheelhouses' line:
+        out to the sills there, a front tyre at full lock and full bump grazed their underside (phase 12)."""
+        a = abs(x)
+        if a > 0.55:
+            a = 0.55 + (a - 0.55) * (1 - 0.51 * (1 - ease(-0.905, -0.875, y)))
+        return Vector((math.copysign(a, x), y, floor_z(a, y)))
+
     panel(bm, floor, xs, [y for y in ys if y <= 0.86], offset=0.0, thickness=0.010, edges="uUv", outward=Vector((0, 0, 1)))
     # Behind that, between the rear wheelhouses, under the rear seat.
     narrow = REAR_WELL_X - 0.006
     panel(bm, floor, sorted({*steps(-narrow, narrow, 8), *(s * x for s in (1, -1) for x in (0.12, 0.18))}), steps(0.86, 0.98, 2),
           offset=0.0, thickness=0.010, edges="uUV", outward=Vector((0, 0, 1)))
     # Up the bulkhead to under the dashboard, between the A pillars' feet.
-    panel(bm, lambda x, z: Vector((x, BULKHEAD_Y + 0.009, z)), steps(-0.652, 0.652, 12), steps(0.388, 0.62, 2), offset=0.0,
-          thickness=0.006, edges="uUV", outward=Vector((0, 1, 0)))
+    def wall(x, z):
+        """Its lower outer corners come in as the floor's do, clear of the front tyres (phase 12)."""
+        a = abs(x)
+        if a > 0.55:
+            a = 0.55 + (a - 0.55) * (1 - 0.51 * (1 - ease(0.40, 0.46, z)))
+        return Vector((math.copysign(a, x), BULKHEAD_Y + 0.009, z))
+
+    panel(bm, wall, steps(-0.652, 0.652, 12), steps(0.388, 0.62, 2), offset=0.0, thickness=0.006, edges="uUV",
+          outward=Vector((0, 1, 0)))
 
     def mat(x0, x1, y0, y1):
-        panel(bm, lambda x, y: Vector((x, y, floor_z(x, y) + 0.004)), steps(x0, x1, 5), steps(y0, y1, 6), offset=0.0, thickness=0.006,
+        # 4 mm proud of the carpet, 10 mm thick: its back, sunk in the carpet, then needs only the rows where the floor bends
+        # (a skin under 9 mm keeps every row), which pays for phase 12's clutch and accelerator.
+        panel(bm, lambda x, y: Vector((x, y, floor_z(x, y) + 0.004)), steps(x0, x1, 5), steps(y0, y1, 6), offset=0.0, thickness=0.010,
               edges="uUvV", mat_index=1, outward=Vector((0, 0, 1)))
 
     for s in (1, -1):

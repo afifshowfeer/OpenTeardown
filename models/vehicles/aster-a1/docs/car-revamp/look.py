@@ -3,7 +3,8 @@
     blender -b --factory-startup -P look.py -- <model.glb> <folder> [--clay | --zebra] [names...]
 
 Without names it makes all eight: front34 rear34 side front face wheel cabin seats. Two more only by name: rear, top.
-The finished cabin (phase 8), by name or with --inside: driver dash rearseat doorfront doorrear footwell roof boot window.
+The finished cabin (phase 8), by name or with --inside: driver dash rearseat doorfront doorrear footwell pedals pedalside roof
+boot window.
 They have a lamp in the cabin, as a photographer would, so the trim's shape reads.
 It opens its own empty scene, so run it in a background Blender only, never in an open one.
 
@@ -18,7 +19,7 @@ from mathutils import Vector
 
 src, out, *only = sys.argv[sys.argv.index("--") + 1:]
 mode = next((a[2:] for a in only if a in ("--clay", "--zebra")), None)
-INSIDE = ["driver", "dash", "rearseat", "doorfront", "doorrear", "footwell", "roof", "boot", "window"]
+INSIDE = ["driver", "dash", "rearseat", "doorfront", "doorrear", "footwell", "pedals", "pedalside", "roof", "boot", "window"]
 if "--inside" in only:
     only += INSIDE
 only = [a for a in only if not a.startswith("--")]
@@ -153,6 +154,9 @@ shot("rearseat", (0.30, 1.05, 1.12), (-0.10, -0.60, 0.88), 15, extra=True)
 shot("doorfront", (-0.30, -0.15, 0.98), (0.78, -0.20, 0.68), 16, extra=True)
 shot("doorrear", (-0.25, 0.65, 0.98), (0.78, 0.72, 0.70), 16, extra=True)
 shot("footwell", (-0.30, -0.05, 0.86), (-0.38, -0.85, 0.36), 15, ("Int_FrontSeats",), extra=True)
+# The pedals from the driver's knees, and from the open door (phase 12).
+shot("pedals", (-0.40, -0.28, 0.62), (-0.40, -0.80, 0.36), 14, ("Int_FrontSeats",), extra=True)
+shot("pedalside", (-0.70, -0.40, 0.58), (-0.36, -0.80, 0.42), 15, ("Int_FrontSeats", "Panel_DoorFR"), extra=True)
 shot("roof", (0.0, 0.30, 0.95), (0.0, 0.55, 1.60), 13, extra=True)
 shot("boot", (0.0, 3.0, 1.30), (0.0, 1.45, 0.78), 26, ("Panel_Tailgate",), extra=True)
 shot("window", (2.2, 0.10, 1.30), (0.0, 0.25, 0.85), 30, extra=True)

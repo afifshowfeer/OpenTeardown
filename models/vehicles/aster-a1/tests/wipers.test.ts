@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Drivetrain } from '../src/sim/drivetrain.ts'
-import { linkageFrom, pose, SPEEDS, WiperMotor } from '../src/sim/wipers.ts'
+import { liftAt, linkageFrom, pose, SPEEDS, WiperMotor } from '../src/sim/wipers.ts'
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))
 const nodes: { name: string; extras?: Record<string, unknown> }[] =
@@ -35,6 +35,27 @@ test('every link keeps its length, and the passenger arm copies the driver arm',
   for (const p of turnOnce()) {
     assert.ok(Math.abs(Math.hypot(p.driverEnd[0] - p.pin[0], p.driverEnd[1] - p.pin[1]) - linkage.rod) < 1e-9)
     assert.ok(Math.abs(Math.hypot(p.passengerEnd[0] - p.driverEnd[0], p.passengerEnd[1] - p.driverEnd[1]) - span) < 1e-9)
+  }
+})
+
+test('each arm leans on its hinge and each blade rocks on its saddle, a little, all through the sweep', () => {
+  const top = Math.max(...turnOnce().map((p) => p.sweep))
+  for (const side of ['R', 'L']) {
+    for (const [name, key] of [[`Wiper_Arm${side}`, 'lean'], [`Wiper_Blade${side}`, 'rock']] as const) {
+      const node = named(name)
+      assert.ok(node?.extras?.wiperLift, `${name} has its table`)
+      const lift = JSON.parse(node.extras.wiperLift as string) as { step: number; axis: number[]; hinge: number[] } & Record<string, number[]>
+      const values = lift[key]
+      assert.ok((values.length - 1) * lift.step >= top, `${name} covers the whole sweep`)
+      assert.ok(values.every((v) => Math.abs(v) < (4 * Math.PI) / 180), `${name}: under 4 degrees`)
+      assert.ok(Math.abs(Math.hypot(...lift.axis) - 1) < 1e-3, `${name}: a unit axis`)
+      // In straight lines between the steps, and held at the ends.
+      const table = { step: lift.step, values }
+      assert.equal(liftAt(table, 0), values[0])
+      assert.ok(Math.abs(liftAt(table, lift.step * 1.5) - (values[1] + values[2]) / 2) < 1e-12)
+      assert.equal(liftAt(table, -0.01), values[0])
+      assert.equal(liftAt(table, 99), values[values.length - 1])
+    }
   }
 })
 

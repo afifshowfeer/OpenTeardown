@@ -1597,9 +1597,25 @@ def build_panels():
         across(bm, cabin_point, -0.31, -0.23, lambda y: 2.26, CABIN_V, count=(3, 24), offset=0.0028)
         across(bm, cabin_point, -0.89, -0.86, lambda y: 2.26, CABIN_V, count=(2, 24), offset=0.0028)
 
+    def cowl(bm):
+        """The scuttle's black cowl (phase 12), from under the bonnet's back edge to under the windscreen's foot: the wiper
+        spindles stand up through it. It lies a little under the glass's plane, so the parked blades rest just above it,
+        and turns up in front to just under the bonnet's back edge."""
+        def at(y, t):
+            side = 1 if t >= 0 else -1
+            foot = cabin_point(-0.89, CABIN_V - abs(t) * (CABIN_V - 2.12), side)
+            if y > -0.975:
+                return Vector((foot.x, y, foot.z - 0.016 + 0.6555 * (y + 0.89)))
+            return Vector((foot.x, y, top_z(BAY_REAR, foot.x) - 0.024))
+
+        # Ten steps across follow the screen's foot. Behind the fold it is straight from front to back, but each quad there
+        # twists, so it keeps a middle row: without it the diagonals rise into the parked passenger blade.
+        panel(bm, at, [BAY_REAR - 0.012, -0.975, -0.93, -0.882], steps(-1, 1, 10), offset=0.0, thickness=0.004)
+
     group("Panel_Windscreen", [
         ("Glass", screen_part(-0.89, -0.23, 2.12), [GLASS], 0),
         ("Frit", frit, [GLOSS_BLACK], 0),
+        ("Cowl", cowl, [PLASTIC], 0),
     ])
 
 
@@ -2007,7 +2023,7 @@ def build_interior():
     seat = [cabin.LEATHER, cabin.FABRIC, PLASTIC, cabin.STITCH]
     for name, builder, materials in [
         ("Int_Dashboard", cabin.dashboard, [cabin.SOFT, cabin.TRIM, cabin.ACCENT, PLASTIC, GLOSS_BLACK]),
-        ("Int_Carpet", cabin.carpet, [cabin.CARPET, cabin.CARPET_MAT, SILVER, PLASTIC]),
+        ("Int_Carpet", lambda bm: (cabin.carpet(bm), pedals(bm)), [cabin.CARPET, cabin.CARPET_MAT, SILVER, PLASTIC]),
         ("Int_Headliner", cabin.headliner, [cabin.HEADLINER, PLASTIC, LIT_CABIN]),
         ("Int_PillarTrim", cabin.pillar_trim, [cabin.HEADLINER, cabin.TRIM]),
         ("Int_BootTrim", cabin.boot_trim, [cabin.CARPET, cabin.TRIM, LIT_CABIN]),
@@ -2164,7 +2180,7 @@ def build_body():
 # --- engine bay ------------------------------------------------------------------
 # Right-hand drive: the brake master cylinder is on the car's right (-X).
 
-BAY_REAR = -0.92  # the bonnet's back edge
+BAY_REAR = -1.00  # the bonnet's back edge; behind it the cowl, to the windscreen (phase 12: it was -0.92, over the wipers)
 
 
 def rod(bm, start, end, radius, segments=24, mat_index=0):
@@ -4330,15 +4346,104 @@ def pedal_bracket(bm):
     rod(bm, PEDAL_PIVOT - Vector((0.03, 0, 0)), PEDAL_PIVOT + Vector((0.03, 0, 0)), 0.005, segments=12)
 
 
+def rounded_outline(hx, hy, r, corner=3):
+    """A rounded rectangle's outline about the origin, anticlockwise, `corner` points to each corner."""
+    out = []
+    for cx, cy, a0 in ((hx - r, -hy + r, -90), (hx - r, hy - r, 0), (-hx + r, hy - r, 90), (-hx + r, -hy + r, 180)):
+        for k in range(corner):
+            a = math.radians(a0 + 90 * k / (corner - 1))
+            out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+
+def hung_pedal(bm, pivot, pad, pad_half, face, top=0.017, foot=0.010, thick=0.005, ribs=5, steps=7, steel=0, rubber=1):
+    """A pedal hung from `pivot` with its pad's face centred at `pad` (both at one x): a pressed-steel arm in the car's
+    long plane, straight from the pivot then bowed forward and turned back into the pad's back, as a pressed arm is,
+    tapering from `top` to `foot` half wide and 2 x `thick` across; and a pad facing the foot, a steel plate with rubber
+    strips across it, as a sports pedal (a plain rubber pad is lost against the black carpet). Materials: `steel` the arm and
+    plate, `rubber` the strips, `face` the plate's face: satin silver, as bare metal mirrors the dark footwell and goes black."""
+    along = (pad - pivot).normalized()
+    facing = Vector((1, 0, 0)).cross(along)  # out of the pad's face, towards the driver's foot
+    end = pad - facing * (0.004 + foot)  # the arm ends behind the backing plate
+    ctrl = (pivot, pivot + along * 0.20, end - along * 0.09 - facing * 0.03, end)
+
+    def at(t):
+        u = 1 - t
+        return ctrl[0] * u ** 3 + ctrl[1] * 3 * u * u * t + ctrl[2] * 3 * u * t * t + ctrl[3] * t ** 3
+
+    right, left = [], []
+    for i in range(steps + 1):
+        t = i / steps
+        p = at(t)
+        d = (at(min(1.0, t + 0.01)) - at(max(0.0, t - 0.01))).normalized()
+        side = Vector((0, -d.z, d.y))
+        w = top + (foot - top) * t
+        right.append(((p + side * w).y, (p + side * w).z))
+        left.append(((p - side * w).y, (p - side * w).z))
+    # the top end rounded about the pivot pin
+    d0 = (at(0.01) - pivot).normalized()
+    s0 = Vector((0, -d0.z, d0.y))
+    arc = []
+    for k in range(1, 5):
+        a = math.pi * k / 5
+        q = pivot - s0 * top * math.cos(a) - d0 * top * math.sin(a)
+        arc.append((q.y, q.z))
+    prism(bm, right + left[::-1] + arc, pivot.x - thick, pivot.x + thick, steel)
+
+    frame = Matrix((facing, Vector((1, 0, 0)), along)).transposed().to_4x4()  # x out of the face, y across, z down the arm
+    frame.translation = pad
+    hx, hz = pad_half
+
+    def pad_parts():
+        prism(bm, rounded_outline(hx + 0.002, hz + 0.002, 0.010), -0.008, -0.003, steel)  # backing plate
+        prism(bm, rounded_outline(hx, hz, 0.009), -0.003, 0.0, face)  # its face, which the rubber strips stand on
+        for k in range(ribs):
+            z = -hz + 0.010 + (2 * hz - 0.020) * k / (ribs - 1)
+            box(bm, (0.0, -hx + 0.007, z - 0.0035), (0.003, hx - 0.007, z + 0.0035), rubber)
+
+    placed(bm, frame, pad_parts)
+
+
 def pedal_arm(bm):
-    """Arm, pivot bush and rubber pad: 0 steel, 1 rubber."""
-    facing = Vector((1, 0, 0)).cross(PEDAL_ARM)  # towards the driver's foot
-    rod(bm, PEDAL_PIVOT, PEDAL_PAD - PEDAL_ARM * 0.004, 0.009, segments=16)
-    rod(bm, PEDAL_PIVOT - Vector((0.017, 0, 0)), PEDAL_PIVOT + Vector((0.017, 0, 0)), 0.012, segments=20)
+    """Pressed-steel arm, pivot bush and pad: 0 steel (the pad's strips too), 1 the pad's silver face. Two materials, as
+    before phase 12: each one more is a mesh more in the explorer."""
+    hung_pedal(bm, PEDAL_PIVOT, PEDAL_PAD, (0.038, 0.031), 1, rubber=0)
+    rod(bm, PEDAL_PIVOT - Vector((0.017, 0, 0)), PEDAL_PIVOT + Vector((0.017, 0, 0)), 0.012, segments=16)
     rod(bm, CLEVIS - Vector((0.014, 0, 0)), CLEVIS + Vector((0.014, 0, 0)), 0.006, segments=12)  # clevis pin
-    frame = Matrix((Vector((1, 0, 0)), facing, PEDAL_ARM)).transposed().to_4x4()
-    frame.translation = PEDAL_PAD
-    placed(bm, frame, lambda: box(bm, (-0.04, -0.004, -0.032), (0.04, 0.008, 0.032), 1))
+
+
+# The other two pedals (phase 12), trim in the cabin that does not move: the clutch left of the brake, hung the same way
+# from a bracket of its own; the accelerator right of it, hinged at its foot on the toe pan (an organ pedal).
+CLUTCH_X = -0.29
+CLUTCH_PIVOT = Vector((CLUTCH_X, -0.87, 0.75))
+CLUTCH_PAD = Vector((CLUTCH_X, -0.705, 0.345))
+ACCEL_X = -0.52
+ACCEL_HINGE = Vector((ACCEL_X, -0.80, 0.272))  # on the carpet over the toe pan
+ACCEL_UP = Vector((0, -math.cos(math.radians(62)), math.sin(math.radians(62))))  # up the pad, steeper than the pan
+
+
+def pedals(bm, black=3, silver=2):
+    """Clutch and accelerator, built into `Int_Carpet`'s mesh (its materials: 2 satin silver, 3 black plastic), so they cost
+    the explorer no mesh of their own: black-painted arms and brackets, black strips on silver faces."""
+    hung_pedal(bm, CLUTCH_PIVOT, CLUTCH_PAD, (0.030, 0.028), silver, ribs=4, steel=black, rubber=black)
+    rod(bm, CLUTCH_PIVOT - Vector((0.017, 0, 0)), CLUTCH_PIVOT + Vector((0.017, 0, 0)), 0.012, segments=12, mat_index=black)
+    for x in (CLUTCH_X - 0.026, CLUTCH_X + 0.019):  # its bracket's side plates, up to the dashboard's frame
+        box(bm, (x, CLUTCH_PIVOT.y - 0.03, CLUTCH_PIVOT.z - 0.02), (x + 0.007, CLUTCH_PIVOT.y + 0.02, 0.79), black)
+    # The accelerator: a moulded pad on a hinge block at its foot, its face silver with rubber strips along it.
+    across = Vector((1, 0, 0))
+    out = ACCEL_UP.cross(across)  # out of the face, up and back towards the foot
+    frame = Matrix((out, -across, ACCEL_UP)).transposed().to_4x4()  # right-handed: x out of the face, z up it
+    frame.translation = ACCEL_HINGE
+
+    def accel():
+        prism(bm, rounded_outline(0.031, 0.095, 0.014), 0.004, 0.018, black)  # body, from its hinge up
+        prism(bm, rounded_outline(0.027, 0.089, 0.011), 0.018, 0.020, silver)  # silver face, as the other two
+        for k in range(4):
+            y = -0.0165 + 0.033 * k / 3
+            box(bm, (0.020, y - 0.0035, -0.076), (0.023, y + 0.0035, 0.076), black)
+        box(bm, (-0.006, -0.022, -0.105), (0.010, 0.022, -0.080), black)  # hinge block on the floor
+
+    placed(bm, frame @ Matrix.Translation((0, 0, 0.095)), accel)
 
 
 def pushrod(length):
@@ -4484,7 +4589,7 @@ def build_pedal_and_master_cylinder(brakes):
     box_ = child_group("Brake_PedalBox", brakes)
     make("Brake_PedalBracket", pedal_bracket, [FRAME, STEEL], box_, bevel=0.001)
     press = gl(Vector((-1, 0, 0)))  # pressing turns the pad forward about the pivot pin
-    make("Brake_PedalArm", pedal_arm, [STEEL, RUBBER], box_, pivot=PEDAL_PIVOT,
+    make("Brake_PedalArm", pedal_arm, [STEEL, SILVER], box_, pivot=PEDAL_PIVOT,
          props={"brakeMotion": "pedal", "axis": press, "maxAngle": PEDAL_MAX_ANGLE})
     length = (PUSHROD_END - CLEVIS).length
     rod_obj = make("Brake_Pushrod", pushrod(length), [STEEL, RUBBER], box_, location=CLEVIS,
@@ -4691,10 +4796,10 @@ _up_glass = (cabin_point(-0.80, CABIN_V, 1) - cabin_point(-0.90, CABIN_V, 1)).no
 WU = Vector((1, 0, 0))
 WN = WU.cross(_up_glass).normalized()  # out of the glass: forward and up
 WT = WN.cross(WU).normalized()  # up the glass
-WIPER_ORIGIN = WIPER_GLASS - WT * 0.07  # spindles stand in the scuttle, just below the glass
+WIPER_ORIGIN = WIPER_GLASS - WT * 0.07  # spindles stand in the scuttle, up through the cowl, just below the glass
 
 WIPER_P1 = (-0.42, 0.0)  # driver's spindle (right-hand drive: the car's right is -X)
-WIPER_P2 = (0.06, -0.03)  # passenger's spindle, a little lower so the parked blades do not touch
+WIPER_P2 = (0.06, -0.02)  # passenger's spindle, a little lower so the parked blades do not touch (phase 12: was -0.03)
 WIPER_M = (WIPER_P1[0] + 0.26, WIPER_P1[1] - 0.03)  # worm wheel and crank
 WIPER_CRANK, WIPER_ROD, WIPER_LEVER = 0.05, 0.26, 0.065  # gives about 100 degrees of sweep
 WIPER_WORM_RATIO = 50
@@ -4767,7 +4872,7 @@ def wiper_worm(bm):
     steps_ = turns * 24
     tube(bm, [WU * (-length / 2 + length * i / steps_)
               + (radial * math.cos(math.tau * turns * i / steps_) + out * math.sin(math.tau * turns * i / steps_)) * radius
-              for i in range(steps_ + 1)], 0.0022, segments=6, mat_index=1)
+              for i in range(steps_ + 1)], 0.0022, segments=6)
     sleeve(bm, (0, 0, 0), WU, -length / 2, length / 2, 0, 0.0058, segments=16)
 
 
@@ -4811,22 +4916,92 @@ def wiper_frame(bm):
          segments=10)
 
 
-def wiper_arm(pivot, arm, blade):
-    """Arm and blade, parked: 0 black arm, 1 rubber."""
-    direction = WU * math.cos(WIPER_ARM_ANGLE) + WT * math.sin(WIPER_ARM_ANGLE)
+WIPER_DIRECTION = WU * math.cos(WIPER_ARM_ANGLE) + WT * math.sin(WIPER_ARM_ANGLE)  # along the parked arms
 
+
+def wiper_tip(pivot, arm):
+    """Where the blade's saddle sits on the arm's tip."""
+    return wp(*pivot, D_ARM) + WIPER_DIRECTION * arm - WN * 0.008
+
+
+def wiper_arm(pivot, arm):
+    """The arm, parked: 0 black. Its blade is a part of its own (phase 12), rocking on the arm's tip."""
     def build(bm):
         base = wp(*pivot, D_ARM)
-        tip = base + direction * arm - WN * 0.008
         rod(bm, wp(*pivot, D_ARM - 0.01), base + WN * 0.006, 0.014, segments=20)  # nut cover
-        rod(bm, base, base + direction * 0.06, 0.009, segments=10)
-        rod(bm, base + direction * 0.06, tip, 0.0055, segments=10)
-        # blade frame and its rubber edge, centred on the arm's tip
-        rod(bm, tip - direction * blade / 2 - WN * 0.008, tip + direction * blade / 2 - WN * 0.008, 0.005, segments=8)
-        rod(bm, tip - direction * blade / 2 - WN * 0.016, tip + direction * blade / 2 - WN * 0.016, 0.0028,
-            segments=6, mat_index=1)
+        rod(bm, base, base + WIPER_DIRECTION * 0.06, 0.009, segments=10)
+        rod(bm, base + WIPER_DIRECTION * 0.06, wiper_tip(pivot, arm), 0.0055, segments=10)
 
     return build
+
+
+def wiper_blade(pivot, arm, blade):
+    """Blade frame and its rubber edge, centred on the arm's tip, both in matt black rubber: a second material would cost each
+    blade a mesh of its own in the explorer."""
+    def build(bm):
+        tip = wiper_tip(pivot, arm)
+        rod(bm, tip - WIPER_DIRECTION * blade / 2 - WN * 0.008, tip + WIPER_DIRECTION * blade / 2 - WN * 0.008, 0.005, segments=8)
+        rod(bm, tip - WIPER_DIRECTION * blade / 2 - WN * 0.016, tip + WIPER_DIRECTION * blade / 2 - WN * 0.016, 0.0028,
+            segments=6)
+
+    return build
+
+
+WIPER_ARMS = (("R", WIPER_P1, 0.50, 0.52), ("L", WIPER_P2, 0.45, 0.42))  # side, spindle, arm and blade lengths (the
+# passenger arm was 0.47: its blade's tip passed over the A pillar early in the sweep)
+WIPER_LIFT_STEP = math.radians(2.5)
+
+
+def wiper_lift():
+    """How each arm leans on its hinge and each blade rocks on its saddle to keep the rubber on the glass through the sweep.
+    The arms turn flat, about their spindles, but the windscreen curves away from that plane: the blades' far ends rose up
+    to 38 mm off it. A real arm's spring presses it to the glass and the blade rocks on the arm's tip, so: at every 2.5
+    degrees of the sweep, the straight line nearest the gaps along the rubber (sloped as they are, touching the glass at
+    the nearest point, 1 mm out) is made of a lean of the arm about its hinge, which lowers the blade in proportion to the
+    distance from the hinge, and a rock of the blade about its saddle. The tables go on the parts as `wiperLift` (radians,
+    from as built, one per step from parked); WiperRig.tsx applies them."""
+    glass_obj = bpy.data.objects["Panel_Windscreen_Glass"]
+    verts = [glass_obj.matrix_world @ v.co for v in glass_obj.data.vertices]
+    glass_obj.data.calc_loop_triangles()
+    glass = BVHTree.FromPolygons(verts, [t.vertices for t in glass_obj.data.loop_triangles])
+    theta, top = WIPER_THETA_PARK, 0.0
+    for i in range(3601):
+        theta = wiper_rocker(WIPER_PHI_PARK + math.tau * i / 3600, theta)
+        top = max(top, theta - WIPER_THETA_PARK)
+    count = math.ceil(top / WIPER_LIFT_STEP) + 1
+    for side, pivot, arm, blade in WIPER_ARMS:
+        blade_obj = bpy.data.objects[f"Wiper_Blade{side}"]
+        edge = wiper_tip(pivot, arm) - WN * (0.016 + 0.0028)  # the rubber's edge, under the saddle
+        points = [edge + WIPER_DIRECTION * blade * (i / 20 - 0.5) for i in range(21)]
+        spindle, hinge = wp(*pivot), wp(*pivot, D_ARM)
+        lean_axis = WN.cross(WIPER_DIRECTION).normalized()  # a positive turn about it takes the arm's far end to the glass
+        leans, rocks = [], []
+        for k in range(count):
+            turn = Matrix.Rotation(min(k * WIPER_LIFT_STEP, top), 4, WN)
+            along = (turn @ WIPER_DIRECTION).normalized()
+            h = spindle + turn @ (hinge - spindle)
+            rs, gaps = [], []
+            for point in points:
+                q = spindle + turn @ (point - spindle)
+                hit = glass.ray_cast(q + WN * 0.05, -WN, 0.3)
+                if hit[0] is not None:
+                    rs.append((q - h).dot(along))
+                    gaps.append(hit[3] - 0.05)
+            if len(rs) < 11:  # parked, the blades lie partly off the glass, along its foot
+                leans.append(0.0)
+                rocks.append(0.0)
+                continue
+            mean_r, mean_g = sum(rs) / len(rs), sum(gaps) / len(gaps)
+            slope = sum((r - mean_r) * (g - mean_g) for r, g in zip(rs, gaps)) / sum((r - mean_r) ** 2 for r in rs)
+            drop = min(g - 0.001 - slope * r for r, g in zip(rs, gaps))  # the line, moved to touch the nearest point
+            rock = -drop / arm
+            leans.append(slope - rock)
+            rocks.append(rock)
+        lift = {"step": WIPER_LIFT_STEP, "hinge": gl(hinge - spindle), "axis": gl(lean_axis)}
+        bpy.data.objects[f"Wiper_Arm{side}"]["wiperLift"] = json.dumps({**lift, "lean": [round(a, 5) for a in leans]})
+        blade_obj["wiperLift"] = json.dumps({**lift, "rock": [round(a, 5) for a in rocks]})
+        print(f"WIPER {side}: parked {math.degrees(leans[0]):.2f} and {math.degrees(rocks[0]):.2f}; leans up to {math.degrees(max(map(abs, leans))):.1f} degrees, rocks up to "
+              f"{math.degrees(max(map(abs, rocks))):.1f}")
 
 
 def build_wipers():
@@ -4843,7 +5018,7 @@ def build_wipers():
     make("Wiper_Motor", wiper_motor, [DARK_STEEL, PLASTIC], motor, bevel=0.002)
     make("Wiper_Gearbox", wiper_gearbox, [CAST], motor, bevel=0.002)
     worm_at = wp(WIPER_M[0], WIPER_M[1] - WIPER_WHEEL_R - 0.009, D_GEAR)
-    make("Wiper_Worm", wiper_worm, [STEEL, STEEL], motor, location=worm_at,
+    make("Wiper_Worm", wiper_worm, [STEEL], motor, location=worm_at,
          props={"wiperMotion": "worm", "axis": gl(WU)})
     make("Wiper_Crank", wiper_crank, [STEEL, BRONZE], motor, pivot=wp(*WIPER_M), props={"wiperMotion": "crank", **turn})
 
@@ -4860,10 +5035,13 @@ def build_wipers():
          props={"wiperMotion": "spindle", **turn})
     make("Wiper_SpindleL", spindle(WIPER_P2, WIPER_E2, D_LINK), [STEEL], linkage, pivot=wp(*WIPER_P2),
          props={"wiperMotion": "spindle", **turn})
-    make("Wiper_ArmR", wiper_arm(WIPER_P1, 0.50, 0.52), [PLASTIC, RUBBER], wipers, pivot=wp(*WIPER_P1),
-         props={"wiperMotion": "spindle", **turn})
-    make("Wiper_ArmL", wiper_arm(WIPER_P2, 0.47, 0.42), [PLASTIC, RUBBER], wipers, pivot=wp(*WIPER_P2),
-         props={"wiperMotion": "spindle", **turn})
+    for side, pivot, arm, blade in WIPER_ARMS:
+        arm_obj = make(f"Wiper_Arm{side}", wiper_arm(pivot, arm), [PLASTIC], wipers, pivot=wp(*pivot),
+                       props={"wiperMotion": "spindle", **turn})
+        tip = wiper_tip(pivot, arm)
+        blade_obj = make(f"Wiper_Blade{side}", wiper_blade(pivot, arm, blade), [RUBBER], arm_obj, pivot=tip,
+                         props={"wiperMotion": "blade"})
+        blade_obj.location = tip - wp(*pivot)  # in the arm's frame
 
 
 # --- fuel system -------------------------------------------------------------------
@@ -5318,6 +5496,7 @@ check_bonnet()
 check_outline()
 check_tyres()
 check_cabin()
+wiper_lift()
 
 output = PACK / "model.glb"
 output.parent.mkdir(parents=True, exist_ok=True)
