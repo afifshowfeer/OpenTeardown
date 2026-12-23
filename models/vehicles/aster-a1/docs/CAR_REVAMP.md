@@ -607,6 +607,14 @@ npm run typecheck
 npm run build
 ```
 
+The wipers through their sweep and the tyres at every corner of steering and travel, from the app's own steering, suspension and wiper
+code (since 12b; exits 1 if anything that shows is touched, and lists what touches out of sight):
+
+```
+node --experimental-strip-types models/vehicles/aster-a1/docs/car-revamp/poses.ts models/vehicles/aster-a1/model.glb > poses.json
+blender -b --factory-startup -P models/vehicles/aster-a1/docs/car-revamp/clearance.py -- models/vehicles/aster-a1/model.glb poses.json
+```
+
 Pictures of the app itself, always from the same places, with what the car costs to draw (`stats.json`). It needs the dev server in another terminal; run it again with `--phone` for the Light level:
 
 ```
@@ -625,8 +633,8 @@ Then, in the browser (full size, desktop and phone emulation):
 - [ ] From phase 6: every row of 8.1, in the Lights view, in the test drive (chase, orbit, trackside, a system camera, the corner window) and in a replay. Left and right are not swapped.
 - [ ] From phase 6: unlit lamps look like lamps, red stays red and amber stays amber when lit, and no glare shows through the body.
 - [ ] From phase 7: switching headlamps or night never freezes the picture, nor does opening any camera for the first time. Day looks exactly as before.
-- [ ] Wipers through a full sweep: blades on the glass, not in it, not over the bonnet's edge.
-- [ ] Steering at full lock, suspension at full bump: no tyre through cladding or liner.
+- [ ] Wipers through a full sweep: blades on the glass, not in it, not over the bonnet's edge. `clearance.py` measures it; then watch the Wipers view on HI.
+- [ ] Steering at full lock, suspension at full bump: no tyre through cladding or liner. `clearance.py` measures 25 poses a corner.
 - [ ] Test drive, every camera: same car as the explorer, no flicker, no holes. Read draws and triangles from Settings, Show performance.
 - [ ] Orbit close round the car: nothing floats, no gap shows daylight, no two surfaces fight.
 - [ ] Beside `before/`: write down what still looks wrong. A phase is not done because the numbers pass.
@@ -666,7 +674,8 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 10 Textures, picker, proof | **done 2026-12-23, committed 3dfde8a, PR #25 open** | 647,900, 2.5 MB, textures 440 KB (120 KB on phones); chase 486,626 in 6 calls, orbit 718,652 in 9; explorer 703 calls, **680 meshes of 680**; 16.7 ms a frame as before | 304 tests pass (3 new), types and build clean. Same node names. Phone emulation: chase 16.7 to 17.3 ms a frame (phase 8: 17 to 19), driver's seat 24.6 and bonnet 27.5 in the same run. Pictures in [after-p10/](car-revamp/after-p10/), the cabin in `inside/`. Branch `feature/car-revamp-finish` from `feature/car-revamp-touch` (PR #24). Notes below |
 | 10b Fixes after phase 10 (user, 2026-12-23): instruments, looking round, nothing inside | **done 2026-12-23, committed 3dfde8a with phase 10, PR #25 open** | 647,100, 2.5 MB; meshes 680 of 680 (none added); driver's seat 149 calls | 309 tests pass (5 new), types and build clean. Phone emulation: chase 16.7, forest 17.0, driver's seat 25.9 ms a frame. Pictures in [after-fixes/](car-revamp/after-fixes/). Same branch as phase 10. Notes below |
 | 11 A smooth, realistic interior (user, 2026-12-23: "the seats and all interior looks like shapes being put together using tape"; and the infotainment) | **done 2026-12-23, committed 7c33ac9, PR #26 open** | 687,100, 2.6 MB; interior 82,400 plus door cards 13,400 (95,900 of 130,000); chase 491,614 in 6 calls, orbit 723,640 in 9 (both just inside: notes); 653 primitives as before; driver's seat 149 calls | 312 tests pass (3 new), types and build clean. Phone emulation, old and new model back to back: chase 17.4 to 18.4 ms against 16.6 to 17.9, driver's seat 29.7 to 30.0 against 28.2 to 32.5 (the machine was slower all day than at phase 10). Same node names, no new ones. Pictures in [after-p11/](car-revamp/after-p11/), the cabin in `inside/`, the app in `app/`. Branch `feature/car-revamp-interior` from `feature/car-revamp-finish` (PR #25). Notes below |
-| 12 Revamp complete | **done 2026-12-23, PR #26** | Model unchanged (687,100, 2.6 MB; the rebuild with `--render` compressed to the same file) | New previews of the car (`blender/previews/car*.png`; the system previews left as they were, their renders differed only by noise) and a new `og-image.jpg` with the sewn seats, made as the root README says: the exploded preview at 0.768 over the old picture's text. The pack README describes the new cabin. Section 11's checklist: tyres at full lock and full bump are checked by every build (it fails if they touch); the wipers, the body and the steering are unchanged since phases 2 and 4; the rest was gone through with pictures phase by phase. The rod under the wheel in `inside/footwell` is the brake pedal's arm, as in a real footwell. Nothing of the plan is left open; the provisional choices are in the list below |
+| 12 Revamp complete | **done 2026-12-23, PR #26** | Model unchanged (687,100, 2.6 MB; the rebuild with `--render` compressed to the same file) | New previews of the car (`blender/previews/car*.png`; the system previews left as they were, their renders differed only by noise) and a new `og-image.jpg` with the sewn seats, made as the root README says: the exploded preview at 0.768 over the old picture's text. The pack README describes the new cabin. Section 11's checklist was gone through with pictures phase by phase. *Corrected in 12b:* the wipers and the tyres at full lock and bump had not been checked by hand, and both had faults; and the rod under the wheel was the brake pedal's bare arm, with no clutch or accelerator beside it, and the floor buried its pad |
+| 12b The two things left (user, 2026-12-23: "solve the two things i lookeI into problem": the rod under the wheel, and section 11's wiper and tyre checks done for real) | **done 2026-12-23, not committed** | 689,400, 2.6 MB; chase 491,686 in 6 calls, orbit 723,848 in 9; explorer 703 calls, 653 primitives (both as before); driver's seat 149 calls | 313 tests pass (1 new), types and build clean. Three new node names (`Panel_Windscreen_Cowl`, `Wiper_BladeL`, `Wiper_BladeR`), none gone or renamed; hard points unchanged. `clearance.py`: all clear. Pictures in [after-p12/](car-revamp/after-p12/), the footwell in `inside/`, the app in `app/` (`mode-wipers-sweeping` with the wipers on LO). Same branch as phase 11 (PR #26). Notes below |
 
 **Phase 1, what to know for the next phases**
 
@@ -920,6 +929,48 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 - **Budgets:** the chase and orbit cameras draw the cabin from the cheap copy, which now thins the cabin to 15 mm (was 5) and the seats to 25 mm: from 3 to 5 m outside, through glass, the channels and stitching
   are under a pixel. That brought the copy back to 491,614 of 492,000 (chase) and 723,640 of 724,000 (orbit): no room left, so the next addition must save as it adds. `thin` now keeps the normals for any grid
   but the shadow's (a 25 mm seat grid equal to the shadow's dropped them and broke the copy).
+- The Blender scene could not be reached, so no `Draft_Aster` was shown in `world.blend`.
+
+**12b, what to know** (the user, 2026-12-23: "solve the two things i lookeI into problem")
+
+- **The footwell.** The floor had been 11 cm too high since phase 8: `floor_z` took the larger of the floor and the rear seat rail's height
+  (`SEAT_PAN_Z` + rail) everywhere, so the carpet lay at 0.359 instead of 0.246, over the brake pad and the seat runners' feet. The rail
+  is now a bump added on the floor, and the heel kick is back. The brake pedal is a pressed-steel arm (`hung_pedal`), straight from the
+  pivot and bowed forward into the pad, with a silver face and dark steel strips. Beside it are a clutch, hung the same way from its own
+  bracket, and an organ accelerator hinged on the toe pan. Hard points as in section 4: pivot and pad where they were.
+- **The clutch and accelerator are in `Int_Carpet`'s mesh** (black plastic and satin silver, which it already had), and the brake arm is
+  back to two materials. As parts of their own they cost 8 meshes in the explorer, against none to spare. The wiper blades are a single
+  material each, matt black, and `Wiper_Worm`'s second, identical Steel is gone. They do nothing in the model, so nothing needs to move them.
+- **Wipers.** Before: arms and blades went through the bonnet, the spindle caps showed through it, blade tips stood up to 38 mm off the
+  glass and the passenger blade ran over the wing. Now:
+  - The bonnet's back edge is 8 cm further forward (`BAY_REAR` -1.00, was -0.92).
+  - A black cowl (`Panel_Windscreen_Cowl`) fills the gap from under that edge to the glass's foot, and the spindles stand up through it.
+  - The passenger arm is shorter (0.45 m) and its spindle 1 cm further forward.
+  - Each blade is a part of its own (`Wiper_Blade*`), on the arm's tip.
+  - `wiper_lift` in the build works out, every 2.5 degrees of the sweep, how far each arm leans on its hinge and each blade rocks on
+    its saddle to keep the rubber on the glass (up to 1.4 and 1.6 degrees). The app plays it back (`WiperRig`, `liftAt` in `sim/wipers.ts`).
+  - The rubber is now 0.5 to 8.3 mm (driver's) and 0.8 to 10.2 mm (passenger's) off the glass across its 21 points. The largest gaps
+    are at the ends of the blade at the top of the sweep, where the glass curves away from a straight blade.
+- **Tyres.** Every tyre at 25 poses (travel -75 to +60 mm, the wheel from lock to lock), with the app's own steering and suspension
+  code (`poses.ts`):
+  - It found the rear tyres 46 mm into the rear seat's side bolsters. This was the case since phase 9; the bolsters now stop at the
+    wheelhouse.
+  - It found the front tyres grazing the toe pan carpet's outer corners at full lock and bump. These now come in to the wheelhouse line.
+  - Least gaps now: front 3 and 4 mm (arch liner, wheelhouse), rear 24 mm (quarter skin) and 4 mm (filler neck, at full rebound).
+- **Out of sight, left as found (provisional):**
+  - At full lock and rebound the front tyres pass through `Body_FrontCrash`, `Body_Undertray`, `Brake_Lines`, `Eng_Mounts`,
+    `Body_Bulkhead`, and at one pose each `Bay_Battery` and `Bay_FuseBox`.
+  - The wiper motor, gearbox, crank, rod and frame reach into `Body_Bulkhead`.
+  - All of this was so before the revamp, and fixing it moves hard points.
+- **Budgets:** the cowl, the pedals and the real floor were paid for as follows:
+  - the carpet's crossmember bumps take 5 rows each, not 7 (under the front seats);
+  - the mats are 10 mm thick, their backs sunk in the carpet, so the backs need fewer rows;
+  - the cowl has 10 steps across.
+  The cowl keeps its middle row: without it the slope's quads twist, and their diagonals rise into the parked passenger blade (found
+  by `clearance.py`). Orbit is 152 under its limit.
+- Not redone: the car previews and `og-image.jpg`. The only outside change is the cowl and the bonnet's shorter back edge, and they
+  hardly show from the previews' distance (provisional). Phone frame times were not measured: the car's draw calls and meshes are
+  unchanged, and its triangles only 72 (chase) and 208 (orbit) more than at phase 11.
 - The Blender scene could not be reached, so no `Draft_Aster` was shown in `world.blend`.
 
 Open for the user (carry on with the recommendation meanwhile):

@@ -1,18 +1,42 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Object3D, Quaternion, Vector3 } from 'three'
-import { linkageFrom, pose, WiperMotor, type P2 } from '../sim/wipers.ts'
+import { liftAt, linkageFrom, pose, WiperMotor, type P2 } from '../sim/wipers.ts'
 import { useWipers } from '../sim/wiperStore.ts'
 
 interface Rest {
   object: Object3D
   position: Vector3
   quaternion: Quaternion
+  /** An arm's lean on its hinge or a blade's rock on its saddle, through the sweep (build.py `wiper_lift`). */
+  lift?: Lift
+}
+
+/**
+ * How an arm leans towards the glass on its hinge, or its blade rocks on the arm's tip, so the rubber follows the
+ * windscreen's curve while the spindle turns it flat: radians every `step` of the sweep from parked, about `axis` (the
+ * arm's frame), the arm's hinge `hinge` out along its spindle from the arm's origin.
+ */
+interface Lift {
+  step: number
+  axis: Vector3
+  hinge: Vector3
+  values: number[]
+}
+
+function liftFrom(json: unknown): Lift | undefined {
+  if (typeof json !== 'string') return undefined
+  const data = JSON.parse(json) as { step: number; axis: number[]; hinge: number[]; lean?: number[]; rock?: number[] }
+  const values = data.lean ?? data.rock
+  if (!values?.length) return undefined
+  return { step: data.step, axis: new Vector3().fromArray(data.axis), hinge: new Vector3().fromArray(data.hinge), values }
 }
 
 const X = new Vector3(1, 0, 0)
 const turn = new Quaternion()
+const lean = new Quaternion()
 const axis = new Vector3()
+const hinge = new Vector3()
 const a = new Vector3()
 const b = new Vector3()
 const RPM = 60 / (2 * Math.PI)
@@ -27,7 +51,9 @@ export default function WiperRig({ root }: { root: Object3D }) {
     const json = root.getObjectByName('Wiper_Assembly')?.userData.wiperLinkage as string | undefined
     const parts: Rest[] = []
     root.traverse((object) => {
-      if (object.userData.wiperMotion) parts.push({ object, position: object.position.clone(), quaternion: object.quaternion.clone() })
+      if (object.userData.wiperMotion) {
+        parts.push({ object, position: object.position.clone(), quaternion: object.quaternion.clone(), lift: liftFrom(object.userData.wiperLift) })
+      }
     })
     if (!json) return null
     const linkage = linkageFrom(json)
@@ -70,7 +96,7 @@ export default function WiperRig({ root }: { root: Object3D }) {
     const p = pose(linkage, phi, theta.current)
     theta.current = p.theta
 
-    for (const { object, quaternion } of rig.parts) {
+    for (const { object, position, quaternion, lift } of rig.parts) {
       const data = object.userData
       switch (data.wiperMotion) {
         case 'crank':
@@ -80,7 +106,20 @@ export default function WiperRig({ root }: { root: Object3D }) {
           object.quaternion.multiplyQuaternions(turn.setFromAxisAngle(axis.fromArray(data.axis), worm.current), quaternion)
           break
         case 'spindle':
-          object.quaternion.multiplyQuaternions(turn.setFromAxisAngle(rig.n, p.sweep), quaternion)
+          turn.setFromAxisAngle(rig.n, p.sweep)
+          if (lift) {
+            // An arm: turned with its spindle, and leant about its hinge (on the spindle's axis) towards the glass.
+            lean.setFromAxisAngle(lift.axis, liftAt(lift, p.sweep))
+            hinge.copy(lift.hinge).sub(axis.copy(lift.hinge).applyQuaternion(lean)).applyQuaternion(turn)
+            object.position.copy(position).add(hinge)
+            object.quaternion.multiplyQuaternions(turn, lean).multiply(quaternion)
+          } else {
+            object.quaternion.multiplyQuaternions(turn, quaternion)
+          }
+          break
+        case 'blade':
+          // On its arm, rocking about the saddle at the arm's tip, its origin.
+          if (lift) object.quaternion.multiplyQuaternions(lean.setFromAxisAngle(lift.axis, liftAt(lift, p.sweep)), quaternion)
           break
         case 'rod':
         case 'link': {
