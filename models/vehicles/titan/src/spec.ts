@@ -151,13 +151,20 @@ export const ENGINE = {
   stallRpm: 300,
   /** Crank, flywheel and clutch pressure plates, kg·m². */
   inertia: 3.2,
-  /** Friction and pumping, N·m: at idle, at 1,800 rpm and at the cut-off (linear between). provisional */
-  friction: { rpm: [0, 600, 1800, 2150, 2600], nm: [60, 70, 140, 170, 210] },
-  /** Starter: the torque it turns the crank with, N·m, and how long a start takes, s. It cranks at about 180 rpm and
-   *  the engine fires from `fireRpm`. provisional */
-  starter: { torque: 450, time: 1.0, fireRpm: 120 },
-  /** Idle governor: a PI controller on rpm, giving a share of full torque. provisional, tuned in phase 1 */
+  /** Friction and pumping, N·m (linear between). provisional, raised in phase 1 from 70 N·m at idle and 170 at the
+   *  cut-off: idling on 2.5 l/h is about 25 kW of fuel, 10 kW at the crank at 40 %, so about 160 N·m at 600 rpm, as a
+   *  friction mean effective pressure of 1.5 to 2.5 bar gives a 12.8 l engine. With the old figures a free-revving engine
+   *  took 5 s to fall from 2,150 rpm to idle; now about 3. */
+  friction: { rpm: [0, 600, 1200, 1800, 2150, 2600], nm: [130, 155, 185, 220, 245, 285] },
+  /** Starter: its torque at rest, N·m, falling to nothing at `freeRpm` (it cranks at about 180 rpm against friction and
+   *  compression). The engine fires once the rail has built pressure (`railTime`, s, of cranking) and the crank turns faster
+   *  than `fireRpm`: a start takes about 1 s. provisional */
+  starter: { torque: 450, freeRpm: 250, fireRpm: 120, railTime: 0.8 },
+  /** Idle (and hand throttle) governor: a PI controller on rpm, giving a share of full torque: kp per rpm, ki per rpm·s.
+   *  provisional, tuned in phase 1 */
   idleGovernor: { kp: 0.004, ki: 0.01 },
+  /** The accelerator's pedal map: torque share asked = pedal ^ this (a little progressive near closed). provisional */
+  pedalExponent: 1.3,
   /** Road speed limiter: torque fades out over the last `fade` km/h before `limitKmh`. */
   speedLimiter: { limitKmh: 90, fadeKmh: 2 },
   /** Hand throttle: the all-speed rpm hold (crawling), lowest and highest rpm it can be set to. provisional */
@@ -191,6 +198,13 @@ export const ENGINE_BRAKE = {
   atRpm: 2100,
   fromRpm: 700,
   minRpm: 900,
+  /** It comes on again only above this, rpm (hysteresis, so it does not chatter at 900). provisional */
+  onRpm: 950,
+  /** The accelerator counts as touched above this pedal travel; the clutch as up above this engagement. */
+  throttleOff: 0.02,
+  clutchUp: 0.9,
+  /** Time constant of the valves' solenoids and the exhaust flap coming on and going off, s: cut within 0.1 s. provisional */
+  switchTime: 0.03,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -202,8 +216,8 @@ export const CLUTCH = {
   diameter: 0.43,
   /** Torque it holds fully clamped, N·m: 1.4 times the engine's. */
   capacity: 3200,
-  /** Pedal 0 = up, 1 = floored. The clamp starts to fall at `biteStart` travel and is gone at... it is written the
-   *  other way round as the car's: engagement = ((biteStart − pedal) / biteSpan)², full below biteStart − biteSpan. */
+  /** Pedal 0 = up, 1 = floored. As the car's: engagement = ((biteStart − pedal) / biteSpan)², clamped to 0..1: nothing
+   *  above 85 % travel, full clamp below 10 %, a long gentle build between. */
   biteStart: 0.85,
   biteSpan: 0.75,
   /** Slip speed over which the friction torque reaches its capacity (tanh), rad/s. */
@@ -211,11 +225,18 @@ export const CLUTCH = {
   /** Clutch brake: in the last 5 % of the pedal's travel, a friction disc on the input shaft, N·m. */
   brakeFrom: 0.95,
   brakeTorque: 80,
-  /** Heat: plates' heat capacity, J/K; cooling share a second; warning and damage, °C. provisional */
+  /** Heat: plates' heat capacity, J/K; cooling share a second; warning and damage, °C. Past `damageC` the facings' friction
+   *  falls, to `fadeMin` of it 150 °C further on. provisional */
   heatCapacity: 18000,
   cooling: 0.03,
   warnC: 250,
   damageC: 350,
+  fadeMin: 0.7,
+  ambientC: 20,
+  /** The clutch brake's small disc: heat capacity, J/K; cooling share a second; reported hot above, °C. provisional */
+  brakeHeatCapacity: 2500,
+  brakeCooling: 0.05,
+  brakeWarnC: 150,
   /** Input shaft, clutch discs, countershafts and every main box gear, as seen at the input, kg·m². */
   inputInertia: 0.9,
 }

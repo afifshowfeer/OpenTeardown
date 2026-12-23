@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<rect width="900" height="440" fill="#ffffff"/>
+<text x="70" y="24" font-size="16" font-weight="600" fill="#191919">The engine brake's retarding torque against rpm</text>
+<text x="70" y="44" font-size="12" fill="#666666">On the dyno, accelerator off, clutch up. Off: friction and pumping only. Stage 0 the exhaust flap; stages 1 and 2 add compression release on 3 and 6 cylinders. None below 900 rpm</text>
+<line x1="70" x2="770" y1="362.0" y2="362.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="362.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0</text>
+<line x1="70" x2="770" y1="287.5" y2="287.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="287.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">500</text>
+<line x1="70" x2="770" y1="213.0" y2="213.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="213.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1,000</text>
+<line x1="70" x2="770" y1="138.5" y2="138.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="138.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1,500</text>
+<line x1="70" x2="770" y1="64.0" y2="64.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="64.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">2,000</text>
+<line x1="70.0" x2="70.0" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="70.0" y="380" font-size="11" fill="#666666" text-anchor="middle">600</text>
+<line x1="147.8" x2="147.8" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="147.8" y="380" font-size="11" fill="#666666" text-anchor="middle">800</text>
+<line x1="225.6" x2="225.6" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="225.6" y="380" font-size="11" fill="#666666" text-anchor="middle">1,000</text>
+<line x1="303.3" x2="303.3" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="303.3" y="380" font-size="11" fill="#666666" text-anchor="middle">1,200</text>
+<line x1="381.1" x2="381.1" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="381.1" y="380" font-size="11" fill="#666666" text-anchor="middle">1,400</text>
+<line x1="458.9" x2="458.9" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="458.9" y="380" font-size="11" fill="#666666" text-anchor="middle">1,600</text>
+<line x1="536.7" x2="536.7" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="536.7" y="380" font-size="11" fill="#666666" text-anchor="middle">1,800</text>
+<line x1="614.4" x2="614.4" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="614.4" y="380" font-size="11" fill="#666666" text-anchor="middle">2,000</text>
+<line x1="692.2" x2="692.2" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="692.2" y="380" font-size="11" fill="#666666" text-anchor="middle">2,200</text>
+<line x1="770.0" x2="770.0" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="770.0" y="380" font-size="11" fill="#666666" text-anchor="middle">2,400</text>
+<line x1="70" x2="770" y1="362.0" y2="362.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="420" y="402" font-size="12" fill="#666666" text-anchor="middle">engine speed, rpm</text>
+<text transform="translate(18 213) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">retarding torque, N·m</text>
+<clipPath id="plot"><rect x="70" y="62" width="700" height="302"/></clipPath>
+<polyline clip-path="url(#plot)" points="70.0,338.9 79.7,338.7 89.4,338.5 99.2,338.3 108.9,338.2 118.6,338.0 128.3,337.8 138.1,337.6 147.8,337.4 157.5,337.2 167.2,337.0 176.9,336.9 186.7,336.7 196.4,336.5 206.1,336.3 215.8,336.1 225.6,335.9 235.3,335.7 245.0,335.6 254.7,335.4 264.4,335.2 274.2,335.0 283.9,334.8 293.6,334.6 303.3,334.4 313.1,334.2 322.8,334.0 332.5,333.8 342.2,333.6 351.9,333.3 361.7,333.1 371.4,332.9 381.1,332.7 390.8,332.5 400.6,332.3 410.3,332.0 420.0,331.8 429.7,331.6 439.4,331.4 449.2,331.2 458.9,331.0 468.6,330.7 478.3,330.5 488.1,330.3 497.8,330.1 507.5,329.9 517.2,329.7 526.9,329.4 536.7,329.2 546.4,329.0 556.1,328.7 565.8,328.4 575.6,328.2 585.3,327.9 595.0,327.6 604.7,327.4 614.4,327.1 624.2,326.8 633.9,326.6 643.6,326.3 653.3,326.0 663.1,325.8 672.8,325.5 682.5,325.2 692.2,324.8 701.9,324.5 711.7,324.2 721.4,323.8 731.1,323.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline clip-path="url(#plot)" points="70.0,338.9 79.7,338.7 89.4,338.5 99.2,338.3 108.9,338.2 118.6,338.0 128.3,337.8 138.1,337.6 147.8,337.4 157.5,337.2 167.2,337.0 176.9,336.9 186.7,325.1 196.4,323.4 206.1,321.8 215.8,320.1 225.6,318.5 235.3,316.9 245.0,315.2 254.7,313.6 264.4,311.9 274.2,310.3 283.9,308.7 293.6,307.0 303.3,305.4 313.1,303.7 322.8,302.1 332.5,300.4 342.2,298.7 351.9,297.1 361.7,295.4 371.4,293.7 381.1,292.0 390.8,290.4 400.6,288.7 410.3,287.0 420.0,285.4 429.7,283.7 439.4,282.0 449.2,280.4 458.9,278.7 468.6,277.0 478.3,275.4 488.1,273.7 497.8,272.0 507.5,270.3 517.2,268.7 526.9,267.0 536.7,265.3 546.4,263.6 556.1,261.9 565.8,260.2 575.6,258.5 585.3,256.7 595.0,255.0 604.7,253.3 614.4,251.6 624.2,249.9 633.9,248.2 643.6,246.4 653.3,244.7 663.1,243.0 672.8,241.3 682.5,239.5 692.2,237.7 701.9,235.9 711.7,234.2 721.4,232.4 731.1,230.6" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline clip-path="url(#plot)" points="70.0,338.9 79.7,338.7 89.4,338.5 99.2,338.3 108.9,338.2 118.6,338.0 128.3,337.8 138.1,337.6 147.8,337.4 157.5,337.2 167.2,337.0 176.9,336.9 186.7,315.4 196.4,312.5 206.1,309.7 215.8,306.8 225.6,304.0 235.3,301.1 245.0,298.3 254.7,295.4 264.4,292.6 274.2,289.7 283.9,286.9 293.6,284.0 303.3,281.2 313.1,278.3 322.8,275.4 332.5,272.6 342.2,269.7 351.9,266.8 361.7,263.9 371.4,261.0 381.1,258.2 390.8,255.3 400.6,252.4 410.3,249.5 420.0,246.6 429.7,243.8 439.4,240.9 449.2,238.0 458.9,235.1 468.6,232.3 478.3,229.4 488.1,226.5 497.8,223.6 507.5,220.7 517.2,217.9 526.9,215.0 536.7,212.1 546.4,209.2 556.1,206.2 565.8,203.3 575.6,200.4 585.3,197.5 595.0,194.5 604.7,191.6 614.4,188.7 624.2,185.8 633.9,182.8 643.6,179.9 653.3,177.0 663.1,174.0 672.8,171.1 682.5,168.1 692.2,165.1 701.9,162.1 711.7,159.1 721.4,156.1 731.1,153.2" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline clip-path="url(#plot)" points="70.0,338.9 79.7,338.7 89.4,338.5 99.2,338.3 108.9,338.2 118.6,338.0 128.3,337.8 138.1,337.6 147.8,337.4 157.5,337.2 167.2,337.0 176.9,336.9 186.7,304.7 196.4,300.5 206.1,296.4 215.8,292.2 225.6,288.0 235.3,283.8 245.0,279.7 254.7,275.5 264.4,271.3 274.2,267.1 283.9,262.9 293.6,258.8 303.3,254.6 313.1,250.4 322.8,246.2 332.5,242.0 342.2,237.7 351.9,233.5 361.7,229.3 371.4,225.1 381.1,220.9 390.8,216.7 400.6,212.5 410.3,208.3 420.0,204.1 429.7,199.9 439.4,195.6 449.2,191.4 458.9,187.2 468.6,183.0 478.3,178.8 488.1,174.6 497.8,170.4 507.5,166.2 517.2,162.0 526.9,157.8 536.7,153.5 546.4,149.3 556.1,145.0 565.8,140.8 575.6,136.5 585.3,132.2 595.0,128.0 604.7,123.7 614.4,119.5 624.2,115.2 633.9,111.0 643.6,106.7 653.3,102.4 663.1,98.2 672.8,93.9 682.5,89.6 692.2,85.3 701.9,80.9 711.7,76.6 721.4,72.3 731.1,68.0" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="776" y="67.0" width="10" height="2" rx="1" fill="#f2a600"/>
+<text x="790" y="68.0" font-size="11" fill="#191919" dominant-baseline="middle">stage 2</text>
+<rect x="776" y="152.2" width="10" height="2" rx="1" fill="#00b894"/>
+<text x="790" y="153.2" font-size="11" fill="#191919" dominant-baseline="middle">stage 1</text>
+<rect x="776" y="229.6" width="10" height="2" rx="1" fill="#f47230"/>
+<text x="790" y="230.6" font-size="11" fill="#191919" dominant-baseline="middle">stage 0</text>
+<rect x="776" y="322.5" width="10" height="2" rx="1" fill="#257de0"/>
+<text x="790" y="323.5" font-size="11" fill="#191919" dominant-baseline="middle">off</text>
+<rect x="70" y="419" width="14" height="3" rx="1.5" fill="#257de0"/>
+<text x="90" y="421" font-size="12" fill="#191919" dominant-baseline="middle">off</text>
+<rect x="123.8" y="419" width="14" height="3" rx="1.5" fill="#f47230"/>
+<text x="143.8" y="421" font-size="12" fill="#191919" dominant-baseline="middle">stage 0</text>
+<rect x="204" y="419" width="14" height="3" rx="1.5" fill="#00b894"/>
+<text x="224" y="421" font-size="12" fill="#191919" dominant-baseline="middle">stage 1</text>
+<rect x="284.2" y="419" width="14" height="3" rx="1.5" fill="#f2a600"/>
+<text x="304.2" y="421" font-size="12" fill="#191919" dominant-baseline="middle">stage 2</text>
+</svg>
