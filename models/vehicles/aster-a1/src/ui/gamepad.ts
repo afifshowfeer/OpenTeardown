@@ -1,6 +1,7 @@
 import { newPadState, readBindings, settle } from '../sim/padBindings.ts'
 import { newHeld, newPad, PAD } from '../sim/testDriveLogic.ts'
 import { setPad, useTestDrive } from '../sim/testDriveStore.ts'
+import { driverLook } from '../scene/testDriveCameras.ts'
 import { usePadBindings } from './padStore.ts'
 import { ACTIONS } from './testDriveActions.ts'
 
@@ -66,9 +67,11 @@ export function pollGamepad(dt: number) {
   readBindings(map, gp.axes, buttons, was, state)
   setPad(state.controls, state.held)
   for (const a of state.presses) PRESS[a]?.()
-  // The look turns the orbit camera.
+  // The look turns the orbit camera, or the driver's head from the driver's seat.
   const cam = store.camera
-  if (cam.mode === 'orbit' && (state.look.x || state.look.y)) {
+  if (cam.mode === 'driver' && (state.look.x || state.look.y)) {
+    store.setCamera(driverLook(cam, -state.look.x * PAD.look * dt, -state.look.y * PAD.look * dt))
+  } else if (cam.mode === 'orbit' && (state.look.x || state.look.y)) {
     const pitch = Math.max(-0.1, Math.min(1.5, cam.pitch + state.look.y * PAD.look * dt))
     store.setCamera({ yaw: cam.yaw - state.look.x * PAD.look * dt, pitch })
   }

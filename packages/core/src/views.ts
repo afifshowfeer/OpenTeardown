@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ComponentType } from 'react'
-import type { Object3D } from 'three'
+import type { Object3D, WebGLRenderer } from 'three'
 
 /** How a mesh takes part in a working view: shown, shown see-through, or hidden (null). */
 export type Role = 'part' | 'casing' | null
@@ -137,6 +137,29 @@ export interface ModelPack {
    * structure shows its steel grades only when opened, and is painted body colour otherwise.
    */
   paintOver?: { materials: string[]; paint: string; unlessOpen: string }
+  /** Body colours the visitor can pick from the toolbar (paint.ts), the first being the model's own. */
+  paints?: Paints
+  /**
+   * Adds to the model what its glTF does not carry (textures loaded on the side, for example), once each time it is
+   * shown, on the explorer's own copy of it. May return what undoes it.
+   */
+  dress?: (root: Object3D, renderer: WebGLRenderer) => void | (() => void)
+}
+
+/** A body colour: as seen (sRGB hex), and its metalness and roughness under the clear coat. */
+export interface Paint {
+  name: string
+  colour: string
+  metalness: number
+  roughness: number
+}
+
+export interface Paints {
+  /** The material that takes the picked colour. */
+  material: string
+  choices: Paint[]
+  /** A contrast roof the visitor can switch on: the nodes it covers (with their children) and its finish. */
+  roof?: { label: string; nodes: string[]; finish: Omit<Paint, 'name'> }
 }
 
 /** The working view that is open, if any. */

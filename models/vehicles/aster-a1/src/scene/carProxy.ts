@@ -338,7 +338,9 @@ export class CarProxy {
       const material = mesh.material as MeshStandardMaterial
       const group = glowing.get(material)
       const glows = group !== undefined
-      const key = glows ? `${group}: ${material.name}` : material.name
+      // A material the explorer paints apart from others of its name (a contrast roof) keeps a colour of its own.
+      const name = material.userData.paintGroup ? `${material.name} (${material.userData.paintGroup})` : material.name
+      const key = glows ? `${group}: ${name}` : name
       let slot = named.get(key)
       if (slot === undefined) {
         slot = this.slots.length

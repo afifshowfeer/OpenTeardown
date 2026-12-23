@@ -22,13 +22,13 @@ def use(names):
             globals()[key] = value
     global CARPET, CARPET_MAT, HEADLINER, SOFT, TRIM, FABRIC, LEATHER, ACCENT
     # Section 7.3: dark charcoal below, mid grey seat centres, light grey headliner and pillars, one warm accent.
-    CARPET = material("Carpet", srgb("#2E3033"), roughness=0.95)
-    CARPET_MAT = material("CarpetMat", srgb("#232528"), roughness=0.98)
-    HEADLINER = material("Headliner", srgb("#B9B7B1"), roughness=0.9)
-    SOFT = material("SoftTouch", srgb("#2B2D30"), roughness=0.72)
-    TRIM = material("TrimCharcoal", srgb("#26282B"), roughness=0.66)
-    FABRIC = material("SeatFabric", srgb("#5A5D61"), roughness=0.92)
-    LEATHER = material("Leatherette", srgb("#2F3033"), roughness=0.5)
+    CARPET = material("Carpet", srgb("#2E3033"), roughness=0.95, textured=True)
+    CARPET_MAT = material("CarpetMat", srgb("#232528"), roughness=0.98, textured=True)
+    HEADLINER = material("Headliner", srgb("#B9B7B1"), roughness=0.9, textured=True)
+    SOFT = material("SoftTouch", srgb("#2B2D30"), roughness=0.72, textured=True)
+    TRIM = material("TrimCharcoal", srgb("#26282B"), roughness=0.66, textured=True)
+    FABRIC = material("SeatFabric", srgb("#5A5D61"), roughness=0.92, textured=True)
+    LEATHER = material("Leatherette", srgb("#2F3033"), roughness=0.5, textured=True)
     ACCENT = material("Accent", srgb("#D9A21B"), roughness=0.4)
 
 

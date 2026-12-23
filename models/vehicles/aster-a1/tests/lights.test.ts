@@ -406,16 +406,21 @@ test('model: every circuit has its lamps, in the panels that should have them an
   assert.deepEqual(glowing, ['LitBladeL', 'LitBladeR', 'LitTail'])
 })
 
-test('model: each telltale is its own material in the instruments only; the stalk and the hazard button carry their motion', () => {
+test('model: the telltales share one material with texture coordinates, in the instruments only; the stalk and the hazard button carry their motion', () => {
   const where: Record<string, string[]> = {}
   for (const n of gltf.nodes) {
     if (n.mesh === undefined) continue
     for (const p of gltf.meshes[n.mesh].primitives) {
       const name = gltf.materials[p.material]?.name ?? ''
-      if (name.startsWith('Telltale')) (where[name] ??= []).push(n.name)
+      if (name.startsWith('Telltale')) {
+        (where[name] ??= []).push(n.name)
+        // Which symbol a face is, is its texture coordinate (telltaleShader.ts).
+        assert.ok((p as { attributes?: Record<string, number> }).attributes?.TEXCOORD_0 !== undefined, `${n.name} has no texture coordinates`)
+      }
     }
   }
-  assert.deepEqual(where, Object.fromEntries(TELLTALES.map((t) => [`Telltale${t}`, ['Int_Cluster']])))
+  assert.deepEqual(where, { Telltale: ['Int_Cluster'] })
+  assert.equal(TELLTALES.length, 6)
   const stalk = gltf.nodes.find((n) => n.name === 'Int_IndicatorStalk')?.extras
   assert.equal(stalk?.cabinMotion, 'indicator')
   assert.ok(Math.abs((stalk?.maxAngle as number) - 6 * DEG) < 1e-6)

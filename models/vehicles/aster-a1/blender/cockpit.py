@@ -21,13 +21,17 @@ def use(names):
     for key, value in names.items():
         if not key.startswith("__") and key not in globals():
             globals()[key] = value
-    global INK, TELLTALES
+    global INK, TELLTALE, CLUSTER_FACE
     # What the screens show: dials, tiles, letters. It glows a little, as a screen does.
     INK = material("ScreenInk", (0.42, 0.62, 0.80), roughness=0.3, emission=1.0)
-    # The warning symbols in the instruments, one material each so the app lights each by itself (8.1). Dark until lit; the
-    # app gives each its colour (src/scene/pose/cabin.ts).
-    TELLTALES = {name: material(f"Telltale{name}", (0.020, 0.022, 0.026), roughness=0.3)
-                 for name in ("TurnL", "TurnR", "Dipped", "Main", "Fog", "Handbrake")}
+    # The instruments' ink and warning symbols in one material, to keep within section 9's meshes: each face's first
+    # texture coordinate says which it is (TELLTALE_INK, or a symbol in the order of src/sim/lights.ts), and the app lights
+    # each symbol by itself, in its colour (src/scene/carTextures.ts, src/scene/pose/cabin.ts). Without the app all of it
+    # is ink.
+    TELLTALE = material("Telltale", (0.42, 0.62, 0.80), roughness=0.3, emission=1.0)
+    # The instruments' face: a screen under glossy glass, dark as switched off. The app draws the dials on it and keeps
+    # them live (src/scene/clusterFace.ts); its texture coordinates run 0 to 1 across the glass.
+    CLUSTER_FACE = material("ClusterFace", (0.010, 0.012, 0.015), roughness=0.12, emission=1.0)
 
 
 # --- helpers -----------------------------------------------------------------------------------------
@@ -551,39 +555,52 @@ def arrow(bm, m, cu, cv, size, k, mat_index):
     flat(bm, m, rect(u0, cv - size * 0.12, u1, cv + size * 0.12), 0.0006, mat_index=mat_index)
 
 
+TELLTALE_INK = 6  # the texture coordinate of ink faces in the Telltale material, 0 to 5 being the symbols (none since the face is drawn)
+
+
+# Where each warning symbol sits on the glass (cluster frame, m): the turn arrows either side of the gear and speed in
+# the middle, the lamps' and the handbrake's symbols in a row under them, all below the rim's line from the driver's eyes
+# (the rim hides the glass's top quarter). src/scene/clusterFace.ts leaves these places clear in what it draws.
+CLUSTER_HALF = (0.100, 0.036)
+TELLTALE_AT = {"turn_l": (-0.027, 0.012), "turn_r": (0.027, 0.012), "dipped": (-0.021, -0.026), "main": (-0.007, -0.026),
+               "fog": (0.007, -0.026), "handbrake": (0.021, -0.026)}
+TELLTALE_SIZE = 0.0085
+
+
 def cluster(bm):
-    """0 screen, 1 ink, then the telltales: 2 left arrow, 3 right arrow, 4 dipped, 5 main, 6 rear fog, 7 handbrake. The glass stands
-    in the dashboard's dark well, which is its housing."""
-    screen, ink, turn_l, turn_r, dipped, main, fog, handbrake = range(8)
+    """0 the face (ClusterFace), 1 the Telltale material: the warning symbols, told apart by their texture coordinate.
+    Drawn with 1 to 6 the symbols (left arrow, right arrow, dipped, main, rear fog, handbrake), then folded into the one
+    material. The face is the glass of a screen standing in the dashboard's dark well, which is its housing; the dials,
+    the needles and the middle display are drawn on it by the app, from the car's own readings."""
+    face, turn_l, turn_r, dipped, main, fog, handbrake = range(7)
     m = cluster_matrix()
-    w, h = 0.100, 0.036  # half sizes of the glass
-    flat(bm, m, rect(-w, -h, w, h), 0.004, lift=-0.0032, mat_index=screen)
+    w, h = CLUSTER_HALF
+    flat(bm, m, rect(-w, -h, w, h), 0.004, lift=-0.0032, mat_index=face)
     g = m @ Matrix.Translation((0, 0, 0.0008))
-    for cu in (-0.056, 0.056):  # speed on the left, revs on the right
-        arc(bm, g, (cu, 0.0), 0.0285, 0.0305, math.radians(225), math.radians(-45), 18, 0.0004, 0.0, ink)
-        for i in range(9):
-            a = math.radians(225 - 270 * i / 8)
-            r0 = 0.0235 if i % 2 == 0 else 0.0258
-            flat(bm, g, [(cu + r * math.cos(a) + d * math.sin(a), r * math.sin(a) - d * math.cos(a))
-                         for r, d in ((r0, -0.0006), (0.0278, -0.0006), (0.0278, 0.0006), (r0, 0.0006))], 0.0004, mat_index=ink)
-        a = math.radians(225)  # the needle at rest
-        flat(bm, g, [(cu + r * math.cos(a) + d * math.sin(a), r * math.sin(a) - d * math.cos(a))
-                     for r, d in ((-0.003, -0.0009), (0.022, -0.0004), (0.022, 0.0004), (-0.003, 0.0009))], 0.0005, mat_index=ink)
-        flat(bm, g, disc(0.0035, 8, cu, 0.0), 0.0006, mat_index=ink)
-    for k in (-1, 1):  # fuel on the left, temperature on the right, as short bars outside the dials
-        for i in range(4):
-            v = -0.020 + 0.0105 * i
-            flat(bm, g, rect(k * 0.0915 - 0.0025, v, k * 0.0915 + 0.0025, v + 0.0075), 0.0004, mat_index=ink)
-    # The gear letter on top, the warning symbols under it: from the driver's eyes the rim hides the glass's top quarter.
-    lettering(bm, "N", 0.010, lambda u, v: (g @ Vector((u, v + 0.021, 0)), m.to_3x3() @ Vector((0, 0, 1))), 0.0005, ink)
-    arrow(bm, g, -0.0125, 0.008, 0.011, -1, turn_l)
-    arrow(bm, g, 0.0125, 0.008, 0.011, 1, turn_r)
-    headlamp_symbol(bm, g, -0.0125, -0.009, 0.011, (0.35, 0.35, 0.35), dipped)
-    headlamp_symbol(bm, g, 0.0125, -0.009, 0.011, (0.0, 0.0, 0.0), main)
-    headlamp_symbol(bm, g, -0.0125, -0.026, 0.011, (0.0, 0.0, 0.0), fog, mirrored=True)
-    flat(bm, g, rect(-0.0125 - 0.0072, -0.0325, -0.0125 - 0.0060, -0.0195), 0.0006, mat_index=fog)  # the fog lamp's wavy line, straight
-    arc(bm, g, (0.0125, -0.026), 0.0050, 0.0062, 0, math.tau, 12, 0.0006, 0.0, handbrake)
-    lettering(bm, "P", 0.0075, lambda u, v: (g @ Vector((0.0125 + u, -0.026 + v, 0)), m.to_3x3() @ Vector((0, 0, 1))), 0.0006, handbrake)
+    size = TELLTALE_SIZE
+    at = TELLTALE_AT
+    arrow(bm, g, *at["turn_l"], size, -1, turn_l)
+    arrow(bm, g, *at["turn_r"], size, 1, turn_r)
+    headlamp_symbol(bm, g, *at["dipped"], size, (0.35, 0.35, 0.35), dipped)
+    headlamp_symbol(bm, g, *at["main"], size, (0.0, 0.0, 0.0), main)
+    fu, fv = at["fog"]
+    headlamp_symbol(bm, g, fu, fv, size, (0.0, 0.0, 0.0), fog, mirrored=True)
+    flat(bm, g, rect(fu - size * 0.65, fv - size * 0.6, fu - size * 0.54, fv + size * 0.6), 0.0006, mat_index=fog)  # the fog lamp's line
+    hu, hv = at["handbrake"]
+    arc(bm, g, (hu, hv), size * 0.45, size * 0.56, 0, math.tau, 12, 0.0006, 0.0, handbrake)
+    lettering(bm, "P", size * 0.68, lambda u, v: (g @ Vector((hu + u, hv + v, 0)), m.to_3x3() @ Vector((0, 0, 1))), 0.0006, handbrake)
+    uv = bm.loops.layers.uv.verify()
+    to_face = m.inverted()
+    for f in bm.faces:
+        if f.material_index == face:
+            # Across the glass, 0 to 1 from its lower left (the edges' faces take their rim's place).
+            for loop in f.loops:
+                p = to_face @ loop.vert.co
+                loop[uv].uv = (min(1.0, max(0.0, (p.x + w) / (2 * w))), min(1.0, max(0.0, (p.y + h) / (2 * h))))
+            continue
+        for loop in f.loops:
+            loop[uv].uv = (f.material_index - turn_l, 0.0)
+        f.material_index = 1
 
 
 def infotainment_matrix():
