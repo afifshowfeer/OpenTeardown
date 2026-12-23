@@ -1,4 +1,4 @@
-import { Dock, Icon, Section, Segmented, Select, Switch, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Choices, Pill, Select, Slider, Toggle, useKeys, ViewBar, ViewButton, type Action, type IconName } from '@openteardown/core/controls'
 import { useCool, type CoolLook } from '../sim/coolStore.ts'
 import { COOL_LOOKS } from '../sim/coolView.ts'
 import { DRIVING, type Driving } from '../sim/cooling.ts'
@@ -11,9 +11,11 @@ const ACTIONS: Action[] = [
 ]
 
 /**
- * Engine cooling, as the test goes (2026-12-23): what the car is doing, the weather it does it in (out of Settings, since
- * it decides when the thermostat opens), then the cabin heater, which draws heat from the same coolant.
+ * Engine cooling as one slim bar (2026-12-23): what the car is doing (a symbol each: engine off, parked, town,
+ * motorway, uphill), the outside air, and the cabin heater.
  */
+const SITUATION: Record<Driving, IconName> = { off: 'power', idle: 'parked', town: 'town', motorway: 'road', hill: 'hill' }
+
 export default function CoolControls() {
   const s = useCool()
   const set = s.set
@@ -21,7 +23,7 @@ export default function CoolControls() {
   const keys = useKeys('cooling', ACTIONS)
 
   return (
-    <Dock
+    <ViewBar
       looks={{ looks: COOL_LOOKS, value: s.look, onChange: (look: CoolLook) => set({ look }) }}
       settings={
         <>
@@ -35,24 +37,14 @@ export default function CoolControls() {
       }
       keys={keys}
     >
-      <Section title="The car is">
-        <Segmented column label="What the car is doing" value={s.driving} onChange={(driving: Driving) => set({ driving })}
-          choices={ORDER.map((d) => {
-            const [label, note] = DRIVING[d].label.split(', ')
-            return { value: d, label, note, hotkey: keys.name(d) }
-          })} />
-      </Section>
-      <Section title="Outside air">
-        <label className="dock-range">
-          <span><strong>{s.outside} °C</strong></span>
-          <input type="range" min={-15} max={45} step={1} value={s.outside} aria-label="Outside air temperature"
-            onChange={(e) => set({ outside: Number(e.target.value) })} />
-        </label>
-      </Section>
-      <Section title="Cabin">
-        <Switch on={s.heater} label="Heater" icon={<Icon name="heat" />} hotkey={keys.name('heater')} onToggle={() => set({ heater: !s.heater })}
-          title="Hot coolant through the heater core warms the cabin" />
-      </Section>
-    </Dock>
+      <Choices label="What the car is doing" value={s.driving} onChange={(driving: Driving) => set({ driving })}
+        options={ORDER.map((d) => ({ value: d, label: DRIVING[d].label, icon: SITUATION[d], hotkey: keys.name(d) }))} />
+      <Slider icon="thermo" label="Outside air temperature" value={s.outside} min={-15} max={45} step={1} className="cold-hot"
+        show={`${s.outside} °C`} onChange={(outside) => set({ outside })} width="5rem" />
+      <Pill label="Cabin">
+        <ViewButton icon="heat" pressed={s.heater} hotkey={keys.name('heater')} onClick={() => set({ heater: !s.heater })}
+          label={s.heater ? 'Heater on: hot coolant warms the cabin' : 'Heater off'} />
+      </Pill>
+    </ViewBar>
   )
 }

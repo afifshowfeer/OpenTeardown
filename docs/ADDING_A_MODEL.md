@@ -84,17 +84,20 @@ How its button looks and where it sits (all optional; the views' order in the pa
 | `featured` | The model's main event: its button comes first, in colour, and the side panel's welcome offers it as a button |
 
 The explorer gives each view its toolbar button, shows only its meshes, moves the camera, and swaps in its controls
-and side panel. Keep the physics in plain TypeScript with no 3D code (the car's `src/sim/`), so it can be tested on
+and readouts (a drawer over the 3D view, behind the Readouts switch in the view tools). Keep the physics in plain TypeScript with no 3D code (the car's `src/sim/`), so it can be tested on
 its own; the rig only turns its results into node positions.
 
-The controls go in a `Dock` (`@openteardown/core/controls`), built the same way in every view so they read alike:
+The controls go in a `ViewBar` (`@openteardown/core/controls`): one slim bar along the bottom of the 3D view, the look
+of the test drive's own bar, so the 3D view keeps the room and every view reads alike:
 
-- `looks={{ looks, value, onChange }}` puts the camera positions in a row over the panel, one tap away (not in Settings).
-- `Section` splits the panel into titled parts, left to right in the order a driver meets them ("Speed", "Brake
-  pedal", "Anti-lock").
-- `Switch` is anything on or off: a symbol, its name, and a lamp lit in the tell-tale's colour (`tone`).
-- `Segmented` is one choice of several, in a row or (`column`) a list; on a phone a list wraps into rows.
-- A key's letter goes in `hotkey`, and shows in the button's corner. `settings` holds the rest: slow motion, see-through.
+- `ViewButton` is a small symbol button: the words in `label` (on hover and for screen readers), the key in `hotkey`
+  (in its corner), lit in a tell-tale's colour (`tone`) while `pressed`. `onHold` works it while held (a flash).
+  Use the car's own symbols where it has them; `text` only where the car prints words (the wiper stalk's INT).
+- `Pill` groups buttons that belong together, in the order a driver meets them; `Choices` is one choice of several.
+  A `lead` symbol names a group (a fan before the fan speeds) instead of a heading.
+- `Slider` is a slim slider with a symbol and its value; `marks` are places to jump to (the brake's stops).
+- `looks`, `settings` and the keys each sit behind one button at the bar's end, opening upwards.
+- `aside` puts larger controls at the sides, faint until used (the engine's clutch, lever and stick).
 
 Shared building blocks: `@openteardown/core/kit.css` (control panels, sliders, readout rows) and
 `@openteardown/core/fluid-pipes` (fluid flowing along a pipe, coloured by its state).

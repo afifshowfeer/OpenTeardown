@@ -100,79 +100,102 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
   .stick-end { font-size: 0.65rem; }
 }
 
-/* The dock, reworked (2026-12-23; parts.tsx): titled sections side by side in the order a driver meets them, with a
-   thin rule between; on/off Switches with a symbol and a tell-tale lamp; Segmented choices; the key's letter in the
-   button's corner; the camera positions in a row over the panel. One colour for "chosen": orange, as in the toolbar. */
-.dock-main:has(> .dock-section) { align-items: stretch; gap: 0; padding: 0.5rem 0.3rem; }
-.dock-section { display: grid; grid-template-rows: auto 1fr; gap: 0.45rem; padding: 0 0.75rem; min-width: 0; }
-.dock-section + .dock-section { border-left: 1px solid #222a34; }
-.dock-section-title { margin: 0; color: #98a4b5; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
-.dock-section-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem; }
-.dock-section button { position: relative; }
-.dock-section button > kbd, .dock-section .segmented button > kbd {
-  position: absolute; top: -0.45rem; right: -0.35rem; padding: 0 0.22rem; border-width: 1px; font-size: 0.6rem; line-height: 1.3;
-  background: #0b0e12; color: #8e9aab; pointer-events: none;
+/* A working view's slim bar (bar.tsx, 2026-12-23): the test drive's look. Pills of small symbol buttons along the
+   bottom of the 3D view, the key's letter in a corner, slim sliders with their value, the camera, options and keys at
+   the end opening upwards. About 2.6rem tall, so the 3D view keeps the room. */
+.vb-dock {
+  position: absolute; left: 0.6rem; right: 0.6rem; bottom: calc(0.6rem + env(safe-area-inset-bottom)); z-index: 3;
+  display: grid; justify-items: center; gap: 0.35rem; pointer-events: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.vb-dock > * { pointer-events: auto; }
+.vb { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.35rem; max-width: 100%; --btn: 2.15rem; }
+.vb-pill {
+  position: relative; display: flex; align-items: center; gap: 2px; padding: 2px; flex: none; border-radius: 12px;
+  background: #0b0e12c4; border: 1px solid #232b36; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.vb-button {
+  position: relative; display: inline-grid; place-items: center; flex: none; padding: 0;
+  min-width: var(--btn); height: var(--btn); border: 0; border-radius: 9px;
+  background: transparent; color: #c9d3e0; font-size: 1rem; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.vb-button.text { padding: 0 0.55rem; }
+.vb-text { font-size: 0.78rem; font-weight: 650; letter-spacing: 0.02em; white-space: nowrap; }
+.vb-button > * { pointer-events: none; }
+.vb-button:hover:not(:disabled) { background: #ffffff14; }
+.vb-button:disabled { opacity: 0.35; }
+.vb-button { --lit: #ff8a1f; }
+.vb-button.tone-green { --lit: #5fd38d; }
+.vb-button.tone-blue { --lit: #5aa9ff; }
+.vb-button.tone-amber { --lit: #ffb02e; }
+.vb-button.tone-red { --lit: #ff7a5c; }
+.vb-button[aria-pressed='true'], .vb-button[aria-checked='true'], .vb-button[aria-expanded='true'] {
+  color: var(--lit); background: color-mix(in srgb, var(--lit) 16%, transparent);
+}
+.vb-button[aria-pressed='true'] .icon, .vb-button[aria-pressed='true'] .lamp-symbol { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lit) 70%, transparent)); }
+.vb-key {
+  position: absolute; right: 1px; bottom: 1px; padding: 0 2px; border: 0; border-radius: 3px; font-size: 0.52rem; line-height: 1.25;
+  background: #0b0e12e0; color: #8e9aab;
+}
+.vb-lead { flex: none; width: 1.05rem; height: 1.05rem; margin: 0 0.25rem 0 0.4rem; color: #6b7686; }
+
+/* A slim slider: symbol, track, value. */
+.vb-slider { gap: 0.4rem; padding: 0 0.6rem 0 0.5rem; height: calc(var(--btn) + 6px); color: #8e9aab; }
+.vb-slider .icon { width: 1.05rem; height: 1.05rem; }
+.vb-track { position: relative; display: grid; align-items: center; width: 6.5rem; }
+.vb-track input { width: 100%; margin: 0; padding: 0; background: none; border: 0; accent-color: #ff8a1f; }
+.vb-mark {
+  position: absolute; top: 50%; width: 0.55rem; height: 0.55rem; padding: 0; translate: -50% -50%; margin-top: -0.6rem;
+  border: 0; border-radius: 2px 2px 50% 50%; background: #56606e; cursor: pointer;
+}
+.vb-mark:hover { background: #ff8a1f; }
+.vb-value { min-width: 3.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums; color: #e6eaf0; white-space: nowrap; }
+.vb-value small { color: #8e9aab; }
+.vb-slider.cold-hot .vb-track input { accent-color: #ff6a3d; }
+.vb-slider.cold-hot .vb-track::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px;
+  background: linear-gradient(90deg, #3aa0ff, #c9d3e0 50%, #ff5a2a); opacity: 0.5; pointer-events: none;
 }
 
-.switch { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.65rem 0.4rem 0.55rem; font-size: 0.85rem; white-space: nowrap; }
-.switch .icon { width: 1.2rem; height: 1.2rem; color: #8e9aab; }
-.switch-lamp { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #39424e; flex: none; }
-.switch { --lit: #ff8a1f; }
-.switch.tone-blue { --lit: #4aa8ff; }
-.switch.tone-amber { --lit: #ffb020; }
-.switch.tone-red { --lit: #ff5a4a; }
-.switch.tone-green { --lit: #3ee07a; }
-.switch[aria-pressed='true'] { border-color: var(--lit); background: color-mix(in srgb, var(--lit) 14%, #1b212a); color: #fff; }
-.switch[aria-pressed='true'] .icon { color: var(--lit); }
-.switch[aria-pressed='true'] .switch-lamp { background: var(--lit); box-shadow: 0 0 6px var(--lit); }
-
-.segmented { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0; border: 1px solid #2c3541; border-radius: 8px; background: #151a21; padding: 2px; }
-.segmented button {
-  display: grid; justify-items: center; gap: 0.05rem; min-width: 2.4rem; padding: 0.32rem 0.6rem; border: 1px solid transparent; border-radius: 6px;
-  background: transparent; font-size: 0.85rem; line-height: 1.15; white-space: nowrap;
+/* The camera, options and keys: one button each, a small menu upwards. */
+.vb-tools { position: relative; }
+.vb-pop {
+  position: absolute; bottom: calc(100% + 0.45rem); right: 0; z-index: 6; display: grid; gap: 2px; min-width: 13rem; max-width: min(26rem, 92vw);
+  max-height: 60vh; overflow: auto; padding: 0.45rem; border-radius: 12px;
+  background: #0d1116f2; border: 1px solid #2c3541; box-shadow: 0 10px 30px #0008;
 }
-.segmented button:hover:not(:disabled) { border-color: #3a4452; }
-.segmented button[aria-checked='true'] { background: #2a1d10; border-color: #ff8a1f; color: #ffd2a8; }
-.segmented-note { font-size: 0.68rem; color: #8e9aab; }
-.segmented button[aria-checked='true'] .segmented-note { color: #ffb27a; }
-.segmented.column { flex-direction: column; align-items: stretch; }
-.segmented.column button { justify-items: start; text-align: left; }
+.vb-pop h4 { margin: 0.1rem 0.45rem 0.3rem; color: #8e9aab; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.vb-pop > button { text-align: left; padding: 0.4rem 0.6rem; border: 0; border-radius: 8px; background: transparent; font-size: 0.88rem; }
+.vb-pop > button:hover { background: #ffffff12; }
+.vb-pop > button[aria-checked='true'] { color: #ffd2a8; background: #ff8a1f1f; }
+.vb-form { gap: 0.55rem; padding: 0.6rem 0.75rem 0.75rem; }
+.vb-form > label { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; color: #c9d3e0; font-size: 0.86rem; }
+.vb-form select { font: inherit; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 6px; padding: 0.2rem; }
+.vb-form > button { justify-self: start; }
+.vb-keys { min-width: min(36rem, 92vw); }
+.vb-keys .dock-drawer { background: none; border: 0; padding: 0.2rem; max-height: none; }
+.vb-status { padding: 0.25rem 0.7rem; border-radius: 8px; background: #3a2a12e6; border: 1px solid #ffc46b; color: #ffe2b0; font-size: 0.82rem; }
 
-/* The camera positions, over the panel: one tap away. */
-.dock-tools { flex-wrap: wrap; justify-content: center; max-width: 100%; }
-.dock-looks {
-  display: flex; align-items: center; gap: 0.15rem; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px 4px 2px 0.45rem;
-  background: #0b0e12d9; border: 1px solid #2c3541; border-radius: 8px;
+/* Larger controls at the sides (the engine's), faint until used. */
+.vb-aside { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+.vb-aside > div {
+  pointer-events: auto; display: flex; align-items: flex-end; gap: 0.6rem; padding: 0.4rem 0.6rem;
+  background: #0b0e1266; border: 1px solid #222a3466; border-radius: 12px; opacity: 0.5; transition: opacity 0.2s;
 }
-.dock-looks-icon { color: #8e9aab; margin-right: 0.2rem; width: 1rem; height: 1rem; }
-.dock-tools .dock-looks button { padding: 0.12rem 0.5rem; border-color: transparent; background: transparent; white-space: nowrap; }
-.dock-tools .dock-looks button[aria-checked='true'] { border-color: #ff8a1f; color: #ffd2a8; background: #2a1d10; }
-.dock-tool { display: inline-flex; align-items: center; gap: 0.3rem; }
-.dock-tool .icon { width: 1rem; height: 1rem; }
+.vb-aside > div:hover, .vb-aside > div:focus-within, .vb-aside > div:active { opacity: 1; }
+.vb-aside > div:empty { display: none; }
 
-/* Settings as a form: each option's name, then its control. */
-.dock-drawer:not(.dock-keys) { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 0.5rem 1.2rem; }
-.dock-drawer:not(.dock-keys) > label.stack, .dock-drawer:not(.dock-keys) > button { grid-column: 1 / -1; justify-self: center; }
-
+@media (hover: none) and (pointer: coarse) {
+  .vb-key, .vb-keys-tool { display: none; }
+  .vb-aside > div { opacity: 1; background: #0b0e12b3; }
+}
 @media (max-width: 800px), (max-height: 520px) {
-  .dock-main:has(> .dock-section) { padding: 0.35rem 0.1rem; row-gap: 0.45rem; }
-  .dock-section { padding: 0 0.45rem; gap: 0.3rem; }
-  .dock-section-title { font-size: 0.6rem; }
-  .switch { padding: 0.3rem 0.5rem 0.3rem 0.4rem; font-size: 0.78rem; }
-  .segmented button { padding: 0.25rem 0.45rem; font-size: 0.78rem; }
-  .dock-drawer:not(.dock-keys) { grid-template-columns: 1fr; justify-items: center; }
+  .vb-dock { left: 0.3rem; right: 0.3rem; bottom: calc(0.3rem + env(safe-area-inset-bottom)); gap: 0.25rem; }
+  .vb { gap: 0.25rem; --btn: 2rem; }
+  .vb-track { width: 5rem; }
+  .vb-value { min-width: 3rem; font-size: 0.75rem; }
 }
-.dock-section.stacked > .dock-section-body, .dock-column { flex-direction: column; align-items: stretch; }
-.dock-column { display: flex; gap: 0.4rem; }
-.dock-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem; }
-.dock-button { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.6rem; font-size: 0.85rem; white-space: nowrap; }
-.dock-button .icon { width: 1.1rem; height: 1.1rem; color: #8e9aab; }
-.dock-range { display: grid; gap: 0.3rem; min-width: 9rem; font-size: 0.82rem; color: #98a4b5; }
-.dock-range strong { color: #e6eaf0; font-variant-numeric: tabular-nums; }
-.dock-range input { width: 100%; padding: 0; accent-color: #ff8a1f; }
-.with-key { position: relative; display: flex; justify-content: center; }
-.with-key > kbd { position: absolute; top: -0.45rem; right: -0.35rem; padding: 0 0.22rem; font-size: 0.6rem; line-height: 1.3; background: #0b0e12; color: #8e9aab; }
-/* In a list the key goes at the end of its line, clear of the next button. */
-.segmented.column button { grid-template-columns: 1fr auto; column-gap: 0.6rem; }
-.segmented.column .segmented-note { grid-column: 1; }
-.dock-section .segmented.column button > kbd { position: static; grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+/* A phone held upright: no room beside the bar, so the side controls sit in a row over it, a thumb each side. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .vb-aside { position: static; justify-self: stretch; }
+}

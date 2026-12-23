@@ -1,4 +1,4 @@
-import { Dock, Icon, Pedal, Section, Segmented, Select, Switch, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Pill, Select, Slider, Toggle, useKeys, ViewBar, ViewButton, type Action } from '@openteardown/core/controls'
 import { useBrake } from '../sim/brakeStore.ts'
 import { BRAKE_LOOKS } from '../sim/brakeView.ts'
 
@@ -18,8 +18,8 @@ const ACTIONS: Action[] = [
 ]
 
 /**
- * The brakes, left to right as the test goes (2026-12-23): the speed the car rolls at, then the pedal with stops to try
- * beside it, then ABS. The speed was inside Settings; it is part of the experiment, so it is out here now.
+ * The brakes as one slim bar (2026-12-23): the speed the car rolls at, the pedal (its light, firm and emergency stops
+ * are ticks on it, and ✕ lets go), and ABS.
  */
 export default function BrakeControls() {
   const value = useBrake((s) => s.readout.pedal)
@@ -36,11 +36,9 @@ export default function BrakeControls() {
   const slowMotion = useBrake((s) => s.slowMotion)
   const setSlowMotion = useBrake((s) => s.setSlowMotion)
   const keys = useKeys('brake', ACTIONS)
-  const stop = [{ label: 'Let go', value: 0, key: 'release' }, ...PRESETS.map((p) => ({ ...p, key: p.label }))]
-  const chosen = stop.find((p) => Math.abs(pointer - p.value) < 0.01)?.value ?? null
 
   return (
-    <Dock
+    <ViewBar
       looks={{ looks: BRAKE_LOOKS, value: look, onChange: setLook }}
       settings={
         <>
@@ -51,23 +49,17 @@ export default function BrakeControls() {
       }
       keys={keys}
     >
-      <Section title="Speed">
-        <label className="dock-range">
-          <span>Rolling at <strong>{cruise} km/h</strong></span>
-          <input type="range" min={0} max={120} step={5} value={cruise} aria-label="Speed off the brake"
-            onChange={(e) => setCruise(Number(e.target.value))} />
-        </label>
-      </Section>
-      <Section title="Brake pedal">
-        <Segmented column label="Stops to try" value={chosen} onChange={(v) => press(v)()}
-          choices={stop.map((p) => ({ value: p.value, label: p.label, note: p.value ? `${Math.round(p.value * 100)}%` : undefined,
-            hotkey: keys.name(p.key) }))} />
-        <Pedal label="Brake" hotkey={keys.name('brake')} tone="brake" value={value} set={setPointer} />
-      </Section>
-      <Section title="Anti-lock">
-        <Switch on={abs} label={abs ? 'ABS on' : 'ABS off'} icon={<Icon name="abs" />} tone="amber" onToggle={() => setAbs(!abs)}
-          title="Anti-lock braking: lets the wheels keep turning in a hard stop, so the car still steers" />
-      </Section>
-    </Dock>
+      <Slider icon="speed" label="Speed the car rolls at until you brake" value={cruise} min={0} max={120} step={5}
+        show={<>{cruise} <small>km/h</small></>} onChange={setCruise} />
+      <Slider icon="brake" label={`Brake pedal (${keys.name('brake')} to press)`} value={pointer} min={0} max={1} step={0.01}
+        show={`${Math.round(value * 100)}%`} onChange={setPointer}
+        marks={PRESETS.map((p) => ({ value: p.value, label: `${p.label} stop, ${Math.round(p.value * 100)}%`, hotkey: keys.name(p.label) }))}>
+        <ViewButton icon="close" label="Let go of the pedal" hotkey={keys.name('release')} disabled={pointer === 0} onClick={press(0)} />
+      </Slider>
+      <Pill label="Anti-lock">
+        <ViewButton icon="abs" tone="green" pressed={abs} onClick={() => setAbs(!abs)}
+          label={abs ? 'ABS on: the wheels keep turning in a hard stop' : 'ABS off: the wheels can lock'} />
+      </Pill>
+    </ViewBar>
   )
 }
