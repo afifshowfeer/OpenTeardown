@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Dock, Looks, Pedal, Select, Stick, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Dock, Icon, Pedal, Section, Select, Stick, Switch, Toggle, useKeys, type Action } from '@openteardown/core/controls'
 import { GEARS, type Gear } from '../sim/drivetrain.ts'
 import { car, useDrive, type PedalName } from '../sim/driveStore.ts'
 import { currentPedals, LOOKS } from '../sim/driveView.ts'
@@ -74,7 +74,10 @@ function useRightButtonClutch() {
   }, [])
 }
 
-/** Clutch, a stick for accelerator and brake, the gear lever and the ignition. */
+/**
+ * The engine (2026-12-23): the key, then clutch and gear lever together (one hand works them together, and on a phone
+ * on its side they sit under the left thumb), then the accelerator and brake stick (the right thumb).
+ */
 export default function DriveControls() {
   const setPointer = useDrive((s) => s.setPointer)
   const speed = useDrive((s) => Math.round(Math.abs(s.readout.speedKmh)))
@@ -97,11 +100,11 @@ export default function DriveControls() {
 
   return (
     <Dock
+      looks={{ looks: LOOKS, value: look, onChange: setLook }}
       settings={
         <>
-          <Looks looks={LOOKS} value={look} onChange={setLook} />
-          <Select label="Motion" value={slowMotion} onChange={setSlowMotion}
-            options={[[1, 'real speed'], [5, '5× slower'], [20, '20× slower'], [60, '60× slower']]} />
+          <Select label="Slow motion" value={slowMotion} onChange={setSlowMotion}
+            options={[[1, 'off'], [5, '5× slower'], [20, '20× slower'], [60, '60× slower']]} />
           <Toggle label="Clutch anti-stall" checked={antiStall} onChange={setAntiStall} />
           <Toggle label="See-through casings" checked={xray} onChange={setXray} />
         </>
@@ -116,9 +119,11 @@ export default function DriveControls() {
         <span>gear <strong>{gear}</strong></span>
         {message && <span className="warn" role="status">{message}</span>}
       </div>
-      <button className={`ignition ${engine}`} onClick={ignition}>
-        {engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} <kbd>{keys.name('ignition')}</kbd>
-      </button>
+      <Section title="Engine">
+        <Switch on={engine !== 'off'} tone="green" icon={<Icon name="power" />} hotkey={keys.name('ignition')} onToggle={ignition}
+          label={engine === 'off' ? 'Start engine' : engine === 'cranking' ? 'Cranking…' : 'Stop engine'} />
+      </Section>
+      <Section title="Clutch and gears">
       <Pedal
         label="Clutch"
         hotkey={keys.name('clutch')}
@@ -131,12 +136,15 @@ export default function DriveControls() {
         }}
         onDoubleClick={() => {}}
       />
+        <Shifter gear={gear} onSelect={selectGear} hotkeys={[keys.name('down'), keys.name('up')]} />
+      </Section>
+      <Section title="Accelerator and brake">
       <Stick value={pedals.throttle - pedals.brake} up="Accelerate" down="Brake"
         onChange={(value) => {
           setPointer('throttle', Math.max(0, value))
           setPointer('brake', Math.max(0, -value))
         }} />
-      <Shifter gear={gear} onSelect={selectGear} hotkeys={[keys.name('down'), keys.name('up')]} />
+      </Section>
     </Dock>
   )
 }

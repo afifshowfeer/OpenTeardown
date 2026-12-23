@@ -65,4 +65,6 @@ export interface TerrainData {
   roads: RoadsJson
   features: Feature[]
   scatter?: ScatterJson | null
+  /** Zone 4's rock crawl: its features.json entry (kind 'rock_field') and rock_field.bin, inflated. */
+  rockField?: { header: Feature; bytes: Uint8Array } | null
 }

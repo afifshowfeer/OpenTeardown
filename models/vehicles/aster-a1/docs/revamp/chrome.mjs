@@ -1,6 +1,6 @@
 /** Drives an installed Chrome through its debugging port, for capture.mjs and compare.mjs. No packages needed. */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -19,8 +19,12 @@ export async function openChrome({ phone = false, chip = 'fast', uncapped = fals
   ].find((p) => p && existsSync(p))
   if (!chromePath) throw new Error('Chrome not found: set CHROME to its path')
   const port = 9400 + Math.floor(Math.random() * 400)
-  spawn(chromePath, [
-    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'capture-'))}`,
+  // A fresh profile for each run, removed again on close (they are about 100 MB each and were once left to fill the disk).
+  const profile = mkdtempSync(join(tmpdir(), 'capture-'))
+  const removeProfile = () => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } catch { /* still locked */ } }
+  process.once('exit', removeProfile)
+  const chrome = spawn(chromePath, [
+    '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--no-first-run', '--ignore-gpu-blocklist', chip === 'weak' ? '--force_low_power_gpu' : '--force_high_performance_gpu',
     ...(uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []), 'about:blank',
   ], { stdio: 'ignore' })
@@ -57,7 +61,11 @@ export async function openChrome({ phone = false, chip = 'fast', uncapped = fals
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
     await send('Emulation.setCPUThrottlingRate', { rate: 4 })
   }
-  const close = () => send('Browser.close')
+  const close = async () => {
+    send('Browser.close')
+    await new Promise((r) => { if (chrome.exitCode !== null) r(); else { chrome.once('exit', r); setTimeout(r, 5000) } })
+    removeProfile()
+  }
   const open = async (url, name = url) => {
     await send('Page.navigate', { url })
     await sleep(1500)

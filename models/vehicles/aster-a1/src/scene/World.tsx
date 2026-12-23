@@ -61,6 +61,8 @@ import { drawnCar, REAL_LAYER } from './carProxy.ts'
 import { acrossTo, farBatches, isMeshWithIndex, type FarPiece } from './worldFar.ts'
 import { HeadlampBeam, useBeam } from './headlampBeam.ts'
 import { dusk, exposureFor, moveDusk, NIGHT, useMoonlight } from './worldNight.ts'
+import { facadeUniforms } from './worldFacade.ts'
+import { setUpLamps, type Lamps } from './worldLamps.ts'
 import WorldBoards from './WorldBoards.tsx'
 import { chip, currentGraphics, currentLeaves, DynamicResolution, levelBelow, Lowering, plainName, ScreenRate, seeChip, useGraphicsPrefs } from './graphics.ts'
 
@@ -102,6 +104,8 @@ interface Loaded {
   /** The sky maps' rotation, shared by every material that mirrors the sky. */
   turn: Euler
   air: Air
+  /** The street lamps' and the yard lamp's glow and pools by night (worldLamps.ts). */
+  lamps: Lamps
   /** The warm-up (see warmUp): waiting, compiling the shaders, uploading, done. */
   warm: 'wait' | 'compiling' | 'upload' | 'done'
 }
@@ -297,13 +301,16 @@ export default function World() {
         // Chosen as the island opens, like the textures' size.
         const effects = new WorldEffects(currentGraphics().effects, new Vector3(sx, sy, sz), sun, hemi)
         made.push(effects)
+        // Before the island takes them over (rideOn): the pools hang in objects.glb beside the lamps.
+        const lamps = setUpLamps(objects.scene)
+        made.push(lamps)
         for (const part of [terrain.group, objects.scene, scatter.group, grass.group, sights.group, stones.group, effects.group]) {
           island.add(part)
           rideOn(part, island)
         }
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
         const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
-        loaded.current = { terrain, scatter, grass, sights, stones, effects, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, warm: 'wait' }
+        loaded.current = { terrain, scatter, grass, sights, stones, effects, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, lamps, warm: 'wait' }
         worldEffects.now = effects
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
@@ -388,6 +395,9 @@ export default function World() {
       sky.current.quaternion.copy(q)
       ;(sky.current.material as ShaderMaterial).uniforms.night.value = dusk.amount
     }
+    facadeUniforms.fNight.value = dusk.amount
+    facadeUniforms.fLamps.value = dusk.lamps
+    loaded.current?.lamps.update(dusk.amount, dusk.lamps)
 
     const l = loaded.current
     if (!l) return screenRate.frame(delta * 1000)

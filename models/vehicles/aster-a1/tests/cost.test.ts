@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { AutoDrive, roadPath } from '../src/sim/autodrive.ts'
+import { AutoDrive, makePath, roadPath } from '../src/sim/autodrive.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
@@ -16,14 +16,17 @@ const buffer = readFileSync(new URL('../model.glb', import.meta.url))
 const nodes: { name: string; extras?: Record<string, unknown> }[] = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12))).nodes
 const geometry = vehicleGeometry((name) => nodes.find((n) => n.name === name)?.extras)
 
-test('physics cost: at most 95 ground lookups a millisecond, and a 60 Hz frame under 4 ms on gravel, in the rock garden and on asphalt', { skip }, (t) => {
+test('physics cost: at most 120 ground lookups a millisecond, and a 60 Hz frame under 4 ms on gravel, in the rock garden and on asphalt', { skip }, (t) => {
   const terrain = loadTerrainFromDir(EXPORT)
   const roads = JSON.parse(readFileSync(`${EXPORT}/roads.json`, 'utf8'))
   let lookups = 0
   const height = terrain.height.bind(terrain)
-  for (const [road, offset, from, kmh, gear] of [['forest_trail', -1, 600, 30, 2], ['rock_garden', 0, 30, 6, 1], ['long_straight', -1, 200, 60, 3]] as const) {
+  // In the rock garden the easy line over the rock crawl's staircase (phase 8A); elsewhere along the road.
+  const easy = (terrain.rockField!.header as unknown as { lines: Record<string, [number, number][]> }).lines.easy
+  const crawl = makePath(easy.map((p) => p[0]), easy.map((p) => p[1]), 0)
+  for (const [road, offset, from, kmh, gear] of [['forest_trail', -1, 600, 30, 2], ['rock_garden', 0, 40, 6, 1], ['long_straight', -1, 200, 60, 3]] as const) {
     terrain.height = (x, y) => { lookups++; return height(x, y) }
-    const d = new AutoDrive(new TestDrive(geometry, terrain, {}), roadPath(roads, [road], offset), { speedKmh: kmh, gear })
+    const d = new AutoDrive(new TestDrive(geometry, terrain, {}), road === 'rock_garden' ? crawl : roadPath(roads, [road], offset), { speedKmh: kmh, gear })
     d.rollingStart(from, kmh, gear)
     for (let k = 0; k < 30; k++) d.step(1 / 60)
     const t0 = d.td.frame.time
@@ -39,7 +42,9 @@ test('physics cost: at most 95 ground lookups a millisecond, and a 60 Hz frame u
       ms = Math.min(ms, (performance.now() - start) / 15)
     }
     t.diagnostic(`${road}: ${each.toFixed(0)} lookups a millisecond, ${ms.toFixed(2)} ms a frame`)
-    assert.ok(each <= 95, `${road}: ${each.toFixed(1)} lookups`)
+    // 84 for the tyres; the body's points (phase 8B: bumpers, floor, tank, about 90 of them) look only when the ground comes
+    // near: about 8 a millisecond on rough ground, 18 crawling over rocks (the six underbody points alone took 6).
+    assert.ok(each <= 120, `${road}: ${each.toFixed(1)} lookups`)
     assert.ok(ms < 4, `${road}: ${ms.toFixed(2)} ms`)
   }
 })

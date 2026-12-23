@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Icon } from '@openteardown/core/controls'
 import { applyUpdate, install, useInstall } from './install.ts'
 
 /**
@@ -11,18 +12,21 @@ export default function InstallButton() {
   return (
     <>
       {update && (
-        <button className="parts-toggle install-update" onClick={applyUpdate} title="A new version is ready: reload to use it">
-          ⟳ Update
+        <button className="head-button install-update" onClick={applyUpdate} aria-label="Update" title="A new version is ready: reload to use it">
+          <Icon name="reset" />
+          <span className="head-label">Update</span>
         </button>
       )}
       {!installed && canPrompt && (
-        <button className="parts-toggle" onClick={install} title="Install OpenTeardown as an app: its own window and icon, opens offline">
-          ⤓ Install app
+        <button className="head-button" onClick={install} aria-label="Install app" title="Install OpenTeardown as an app: its own window and icon, opens offline">
+          <Icon name="install" />
+          <span className="head-label">Install app</span>
         </button>
       )}
       {!installed && !canPrompt && ios && (
-        <button className="parts-toggle" aria-expanded={help} onClick={() => setHelp(!help)} title="Add OpenTeardown to the Home Screen">
-          ⤓ Install app
+        <button className="head-button" aria-expanded={help} onClick={() => setHelp(!help)} aria-label="Install app" title="Add OpenTeardown to the Home Screen">
+          <Icon name="install" />
+          <span className="head-label">Install app</span>
         </button>
       )}
       {help && (

@@ -6,6 +6,7 @@
  */
 
 import type { TestDriveEvent } from './testDrive.ts'
+import { BODY } from './vehicle.ts'
 
 const TAU = 2 * Math.PI
 
@@ -345,6 +346,20 @@ export function followHeight(f: HeightFollow, z: number, vz: number, dt: number,
 const CORNER_NAMES = ['Front left', 'Front right', 'Rear left', 'Rear right']
 const UNDERBODY_NAMES = ['Sump', 'Gearbox', 'Rear beam', 'Rear beam', 'Left sill', 'Right sill']
 
+/** What touched the ground (the six underbody points, then vehicle.ts BODY), and what it says about the car's angles. */
+function bodyMessage(index: number) {
+  if (index < UNDERBODY_NAMES.length) return `${UNDERBODY_NAMES[index]} touched the ground: mind the ground clearance.`
+  switch (BODY[index - UNDERBODY_NAMES.length]?.name) {
+    case 'front bumper': return 'The front bumper touched: the ground rose more steeply than the approach angle.'
+    case 'front underside': return 'The underside of the nose touched: mind the approach angle.'
+    case 'rear bumper': return 'The rear bumper touched: the ground fell away more steeply than the departure angle.'
+    case 'exhaust': return 'The exhaust touched the ground: mind the departure angle.'
+    case 'fuel tank': return 'The fuel tank touched the ground: the car hung up on a crest (breakover).'
+    case 'sill': return 'A sill touched the ground: the car hung up on a crest (breakover).'
+    default: return 'The floor touched the ground: the car hung up on a crest (breakover).'
+  }
+}
+
 /** A short message for a simulation event (TEST_DRIVE 6.3), or null for one not worth a message. */
 export function eventMessage(e: Pick<TestDriveEvent, 'kind' | 'index' | 'speedKmh' | 'value'>): string | null {
   const kmh = Math.round(Math.abs(e.speedKmh))
@@ -352,7 +367,7 @@ export function eventMessage(e: Pick<TestDriveEvent, 'kind' | 'index' | 'speedKm
   switch (e.kind) {
     case 'bumpStop': return `${corner} bump stop hit at ${kmh} km/h: the spring ran out of travel.`
     case 'reboundStop': return `${corner} wheel hit its rebound stop: the suspension is fully extended.`
-    case 'underbody': return `${UNDERBODY_NAMES[e.index] ?? 'The underbody'} touched the ground: mind the ground clearance.`
+    case 'underbody': return bodyMessage(e.index)
     case 'solid': return `Hit something solid at ${kmh} km/h.`
     case 'sea': return 'Into the sea: put back on the last road.'
     case 'righted': return 'The car tipped over and was set back on its wheels.'

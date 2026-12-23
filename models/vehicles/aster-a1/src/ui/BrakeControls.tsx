@@ -1,4 +1,4 @@
-import { Dock, Looks, Pedal, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Dock, Icon, Pedal, Section, Segmented, Select, Switch, Toggle, useKeys, type Action } from '@openteardown/core/controls'
 import { useBrake } from '../sim/brakeStore.ts'
 import { BRAKE_LOOKS } from '../sim/brakeView.ts'
 
@@ -17,7 +17,10 @@ const ACTIONS: Action[] = [
   { id: 'release', label: 'Let go', keys: ['KeyX'], press: press(0) },
 ]
 
-/** Brake pedal and stops to try, with the ABS switch. */
+/**
+ * The brakes, left to right as the test goes (2026-12-23): the speed the car rolls at, then the pedal with stops to try
+ * beside it, then ABS. The speed was inside Settings; it is part of the experiment, so it is out here now.
+ */
 export default function BrakeControls() {
   const value = useBrake((s) => s.readout.pedal)
   const setPointer = useBrake((s) => s.setPointer)
@@ -33,39 +36,38 @@ export default function BrakeControls() {
   const slowMotion = useBrake((s) => s.slowMotion)
   const setSlowMotion = useBrake((s) => s.setSlowMotion)
   const keys = useKeys('brake', ACTIONS)
+  const stop = [{ label: 'Let go', value: 0, key: 'release' }, ...PRESETS.map((p) => ({ ...p, key: p.label }))]
+  const chosen = stop.find((p) => Math.abs(pointer - p.value) < 0.01)?.value ?? null
 
   return (
     <Dock
+      looks={{ looks: BRAKE_LOOKS, value: look, onChange: setLook }}
       settings={
         <>
-          <Looks looks={BRAKE_LOOKS} value={look} onChange={setLook} />
-          <label className="stack">
-            <span>
-              Speed off the brake <strong>{cruise} km/h</strong>
-            </span>
-            <input type="range" min={0} max={120} step={5} value={cruise} onChange={(e) => setCruise(Number(e.target.value))} />
-          </label>
-          <Select label="Motion" value={slowMotion} onChange={setSlowMotion}
-            options={[[1, 'real speed'], [4, '4× slower'], [10, '10× slower'], [30, '30× slower']]} />
+          <Select label="Slow motion" value={slowMotion} onChange={setSlowMotion}
+            options={[[1, 'off'], [4, '4× slower'], [10, '10× slower'], [30, '30× slower']]} />
           <Toggle label="See-through casings" checked={xray} onChange={setXray} />
         </>
       }
       keys={keys}
     >
-      <div className="choices" role="group" aria-label="Pedal positions">
-        {PRESETS.map((p) => (
-          <button key={p.label} aria-pressed={Math.abs(pointer - p.value) < 0.01} onClick={press(p.value)}>
-            {p.label} <kbd>{keys.name(p.label)}</kbd>
-          </button>
-        ))}
-        <button onClick={press(0)}>
-          Let go <kbd>{keys.name('release')}</kbd>
-        </button>
-      </div>
-      <Pedal label="Brake" hotkey={keys.name('brake')} tone="brake" value={value} set={setPointer} />
-      <button className={abs ? 'ac-button on' : 'ac-button'} aria-pressed={abs} onClick={() => setAbs(!abs)}>
-        ABS {abs ? 'on' : 'off'}
-      </button>
+      <Section title="Speed">
+        <label className="dock-range">
+          <span>Rolling at <strong>{cruise} km/h</strong></span>
+          <input type="range" min={0} max={120} step={5} value={cruise} aria-label="Speed off the brake"
+            onChange={(e) => setCruise(Number(e.target.value))} />
+        </label>
+      </Section>
+      <Section title="Brake pedal">
+        <Segmented column label="Stops to try" value={chosen} onChange={(v) => press(v)()}
+          choices={stop.map((p) => ({ value: p.value, label: p.label, note: p.value ? `${Math.round(p.value * 100)}%` : undefined,
+            hotkey: keys.name(p.key) }))} />
+        <Pedal label="Brake" hotkey={keys.name('brake')} tone="brake" value={value} set={setPointer} />
+      </Section>
+      <Section title="Anti-lock">
+        <Switch on={abs} label={abs ? 'ABS on' : 'ABS off'} icon={<Icon name="abs" />} tone="amber" onToggle={() => setAbs(!abs)}
+          title="Anti-lock braking: lets the wheels keep turning in a hard stop, so the car still steers" />
+      </Section>
     </Dock>
   )
 }

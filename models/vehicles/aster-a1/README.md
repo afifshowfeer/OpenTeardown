@@ -38,13 +38,19 @@ How each system is animated: [engine and gearbox](docs/ENGINE_RIG.md), [steering
 Every working view has its controls in a bar at the bottom of the picture. **⚙ Settings** there holds the camera
 buttons, drawing speed, see-through and weather; **⌨ Keys** lists the keys: click one to change it (your choice is remembered in the browser).
 
-**☰ Parts** at the top left shows or hides the parts list (closed at first).
-On a phone the parts list and the side panel (**ⓘ Info**) slide over the picture, and Drive works with two thumbs:
+The page (2026-12-23): the header has **Parts** at the left (shows or hides the parts list, closed at first) and the
+site's buttons at the right. Along the bottom of the picture are the working views, each a symbol over its name:
+**Test drive** first and in orange, then what makes the car go (**Engine**, **Cooling**), what steers, carries and stops
+it (**Steering**, **Suspension**, **Brakes**), and its body's systems (**Lights**, **Wipers**, **Climate**). How the car is
+shown sits in a column at the right edge: **Explode**, **Paint**, **Drawing** and **Reset**. With nothing picked, the side
+panel says how to start and offers the test drive; once a part is open, where you are shows over the top left of the
+picture. While a view is open the row of views moves to the top, after **‹ Car**, the one way back.
+On a phone the parts list and the side panel (**Info**) slide over the picture, upright the views sit in a grid of two rows under it, and the Engine view works with two thumbs:
 turned sideways, the clutch and gear lever sit on the left and the stick on the right.
-**Explode** with nothing open pulls the whole car apart. **Drawing style** switches to a line-drawing look.
+**Explode** with nothing open pulls the whole car apart. **Drawing** switches to a line-drawing look.
 Click any of the four wheels and it comes apart: tyre, rim, bolts and hub, with its brake (a disc at the front, a
 drum at the rear). Click a single part, a door for example, and it jumps out of the car so it can be seen on its own; a
-part with no set direction moves straight out from the middle of its assembly. Click empty space (or another part, or **Reset view**)
+part with no set direction moves straight out from the middle of its assembly. Click empty space (or another part, or **Reset**)
 to put it back; click empty space again to close whatever is open.
 **Exhaust system** (under Systems) shows the whole exhaust on its own, joined up from the manifold on the engine to the
 tailpipe.
@@ -53,7 +59,7 @@ Inside the bay, open the **engine**, **clutch** or **transmission** to take each
 The engine is mounted across the car with front-wheel drive, so the gearbox (a transaxle) sits beside it, in line
 with the crankshaft; the gear lever reaches it through two cables (**Gear shift cables** in the engine bay).
 Open **Suspension** or **Braking system** from the list: they sit inside the body, so they cannot be clicked from outside.
-Drag to rotate, scroll or pinch to zoom, click to select, `Esc` or **Reset view** to return.
+Drag to rotate, scroll or pinch to zoom, click to select, `Esc` or **Reset** to return.
 
 The body is a five-door compact crossover: an upright nose with a light band of daytime lamps across it, headlamps and a
 grille with real depth below, black cladding round the arches and along the sills, flush door handles, body-coloured mirrors
@@ -70,7 +76,7 @@ tunnel, sills, the pillars and roof frame round the cabin, and the rear structur
 In the finished car the same steel is painted body colour. The front springs sit inside the strut towers and the rear
 springs and shocks push up against the rear rails and wheelhouses.
 
-**Drive** opens the working powertrain: engine, clutch, gearbox, drive shafts and front wheels, with the casings
+**Engine** (Engine & gears) opens the working powertrain: engine, clutch, gearbox, drive shafts and front wheels, with the casings
 see-through. It is a full manual. To move off: start the engine (`I`), click the clutch down, drag the gear lever into 1,
 click the clutch again to let it up and push the joystick up (down is the brake). Holding the right mouse button on
 the controls also presses the clutch. On the keyboard: `Shift` or `Space` clutch, `W` accelerator, `S` brake,
@@ -83,7 +89,7 @@ The **Gearbox** camera button shows gear changes: the fork slides its synchronis
 the reverse idler slides into mesh for reverse, and the gear pair carrying the drive lights green.
 Other buttons frame the engine, clutch, front wheel or everything.
 
-**Steer** opens the steering system: steering wheel, column with power assistance, universal joints, rack and pinion,
+**Steering** opens the steering system: steering wheel, column with power assistance, universal joints, rack and pinion,
 tie rods, knuckles and front wheels. Drag the steering wheel round, or hold `A` `D` or `←` `→` (`C` or a double click centres it).
 Each road wheel turns to the angle its tie rod allows, so the inner wheel turns further than the outer (Ackermann);
 the side panel shows the angles, rack travel, steering ratio, turning circle and a plan view. The steering system is
@@ -101,7 +107,7 @@ a speed hump (`H`), a pothole (`P`), a corner (`T`) or a rough road (`R`). The s
 a live front view of the front axle and a side view of a trailing arm, the spring and damper movement and force,
 camber and the tyre loads. The rules are in [docs/SUSPENSION_RIG.md](docs/SUSPENSION_RIG.md).
 
-**Brake** opens the brakes: pedal, pushrod, servo, master cylinder, ABS module, pipes, calipers and drums, with
+**Brakes** opens the brakes: pedal, pushrod, servo, master cylinder, ABS module, pipes, calipers and drums, with
 the car rolling at a set speed (the engine holds it whenever you are off the brake). Hold `S` (or `↓`, `Space`), drag
 the pedal, or pick **Light**, **Firm** or **Emergency** (`1`–`3`); `X` lets go. The pedal swings on its pivot and the pushrod
 drives the servo and the two master cylinder pistons; the fluid inside the pipes changes colour with pressure, and
@@ -125,7 +131,7 @@ side panel draws the wiring with its live paths lit, the current in each, and sa
 In **Settings**, cover one headlamp to see what the other does, or fail an indicator lamp: that side then flashes twice as fast, which is how a
 driver finds out. The rules are in section 8 of [docs/CAR_REVAMP.md](docs/CAR_REVAMP.md).
 
-**AC & Heater** opens the air conditioning and heater, with the car standing outside (in the sun on a warm day) and the
+**Climate** (AC & heater) opens the air conditioning and heater, with the car standing outside (in the sun on a warm day) and the
 engine cold. Press **A/C** (`C`), set the fan (`0`–`4`) and recirculation (`R`), and turn the temperature knob
 (`[` `]`). The belt always turns the compressor's pulley; the clutch pulls in and the swashplate drives the pistons.
 Refrigerant flows round the loop coloured by temperature: hot gas to the condenser, liquid back to the expansion valve,
@@ -136,7 +142,7 @@ warmed up. The side panel draws the loop with its high and low pressures and the
 cycles the compressor to stop the evaporator icing. Choose a faster clock to watch the cabin cool or warm, and
 **Start again** after changing the weather. The rules are in [docs/AC_RIG.md](docs/AC_RIG.md).
 
-**Engine Cooling** opens the engine's cooling system, starting from cold. Pick what the car is doing (`0`–`4`: engine off,
+**Cooling** (engine cooling) opens the engine's cooling system, starting from cold. Pick what the car is doing (`0`–`4`: engine off,
 idling, town, motorway, towing uphill), the weather, and the heater (`H`). The belt turns the water pump's impeller;
 coolant flows round the water jacket in the block and head, coloured by temperature. While the engine is cold the
 thermostat stays shut and the coolant goes straight back through the bypass; at 88 °C the wax pellet pushes the valve

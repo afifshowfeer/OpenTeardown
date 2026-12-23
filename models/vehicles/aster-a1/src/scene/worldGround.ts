@@ -315,11 +315,21 @@ void ground() {
 #ifdef ROUGH
   float wetness = 0.0;   // how damp: darker, and shinier
   float crust = 1.0;     // how much of the asphalt is left
+  float crept = 0.0;     // on a rock, how much soil has crept over it
   if ( stone ) {
-    // A rock: soil has crept up its foot.
-    float soil = smoothstep( 0.1, 0.015, vDetail.z + rag * 0.13 );
-    w[ ROCK ] += 1.0 - soil;
-    w[ SOIL ] += soil;
+    // A rock: soil has crept up its foot, the same earth and broken stone as the dirt beside it (below, with no
+    // traffic), so the rock's edge, which runs along its triangles, does not show where the rock is under the soil.
+    crept = smoothstep( 0.1, 0.015, vDetail.z + rag * 0.13 );
+    float broken = smoothstep( 0.42, 0.72, mid.r * 0.65 + fine.g * 0.35 + 0.1 );
+    w[ ROCK ] += 1.0 - crept;
+    w[ SCREE ] += crept * broken * 0.62;
+    w[ PEBBLES ] += crept * ( broken * 0.38 + ( 1.0 - broken ) * 0.34 );
+    w[ SOIL ] += crept * ( 1.0 - broken ) * 0.66;
+    gStone = mix( vec3( 1.0 ), vec3( 0.8, 0.69, 0.57 ), crept );
+    // Damp as the dirt is (below, untracked): in the bumps' hollows, and as far from mud as the rock garden bakes it.
+    wetness = crept * max( smoothstep( 0.35, 0.95, ( 0.5 - bumps ) * 0.9 + 0.2 * ( made.a - 0.5 ) ),
+                           smoothstep( 0.62, 0.02, 0.6 + rag * 0.5 ) * 0.85 );
+    gMud = mix( vec3( 1.9, 1.95, 2.05 ), vec3( 1.25 ), smoothstep( 0.3, 0.75, ( 0.5 - bumps ) * 0.8 + 0.3 ) );
   } else if ( hard ) {
     // Broken asphalt: a crust on gravel, on earth. Its edge at a hole is ragged, crumbling a little way back.
     float rim = vDetail.z + rag * 0.11 + ( fine.b - 0.5 ) * 0.05;
@@ -391,7 +401,8 @@ void ground() {
 #endif
   gLand( made, here, land, rag, slow.g, w );
 #ifdef ROUGH
-  float mud = stone || hard ? 0.0 : smoothstep( 0.2, - 0.3, vDetail.z + rag * 1.1 + ( mid.g - 0.5 ) * 0.4 );
+  // (On a rock, its soil as far from mud as the dirt round it: the rock garden bakes its dirt 0.6 m off, as its track.)
+  float mud = hard ? 0.0 : smoothstep( 0.2, - 0.3, ( stone ? 0.6 : vDetail.z ) + rag * 1.1 + ( mid.g - 0.5 ) * 0.4 ) * ( stone ? crept : 1.0 );
 #else
   float mud = smoothstep( 0.35, 0.65, vKind.z + rag * 0.8 * step( 0.02, vKind.z ) );
 #endif
@@ -400,11 +411,11 @@ void ground() {
   // The shoulder's edge is a step in the mesh: shaded as a soft one.
   shape = normalize( mix( shape, vec3( 0.0, 1.0, 0.0 ), 0.45 * smoothstep( - 0.7, 0.0, vRoad.z ) ) );
 #ifdef ROUGH
-  if ( ! stone ) {
-    // The bumps' slopes, for the light alone.
+  if ( ! stone || crept > 0.0 ) {
+    // The bumps' slopes, for the light alone (on a rock, of the soil over it).
     const float STEP = 0.035;
     vec2 lean = vec2( texture2D( gNoise, ( p.xz + vec2( STEP, 0.0 ) ) / 2.7 ).r, texture2D( gNoise, ( p.xz + vec2( 0.0, STEP ) ) / 2.7 ).r ) - bumps;
-    float rise = hard ? 0.012 * on : mix( 0.05, 0.03, vKind.z );
+    float rise = hard ? 0.012 * on : mix( 0.05, 0.03, vKind.z ) * ( stone ? crept : 1.0 );
     shape = normalize( shape - vec3( lean.x, 0.0, lean.y ) * ( rise / STEP ) * ( 1.0 - smoothstep( 25.0, 70.0, far ) ) );
   }
 #endif
@@ -477,14 +488,20 @@ void ground() {
     top = step( 0.5, top );
 #endif
 #ifdef ROUGH
-    // The grain of a rock is finer than a cliff's.
-    if ( stone ) { p *= 2.3; dx *= 2.3; dy *= 2.3; }
+    // The grain of a rock is a little finer than a cliff's. (2.3 times suited the small rocks before the rock crawl;
+    // over its slabs, metres wide, the texture repeated every metre in a diagonal quilt.) The rock's layer alone: the
+    // soil crept over it lines up with the dirt's beside it.
+    float grain = stone ? 1.15 : 1.0;
+#else
+    float grain = 1.0;
 #endif
-    Look a = gRead( at.x, p, dx, dy, top, east );
+    float ga = at.x == ROCK ? grain : 1.0, gb = at.y == ROCK ? grain : 1.0;
+    Look a = gRead( at.x, p * ga, dx * ga, dy * ga, top, east );
     Look b = a, c = a;
-    if ( s.y > 0.0 ) b = gRead( at.y, p, dx, dy, top, east );
+    if ( s.y > 0.0 ) b = gRead( at.y, p * gb, dx * gb, dy * gb, top, east );
 #ifdef FULL
-    if ( s.z > 0.0 ) c = gRead( at.z, p, dx, dy, top, east );
+    float gc = at.z == ROCK ? grain : 1.0;
+    if ( s.z > 0.0 ) c = gRead( at.z, p * gc, dx * gc, dy * gc, top, east );
 #endif
     // The higher bump shows.
     vec3 high = vec3( a.colour.a, b.colour.a, c.colour.a );
@@ -524,7 +541,6 @@ void ground() {
     gRough = mix( gRough, rough, near );
     gShape = normalize( shape + tilt * near );
 #ifdef ROUGH
-    if ( stone ) p /= 2.3;
     // Water stands where the ground, bumps and stones and all, lies under its level.
     float under = vDetail.x - ( height - 0.45 ) * 0.022 - ( bumps - 0.5 ) * 0.02;
     float pool = smoothstep( - 0.0015, 0.0025, under ) * ( stone ? 0.0 : 1.0 );
@@ -543,9 +559,11 @@ void ground() {
   if ( stone ) {
     // Laid down in beds, light and dark, all leaning one way; worn pale on top, black with rubber where wheels climb.
     float bed = texture2D( gNoise, vec2( ( p.y + p.x * 0.16 - p.z * 0.1 ) / 0.62, 0.37 + ( p.x + p.z ) / 9.0 ) ).g;
-    gAlbedo *= mix( vec3( 0.7, 0.66, 0.62 ), vec3( 1.3, 1.26, 1.18 ), smoothstep( 0.2, 0.8, bed ) );
-    gAlbedo *= mix( 0.8, 1.22, smoothstep( 0.35, 0.95, shape.y + rag * 0.25 ) ) * vec3( 1.06, 1.12, 1.2 );
-    gAlbedo *= mix( 0.78, 1.0, smoothstep( - 0.01, 0.07, vDetail.z ) );
+    // The soil crept over it is shaded as the dirt beside it is (below).
+    vec3 rock = mix( vec3( 0.7, 0.66, 0.62 ), vec3( 1.3, 1.26, 1.18 ), smoothstep( 0.2, 0.8, bed ) );
+    rock *= mix( 0.8, 1.22, smoothstep( 0.35, 0.95, shape.y + rag * 0.25 ) ) * vec3( 1.06, 1.12, 1.2 );
+    rock *= mix( 0.78, 1.0, smoothstep( - 0.01, 0.07, vDetail.z ) );
+    gAlbedo *= mix( rock, vec3( mix( 0.78, 1.16, bumps ) ), crept );
     float rubber = vDetail.w * smoothstep( 0.3, 0.75, fine.r * 0.5 + fine.b * 0.5 + 0.2 * vDetail.w );
     gAlbedo = mix( gAlbedo, vec3( 0.03 ), 0.62 * rubber );
     gRough = mix( gRough, 0.75, rubber );
@@ -575,9 +593,12 @@ void ground() {
   gAlbedo *= mix( vec3( 1.0 ), mix( vec3( 0.6, 0.53, 0.46 ), vec3( 1.36, 1.28, 1.14 ), smoothstep( 0.15, 0.85, beds ) ), face );
 
 #ifdef PIECES
-  gAlbedo *= vKind.w;
 #ifdef ROUGH
+  // The rock's own brightness, not the soil's crept over it (the rock garden's dirt is 1).
+  gAlbedo *= mix( vKind.w, 1.0, crept );
   on *= crust;
+#else
+  gAlbedo *= vKind.w;
 #endif
   if ( hard && on > 0.0 ) {
     float lines = on * ( 1.0 - smoothstep( 20.0, 60.0, far ) );

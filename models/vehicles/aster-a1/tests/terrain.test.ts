@@ -28,8 +28,9 @@ interface Probe { x: number; y: number; z: number; object: string; what: string 
  * - a junction disc is drawn on 144 x 12 vertices and the roads' ribbons sink under it only 1.2 m inside its rim:
  *   where two roads leave at a narrow angle (the long straight's west end, the town's north-west corner) a ribbon's
  *   last rows stand up to 1.8 cm above the disc's blend between them.
- * Everything else holds 1 cm, the forest trail's ruts and puddles and the rock garden's rocks included: since phase 5 of
- * the world revamp their meshes are fine enough (they were up to 1.7 cm out before).
+ * Everything else holds 1 cm, the forest trail's ruts and puddles included: since phase 5 of the world revamp their meshes
+ * are fine enough (they were up to 1.7 cm out before). The rock garden's rock crawl (phase 8A) is felt on the very
+ * triangles it is drawn with.
  */
 function tolerance(p: Probe, T: Terrain): number {
   if (T.inJunction(p.x, p.y, 0.5)) return 0.02
@@ -76,11 +77,23 @@ test('terrain: the hill climb rises 8, 12, 16 and 22 % where the map says', { sk
   assert.ok(Math.abs(T.height(r.x[0], r.y[0]) - 10) < 0.01 && Math.abs(T.height(r.x[r.n - 1], r.y[r.n - 1]) - 140) < 0.05, '10 m to 140 m')
 })
 
-test("terrain: a pothole's depth and a rock's height are what features.json says", { skip }, () => {
+test("terrain: a pothole's depth is what features.json says, and on the rock crawl its own triangles are the ground", { skip }, () => {
   const T = terrain()
   const holes = T.features.filter((f) => f.kind === 'pothole')
   const rocks = T.features.filter((f) => f.kind === 'rock')
-  assert.ok(holes.length >= 20 && rocks.length >= 40)
+  assert.ok(holes.length >= 20)
+  const field = T.rockField
+  assert.ok(field, 'the rock crawl is loaded (rock_field.bin)')
+  const [ox, oy] = field.header.origin, [tx, ty] = field.header.along
+  const names = new Set<string>()
+  for (let k = 0; k < 4000; k++) {
+    const s: number = field.header.s0 + (0.001 + 0.998 * ((k * 0.6180339887) % 1)) * field.header.cells[0] * field.header.step
+    const o: number = field.header.o0 + (0.001 + 0.998 * ((k * 0.7548776662) % 1)) * field.header.cells[1] * field.header.step
+    const x: number = ox + tx * s - ty * o, y: number = oy + ty * s + tx * o
+    assert.equal(T.height(x, y), field.height(x, y))
+    names.add(T.surface(x, y).name)
+  }
+  assert.deepEqual([...names].sort(), ['dirt', 'gravel', 'rock'])
   for (const f of holes) {
     const [x, y, zRoad] = f.centre
     const floor = T.height(x, y)
@@ -91,17 +104,7 @@ test("terrain: a pothole's depth and a rock's height are what features.json says
     assert.ok(Math.abs(at(0.999) - at(1.001)) < 0.002, `${f.id}: no step at the rim`)
     assert.equal(T.surface(x, y).name, f.floor_surface)
   }
-  for (const f of rocks) {
-    const [x, y, base] = f.centre
-    assert.ok(Math.abs(T.height(x, y) - base - f.h) < 0.003, `${f.id}: ${((T.height(x, y) - base) * 100).toFixed(1)} cm at its centre, h ${f.h}`)
-    let peak = -Infinity
-    for (let u = -f.reach; u <= f.reach; u += 0.02) for (let v = -f.reach; v <= f.reach; v += 0.02) peak = Math.max(peak, T.height(x + u, y + v) - base)
-    // The base under a rock follows the track's camber and its ruts (a rock across a rut edge stands up to 2.5 cm
-    // higher on one side than at its centre): the peak is checked to 3 cm. The probes check the drawn rock exactly.
-    assert.ok(Math.abs(peak - f.height) < 0.03, `${f.id}: peak ${(peak * 100).toFixed(1)} cm, map ${(f.height * 100).toFixed(1)} cm`)
-    assert.ok(f.height >= 0.1 - 1e-9 && f.height <= 0.35 + 1e-9)
-    assert.equal(T.surface(x, y).name, 'rock')
-  }
+  assert.equal(rocks.length, 0, 'the 52 small rocks are gone (phase 8A): the rock crawl is one field')
 })
 
 test('terrain: height is continuous across the terrain chunks\' edges', { skip }, () => {

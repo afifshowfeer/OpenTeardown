@@ -81,18 +81,20 @@ def place(ctx):
         if road.name == rock_garden.ROAD:
             frame = rock_garden.ps.Frame(road)
             line = rock_garden.line_fn(road.length)
-            # Loose stones all over the track, swept off the wheels' line into ridges beside it.
+            # Loose stones over the track before and after the rock (its own loose stones are in its mesh: felt),
+            # swept off the wheels' line into ridges beside it.
             for per, lo, hi, steep in ((34.0, 0.009, 0.016, 2.0), (30.0, 0.014, 0.034, 2.6), (6.0, 0.03, 0.062, 3.0)):
                 s, o = _pick(rng, road, per, 0.0, half + sh + 0.9)
                 wheel = np.abs(np.abs(o - line(s)) - TRACK / 2)
                 swept = 0.16 + 0.84 * smoothstep((wheel - 0.1) / 0.24)
                 edge = 0.55 + 0.45 * smoothstep((np.abs(o) - 1.3) / 0.8)
-                p = swept * edge * smoothstep((clumps(road, s, o, 1.7, 1) + 0.22) / 0.4)
+                p = swept * edge * smoothstep((clumps(road, s, o, 1.7, 1) + 0.22) / 0.4) * ~rock_garden.in_field(s, o, 0.15)
                 keep(road, s, o, _size(rng, len(s), lo, hi, steep), p, np.where(rng.random(len(s)) < 0.6, earth, chip), wheel)
             # Beside it, off the packed earth of the way round.
             s, o = _pick(rng, road, 15.0, half + sh, 11.5)
             round_ = np.abs(np.abs(o - rock_garden.bypass_offset(s)) - 0.8)
             p = smoothstep((clumps(road, s, o, 2.6, 2) + 0.12) / 0.35) * (0.35 + 0.65 * smoothstep((round_ - 0.3) / 0.4))
+            p = p * ~rock_garden.in_field(s, o, 0.15)
             keep(road, s, o, _size(rng, len(s), 0.01, 0.075, 2.4), p, np.where(rng.random(len(s)) < 0.5, earth, chip), round_)
         elif road.name == forest.ROAD:
             line = forest.line

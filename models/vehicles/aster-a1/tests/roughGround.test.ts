@@ -44,7 +44,8 @@ function at(r: RoadModel, s: number, o: number): number {
 
 const rms = (v: number[]) => Math.sqrt(v.reduce((a, b) => a + b * b, 0) / v.length)
 
-test('rough ground: gravel is ISO 8608 class C, about 5 mm, dirt class D, about 10 mm, and asphalt has none', { skip }, (t) => {
+// The rock garden's dirt (class D, about 10 mm, until world revamp phase 8A) is now in its rock crawl's mesh, felt as drawn.
+test('rough ground: gravel is ISO 8608 class C, about 5 mm, and asphalt has none', { skip }, (t) => {
   const { rough, features } = world()
   const heights = (road: string, offsets: number[]) => {
     const r = rough.road(road)!
@@ -62,12 +63,11 @@ test('rough ground: gravel is ISO 8608 class C, about 5 mm, dirt class D, about 
     }
     return out
   }
-  const gravel = heights('forest_trail', [-1.6, -0.7, 0.8, 1.5]), dirt = heights('rock_garden', [-2, -1, 0, 0.9, 1.9])
+  const gravel = heights('forest_trail', [-1.6, -0.7, 0.8, 1.5])
   const asphalt = heights('long_straight', [-2, 0, 2])
-  t.diagnostic(`gravel ${(1000 * rms(gravel)).toFixed(1)} mm rms (${gravel.length} points), dirt ${(1000 * rms(dirt)).toFixed(1)} mm (${dirt.length}), asphalt ${1000 * rms(asphalt)} mm`)
+  t.diagnostic(`gravel ${(1000 * rms(gravel)).toFixed(1)} mm rms (${gravel.length} points), asphalt ${1000 * rms(asphalt)} mm`)
   assert.ok(rms(gravel) > 0.004 && rms(gravel) < 0.006)
-  assert.ok(rms(dirt) > 0.007 && rms(dirt) < 0.0125)
-  assert.ok(gravel.length > 5000 && dirt.length > 300)
+  assert.ok(gravel.length > 5000)
   assert.ok(asphalt.every((z) => z === 0), 'asphalt has none')
   // The two wheel tracks are not the same: the car rocks from side to side as well as bouncing.
   const r = rough.road('forest_trail')!
@@ -78,10 +78,10 @@ test('rough ground: gravel is ISO 8608 class C, about 5 mm, dirt class D, about 
 
 test('rough ground: nothing of it at junctions, gates, zone features or rocks, and it starts and ends without a step', { skip }, () => {
   const { rough, features } = world()
-  const trail = rough.road('forest_trail')!, garden = rough.road('rock_garden')!
+  const trail = rough.road('forest_trail')!
   const L = trail.s[trail.n - 1]
   const none: [RoadModel, number, number][] = [[trail, 0, 32], [trail, L - 32, L], [trail, 380, 505], [trail, 101, 189], [trail, 560, 600],
-    [trail, 687, 721], [trail, 840, 980], [trail, 1101, 1169], [garden, 0, 22], [garden, garden.s[garden.n - 1] - 21, garden.s[garden.n - 1]]]
+    [trail, 687, 721], [trail, 840, 980], [trail, 1101, 1169]]
   for (const [r, a, b] of none) {
     for (let s = a; s <= b; s += 0.1) for (const o of [-2, -0.765, 0, 0.765, 2]) assert.equal(at(r, s, o), 0, `${r.name} at s = ${s.toFixed(1)}, ${o} m`)
   }
@@ -96,7 +96,7 @@ test('rough ground: nothing of it at junctions, gates, zone features or rocks, a
       }
     }
   }
-  for (const r of [trail, garden]) {
+  for (const r of [trail]) {
     for (const o of [-0.765, 0.9]) {
       let last = 0
       for (let s = 0; s < r.s[r.n - 1]; s += 0.02) {

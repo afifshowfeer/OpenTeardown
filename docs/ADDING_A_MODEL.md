@@ -73,9 +73,28 @@ A working view is a mode that takes over the 3D view to show part of the model r
 | `Controls` | Overlaid along the bottom of the 3D view |
 | `Readouts` | The side panel: live figures, a diagram, an explanation |
 
+How its button looks and where it sits (all optional; the views' order in the pack is their order in the toolbar):
+
+| Field | What it is |
+|---|---|
+| `icon` | Its symbol, over its name: an `Icon` from `@openteardown/core/controls`, or any small SVG drawn in `currentColor` |
+| `short` | A shorter name for the button when `label` is long (`Engine` for `Engine & gears`) |
+| `blurb` | What it shows, in a line: the button's hover text |
+| `group` | Views of one group sit together, with a thin divider between groups |
+| `featured` | The model's main event: its button comes first, in colour, and the side panel's welcome offers it as a button |
+
 The explorer gives each view its toolbar button, shows only its meshes, moves the camera, and swaps in its controls
 and side panel. Keep the physics in plain TypeScript with no 3D code (the car's `src/sim/`), so it can be tested on
 its own; the rig only turns its results into node positions.
+
+The controls go in a `Dock` (`@openteardown/core/controls`), built the same way in every view so they read alike:
+
+- `looks={{ looks, value, onChange }}` puts the camera positions in a row over the panel, one tap away (not in Settings).
+- `Section` splits the panel into titled parts, left to right in the order a driver meets them ("Speed", "Brake
+  pedal", "Anti-lock").
+- `Switch` is anything on or off: a symbol, its name, and a lamp lit in the tell-tale's colour (`tone`).
+- `Segmented` is one choice of several, in a row or (`column`) a list; on a phone a list wraps into rows.
+- A key's letter goes in `hotkey`, and shows in the button's corner. `settings` holds the rest: slow motion, see-through.
 
 Shared building blocks: `@openteardown/core/kit.css` (control panels, sliders, readout rows) and
 `@openteardown/core/fluid-pipes` (fluid flowing along a pipe, coloured by its state).

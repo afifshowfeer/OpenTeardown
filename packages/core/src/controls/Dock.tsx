@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Keymap } from './keys.ts'
+import Icon from './Icon.tsx'
 import KeysPanel from './KeysPanel.tsx'
 
 /** Whether a folding dock was last left open, by its `fold` name (folded until the player opens it). */
@@ -27,8 +28,11 @@ function saveOpen(name: string, open: boolean) {
  * full bar covered a third of the view): only `summary` shows, beside the Settings and Keys buttons and a small
  * Controls button that opens it; `folded` keeps a control or two faint at the sides. Whether it was left open is remembered under that name.
  * `foldIcon` makes that button a symbol; `noKeys` leaves the Keys button out, for a view that lists its keys elsewhere.
+ *
+ * `looks` (2026-12-23): the view's camera positions, a row of their own over the panel beside Settings and Keys, one
+ * tap away rather than inside Settings, since they are what a visitor changes most.
  */
-export default function Dock({ children, settings, keys, note, fold, summary, folded, foldIcon, noKeys }: {
+export default function Dock<L extends string = string>({ children, settings, keys, note, fold, summary, folded, foldIcon, noKeys, looks }: {
   children: ReactNode
   settings?: ReactNode
   keys: Keymap
@@ -44,6 +48,8 @@ export default function Dock({ children, settings, keys, note, fold, summary, fo
   foldIcon?: ReactNode
   /** No Keys button: the view lists its keys itself. */
   noKeys?: boolean
+  /** The camera positions to pick from, over the panel. */
+  looks?: { looks: Record<L, { label: string }>; value: L; onChange: (look: L) => void }
 }) {
   const [open, setOpen] = useState<'settings' | 'keys' | null>(null)
   const [shown, setShown] = useState(() => (fold ? readOpen(fold) : true))
@@ -69,14 +75,26 @@ export default function Dock({ children, settings, keys, note, fold, summary, fo
             {shown ? '▾ Hide controls' : '▴ Controls'}
           </button>
         ))}
+        {looks && (
+          <div className="dock-looks" role="radiogroup" aria-label="Camera">
+            <Icon name="camera" className="dock-looks-icon" />
+            {(Object.keys(looks.looks) as L[]).map((name) => (
+              <button key={name} role="radio" aria-checked={looks.value === name} onClick={() => looks.onChange(name)}>
+                {looks.looks[name].label}
+              </button>
+            ))}
+          </div>
+        )}
         {settings && (
-          <button aria-expanded={open === 'settings'} onClick={() => toggle('settings')}>
-            ⚙ Settings
+          <button className="dock-tool" aria-expanded={open === 'settings'} onClick={() => toggle('settings')} title="Options for this view">
+            <Icon name="settings" />
+            <span>Settings</span>
           </button>
         )}
         {!noKeys && (
-          <button className="keys-tool" aria-expanded={open === 'keys'} onClick={() => toggle('keys')}>
-            ⌨ Keys
+          <button className="dock-tool keys-tool" aria-expanded={open === 'keys'} onClick={() => toggle('keys')} title="The keys, and changing them">
+            <Icon name="keyboard" />
+            <span>Keys</span>
           </button>
         )}
       </div>

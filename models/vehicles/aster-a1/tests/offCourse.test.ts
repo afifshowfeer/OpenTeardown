@@ -212,6 +212,9 @@ test('the shore\'s shallow water (no grip) no longer turns the car to NaN, and b
   run(1)
   for (const v of sim.frame.position) assert.ok(Number.isFinite(v), 'finite in the shallows')
   // Whatever else might do it: the store's guard puts the car back where its numbers were last sound, then on course.
+  // (Since phase 8B the car hangs on its floor at the cliff's edge and may be being set upright: that would overwrite the
+  // bad number, so it is put in once the car stands.)
+  for (let i = 0; i < 60 && sim.vehicle.isRighting; i++) run(0.05)
   ;(sim.vehicle as unknown as { pos: Float64Array }).pos[2] = Number.NaN
   run(0.5)
   for (const v of sim.frame.position) assert.ok(Number.isFinite(v), 'finite again')

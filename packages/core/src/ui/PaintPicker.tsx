@@ -1,15 +1,16 @@
 import { currentPaint, usePaint } from '../paint.ts'
 import type { ModelPack } from '../views.ts'
 
-/** The toolbar's Paint button: the colour in use as a dot. */
+/** The view tools' Paint button: the colour in use as its symbol. */
 export function PaintButton({ pack, open, onToggle }: { pack: ModelPack; open: boolean; onToggle: () => void }) {
   const picked = usePaint((s) => s.paint[pack.id])
   if (!pack.paints) return null
   const paint = currentPaint(pack.paints, picked)
   return (
-    <button aria-expanded={open} aria-haspopup="true" onClick={onToggle} title={`Paint: ${paint.name}`}>
+    <button className="tool" data-tool="paint" aria-expanded={open} aria-haspopup="dialog" aria-controls="paint-panel" onClick={onToggle}
+      title={`Paint: ${paint.name}. Pick another colour`}>
       <span className="paint-dot" style={{ background: paint.colour }} aria-hidden="true" />
-      Paint
+      <span>Paint</span>
     </button>
   )
 }
@@ -23,7 +24,7 @@ export function PaintPanel({ pack, onClose }: { pack: ModelPack; onClose: () => 
   if (!paints) return null
   const current = currentPaint(paints, picked)
   return (
-    <div className="paint-panel" role="dialog" aria-label="Paint" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <div id="paint-panel" className="paint-panel" role="dialog" aria-label="Paint" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
       <div className="paint-swatches" role="radiogroup" aria-label="Colour">
         {paints.choices.map((p) => (
           <button key={p.name} role="radio" aria-checked={p === current} aria-label={p.name} title={p.name}

@@ -1,0 +1,65 @@
+/**
+ * A scripted lap of every road (WORLD_REVAMP.md phase 8, step 4): the car is carried along each road's centreline in turn,
+ * put down on the ground every frame (physics paused, so nothing but the drawing and the streaming is measured), in the chase
+ * camera, and every frame's time is kept: mean, 99th percentile and worst, for the whole lap and for each road.
+ *
+ *   npx vite build --config apps/explorer/vite.config.ts && npx vite preview --config apps/explorer/vite.config.ts --port 5197
+ *   node lap.mjs [--port 5197] [--phone] [--chip weak|fast] [--level full|medium|light|auto] [--speed 30] [--roads a,b]
+ *
+ * --phone emulates a phone (844 x 390 at 3x, touch, the processor slowed 4 times). The 60 a second cap is off unless --capped.
+ */
+import { openChrome, roadsOf, sleep } from '../revamp/chrome.mjs'
+
+const args = process.argv.slice(2)
+const opt = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or)
+const port = opt('--port', '5197')
+const level = opt('--level', 'auto')
+const speed = Number(opt('--speed', 30))
+const phone = args.includes('--phone')
+
+const { js, open, close, log } = await openChrome({ phone, chip: opt('--chip', 'weak'), uncapped: !args.includes('--capped'), size: [1536, 730, 1.25] })
+const stat = (t) => {
+  const s = [...t].sort((a, b) => a - b)
+  return { n: s.length, mean: s.reduce((a, b) => a + b, 0) / Math.max(1, s.length), p99: s[Math.floor(s.length * 0.99)] ?? 0, worst: s.at(-1) ?? 0 }
+}
+const show = (r) => `${r.mean.toFixed(1).padStart(5)} ms mean (${(1000 / r.mean).toFixed(0)} a second)  p99 ${r.p99.toFixed(1).padStart(5)}  worst ${r.worst.toFixed(0).padStart(4)}  (${r.n} frames)`
+try {
+  let roads = await roadsOf(port)
+  if (opt('--roads')) roads = roads.filter((r) => opt('--roads').split(',').includes(r.name))
+  await open(`http://localhost:${port}/?testdrive=yard`)
+  if (level !== 'auto') {
+    await js(`localStorage['openteardown-graphics'] = JSON.stringify({ state: { graphics: '${level}' }, version: 1 })`)
+    await open(`http://localhost:${port}/?testdrive=yard`)
+  }
+  await js(`__testDrive.getState().pickCamera('chase')`)
+  await sleep(2000)
+  const all = []
+  for (const road of roads) {
+    const pts = road.points.map((p) => [p[0], p[1]])
+    // Along the road in the page, one step per frame at `speed` m/s of the world's clock; returns the frame times.
+    const times = await js(`new Promise((done) => {
+      const T = globalThis.__testDrive; T.setState({ paused: true })
+      const pts = ${JSON.stringify(pts)}; const s = [0]
+      for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+      const L = s.at(-1); let at = 0, i = 0, last = performance.now(); const t = []
+      const step = () => {
+        const now = performance.now(); const dt = now - last; last = now
+        if (at > 0) t.push(dt)
+        at += Math.min(0.1, dt / 1000) * ${speed}
+        if (at >= L) return done(t)
+        while (i < pts.length - 2 && s[i + 1] < at) i++
+        const k = (at - s[i]) / (s[i + 1] - s[i]); const a = pts[i], b = pts[i + 1]
+        const x = a[0] + k * (b[0] - a[0]), y = a[1] + k * (b[1] - a[1])
+        T.sim().reset(x, y, Math.atan2(b[1] - a[1], b[0] - a[0]))
+        requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step) })`)
+    // The first frames after a jump to a new road load what is there: kept apart from the driving.
+    const r = stat(times.slice(30))
+    all.push(...times.slice(30))
+    console.log(road.name.padEnd(20), show(r), ` first second worst ${Math.max(0, ...times.slice(0, 30)).toFixed(0)} ms`)
+  }
+  console.log('WHOLE LAP'.padEnd(20), show(stat(all)), phone ? '(phone emulation)' : '')
+  console.log('graphics level', await js(`window.__worldStats?.level`))
+  if (log.length) console.log('errors on the page:', log.slice(0, 3))
+} catch (e) { console.error(e) } finally { close(); await sleep(300); process.exit() }
