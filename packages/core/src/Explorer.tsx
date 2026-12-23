@@ -52,10 +52,13 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
   const selectedId = useStore((s) => s.selectedId)
   const [infoOpen, setInfoOpen] = useState(false)
 
-  // On a phone the parts list covers the car, so picking from it puts it away.
+  // On a phone the parts list covers the car, so picking from it puts it away. On a larger screen picking a part opens
+  // the information drawer with its specifications (on a phone its Info switch gets a dot instead).
   useEffect(() => {
+    if (!selectedId) return
     const { partsHidden, toggleParts } = useStore.getState()
-    if (selectedId && !partsHidden && window.matchMedia(COMPACT).matches) toggleParts()
+    if (!window.matchMedia(COMPACT).matches) setInfoOpen(true)
+    else if (!partsHidden) toggleParts()
   }, [selectedId])
   const { view: working } = useActiveView(pack.views)
 
@@ -99,8 +102,8 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
     else if (window.matchMedia(TOUCH_SCREEN).matches) void enterFullscreen(true)
   }, [immersive])
   const offerFullscreen = FULLSCREEN && !fullscreen
-  // A working view's readouts are a drawer over the 3D view (2026-12-23, as the test drive has them), closed at first:
-  // the controls and the car get the room.
+  // The information (the car's, or a working view's readouts) is a drawer over the 3D view (2026-12-23, as the test
+  // drive has it), closed at first: the car gets the room.
   useEffect(() => setInfoOpen(false), [working])
 
   if (error) return <p className="message">Could not load {pack.name}: {error}</p>
@@ -108,10 +111,10 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
   const { model } = data
 
   return (
-    <div className={immersive ? `app immersive${offerFullscreen ? ' offer-fullscreen' : ''}` : `app${partsHidden ? ' no-parts' : ''}${working ? ' in-view' : ''}`}>
+    <div className={immersive ? `app immersive${offerFullscreen ? ' offer-fullscreen' : ''}` : `app drawer${partsHidden ? ' no-parts' : ''}${working ? ' in-view' : ''}`}>
       {!immersive && <header>
         {/* Left, the way round the page: back to every model, and the parts list. Then what this is. Last, at the
-            right, the site's own buttons and (on a phone) the drawer with the side panel. 2026-12-23. */}
+            right, the site's own buttons (the information is a drawer, behind the Info switch in the view tools). 2026-12-23. */}
         {onHome && (
           <button className="head-button" onClick={onHome} aria-label="All models" title="Choose another model">
             <Icon name="back" />
@@ -133,14 +136,6 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
         {model.notice && <p className="notice">{model.notice}</p>}
         <div className="head-end">
           {headerExtra}
-          {/* In a working view its readouts have their own switch, with the view's tools. */}
-          {!working && (
-            <button className={selectedId ? 'head-button info-toggle has-info' : 'head-button info-toggle'} aria-expanded={infoOpen}
-              aria-controls="readouts" onClick={() => setInfoOpen(!infoOpen)} title={infoOpen ? 'Hide the information' : 'Information on what is shown'}>
-              <Icon name="info" />
-              <span>Info</span>
-            </button>
-          )}
         </div>
       </header>}
       {!partsHidden && !immersive && (
@@ -176,7 +171,7 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
         {webgl ? (
           <ViewerBoundary>
             <Viewer index={index} pack={pack}
-              readouts={working && !immersive ? { open: infoOpen, toggle: () => setInfoOpen((open) => !open) } : undefined} />
+              info={immersive ? undefined : { open: infoOpen, toggle: () => setInfoOpen((open) => !open), news: !!selectedId && !working }} />
           </ViewerBoundary>
         ) : (
           <p className="message">3D is not available on this device. Use the parts list.</p>
@@ -193,7 +188,7 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
 }
 
 /**
- * The side panel while nothing is picked (2026-12-23; it used to hold one grey line): what the model is, how to look
+ * The Info drawer while nothing is picked (2026-12-23; it used to hold one grey line): what the model is, how to look
  * round it with a mouse or by touch, and the way into its working views, the featured one as a button.
  */
 function Welcome({ pack, name }: { pack: ModelPack; name: string }) {

@@ -31,7 +31,7 @@ export interface ViewStore {
 
 /**
  * A working view: a mode that takes over the 3D view to show part of the model working, with its own
- * controls and side panel (the car's Drive, Brake and Suspension views are examples). A model pack
+ * controls and readouts (the car's Drive, Brake and Suspension views are examples). A model pack
  * lists its views, in toolbar order; the explorer gives each a toolbar button and does the rest.
  */
 export interface WorkingView {
@@ -62,7 +62,7 @@ export interface WorkingView {
   Rig: ComponentType<RigProps>
   /** Overlaid on the 3D view, along the bottom. */
   Controls: ComponentType
-  /** In the side panel. */
+  /** In the Readouts drawer, behind its switch in the view tools. */
   Readouts: ComponentType
   /**
    * Surroundings drawn inside the 3D view, outside the model, only while the view is open (a test track, say).

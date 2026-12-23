@@ -115,7 +115,7 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 }
 .viewport.driving .view-tools { top: 3.6rem; }
 .tool {
-  display: grid; justify-items: center; gap: 0.2rem; width: 4rem; padding: 0.4rem 0.2rem 0.3rem;
+  position: relative; display: grid; justify-items: center; gap: 0.2rem; width: 4rem; padding: 0.4rem 0.2rem 0.3rem;
   background: transparent; border-color: transparent; border-radius: 10px; color: #c9d3df; font-size: 0.72rem; line-height: 1.1;
 }
 .tool .icon { width: 1.3rem; height: 1.3rem; }
@@ -196,7 +196,7 @@ dd { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; ali
 #parts-list button.drop { width: auto; flex: none; padding: 0.1rem 0.55rem; font-size: 1.05rem; line-height: 1; color: #98a4b5; border-color: #2c3541; }
 #parts-list button.drop[aria-expanded='true'] { color: #ff8a1f; }
 
-.info-toggle, .only-compact { display: none; }
+.only-compact { display: none; }
 
 /* Touch screens have nothing to hover with. */
 @media (hover: none) and (pointer: coarse) {
@@ -212,10 +212,8 @@ dd { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; ali
   header h1 { font-size: 0.95rem; }
   header p, header .title p { display: none; }
   .head-button { padding: 0.3rem 0.55rem; }
-  /* Symbols alone for the site's own buttons (their words to screen readers); Parts and Info keep theirs. */
+  /* Symbols alone for the site's own buttons (their words to screen readers); Parts keeps its. */
   .head-label { display: none; }
-  .info-toggle { display: inline-flex; }
-  .info-toggle.has-info { border-color: #ff8a1f; }
   main, #parts-list, aside { grid-area: 2 / 1; min-height: 0; }
   #parts-list, aside { z-index: 5; background: #0b0e12f2; }
   #parts-list { justify-self: start; width: min(18rem, 85vw); }
@@ -251,24 +249,27 @@ dd { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; ali
   aside { justify-self: end; align-self: stretch; width: min(20rem, 60vw); max-height: none; border-top: 0; border-left: 1px solid #3a4452; }
 }
 
-/* A working view (2026-12-23): no side column; the readouts are a drawer beside the view tools, behind their own
-   switch, as in the test drive. The 3D view and the view's slim bar get the room. */
-.app.in-view { grid-template-columns: 230px minmax(0, 1fr); }
-.app.in-view.no-parts { grid-template-columns: minmax(0, 1fr); }
-.app.in-view main, .app.in-view aside { grid-row: 2; grid-column: -2 / -1; min-height: 0; }
-.app.in-view aside {
+/* No side column (2026-12-23): the car's information, and in a working view its readouts, are a drawer beside the
+   view tools, behind their own switch (Info, Readouts), as in the test drive. The 3D view gets the room. On the car's
+   page the drawer starts at the top (the views' row is along the bottom); in a view, under the views' row. */
+.app.drawer { grid-template-columns: 230px minmax(0, 1fr); }
+.app.drawer.no-parts { grid-template-columns: minmax(0, 1fr); }
+.app.drawer main, .app.drawer aside { grid-row: 2; grid-column: -2 / -1; min-height: 0; }
+.app.drawer aside {
   display: none; z-index: 5; justify-self: end; align-self: start; width: min(21rem, calc(100% - 6.5rem));
   margin: 3.6rem calc(5.4rem + env(safe-area-inset-right)) 0 0; max-height: calc(100% - 8.5rem); overflow: auto;
   background: #0b0e12eb; border: 1px solid #2c3541; border-radius: 12px; padding: 0.7rem 0.8rem;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
-.app.in-view aside.open { display: block; }
+.app.drawer aside.open { display: block; }
+.tool.has-info::after { content: ''; position: absolute; top: 0.35rem; right: 0.9rem; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #ff8a1f; }
+.app.drawer:not(.in-view) aside { margin-top: 0.6rem; max-height: calc(100% - 7rem); }
 @media (max-width: 800px), (max-height: 520px) {
-  .app.in-view, .app.in-view.no-parts { grid-template-columns: minmax(0, 1fr); }
-  .app.in-view #parts-list { grid-area: 2 / 1; }
-  .app.in-view aside { margin: 3rem calc(4.6rem + env(safe-area-inset-right)) 0 0; width: min(19rem, calc(100% - 5.2rem));
+  .app.drawer, .app.drawer.no-parts { grid-template-columns: minmax(0, 1fr); }
+  .app.drawer #parts-list { grid-area: 2 / 1; }
+  .app.drawer aside { margin: 3rem calc(4.6rem + env(safe-area-inset-right)) 0 0; width: min(19rem, calc(100% - 5.2rem));
     max-height: calc(100% - 7rem); font-size: 0.85rem; }
-  @media (orientation: portrait) { .app.in-view aside { max-height: calc(100% - 13rem); } }
+  @media (orientation: portrait) { .app.drawer aside { max-height: calc(100% - 13rem); } }
 }
 
 /* A view that fills the screen (WorkingView.immersive): just the 3D view, a slim bar along the top, and the
