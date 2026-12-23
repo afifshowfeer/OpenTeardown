@@ -265,7 +265,16 @@ export const GEARBOX = {
   inertia: { mainshaft: 0.3, range: 0.15, output: 0.1 },
   /** Dog collars: speed across the teeth, rpm, under which a collar slides in cleanly; up to which it grinds; above,
    *  it refuses. Each grinding knock brings the speeds `knock` of the way closer. provisional, tuned in phase 2 */
-  dog: { clean: 40, grind: 150, knock: 0.1, hysteresis: 10 },
+  dog: { clean: 40, grind: 150, knock: 0.1, hysteresis: 10, travel: 0.05, knockEvery: 0.025 },
+  /** The range's and the splitter's synchroniser cones (air-pushed): their friction capacity, N·m at the range's mainshaft
+   *  side and at the splitter's range side, and the slip over which it builds (as the clutch's tanh), rad/s. The splitter's
+   *  cone is provisional: with a bare dog the light shafts behind a split could never be brought into the dog's window, and
+   *  real range-splitter boxes synchronise it. `window`: the blocker ring lets the collar in only within this, rpm. */
+  cone: { range: 600, split: 400, slipScale: 3, window: 5 },
+  /** The gear lever (shifter.ts): how fast the hand moves it, gate units a second; the half-width of the neutral rail and
+   *  of each plane's slot; how far along a slot the collar meets the teeth (the lever's block point); how fast the neutral
+   *  spring centres it across. provisional */
+  lever: { speed: 8, rail: 0.15, engage: 0.5, spring: 6 },
   /** A main collar carrying more than this at the input cannot be pulled out, N·m (float shifting needs less). */
   holdTorque: 250,
   /** Range shift by air: time, s, and the least air pressure it works with, bar. */
