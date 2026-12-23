@@ -16,6 +16,7 @@ import { GRAPHICS, type Graphics } from './graphics.ts'
 import { impostorGeometry, impostorMaterial } from './worldImpostor.ts'
 import type { WorldTextures } from './worldTextures.ts'
 import { replace } from './shaderPatch.ts'
+import { CABIN_GLSL, cabinPlants, cabinToCar } from './cabinCut.ts'
 import type { IslandMap } from './worldIsland.ts'
 
 /**
@@ -568,7 +569,22 @@ export class Scatter {
 function patchShader(shader: WebGLProgramParametersWithUniforms, cutOut: boolean, crown: boolean) {
   patchFade(shader)
   shader.vertexShader = replace(shader.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvFade = instanceFade;')
-  let fragment = shader.fragmentShader
+  // Nothing grows inside the car (cabinCut.ts): a branch or a fern the car drives through is cut away in the cabin.
+  // Only while a camera inside the car draws (cabinPlants): elsewhere the test is skipped on a uniform's word.
+  shader.uniforms.cabinToCar = cabinToCar
+  shader.uniforms.cabinPlants = cabinPlants
+  shader.vertexShader = replace(shader.vertexShader, '#include <project_vertex>', `#include <project_vertex>
+vCabin = vec3( 0.0, - 10.0, 0.0 );
+if ( cabinPlants > 0.5 ) {
+  vec4 cabinAt = vec4( transformed, 1.0 );
+#ifdef USE_INSTANCING
+  cabinAt = instanceMatrix * cabinAt;
+#endif
+  vCabin = ( cabinToCar * modelMatrix * cabinAt ).xyz;
+}`)
+  shader.vertexShader = replace(shader.vertexShader, 'varying float vFade;', 'varying float vFade;\nuniform mat4 cabinToCar;\nuniform float cabinPlants;\nvarying vec3 vCabin;')
+  let fragment = replace(shader.fragmentShader, 'varying float vFade;', `varying float vFade;\nvarying vec3 vCabin;\n${CABIN_GLSL}`)
+  fragment = replace(fragment, '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif ( inCabin( vCabin ) ) discard;')
   if (crown) {
     fragment = replace(fragment, '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal = nonPerturbedNormal = normalize(vNormal);')

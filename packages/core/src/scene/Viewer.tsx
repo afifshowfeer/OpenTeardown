@@ -9,6 +9,7 @@ import ModelView from './ModelView.tsx'
 import Stage from './Stage.tsx'
 import Studio, { Floor } from './Studio.tsx'
 import { closeAll, stageFor, useActiveView, type ModelPack } from '../views.ts'
+import { PaintButton, PaintPanel } from '../ui/PaintPicker.tsx'
 
 /** Plain DOM overlay, so loading never creates a second React root inside the canvas. */
 function Loading() {
@@ -19,6 +20,7 @@ function Loading() {
 export default function Viewer({ index, pack }: { index: Index; pack: ModelPack }) {
   const { focusId, hoveredId, hoveredPart, exploded, drawing, setExploded, toggleDrawing, reset } = useStore()
   const [pointer, setPointer] = useState({ x: 0, y: 0 })
+  const [painting, setPainting] = useState(false)
   const back = useStore((s) => s.back)
   const pressed = useRef({ x: 0, y: 0 })
   const { view: working } = useActiveView(pack.views)
@@ -88,6 +90,7 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
           {part && part.id !== hovered.id && <span className="tooltip-path">Click to open {hovered.name}</span>}
         </div>
       )}
+      {painting && !working?.immersive && <PaintPanel pack={pack} onClose={() => setPainting(false)} />}
       {!working?.immersive && <div className="toolbar">
         {pack.views.length > 0 && (
           <>
@@ -124,6 +127,7 @@ export default function Viewer({ index, pack }: { index: Index; pack: ModelPack 
           Drawing style
         </button>
         <button onClick={reset}>Reset view</button>
+        <PaintButton pack={pack} open={painting} onToggle={() => setPainting(!painting)} />
         </div>
       </div>}
     </div>

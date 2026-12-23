@@ -22,13 +22,13 @@ def use(names):
             globals()[key] = value
     global CARPET, CARPET_MAT, HEADLINER, SOFT, TRIM, FABRIC, LEATHER, ACCENT
     # Section 7.3: dark charcoal below, mid grey seat centres, light grey headliner and pillars, one warm accent.
-    CARPET = material("Carpet", srgb("#2E3033"), roughness=0.95)
-    CARPET_MAT = material("CarpetMat", srgb("#232528"), roughness=0.98)
-    HEADLINER = material("Headliner", srgb("#B9B7B1"), roughness=0.9)
-    SOFT = material("SoftTouch", srgb("#2B2D30"), roughness=0.72)
-    TRIM = material("TrimCharcoal", srgb("#26282B"), roughness=0.66)
-    FABRIC = material("SeatFabric", srgb("#5A5D61"), roughness=0.92)
-    LEATHER = material("Leatherette", srgb("#2F3033"), roughness=0.5)
+    CARPET = material("Carpet", srgb("#2E3033"), roughness=0.95, textured=True)
+    CARPET_MAT = material("CarpetMat", srgb("#232528"), roughness=0.98, textured=True)
+    HEADLINER = material("Headliner", srgb("#B9B7B1"), roughness=0.9, textured=True)
+    SOFT = material("SoftTouch", srgb("#2B2D30"), roughness=0.72, textured=True)
+    TRIM = material("TrimCharcoal", srgb("#26282B"), roughness=0.66, textured=True)
+    FABRIC = material("SeatFabric", srgb("#5A5D61"), roughness=0.92, textured=True)
+    LEATHER = material("Leatherette", srgb("#2F3033"), roughness=0.5, textured=True)
     ACCENT = material("Accent", srgb("#D9A21B"), roughness=0.4)
 
 
@@ -310,7 +310,7 @@ def headliner_point(y, t):
 
 
 def headliner(bm):
-    """0 lining, 1 black plastic, 2 milky lamp lenses, 3 satin silver (visor mirrors)."""
+    """0 lining, 1 black plastic, 2 the roof lamps' lenses (LitCabin)."""
     panel(bm, headliner_point, steps(-0.232, 1.590, 20), steps(-1, 1, 14), offset=HEADLINER_DROP, thickness=0.010, edges="uUvV",
           outward=Vector((0, 0, -1)))
 
@@ -342,7 +342,7 @@ def headliner(bm):
         tube(bm, [ends[0], mid[0], mid[1], ends[1]], 0.010, segments=8, mat_index=1)
         for e in ends:
             blob(bm, e, (0.016, 0.020, 0.008), segments=12, rings=6, mat_index=1)
-    # Roof lamps: over the mirror, and over the rear seat. Phase 9 lights them (LitCabin).
+    # Roof lamps: over the mirror, and over the rear seat. Their lenses are a circuit, LitCabin (phase 9).
     for y, half in ((-0.10, (0.075, 0.045, 0.010)), (0.95, (0.055, 0.040, 0.008))):
         c = under(y, 0.0, 0.004)
         blob(bm, c, half, power=3.0, segments=16, rings=6, mat_index=1)
@@ -449,7 +449,7 @@ SHELF_Z = 0.952
 
 
 def boot_trim(bm):
-    """0 carpet, 1 charcoal plastic, 2 milky lens."""
+    """0 carpet, 1 charcoal plastic, 2 the lamp's lens (LitCabin)."""
     # The floor board over the spare wheel, with a strap to lift it.
     panel(bm, lambda x, y: Vector((x, y, BOOT_Z + 0.024)), steps(-0.540, 0.540, 4), steps(1.15, 1.918, 6), offset=0.0, thickness=0.012,
           edges="uUvV", outward=Vector((0, 0, 1)))
@@ -547,6 +547,12 @@ def dash_x(x):
     return math.tan(STACK_TURN) * x
 
 
+def stack_point(x, z):
+    """The centre stack's face, turned towards the driver: upright above z 0.62, leaning back below it towards the console."""
+    lean = -0.012 * (z - 0.62) if z > 0.62 else 0.030 * (0.62 - z) ** 1.3 / 0.19 ** 0.3
+    return Vector((0, FACE_Y + 0.004, 0)) + Matrix.Rotation(STACK_TURN, 4, "Z") @ Vector((x, lean, z))
+
+
 def dashboard(bm):
     """0 soft top, 1 charcoal lower panels, 2 accent, 3 black plastic, 4 gloss black."""
     xs = sorted({*steps(-DASH_X, DASH_X, 22), *steps(CLUSTER[0] - 0.06, CLUSTER[1] + 0.06, 6)})
@@ -628,12 +634,7 @@ def dashboard(bm):
     bmesh.ops.translate(bm, verts=verts, vec=STEERING_CENTRE + COLUMN_AXIS * 0.160)
 
     # The centre stack: a gloss black face round the screen, two vents under it, then down to the console.
-    turn = Matrix.Rotation(STACK_TURN, 4, "Z")
-    pivot = Vector((0, FACE_Y + 0.004, 0))
-
-    def stack(x, z):
-        lean = -0.012 * (z - 0.62) if z > 0.62 else 0.030 * (0.62 - z) ** 1.3 / 0.19 ** 0.3
-        return pivot + turn @ Vector((x, lean, z))
+    stack = stack_point
 
     stack_vents = [(-0.125, -0.015), (0.015, 0.125)]
     vz = (0.672, 0.722)

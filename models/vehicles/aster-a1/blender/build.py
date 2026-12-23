@@ -25,6 +25,7 @@ from surface import (BODY_SHOULDER, BODY_W, CABIN_BASE_W, CABIN_END, CABIN_V, NO
                      body_section, bonnet_crease_x, cabin_point, crease_z, ease, face_half, face_point, face_rim, face_top, face_y,
                      rim_levels, side_x, solve, station_at, top_z, v_at_x, v_at_z)
 import cabin  # noqa: E402  (the finished cabin: carpet, trim, headliner, dashboard)
+import cockpit  # noqa: E402  (the things you touch: seats, wheel, stalks, console, screens, belts, mirror)
 
 TRACK_X = 0.765
 AXLE_Y = 1.275
@@ -84,7 +85,6 @@ RESERVOIR = material("Reservoir", (0.75, 0.75, 0.68), roughness=0.35)
 YELLOW = material("CapYellow", (0.85, 0.5, 0.01), roughness=0.4)
 BLUE = material("CapBlue", (0.02, 0.18, 0.7), roughness=0.4)
 FRAME = material("Primer", (0.22, 0.24, 0.27), metallic=0.4, roughness=0.5)
-SEAT = material("SeatLeather", srgb("#45484C"), roughness=0.65)
 SCREEN = material("Screen", (0.02, 0.09, 0.16), roughness=0.2, emission=0.4)
 GASKET = material("Gasket", (0.10, 0.24, 0.18), metallic=0.5, roughness=0.55)
 FRICTION = material("Friction", (0.10, 0.055, 0.03), roughness=0.9)
@@ -111,7 +111,7 @@ ALU = material("AluminiumStructure", (0.78, 0.80, 0.83), metallic=0.85, roughnes
 LENS = material("ClearLens", (0.02, 0.025, 0.03), roughness=0.03, alpha=0.10)  # dark, or it veils what is behind it
 GLOSS_BLACK = material("GlossBlack", srgb("#0B0C0D"), roughness=0.4, coat=1.0)  # window frames, the screens' edges
 SILVER = material("SatinSilver", srgb("#B9BCC0"), metallic=0.5, roughness=0.35)  # silver paint: bare metal goes black in the dark studio
-CLADDING = material("Cladding", srgb("#1C1D1F"), roughness=0.7)
+CLADDING = material("Cladding", srgb("#1C1D1F"), roughness=0.7, textured=True)
 # Lamps that light together are one material, a circuit: the app finds them by these names (docs/CAR_REVAMP.md, 8.1). Only
 # the daytime blades glow in the model itself.
 BLADES = {side: material(f"LitBlade{side}", (0.92, 0.96, 1.0), roughness=0.1, emission=2.0) for side in "LR"}
@@ -127,6 +127,7 @@ LIT_BRAKE_HIGH = material("LitBrakeHigh", (0.80, 0.55, 0.52), metallic=0.2, roug
 LIT_REVERSE = material("LitReverse", (0.78, 0.80, 0.82), metallic=0.2, roughness=0.12)
 LIT_FOG = material("LitFog", (0.80, 0.55, 0.52), metallic=0.2, roughness=0.12)
 LIT_PLATE = material("LitPlate", (0.80, 0.78, 0.72), roughness=0.2)
+LIT_CABIN = material("LitCabin", (0.82, 0.81, 0.77), roughness=0.3)  # the roof lamps' and the boot lamp's lenses, milky
 TAIL_LENS = material("TailLens", srgb("#6E060B"), roughness=0.03, alpha=0.5)
 REFLECTOR = material("Reflector", srgb("#8C0A10"), roughness=0.12)
 ALUMINISED = material("AluminisedSteel", (0.30, 0.30, 0.295), metallic=0.6, roughness=0.5)  # the exhaust behind the engine
@@ -1997,89 +1998,36 @@ STEERING_CENTRE = Vector((DRIVER_X, -0.50, 0.80))
 COLUMN_AXIS = Vector((0, -0.91, -0.42)).normalized()  # from the steering wheel towards the dashboard
 
 
-def dashboard(bm):
-    prism(bm, [(-0.905, 0.62), (-0.74, 0.60), (-0.68, 0.74), (-0.70, 0.845), (-0.905, 0.875)], -0.74, 0.74)
-
-
-def cluster(bm):
-    box(bm, (DRIVER_X - 0.15, -0.75, 0.83), (DRIVER_X + 0.15, -0.66, 0.915))
-    for dx in (-0.065, 0.065):
-        rod(bm, (DRIVER_X + dx, -0.662, 0.874), (DRIVER_X + dx, -0.652, 0.876), 0.038, mat_index=1)
-
-
-def infotainment(bm):
-    """Set in the centre stack, which is turned 8 degrees towards the driver."""
-    made = cabin.new_verts(bm, lambda bm: (box(bm, (-0.135, -0.69, 0.745), (0.135, -0.655, 0.905)),
-                                          box(bm, (-0.118, -0.657, 0.76), (0.118, -0.650, 0.89), 1)))
-    bmesh.ops.rotate(bm, verts=made, cent=(0, cabin.FACE_Y + 0.004, 0), matrix=Matrix.Rotation(cabin.STACK_TURN, 3, "Z"))
-
-
-def steering(bm):
-    centre = STEERING_CENTRE
-    up = Vector((0, -0.42, 0.91)).normalized()
-    across = Vector((1, 0, 0))
-    rim = [centre + (across * math.cos(a) + up * math.sin(a)) * 0.165 for a in steps(0, math.tau, 48)]
-    tube(bm, rim + [rim[1]], 0.017, segments=10)
-    for a in (0.0, math.pi, 1.5 * math.pi):
-        rod(bm, centre, centre + (across * math.cos(a) + up * math.sin(a)) * 0.16, 0.012)
-    rod(bm, centre, centre + COLUMN_AXIS * 0.03, 0.055)  # hub with the airbag
-    rod(bm, centre + COLUMN_AXIS * 0.03, centre + COLUMN_AXIS * 0.05, 0.02, mat_index=1)
-
-
-def seat(bm, x0, x1, base_y, base_z, back, headrests):
-    """A cushion, a raked backrest with side bolsters, and headrests."""
-    box(bm, (x0, base_y[0], base_z[0]), (x1, base_y[1], base_z[1]))
-    prism(bm, back, x0, x1)
-    for a, b in ((x0, x0 + 0.055), (x1 - 0.055, x1)):
-        box(bm, (a, base_y[0] + 0.02, base_z[1] - 0.01), (b, base_y[1] - 0.08, base_z[1] + 0.035))
-        prism(bm, [(y - 0.035, z) for y, z in back[:1]] + [back[0], back[3], (back[3][0] - 0.035, back[3][1])], a, b)
-    top_y, top_z_ = back[2][0], back[2][1]
-    for x in headrests:
-        for dx in (-0.045, 0.045):
-            rod(bm, (x + dx, top_y - 0.07, top_z_ - 0.04), (x + dx, top_y - 0.05, top_z_ + 0.06), 0.008, mat_index=1)
-        box(bm, (x - 0.11, top_y - 0.10, top_z_ + 0.05), (x + 0.11, top_y - 0.01, top_z_ + 0.19))
-
-
-def front_seats(bm):
-    for x in (-DRIVER_X, DRIVER_X):
-        seat(bm, x - 0.22, x + 0.22, (-0.18, 0.30), (0.34, 0.45),
-             [(0.20, 0.42), (0.32, 0.42), (0.46, 1.06), (0.36, 1.08)], [x])
-        box(bm, (x - 0.18, -0.12, 0.236), (x - 0.12, 0.24, 0.34), 1)
-        box(bm, (x + 0.12, -0.12, 0.236), (x + 0.18, 0.24, 0.34), 1)
-
-
-def rear_seat(bm):
-    # Narrower than the front: the rear wheelhouses come in either side.
-    seat(bm, -0.545, 0.545, (0.66, 1.06), (0.42, 0.54),
-         [(0.98, 0.52), (1.11, 0.52), (1.27, 1.06), (1.16, 1.08)], [-0.36, 0.36])
-    box(bm, (-0.53, 0.70, SEAT_PAN_Z), (0.53, 1.02, 0.42), 1)
-
-
-def console(bm):
-    box(bm, (-0.10, -0.72, 0.236), (0.10, 0.28, 0.43))
-    rod(bm, (0, -0.42, 0.43), (0.01, -0.40, 0.56), 0.014)
-    rod(bm, (0.01, -0.40, 0.55), (0.012, -0.395, 0.60), 0.030)
-
-
 def build_interior():
     assembly = empty("Interior_Assembly")
     wheel = child_group("Int_Steering", assembly)
     # Turning the wheel anticlockwise (to the left) is a turn about the column, towards the driver.
-    make("Int_SteeringWheel", steering, [PLASTIC, STEEL], wheel, pivot=STEERING_CENTRE,
+    make("Int_SteeringWheel", cockpit.steering_wheel, [cabin.LEATHER, PLASTIC, SILVER, cabin.ACCENT], wheel, pivot=STEERING_CENTRE,
          props={"steerMotion": "turn", "axis": gl(-COLUMN_AXIS), "ratio": 1.0})
-    for name, builder, materials, bevel in [
-        ("Int_Dashboard", cabin.dashboard, [cabin.SOFT, cabin.TRIM, cabin.ACCENT, PLASTIC, GLOSS_BLACK], 0),
-        ("Int_Carpet", cabin.carpet, [cabin.CARPET, cabin.CARPET_MAT, SILVER, PLASTIC], 0),
-        ("Int_Headliner", cabin.headliner, [cabin.HEADLINER, PLASTIC, RESERVOIR, SILVER], 0),
-        ("Int_PillarTrim", cabin.pillar_trim, [cabin.HEADLINER, cabin.TRIM], 0),
-        ("Int_BootTrim", cabin.boot_trim, [cabin.CARPET, cabin.TRIM, RESERVOIR], 0),
-        ("Int_Cluster", cluster, [PLASTIC, ALLOY], 0.012),
-        ("Int_Infotainment", infotainment, [PLASTIC, SCREEN], 0.006),
-        ("Int_Console", console, [PLASTIC], 0.014),
-        ("Int_FrontSeats", front_seats, [SEAT, STEEL], 0.022),
-        ("Int_RearSeat", rear_seat, [SEAT, STEEL], 0.022),
+    seat = [cabin.LEATHER, cabin.FABRIC, PLASTIC, cabin.ACCENT]
+    for name, builder, materials in [
+        ("Int_Dashboard", cabin.dashboard, [cabin.SOFT, cabin.TRIM, cabin.ACCENT, PLASTIC, GLOSS_BLACK]),
+        ("Int_Carpet", cabin.carpet, [cabin.CARPET, cabin.CARPET_MAT, SILVER, PLASTIC]),
+        ("Int_Headliner", cabin.headliner, [cabin.HEADLINER, PLASTIC, LIT_CABIN]),
+        ("Int_PillarTrim", cabin.pillar_trim, [cabin.HEADLINER, cabin.TRIM]),
+        ("Int_BootTrim", cabin.boot_trim, [cabin.CARPET, cabin.TRIM, LIT_CABIN]),
+        ("Int_Cluster", cockpit.cluster, [cockpit.CLUSTER_FACE, cockpit.TELLTALE]),
+        ("Int_Infotainment", cockpit.infotainment, [PLASTIC, SCREEN, cockpit.INK]),
+        ("Int_Console", cockpit.console, [cabin.TRIM, cabin.LEATHER, SILVER]),
+        ("Int_FrontSeats", cockpit.front_seats, seat),
+        ("Int_RearSeat", cockpit.rear_seat, seat),
+        ("Int_SeatBelts", cockpit.belts, [PLASTIC, SILVER]),
+        ("Int_RearMirror", cockpit.rear_mirror, [PLASTIC, MIRROR]),
     ]:
-        make(name, builder, materials, assembly, bevel=bevel)
+        make(name, builder, materials, assembly)
+    # The parts that move with the lamps' switches (docs/CAR_REVAMP.md 8.2): the indicator stalk tips up for right and down
+    # for left; the hazard button sinks while the hazards are on.
+    stalks = make("Int_Stalks", cockpit.stalks, [PLASTIC], assembly)
+    make("Int_IndicatorStalk", cockpit.indicator_stalk, [PLASTIC], stalks, pivot=cockpit.stalk_root(1),
+         props={"cabinMotion": "indicator", "axis": gl(COLUMN_AXIS), "maxAngle": math.radians(6)})
+    climate = make("Int_ClimatePanel", cockpit.climate_panel, [PLASTIC, SILVER, SCREEN], assembly)
+    make("Int_HazardButton", cockpit.hazard_button, [PLASTIC, RED], climate, pivot=cockpit.hazard_centre(),
+         props={"cabinMotion": "press", "axis": gl(-cockpit.hazard_normal()), "travel": 0.002})
 
 
 def build_body():
@@ -2398,19 +2346,24 @@ def check_cabin():
     turn = math.pi * (3 - math.sqrt(5))
     rays = [Vector((math.cos(turn * i) * math.sqrt(1 - z * z), math.sin(turn * i) * math.sqrt(1 - z * z), z))
             for i, z in ((i, 1 - 2 * (i + 0.5) / count) for i in range(count))]
-    for seat, eye in (("driver", (DRIVER_X, 0.20, 1.17)), ("passenger", (-DRIVER_X, 0.20, 1.17)),
-                      ("rear left", (0.36, 1.0, 1.15)), ("rear right", (-0.36, 1.0, 1.15))):
-        seen = {}
+    # The eyes of someone sitting in each seat (phase 9's seats): in front, 12 cm ahead of the headrest; behind, 16 cm. Further
+    # back still, a rear passenger looking over the shoulder sees slivers of the tailgate's frame (0.6%; CAR_REVAMP.md 13).
+    for seat, eye in (("driver", (DRIVER_X, 0.38, 1.16)), ("passenger", (-DRIVER_X, 0.38, 1.16)),
+                      ("rear left", (0.33, 1.08, 1.13)), ("rear right", (-0.33, 1.08, 1.13))):
+        seen, where = {}, []
         for ray in rays:
-            hit, _, _, index, obj, _ = bpy.context.scene.ray_cast(graph, Vector(eye), ray)
+            hit, location, _, index, obj, _ = bpy.context.scene.ray_cast(graph, Vector(eye), ray)
             if not hit:
                 continue
             shown = obj.evaluated_get(graph)
             mat = shown.material_slots[shown.data.polygons[index].material_index].material.name
             if mat in bare:
                 seen[obj.name] = seen.get(obj.name, 0) + 1
+                where.append(f"{obj.name} {tuple(round(c, 2) for c in location)}")
         share = sum(seen.values()) / count
         print(f"CABIN {seat}: {share:.2%} of the view on painted metal", dict(sorted(seen.items(), key=lambda kv: -kv[1])[:4]))
+        if share >= 0.006:
+            print("  where:", "; ".join(where))
         assert share < 0.006, f"painted metal shows from the {seat}'s seat: {share:.2%}"
 
 
@@ -5348,6 +5301,7 @@ def render(path, camera_position, target, lens=60):
 
 
 cabin.use(globals())
+cockpit.use(globals())
 build_body()
 detailed_wheel()
 corner_wheel("FR", -TRACK_X, -AXLE_Y)

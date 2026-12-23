@@ -21,12 +21,12 @@
       "name": "Body structure",
       "category": "exterior",
       "meshName": "Body_Structure",
-      "description": "The steel body the panels bolt to: a five-door hatchback unibody. Open it on its own and the parts show their steel grade, the way car makers draw them: grey mild steel, green high-strength, yellow advanced high-strength, red press-hardened boron steel, silver aluminium. The red cage round the cabin (sills, A and B pillars, roof rails, windscreen header) is the strongest, so the cabin keeps its shape in a crash, while the front and rear rails are softer and fold up to absorb it. Simplified for demonstration.",
+      "description": "The steel body the panels bolt to: a five-door compact crossover unibody. Open it on its own and the parts show their steel grade, the way car makers draw them: grey mild steel, green high-strength, yellow advanced high-strength, red press-hardened boron steel, silver aluminium. The red cage round the cabin (sills, A and B pillars, roof rails, windscreen header) is the strongest, so the cabin keeps its shape in a crash, while the front and rear rails are softer and fold up to absorb it. Simplified for demonstration.",
       "group": "Body",
       "specs": [
         {
           "label": "Body style",
-          "value": "Five-door hatchback",
+          "value": "Five-door compact crossover",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -38,14 +38,21 @@
         },
         {
           "label": "Overall length",
-          "value": 4050,
+          "value": 4081,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Overall width",
-          "value": 1750,
+          "value": 1790,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall height",
+          "value": 1571,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
@@ -5007,10 +5014,10 @@
     {
       "id": "cluster",
       "parentId": "interior",
-      "name": "Instrument cluster",
+      "name": "Instruments",
       "category": "interior",
       "meshName": "Int_Cluster",
-      "description": "Speedometer and engine speed dials in front of the driver.",
+      "description": "An 8 inch screen in a hood in front of the driver, tilted to the eyes: speed and engine speed on two dials, fuel and temperature, the gear, and the warning lights between the dials. Green arrows flash with the indicators; green shows dipped beam, blue main beam, amber the rear fog lamp and red the handbrake. The dials are drawn at rest; the warning lights work.",
       "explode": {
         "direction": [
           -0.2,
@@ -5022,7 +5029,13 @@
       "specs": [
         {
           "label": "Type",
-          "value": "Two analogue dials",
+          "value": "8 in screen",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Warning lights",
+          "value": 6,
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5039,7 +5052,7 @@
       "name": "Infotainment screen",
       "category": "interior",
       "meshName": "Int_Infotainment",
-      "description": "Centre display for audio and navigation.",
+      "description": "An 11 inch touch screen standing proud of the centre stack, turned towards the driver, with a 3 mm bezel. Five keys and the volume knob sit in a row under it.",
       "explode": {
         "direction": [
           0.15,
@@ -5051,8 +5064,14 @@
       "specs": [
         {
           "label": "Screen size",
-          "value": 7,
+          "value": 11,
           "unit": "in",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Keys",
+          "value": 5,
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -5069,7 +5088,7 @@
       "name": "Steering wheel",
       "category": "interior",
       "meshName": "Int_Steering",
-      "description": "Turns the front wheels through the steering gear, which is not modelled.",
+      "description": "Flat-bottomed and 34 mm thick, in leatherette with a stitched seam round its inside and thumb rests at a quarter to three. Switch pads on the side spokes, the airbag in the padded hub. It turns the front wheels through the column, the shafts and the rack.",
       "explode": {
         "direction": [
           0,
@@ -5081,7 +5100,7 @@
       "specs": [
         {
           "label": "Wheel diameter",
-          "value": 365,
+          "value": 370,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
@@ -5103,7 +5122,7 @@
       "name": "Centre console and gear lever",
       "category": "interior",
       "meshName": "Int_Console",
-      "description": "Houses the gear lever between the front seats.",
+      "description": "From the foot of the centre stack back between the front seats: a phone tray with two sockets, the gear lever in a leather gaiter with the pattern on its knob, two cup holders, the handbrake in a slot with a silver surround, and an armrest with a padded lid over a bin.",
       "explode": {
         "direction": [
           0,
@@ -5118,10 +5137,211 @@
           "value": "5-speed manual",
           "sourceId": "design",
           "status": "illustrative"
+        },
+        {
+          "label": "Cup holders",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Sockets",
+          "value": "2, USB-C",
+          "sourceId": "design",
+          "status": "illustrative"
         }
       ],
       "related": [
         "transmission"
+      ]
+    },
+    {
+      "id": "stalks",
+      "parentId": "interior",
+      "name": "Wiper stalk and start button",
+      "category": "interior",
+      "meshName": "Int_Stalks",
+      "description": "On the column behind the wheel, the wiper stalk on the right: down for one wipe, up through intermittent, slow and fast. The indicator stalk on the left is a part of its own. The start button sits on the dashboard outboard of the wheel.",
+      "explode": {
+        "direction": [
+          -0.3,
+          0.7,
+          -0.6
+        ],
+        "distance": 0.5
+      },
+      "specs": [
+        {
+          "label": "Wiper speeds",
+          "value": "Intermittent, slow, fast",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Start",
+          "value": "Button, keyless",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "indicator_stalk",
+      "parentId": "interior",
+      "name": "Indicator stalk",
+      "category": "interior",
+      "meshName": "Int_IndicatorStalk",
+      "description": "Tipped up for a right turn and down for a left. The indicators flash 90 times a minute and cancel themselves once the wheel has turned that way and come back. It moves with the switch in the Lights view and the test drive.",
+      "explode": {
+        "direction": [
+          0.4,
+          0.7,
+          -0.6
+        ],
+        "distance": 0.5
+      },
+      "specs": [
+        {
+          "label": "Travel",
+          "value": 6,
+          "unit": "deg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Flash rate",
+          "value": 90,
+          "unit": "per min",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "headlights",
+        "tail_lights"
+      ]
+    },
+    {
+      "id": "climate_panel",
+      "parentId": "interior",
+      "name": "Climate controls",
+      "category": "interior",
+      "meshName": "Int_ClimatePanel",
+      "description": "Three knurled knobs under the centre vents, each with a round display in its face: the driver's temperature, the fan and the passenger's temperature. Under them a row of switches for recirculation, air conditioning, the heated rear window and the seat heaters, with the hazard button in the middle.",
+      "explode": {
+        "direction": [
+          0.1,
+          0.3,
+          1
+        ],
+        "distance": 0.45
+      },
+      "specs": [
+        {
+          "label": "Knobs",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Zones",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "air_conditioning"
+      ]
+    },
+    {
+      "id": "hazard_button",
+      "parentId": "interior",
+      "name": "Hazard warning button",
+      "category": "interior",
+      "meshName": "Int_HazardButton",
+      "description": "Flashes all the indicators together, with the key on or off, and stays pressed in while they do. After a hard stop from speed the hazards come on by themselves; a press of this button puts them out.",
+      "explode": {
+        "direction": [
+          0,
+          0.3,
+          1
+        ],
+        "distance": 0.6
+      },
+      "specs": [
+        {
+          "label": "Travel",
+          "value": 2,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ],
+      "related": [
+        "headlights",
+        "tail_lights"
+      ]
+    },
+    {
+      "id": "seat_belts",
+      "parentId": "interior",
+      "name": "Seat belts",
+      "category": "interior",
+      "meshName": "Int_SeatBelts",
+      "description": "Five three-point belts. The front ones run from a height anchor on each B pillar to the floor by the sill, the rear outer ones from the C pillars over the backs, the middle one from a reel in the top of the larger back. Each buckle stands on a short stalk beside its seat.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "distance": 0.4
+      },
+      "specs": [
+        {
+          "label": "Belts",
+          "value": "5, three-point",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pretensioners",
+          "value": "Front",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "rear_mirror",
+      "parentId": "interior",
+      "name": "Rear-view mirror",
+      "category": "interior",
+      "meshName": "Int_RearMirror",
+      "description": "Frameless, on a stem from the top of the windscreen, with the forward camera's housing behind it against the glass.",
+      "explode": {
+        "direction": [
+          0,
+          1,
+          0.3
+        ],
+        "distance": 0.6
+      },
+      "specs": [
+        {
+          "label": "Width",
+          "value": 232,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Dimming",
+          "value": "Manual",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
       ]
     },
     {
@@ -5130,7 +5350,7 @@
       "name": "Front seats",
       "category": "interior",
       "meshName": "Int_FrontSeats",
-      "description": "Driver and front passenger seats with head restraints.",
+      "description": "Each with a fabric centre in six channelled panels between leatherette bolsters, sunk seams with an accent stitch, a backrest raked 22 degrees and narrower at the shoulders, a head restraint on two posts, a plastic shield with the recline and height levers, rails on the floor and a map pocket on the back.",
       "explode": {
         "direction": [
           0,
@@ -5148,7 +5368,13 @@
         },
         {
           "label": "Upholstery",
-          "value": "Synthetic leather",
+          "value": "Fabric centres, synthetic leather bolsters",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Adjustment",
+          "value": "Fore and aft, recline, height (driver)",
           "sourceId": "design",
           "status": "illustrative"
         }
@@ -5160,7 +5386,7 @@
       "name": "Rear bench seat",
       "category": "interior",
       "meshName": "Int_RearSeat",
-      "description": "Rear bench with two head restraints.",
+      "description": "A bench for three that folds 60:40, the larger part behind the driver. Channelled fabric centres, leatherette bolsters and sides over the wheel arches, three head restraints, ISOFIX tags at the outer places and a strap at each part's shoulder to fold it.",
       "explode": {
         "direction": [
           0,
@@ -5179,6 +5405,12 @@
         {
           "label": "Folding",
           "value": "60:40",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Child seat anchors",
+          "value": "ISOFIX, outer places",
           "sourceId": "design",
           "status": "illustrative"
         }
@@ -5220,7 +5452,7 @@
       "name": "Headliner",
       "category": "interior",
       "meshName": "Int_Headliner",
-      "description": "Moulded lining under the roof, light grey so the cabin is not a dark hole behind the glass, with two sun visors, three grab handles and two roof lamps.",
+      "description": "Moulded lining under the roof, light grey so the cabin is not a dark hole behind the glass, with two sun visors, three grab handles and two roof lamps. The roof lamps light with their switch in the Lights view, and for 5 seconds after the engine stops.",
       "explode": {
         "direction": [
           0,
@@ -5280,7 +5512,7 @@
       "name": "Boot trim",
       "category": "interior",
       "meshName": "Int_BootTrim",
-      "description": "Carpeted floor board over the spare wheel well with a strap to lift it, side linings over the wheelhouses with ledges for the parcel shelf, the parcel shelf, a boot lamp and a cover over the boot's sill where luggage scrapes.",
+      "description": "Carpeted floor board over the spare wheel well with a strap to lift it, side linings over the wheelhouses with ledges for the parcel shelf, the parcel shelf, a boot lamp, lit with the roof lamps, and a cover over the boot's sill where luggage scrapes.",
       "explode": {
         "direction": [
           0,

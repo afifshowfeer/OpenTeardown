@@ -14,6 +14,7 @@ import {
   type DirectionalLight,
   type HemisphereLight,
 } from 'three'
+import { CABIN_GLSL, cabinToCar } from './cabinCut.ts'
 import { Effects, type ParticleSink, type TrackSink } from '../sim/effects.ts'
 import type { TestDriveFrame } from '../sim/testDrive.ts'
 import { groundHeight, resets, waterDepth } from '../sim/testDriveStore.ts'
@@ -152,6 +153,8 @@ function particleMaterial(sun: Vector3, soft: boolean) {
       uSun: { value: new Vector3(3, 3, 3) },
       uSky: { value: new Vector3(1, 1, 1) },
       uGround: { value: new Vector3(0.4, 0.4, 0.4) },
+      // Nothing thrown up shows inside the cabin (cabinCut.ts).
+      cabinToCar,
     },
     vertexShader: /* glsl */ `
 attribute vec4 aStart;
@@ -161,6 +164,8 @@ attribute vec2 aKind;
 uniform float uNow;
 uniform vec3 uWind;
 uniform vec3 uSunDir;
+uniform mat4 cabinToCar;
+varying vec3 vCar;
 varying vec4 vColour;
 varying vec2 vUv;
 varying vec2 vView;
@@ -202,6 +207,7 @@ void main() {
   vec3 up = vec3( modelViewMatrix[ 0 ][ 1 ], modelViewMatrix[ 1 ][ 1 ], modelViewMatrix[ 2 ][ 1 ] );
   vec3 q = p + ( right * c.x + up * c.y ) * size;
   gl_Position = projectionMatrix * modelViewMatrix * vec4( q, 1.0 );
+  vCar = ( cabinToCar * modelMatrix * vec4( q, 1.0 ) ).xyz;
   vColour = vec4( aLook.rgb, alpha );
   vUv = corner * 2.0;
   vView = c * 2.0;
@@ -215,6 +221,7 @@ void main() {
 uniform vec3 uSun;
 uniform vec3 uSky;
 uniform vec3 uGround;
+varying vec3 vCar;
 varying vec4 vColour;
 varying vec2 vUv;
 varying vec2 vView;
@@ -223,9 +230,10 @@ varying float vKind;
 varying float vSeed;
 varying float vAbove;
 varying float vSize;
+${CABIN_GLSL}
 void main() {
   float d2 = dot( vView, vView );
-  if ( d2 > 1.0 ) discard;
+  if ( d2 > 1.0 || inCabin( vCar ) ) discard;
   int kind = int( vKind + 0.5 );
   vec3 n = vec3( vView, sqrt( 1.0 - d2 ) );
   float alpha = vColour.a;

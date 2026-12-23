@@ -5,3 +5,6 @@ dist/
 .claude/settings.local.json
 .claude/
 __pycache__/
+
+# Car texture generator cache (textures/make_textures.mjs)
+models/vehicles/aster-a1/textures/.cache/

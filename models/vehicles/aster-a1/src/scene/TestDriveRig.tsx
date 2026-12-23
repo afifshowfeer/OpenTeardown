@@ -9,19 +9,22 @@ import { Buzz } from '../sim/feel.ts'
 import { buzzOnce, engineBeat, stopEngineBeat } from '../ui/haptics.ts'
 import { useTouchPrefs } from '../ui/touchPrefs.ts'
 import {
-  attachGeometry, bodyLift, CHASE, groundHeight, roadAt, isSystemCamera, jumps, lampOutput, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,
+  attachGeometry, bodyLift, cabinOutput, CHASE, groundHeight, roadAt, isSystemCamera, jumps, lampOutput, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,
 } from '../sim/testDriveStore.ts'
 import { DrivelinePoser } from './pose/driveline.ts'
 import { SteeringPoser } from './pose/steering.ts'
 import { SuspensionPoser, type SteeringInput } from './pose/suspension.ts'
 import { BrakePoser, type BrakePose } from './pose/brakes.ts'
+import { CabinPoser } from './pose/cabin.ts'
 import { LampPoser } from './pose/lamps.ts'
 import { LampGlare, seeGlare } from './lampGlare.ts'
 import { carBody } from './headlampBeam.ts'
 import { dusk } from './worldNight.ts'
 import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
 import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
-import { hidesInside, InsideParts, isOutside, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
+import { forgetCabin, placeCabin } from './cabinCut.ts'
+import { AT_REST, showCluster, type ClusterReading } from './clusterFace.ts'
+import { driverLook, hidesInside, InsideParts, isOutside, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
 import { CarSound } from './carSound.ts'
 import { worldEffects } from './worldEffects.ts'
 import { pollGamepad } from '../ui/gamepad.ts'
@@ -74,11 +77,23 @@ function enclosedShadow(mesh: Object3D, root: Object3D) {
   return false
 }
 
+/** The cabin and the trim on the doors' insides, seen from outside only through the glass. */
+const CABIN = new Set(['Interior_Assembly', 'Panel_DoorFL_Card', 'Panel_DoorFR_Card', 'Panel_DoorRL_Card', 'Panel_DoorRR_Card', 'Panel_Tailgate_Card'])
+function isCabin(mesh: Object3D, root: Object3D) {
+  for (let o: Object3D | null = mesh; o && o !== root; o = o.parent) if (CABIN.has(o.name)) return true
+  return false
+}
+
 /** A caster's shadow: a casing casts unless see-through; an enclosed part only when the shell is see-through. */
+/** The cameras in the cabin, where the engine is heard through the bulkhead and the relay ticks close by. */
+const inCabin = (mode: CameraMode) => mode === 'bonnet' || mode === 'driver'
 const casts = (c: { casing: boolean; enclosed: boolean }, seeThrough: boolean) => (seeThrough ? !c.casing : !c.enclosed)
 
 const Y = new Vector3(0, 1, 0)
 const yaw = new Quaternion()
+/** The fuel gauge: the tank (l) and petrol's density (g/l); it starts three quarters full (clusterFace.ts AT_REST). */
+const TANK_L = 42
+const PETROL_G_PER_L = 745
 const body = new Quaternion()
 const rear = new Vector3()
 const toCamera = new Vector3()
@@ -116,6 +131,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     const steering = new SteeringPoser(root)
     const brakes = new BrakePoser(root)
     const lamps = new LampPoser(root)
+    const cabin = new CabinPoser(root)
     const inside = new InsideParts(root)
     // The cheap copy for the cameras outside the car (carProxy.ts). Read now, while every part is at rest and plain.
     const proxy = new CarProxy({
@@ -128,6 +144,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
         ...brakes.abs.map((m) => [m, 'abs'] as const), ...lamps.glowing,
       ]),
       inside: (mesh) => inside.has(mesh),
+      cabin: (mesh) => isCabin(mesh, root),
     })
     return {
       geometry,
@@ -136,6 +153,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       susp,
       brakes,
       lamps,
+      cabin,
       inside,
       proxy,
       cameras: new TestDriveCameras(root),
@@ -149,6 +167,15 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   useEffect(() => {
     if (rig.geometry) attachGeometry(rig.geometry)
   }, [rig])
+
+  // The cabin is placed each frame while driving; nothing is cut once the view closes, and the instruments show the car
+  // at rest again.
+  useEffect(() => () => {
+    forgetCabin()
+    showCluster(AT_REST, 0, true)
+  }, [])
+  const odometer = useRef(AT_REST.odometer)
+  const reading = useRef<ClusterReading>({ ...AT_REST })
 
   // Made in an effect (not a memo), so React's mount, unmount, mount in development leaves one set in the scene.
   const arrowsRef = useRef<ForceArrows | null>(null)
@@ -186,6 +213,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     rig.driveline.restore()
     rig.driveline.setRigged(false)
     rig.lamps.restore()
+    rig.cabin.restore()
     glareRef.current?.hide()
     arrowsRef.current?.update(null)
   }), [rig])
@@ -249,7 +277,9 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   // Mouse and touch: dragging turns the camera, the wheel or a pinch zooms, a double tap puts it back.
   // - A drag that starts in the corner window (picture in picture) moves the corner's camera instead.
   // - A system camera turns right round its aim point (and up and down), and zooms in and out.
-  // - From a driving camera a drag looks round the car (the orbit camera), and it stays there while driving on,
+  // - From the driver's seat a drag turns the driver's head round the cabin (within a seated driver's reach), and stays
+  //   turned while driving on (2026-12-23: switching to the orbit camera lost the cabin); a double tap looks ahead.
+  // - From another driving camera a drag looks round the car (the orbit camera), and it stays there while driving on,
   //   following the car round bends (2026-12-16: gliding back to the chase camera by itself was uncomfortable); a
   //   double tap goes back to the camera it came from.
   // A finger swiping across turns the camera the way it swipes (the view follows the finger), the reverse of a mouse
@@ -276,9 +306,11 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       const top = box.top + at.top
       return x >= left && x <= left + w && y >= top && y <= top + h
     }
-    const turn = (t: Target, dx: number, dy: number) => {
+    const turn = (t: Target, dx: number, dy: number, touch: boolean) => {
       const c = get(t)
-      if (isSystemCamera(c.mode)) {
+      // A mouse turns the head the way it moves; a finger drags the view, as dx already is for a finger.
+      if (c.mode === 'driver') put(t, driverLook(c, -dx * 0.005, (touch ? dy : -dy) * 0.005))
+      else if (isSystemCamera(c.mode)) {
         put(t, { yaw: c.yaw - dx * 0.006, pitch: Math.max(-1.3, Math.min(1.3, c.pitch + dy * 0.005)) })
       } else {
         if (t === 'main' && c.mode !== 'orbit') lookFrom = c.mode
@@ -289,14 +321,14 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     const zoom = (t: Target, factor: number) => {
       const c = get(t)
       if (isSystemCamera(c.mode)) put(t, { distance: Math.max(0.35, Math.min(3, c.distance * factor)) })
-      else {
+      else if (c.mode !== 'driver') {
         if (t === 'main' && c.mode !== 'orbit') lookFrom = c.mode
         put(t, { mode: 'orbit', distance: Math.max(2.5, Math.min(400, (c.mode === 'orbit' ? c.distance : CHASE.distance) * factor)) })
       }
     }
     const reset = (t: Target) => {
       const c = get(t)
-      if (isSystemCamera(c.mode)) put(t, { yaw: 0, pitch: 0, distance: 1 })
+      if (isSystemCamera(c.mode) || c.mode === 'driver') put(t, { yaw: 0, pitch: 0, distance: 1 })
       else if (t === 'main' && lookFrom) {
         useTestDrive.getState().pickCamera(lookFrom)
         lookFrom = null
@@ -320,7 +352,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
       p.x = e.clientX
       p.y = e.clientY
       p.moved += Math.abs(dx) + Math.abs(dy)
-      if (pointers.size === 1) turn(p.target, p.touch ? -dx : dx, dy)
+      if (pointers.size === 1) turn(p.target, p.touch ? -dx : dx, dy, p.touch)
       else if (pointers.size === 2 && pinch > 0) {
         const now = spread()
         zoom(p.target, pinch / Math.max(1, now))
@@ -435,14 +467,14 @@ export default function TestDriveRig({ root, pose }: RigProps) {
         rear.set(0, 0, -1).applyQuaternion(pose.quaternion)
         toCamera.subVectors(camera.position, pose.position)
         const distance = toCamera.length()
-        sound.current.setListener(state.camera.mode === 'bonnet', distance, distance > 0 ? rear.dot(toCamera) / distance : 0)
+        sound.current.setListener(inCabin(state.camera.mode), distance, distance > 0 ? rear.dot(toCamera) / distance : 0)
         sound.current.update(f, state.timeScale, silent)
         if (effects) sound.current.ground(effects.sim.out, Math.abs(f.speed), state.timeScale, silent)
         const flash = lampOutput()
         const closed = flash.LitTurnL + flash.LitTurnR > 0
         if (closed !== relay.current) {
           relay.current = closed
-          if (!silent) sound.current.relay(closed, state.camera.mode === 'bonnet' ? 1 : 0.25 * Math.max(0, 1 - distance / 6))
+          if (!silent) sound.current.relay(closed, inCabin(state.camera.mode) ? 1 : 0.25 * Math.max(0, 1 - distance / 6))
         }
         if (!silent && !state.replay) {
           for (const e of f.events) {
@@ -523,6 +555,7 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     }
     pose.updateMatrixWorld()
     carBody.copy(pose.matrixWorld)
+    placeCabin(root.matrixWorld, mode === 'driver' || mode === 'bonnet' || (state.pip.on && (state.pip.inset.mode === 'driver' || state.pip.inset.mode === 'bonnet')))
 
     // A jump (a spot, the yard, recovery) puts the chase camera back behind the car.
     const jumped = jumps() !== lastJump.current
@@ -556,6 +589,23 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     const { drawing, hoveredId } = useStore.getState()
     const lamps = lampOutput()
     rig.lamps.pose(lamps, drawing, null, dusk.lamps)
+    const keyOn = f ? f.engine === 'cranking' || f.engine === 'running' : false
+    rig.cabin.pose(cabinOutput(rig.brakePose.handbrake ?? 0, keyOn), drawing, dusk.lamps)
+    // The instruments read the car: live wherever they can be seen (the driver's seat, in either window).
+    if (f) {
+      if (!state.replay) odometer.current += (Math.abs(f.speed) * dt) / 1000
+      if (mode === 'driver' || (state.pip.on && state.pip.inset.mode === 'driver')) {
+        const r = reading.current
+        r.on = keyOn
+        r.speed = Math.abs(f.speedKmh)
+        r.rpm = f.rpm
+        r.gear = String(f.gear)
+        r.fuel = Math.max(0, AT_REST.fuel - f.fuelUsed / PETROL_G_PER_L / TANK_L)
+        r.coolant = f.coolant
+        r.odometer = odometer.current
+        showCluster(r, performance.now() / 1000)
+      }
+    }
     if (drawing) glareRef.current?.hide()
     else glareRef.current?.update(lamps, dusk.glare)
     seeGlare(camera, !state.xray)

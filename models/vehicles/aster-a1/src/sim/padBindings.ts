@@ -27,7 +27,7 @@ export const RAMPABLE = new Set<string>(['throttle', 'brake', 'clutch', 'handbra
 
 export const ANALOGUE_LABELS: Record<AnalogueId, string> = {
   throttle: 'Accelerate', brake: 'Brake', clutch: 'Clutch', handbrake: 'Handbrake', left: 'Steer left', right: 'Steer right',
-  lookLeft: 'Look left (orbit camera)', lookRight: 'Look right (orbit camera)', lookUp: 'Look up (orbit camera)', lookDown: 'Look down (orbit camera)',
+  lookLeft: "Look left (orbit, driver's seat)", lookRight: "Look right (orbit, driver's seat)", lookUp: "Look up (orbit, driver's seat)", lookDown: "Look down (orbit, driver's seat)",
 }
 
 /** Bindings by control or action id (the keyboard's action ids); null where nothing is bound. */

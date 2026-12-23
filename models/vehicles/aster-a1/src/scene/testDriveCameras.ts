@@ -14,6 +14,8 @@ import { COOL_LOOKS } from '../sim/coolView.ts'
  * - **Chase:** behind and above, level with the horizon, following the car's heading with a lag and drawing back
  *   with speed (`chaseStep`); never below the ground under it.
  * - **Bonnet:** low over the bonnet, fixed to the body, looking ahead.
+ * - **Driver's seat:** at the driver's eyes, right-hand seat, fixed to the body: the cabin, the instruments and the road.
+ *   A drag (or the pad's look stick) turns the driver's head round the cabin; a double tap looks ahead again.
  * - **Orbit:** round the moving car with the mouse or a finger (drag to turn, wheel or pinch to zoom). It follows the
  *   car's heading with the chase camera's lag, so a bend swings the view round smoothly rather than locked to the body.
  * - **Trackside:** a fixed point beside the road ahead that turns to follow the car past it, then hops on
@@ -35,6 +37,53 @@ const LIFT = 0.12
  */
 const BONNET_PITCH = (10 * Math.PI) / 180
 const BONNET = { eye: new Vector3(0, 1.20, 0.95), target: new Vector3(0, 1.20 - 13.05 * Math.tan(BONNET_PITCH), 14) }
+/**
+ * Driver's-seat camera: the eyes of a driver of middling height in the right-hand seat (x -0.36), 1.16 m up and 0.38 m
+ * behind the front axle's line, as the build's cabin check has them, looking 5° down: the wheel's upper half, the
+ * instruments through it, the dashboard and the road over the bonnet. The nearest trim (door card, A pillar) is beyond
+ * the near plane in every direction the picture covers.
+ */
+const DRIVER_PITCH = (5 * Math.PI) / 180
+const DRIVER = { eye: new Vector3(-0.36, 1.16, -0.38), target: new Vector3(-0.36, 1.16 - 20.38 * Math.tan(DRIVER_PITCH), 20) }
+/**
+ * Looking round from the driver's seat: the head turns on the neck, 0.08 m below the eyes and 0.1 m behind them, as far
+ * as a seated driver turns it (yaw positive to the car's left: over either shoulder to the rear seats; up to the
+ * headlining, down to the footwell). The camera's own yaw and pitch, added to the seat's straight-ahead look.
+ */
+export const DRIVER_LOOK = { yaw: 2.4, up: 0.5, down: 0.75 }
+/**
+ * The driver's-seat near plane: the head turned towards the door brings the B pillar and the door card within 0.3 m
+ * (the world's near plane, which cut them open); 0.12 m keeps them whole, and the road 500 m off still resolves to
+ * 0.1 m of depth.
+ */
+const DRIVER_NEAR = 0.12
+const NECK = new Vector3(0, -0.08, -0.1)
+const lookDir = new Vector3()
+const headEye = new Vector3()
+const turnHead = new Quaternion()
+const pitchAxis = new Vector3()
+
+/** The driver's look after turning by (`dYaw`, `dPitch`) radians, held within what a seated driver can turn. */
+export const driverLook = (c: Pick<CameraState, 'yaw' | 'pitch'>, dYaw: number, dPitch: number) => ({
+  yaw: Math.max(-DRIVER_LOOK.yaw, Math.min(DRIVER_LOOK.yaw, c.yaw + dYaw)),
+  pitch: Math.max(-DRIVER_LOOK.down, Math.min(DRIVER_LOOK.up, c.pitch + dPitch)),
+})
+
+/** Where the driver's eyes are and the point they look at (car frame), for a head turned by yaw and pitch. */
+export const driverEyes = (yaw: number, pitch: number, eye: Vector3, target: Vector3) => {
+  lookDir.copy(DRIVER.target).sub(DRIVER.eye)
+  headEye.copy(NECK).negate()
+  // Up and down first (about the car's left-right axis), then round (about the vertical): the horizon stays level.
+  pitchAxis.set(1, 0, 0)
+  turnHead.setFromAxisAngle(pitchAxis, -pitch)
+  lookDir.applyQuaternion(turnHead)
+  headEye.applyQuaternion(turnHead)
+  turnHead.setFromAxisAngle(Y, yaw)
+  lookDir.applyQuaternion(turnHead)
+  headEye.applyQuaternion(turnHead)
+  eye.copy(DRIVER.eye).add(NECK).add(headEye)
+  target.copy(eye).add(lookDir)
+}
 
 type Frame = { frame: string[]; from: [number, number, number]; scale?: number }
 
@@ -156,7 +205,7 @@ export class TestDriveCameras {
     camera.up.copy(Y)
     if (c.mode !== 'trackside') {
       this.trackside.ready = false
-      this.lens(camera, LENS.fov)
+      this.lens(camera, LENS.fov, c.mode === 'driver' ? DRIVER_NEAR : LENS.near)
     }
     if (c.mode !== 'orbit') this.orbitFollow.ready = false
     switch (c.mode) {
@@ -186,6 +235,13 @@ export class TestDriveCameras {
         this.chase.ready = false
         camera.position.copy(BONNET.eye).applyMatrix4(ctx.body)
         camera.lookAt(v.copy(BONNET.target).applyMatrix4(ctx.body))
+        return
+      }
+      case 'driver': {
+        this.chase.ready = false
+        driverEyes(c.yaw, c.pitch, camera.position, v)
+        camera.position.applyMatrix4(ctx.body)
+        camera.lookAt(v.applyMatrix4(ctx.body))
         return
       }
       case 'orbit': {
@@ -226,9 +282,10 @@ export class TestDriveCameras {
   }
 
   /** Sets a perspective camera's field of view when it changes. */
-  private lens(camera: Camera, fov: number) {
-    if (!(camera instanceof PerspectiveCamera) || Math.abs(camera.fov - fov) < 0.05) return
+  private lens(camera: Camera, fov: number, near = LENS.near) {
+    if (!(camera instanceof PerspectiveCamera) || (Math.abs(camera.fov - fov) < 0.05 && camera.near === near)) return
     camera.fov = fov
+    camera.near = near
     camera.updateProjectionMatrix()
   }
 
@@ -257,9 +314,26 @@ const SEEN = new Set(['Hood', 'Bay_Radiator', 'Bay_CoolingFans', 'Trans_DriveSha
  */
 const ENCLOSED = ['Brake_PedalBox', 'Steer_Column', 'Wiper_MotorUnit', 'Fuel_PumpModule', 'Fuel_Filter']
 const OUTSIDE = new Set<CameraState['mode']>(['chase', 'trackside'])
+/**
+ * What the driver cannot see from the seat besides what is under the bonnet (phase 9): the wheels, brakes and suspension
+ * under the wings and floor, the steering below the column, fuel, exhaust, the body's underside, the lamps and bumpers
+ * at either end. The pedals, the column
+ * and the handbrake lever stay, as the cabin shows them. Only hidden from the driver's seat: the outside cameras see them.
+ */
+const UNSEEN = ['FL_SteerPivot', 'FR_SteerPivot', 'RL_Wheel', 'RR_Wheel', 'Suspension_Assembly', 'ABS_Module', 'ABS_Sensors',
+  'Brake_Lines', 'Brake_MasterCylinder', 'Rear_Drums', 'Steer_IntermediateShaft', 'Steer_Rack', 'Steer_TieRods', 'Fuel_Assembly',
+  'Exhaust_System', 'Body_Underbody', 'Body_Undertray', 'Body_FrontCrash', 'Body_ArchLiners', 'Body_FrontWheelhouses',
+  'Wiper_Linkage', 'Wiper_MotorUnit', 'Headlights', 'Panel_FrontBumper', 'Body_FrontEnd', 'Tail_Lights', 'Panel_RearBumper',
+  // and what the outside cameras see of the bay (SEEN), which the dashboard and the bonnet hide from the seat
+  'Bay_Radiator', 'Bay_CoolingFans', 'Trans_DriveShafts', 'AC_Condenser', 'AC_HVACBox']
 
-/** Whether a camera can leave the parts under the bonnet out. */
-export const hidesInside = (mode: CameraState['mode'], xray: boolean) => !xray && OUTSIDE.has(mode)
+/**
+ * What a camera can leave out: everything above (`all`), what the driver cannot see (`driver`: what is under the shut
+ * bonnet, and UNSEEN), or nothing.
+ */
+export type Hidden = 'all' | 'driver' | 'none'
+export const hidesInside = (mode: CameraState['mode'], xray: boolean): Hidden =>
+  xray ? 'none' : OUTSIDE.has(mode) ? 'all' : mode === 'driver' ? 'driver' : 'none'
 
 /** Whether a camera sees the car from outside as a solid thing, so the cheap copy (carProxy.ts) can stand in for it. */
 export const isOutside = (mode: CameraState['mode'], xray: boolean) => !xray && (OUTSIDE.has(mode) || mode === 'orbit')
@@ -267,15 +341,21 @@ export const isOutside = (mode: CameraState['mode'], xray: boolean) => !xray && 
 /** Shows or hides the parts under the bonnet, putting back each one's own visibility when shown again. */
 export class InsideParts {
   private readonly parts: Object3D[]
-  private readonly was: boolean[] = []
-  private hidden = false
+  /** What each state leaves out (made once: the corner window switches state twice a frame). */
+  private readonly sets: Record<Hidden, Set<Object3D>>
+  /** The visibility of each hidden part before it was hidden. */
+  private readonly was = new Map<Object3D, boolean>()
+  private state: Hidden = 'none'
 
   constructor(root: Object3D) {
     this.parts = INSIDE.flatMap((name) => root.getObjectByName(name)?.children ?? []).filter((o) => !SEEN.has(o.name))
+    const bay = this.parts.slice()
     for (const name of ENCLOSED) {
       const part = root.getObjectByName(name)
       if (part) this.parts.push(part)
     }
+    const unseen = UNSEEN.map((name) => root.getObjectByName(name)).filter((o): o is Object3D => !!o)
+    this.sets = { all: new Set(this.parts), driver: new Set(bay.concat(unseen)), none: new Set() }
   }
 
   /** Whether an object is one of these parts or inside one. */
@@ -284,15 +364,21 @@ export class InsideParts {
     return false
   }
 
-  set(hide: boolean) {
-    if (hide === this.hidden) return
-    this.hidden = hide
-    this.parts.forEach((o, i) => {
-      if (hide) {
-        this.was[i] = o.visible
-        o.visible = false
-      } else o.visible = this.was[i] ?? true
-    })
+  set(hide: Hidden | boolean) {
+    const state: Hidden = hide === true ? 'all' : hide === false ? 'none' : hide
+    if (state === this.state) return
+    this.state = state
+    const off = this.sets[state]
+    for (const [o, visible] of this.was) {
+      if (off.has(o)) continue
+      o.visible = visible
+      this.was.delete(o)
+    }
+    for (const o of off) {
+      if (this.was.has(o)) continue
+      this.was.set(o, o.visible)
+      o.visible = false
+    }
   }
 }
 

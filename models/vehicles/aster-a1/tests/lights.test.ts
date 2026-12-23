@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  BLADE_DIMMED, CIRCUITS, CRANK_SAG, FUSES, Lights, newOutput, OUTSIDE, packLamps, TAIL_GLOW, unpackLamps, type LampOutput, type LightInputs,
+  BLADE_DIMMED, CIRCUITS, CRANK_SAG, FUSES, Lights, newOutput, packLamps, TAIL_GLOW, TELLTALES, telltales, unpackLamps, type LampOutput,
+  type LightInputs,
 } from '../src/sim/lights.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { flatGround } from '../src/world/ground.ts'
@@ -338,7 +339,43 @@ interface Gltf {
 }
 const gltf: Gltf = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))
 
-test('model: every outside circuit has its lamps, in the panels that should have them and nowhere else', () => {
+test('telltales: the arrows flash with their lamps, the beams and fog show their circuit, the handbrake\'s needs the key', () => {
+  const { lights, set, run } = rig({ night: true })
+  set({})
+  lights.setHead('dipped')
+  lights.indicate('left')
+  const seen = { on: 0, off: 0 }
+  run(2, (_, o) => {
+    const t = telltales(o, 0, true)
+    assert.equal(t.TurnL, o.LitTurnL > 0 ? 1 : 0)
+    assert.equal(t.TurnR, 0)
+    seen[t.TurnL ? 'on' : 'off']++
+  })
+  assert.ok(seen.on > 30 && seen.off > 30, 'the left arrow flashes')
+  let t = telltales(lights.out, 0, true)
+  assert.deepEqual([t.Dipped, t.Main, t.Fog, t.Handbrake], [1, 0, 0, 0])
+  lights.setMain(true)
+  lights.setFog(true)
+  t = telltales(set({}), 0.5, true)
+  assert.deepEqual([t.Dipped, t.Main, t.Fog, t.Handbrake], [1, 1, 1, 1])
+  assert.equal(telltales(lights.out, 0.5, false).Handbrake, 0, 'no warning with the key off')
+  assert.equal(telltales(lights.out, 0.02, true).Handbrake, 0, 'nor with the lever barely touched')
+})
+
+test('cabin: the stalk follows the indicator switch, the hazard button only the hand, not hazards that came by themselves', () => {
+  const { lights, set } = rig()
+  assert.deepEqual(lights.cabin(0), { indicator: null, hazards: false, telltales: telltales(lights.out, 0, true) })
+  lights.indicate('right')
+  set({})
+  assert.equal(lights.cabin(0).indicator, 'right')
+  lights.toggleHazards()
+  assert.equal(lights.cabin(0).hazards, true)
+  lights.toggleHazards()
+  lights.autoHazards = true
+  assert.equal(lights.cabin(0).hazards, false)
+})
+
+test('model: every circuit has its lamps, in the panels that should have them and nowhere else', () => {
   const where: Record<string, string[]> = {}
   for (const n of gltf.nodes) {
     if (n.mesh === undefined) continue
@@ -361,11 +398,35 @@ test('model: every outside circuit has its lamps, in the panels that should have
     LitReverse: ['Panel_Tailgate_Skin'],
     LitFog: ['Panel_RearBumper_Skin'],
     LitPlate: ['Panel_Tailgate_Skin'],
+    LitCabin: ['Int_BootTrim', 'Int_Headliner'],
   })
-  assert.deepEqual(Object.keys(where).sort(), [...OUTSIDE].sort())
+  assert.deepEqual(Object.keys(where).sort(), [...CIRCUITS].sort())
   // Only the blades and the tail guides glow in the model itself; the code lights the rest.
   const glowing = gltf.materials.filter((m) => m.name.startsWith('Lit') && m.emissiveFactor?.some((x) => x > 0)).map((m) => m.name).sort()
   assert.deepEqual(glowing, ['LitBladeL', 'LitBladeR', 'LitTail'])
+})
+
+test('model: the telltales share one material with texture coordinates, in the instruments only; the stalk and the hazard button carry their motion', () => {
+  const where: Record<string, string[]> = {}
+  for (const n of gltf.nodes) {
+    if (n.mesh === undefined) continue
+    for (const p of gltf.meshes[n.mesh].primitives) {
+      const name = gltf.materials[p.material]?.name ?? ''
+      if (name.startsWith('Telltale')) {
+        (where[name] ??= []).push(n.name)
+        // Which symbol a face is, is its texture coordinate (telltaleShader.ts).
+        assert.ok((p as { attributes?: Record<string, number> }).attributes?.TEXCOORD_0 !== undefined, `${n.name} has no texture coordinates`)
+      }
+    }
+  }
+  assert.deepEqual(where, { Telltale: ['Int_Cluster'] })
+  assert.equal(TELLTALES.length, 6)
+  const stalk = gltf.nodes.find((n) => n.name === 'Int_IndicatorStalk')?.extras
+  assert.equal(stalk?.cabinMotion, 'indicator')
+  assert.ok(Math.abs((stalk?.maxAngle as number) - 6 * DEG) < 1e-6)
+  const button = gltf.nodes.find((n) => n.name === 'Int_HazardButton')?.extras
+  assert.equal(button?.cabinMotion, 'press')
+  assert.ok(Math.abs((button?.travel as number) - 0.002) < 1e-9)
 })
 
 /** One scripted drive through the store: away in first and second, a bend, a hard stop. `work` uses the lights. */

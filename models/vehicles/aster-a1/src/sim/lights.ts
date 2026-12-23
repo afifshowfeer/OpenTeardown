@@ -94,6 +94,37 @@ export const FUSES = {
 export type FuseId = keyof typeof FUSES
 export const FUSE_IDS = Object.keys(FUSES) as FuseId[]
 
+/**
+ * The warning symbols in the instruments (8.1), by the end of their material's name in the model (`Telltale` and this). Each
+ * shows what its circuit does, so a flashing arrow is the lamp flashing (twice as fast with a failed lamp, as the regulation
+ * wants); the handbrake's needs the key.
+ */
+export const TELLTALES = ['TurnL', 'TurnR', 'Dipped', 'Main', 'Fog', 'Handbrake'] as const
+export type Telltale = (typeof TELLTALES)[number]
+export type TelltaleOutput = Record<Telltale, number>
+export const newTelltales = (): TelltaleOutput => ({ TurnL: 0, TurnR: 0, Dipped: 0, Main: 0, Fog: 0, Handbrake: 0 })
+/** The handbrake lever's travel, 0 to 1, past which its warning lights. */
+export const HANDBRAKE_ON = 0.05
+
+/** Which telltales are lit, 0 or 1, from the lamps and the handbrake lever's travel. */
+export function telltales(out: LampOutput, handbrake: number, keyOn: boolean, into = newTelltales()): TelltaleOutput {
+  into.TurnL = out.LitTurnL > 0 ? 1 : 0
+  into.TurnR = out.LitTurnR > 0 ? 1 : 0
+  into.Dipped = out.LitDipped > 0 ? 1 : 0
+  into.Main = out.LitMain > 0 ? 1 : 0
+  into.Fog = out.LitFog > 0 ? 1 : 0
+  into.Handbrake = keyOn && handbrake > HANDBRAKE_ON ? 1 : 0
+  return into
+}
+
+/** What moves and lights inside the car: the indicator stalk, the hazard button, the telltales. */
+export interface CabinOutput {
+  indicator: Side | null
+  /** The hazard button pressed in (by hand: hazards that came on by themselves leave it out). */
+  hazards: boolean
+  telltales: TelltaleOutput
+}
+
 export const newSwitches = (): LightSwitches => ({ head: 'auto', main: false, flash: false, indicator: null, hazards: false, fog: false, cabin: false })
 export const newOutput = (): LampOutput => ({
   LitBladeL: 0, LitBladeR: 0, LitTurnL: 0, LitTurnR: 0, LitDipped: 0, LitMain: 0, LitTail: 0, LitBrake: 0, LitBrakeHigh: 0, LitReverse: 0,
@@ -177,6 +208,17 @@ export class Lights {
   }
 
   get hazards() { return this.switches.hazards || this.autoHazards }
+
+  /** The key is on: the engine cranking or running. */
+  get keyOn() { return this.key }
+
+  /** The stalk, the hazard button and the telltales as they are now; `handbrake` is the lever's travel, 0 to 1. */
+  cabin(handbrake: number, into: CabinOutput = { indicator: null, hazards: false, telltales: newTelltales() }): CabinOutput {
+    into.indicator = this.switches.indicator
+    into.hazards = this.switches.hazards
+    telltales(this.out, handbrake, this.key, into.telltales)
+    return into
+  }
 
   /** Whether the switch, the key and the light outside ask for dipped beam. */
   private dipped() {

@@ -211,6 +211,9 @@ test('store: opens on flat ground, drives north from the yard, jumps and recover
   store.cycleDriving()
   assert.equal(useTestDrive.getState().camera.mode, 'bonnet')
   assert.equal(useTestDrive.getState().xray, false)
+  // Then the driver's seat (phase 9).
+  store.cycleDriving()
+  assert.equal(useTestDrive.getState().camera.mode, 'driver')
 
   store.close()
   assert.equal(tick(1 / 60), null)

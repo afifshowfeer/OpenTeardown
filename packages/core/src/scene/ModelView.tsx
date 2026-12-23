@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import {
   Box3,
@@ -17,6 +17,7 @@ import {
 import { isInView, offsetFor, pathTo, resolvePick, selectedOffset, type Index } from '../data/hierarchy.ts'
 import { picks, useStore } from '../store.ts'
 import { activeView, useActiveView, type ModelPack, type Role } from '../views.ts'
+import { currentPaint, finishOf, usePaint } from '../paint.ts'
 import { glassy } from './glass.ts'
 import { resetPose } from './keep.ts'
 
@@ -66,7 +67,14 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       shine: { value: number } | null
       /** Its role in each working view, by view id. */
       roles: Record<string, Role>
+      /** Under one of the contrast roof's nodes (ModelPack.paints). */
+      roofed: boolean
     }[] = []
+    const roofNodes = new Set(pack.paints?.roof?.nodes ?? [])
+    const underRoof = (o: Object3D | null) => {
+      for (; o; o = o.parent) if (roofNodes.has(o.name)) return true
+      return false
+    }
     let paint: MeshStandardMaterial | null = null
     root.traverse((object) => {
       if (!(object instanceof Mesh)) return
@@ -76,7 +84,10 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       object.material = material
       const roles = Object.fromEntries(views.map((view) => [view.id, view.role(object)]))
       const shine = base.transparent ? glassy(material) : null
-      meshes.push({ mesh: object, material, base, shine, componentId: componentIdFor(index, object), roles })
+      const roofed = base.name === pack.paints?.material && underRoof(object)
+      // The test drive's copy groups colours by material name: the roof's paint is a colour of its own there.
+      if (roofed) material.userData.paintGroup = 'roof'
+      meshes.push({ mesh: object, material, base, shine, componentId: componentIdFor(index, object), roles, roofed })
     })
     const parts = [...index.byId.values()].flatMap((component) => {
       const object = component.meshName ? root.getObjectByName(component.meshName) : undefined
@@ -95,7 +106,21 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     }))
     const middle = new Box3().setFromObject(root).getCenter(new Vector3())
     return { root, meshes, parts, centres, middle, paint: paint as MeshStandardMaterial | null }
-  }, [gltf.scene, index, views, pack.paintOver])
+  }, [gltf.scene, index, views, pack.paintOver, pack.paints])
+
+  // What the pack adds to its model beyond the glTF (ModelPack.dress).
+  const gl = useThree((s) => s.gl)
+  useEffect(() => pack.dress?.(root, gl) ?? undefined, [pack, root, gl])
+
+  // The visitor's colour and roof (paint.ts).
+  const picked = usePaint((s) => s.paint[pack.id])
+  const roofOn = usePaint((s) => !!s.roof[pack.id])
+  const finishes = useMemo(() => {
+    const paints = pack.paints
+    if (!paints) return null
+    const body = finishOf(currentPaint(paints, picked))
+    return { body, roof: roofOn && paints.roof ? finishOf(paints.roof.finish) : body }
+  }, [pack.paints, picked, roofOn])
 
   const focusId = useStore((s) => s.focusId)
   const selectedId = useStore((s) => s.selectedId)
@@ -122,7 +147,7 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     const over = pack.paintOver
     const unpainted = !special && focusId !== null && pathTo(index, focusId).some((c) => c.meshName === over?.unlessOpen)
     const repaint = new Set(over?.materials ?? [])
-    for (const { mesh, material, base, shine, componentId, roles } of meshes) {
+    for (const { mesh, material, base, shine, componentId, roles, roofed } of meshes) {
       const role = working ? roles[working.id] : null
       const path = componentId ? pathTo(index, componentId).map((c) => c.id) : []
       const dimmed = !special && focusId !== null && !(componentId && isInView(index, focusId, componentId))
@@ -145,9 +170,10 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       // Drawing style: flat paper-white surfaces, tinted glass and dark edges.
       const glass = base.transparent
       const painted = paint && repaint.has(base.name) && !unpainted ? paint : base
-      material.color.copy(painted.color)
-      material.metalness = painted.metalness
-      material.roughness = painted.roughness
+      const picked = finishes && base.name === pack.paints?.material ? (roofed ? finishes.roof : finishes.body) : null
+      material.color.copy((picked ?? painted).color)
+      material.metalness = (picked ?? painted).metalness
+      material.roughness = (picked ?? painted).roughness
       // Lacquer: a ghosted or drawn part has none, or its highlights would stand in the air.
       const coat = coatOf(painted)
       if (material instanceof MeshPhysicalMaterial) material.clearcoat = drawing || dimmed || ghost ? 0 : coat
@@ -178,7 +204,7 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       material.toneMapped = !drawing
       material.needsUpdate = true
     }
-  }, [meshes, paint, index, focusId, selectedId, hoveredId, drawing, working, xray, pack.paintOver])
+  }, [meshes, paint, finishes, index, focusId, selectedId, hoveredId, drawing, working, xray, pack.paintOver, pack.paints])
 
   useFrame((_, delta) => {
     const { focusId, exploded, selectedId } = useStore.getState()
