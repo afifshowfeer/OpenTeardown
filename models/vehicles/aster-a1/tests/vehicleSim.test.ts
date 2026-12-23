@@ -239,7 +239,9 @@ test('a hump under the floor grounds the underbody, and it slides on with fricti
     car.update(0.01)
     for (const e of car.frame.events) if (e.kind === 'underbody') touched.add(e.index)
   }
-  assert.ok(touched.has(0), `touched: ${[...touched].map((i) => UNDERBODY[i].name).join(', ')}`)
+  // The sump, or since phase 8B the undertray round it, which reaches the ridge's top a few centimetres sooner.
+  const names = [...touched].map((i) => car.vehicle.points[i].name)
+  assert.ok(names.includes('sump') || names.includes('front underside'), `touched: ${names.join(', ')}`)
 })
 
 test('the bump stops start soft and stiffen fast', () => {

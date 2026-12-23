@@ -85,3 +85,22 @@ Edge, 1920 x 912, the built-in Radeon, Auto, car moving at 50 km/h, 60 a second 
 - Next, in order of worth: fewer draws in the woods on phones (the six kinds of far picture as one, near and middle trees by material);
   antialiasing off on weak chips, 3 ms, which needs the canvas made anew; physics off the main thread, under 0.5 ms on a PC and so last.
 - World revamp phase 7 (dust, tracks) adds load: measure it on the weak chip, in the forest, moving. About 5 ms are free there now.
+
+## 6. The scripted lap (world revamp phase 8)
+
+`docs/performance/lap.mjs`: the car carried at 30 m/s along every road's centreline in turn (physics paused, so only drawing and
+streaming are measured), chase camera, every frame timed, the 60 a second cap off. Production build, 2026-12-23, after
+the rock crawl (8A) and body contact (8B):
+
+| | mean | 99th percentile | worst | heaviest road (mean) |
+|---|---|---|---|---|
+| Full, graphics card (`--chip fast --level full`) | 2.7 ms | 6.3 ms | 132 ms (forest trail, land streaming in) | forest trail and slalom, 3.5 ms |
+| Phone emulation (`--phone`: Light, processor slowed 4 times) | 17.8 ms | 34.7 ms | 363 ms (start of the hill climb, the first second's loading) | rock garden, 22.3 ms |
+| Built-in chip, Auto (Medium) | 8.0 to 11.8 ms on the first four roads | 13 to 23 ms | 446 ms | the browser stopped answering partway, twice: not complete |
+
+The rock garden's p99 is 5.2 ms on Full and 34 ms in phone emulation. The worst frames are single ones when a new stretch
+of land is streamed in, mostly in the first second on a road; the forest trail on Full has a few in a row (p99 38 ms there).
+
+**Phone level: not tuned.** No phone figures have come back yet (Settings, Show performance), so Light stays as it is and
+Auto keeps choosing it on phones, lowering itself if frames stay late for six seconds (3.6). *Provisional* until a real
+phone is measured; the two-second measurement behind the loading screen (phase 8, step 1) waits for those figures too.

@@ -111,77 +111,7 @@ test('zone 3 pothole lane: the deepest pothole reaches the bump stop at 15 km/h 
   }
 })
 
-test('zone 4 rock garden: through the marker-post gates in first, the diagonal pairs lift wheels', { skip }, (t) => {
-  const { roads, features } = world()
-  const centre = roadPath(roads, ['rock_garden'], 0)
-  // The gates (pairs of marker posts 2.7 m apart) set the line: steer through each one's middle.
-  const posts = features.filter((f) => f.kind === 'solid' && f.zone === 4 && f.what === 'marker post').map((f) => project(centre, f.centre[0], f.centre[1]))
-  const gates: [number, number][] = []
-  for (const a of posts) for (const b of posts) if (a.offset > 0 && b.offset < 0 && Math.abs(a.s - b.s) < 2) gates.push([(a.s + b.s) / 2, (a.offset + b.offset) / 2])
-  gates.sort((a, b) => a[0] - b[0])
-  t.diagnostic(`gates (s, middle offset): ${gates.map(([s, o]) => `${s.toFixed(0)}:${o.toFixed(2)}`).join(' ')}`)
-  assert.ok(gates.length >= 6)
-  const line = (s: number) => {
-    if (s <= gates[0][0]) return gates[0][1]
-    for (let i = 1; i < gates.length; i++) if (s <= gates[i][0]) {
-      const [s0, o0] = gates[i - 1], [s1, o1] = gates[i]
-      return o0 + ((o1 - o0) * (s - s0)) / (s1 - s0)
-    }
-    return gates[gates.length - 1][1]
-  }
-  const pts = roads.roads.find((r) => r.name === 'rock_garden')!.points
-  const path = makePath(pts.map((p) => p[0]), pts.map((p) => p[1]), line)
-  const d = driver(path, 6, 1)
-  d.options.launchRpm = 1800
-  d.place(2)
-  d.startEngine()
-  const lifts: string[] = []
-  const events: Record<string, number> = {}
-  const grounded = new Set<number>()
-  let twist = 0, loss = 0, longest = 0
-  // The challenge (TEST_DRIVE 6.4: fails only when the sump touches), and where the sump touches, for Blender.
-  const challenges = new Challenges(features)
-  const cards: ChallengeResult[] = []
-  const rocks = features.filter((f) => f.kind === 'rock' && f.zone === 4)
-  const sump = geometry.underbody[0].point
-  const sumpTouches: string[] = []
-  d.drive(117, 80, 1 / 60, () => {
-    const f = d.td.frame
-    cards.push(...challenges.update(f, d.td.vehicle.contactPoint))
-    for (const e of f.events) {
-      if (e.kind === 'underbody' && e.index === 0) {
-        // The sump in build axes: the car frame is glTF (X left, Z forward), its origin on the ground between the axles.
-        const c = Math.cos(f.heading), sn = Math.sin(f.heading)
-        const sx = f.position[0] + c * sump[2] - sn * sump[0], sy = f.position[1] + sn * sump[2] + c * sump[0]
-        const near = rocks.map((r) => ({ r, d: Math.hypot(r.centre[0] - sx, r.centre[1] - sy) - Number(r.reach) })).filter((q) => q.d < 0.3)
-          .sort((a, b) => a.d - b.d)
-        sumpTouches.push(`s ${d.s.toFixed(1)} at (${sx.toFixed(2)}, ${sy.toFixed(2)}), ${Math.abs(f.speedKmh).toFixed(1)} km/h, ground under it +${(terrainHeight(sx, sy) - f.position[2]).toFixed(3)} m over the car origin; rocks: ${near.map((q) => `${q.r.id} (${q.r.role}, height ${q.r.height} m, ${q.d.toFixed(2)} m off its rim)`).join(', ') || 'none within 0.3 m'}`)
-      }
-      events[e.kind] = (events[e.kind] ?? 0) + 1
-      if (e.kind === 'wheelInAir') lifts.push(`${['FL', 'FR', 'RL', 'RR'][e.index]}@${d.s.toFixed(0)}`)
-      if (e.kind === 'underbody') grounded.add(e.index)
-      if (e.kind === 'solid') lifts.push(`SOLID(hull ${e.index})@${d.s.toFixed(1)}`)
-    }
-    twist = Math.max(twist, Math.abs(f.travel[0] - f.travel[1] - (f.travel[2] - f.travel[3])))
-    const rim = Math.max(Math.abs(f.wheelSpeed[0]), Math.abs(f.wheelSpeed[1])) * 0.31
-    loss = Math.abs(f.speed) < 0.5 && rim > Math.abs(f.speed) + 1 ? loss + 1 / 60 : 0
-    longest = Math.max(longest, loss)
-  })
-  t.diagnostic(`reached s ${d.s.toFixed(0)} in ${d.td.time.toFixed(0)} s; wheel lifts ${lifts.join(' ')}`)
-  t.diagnostic(`twist (front minus rear cross travel) up to ${(twist * 1000).toFixed(0)} mm; events ${JSON.stringify(events)}; grounded points ${[...grounded].map((k) => geometry.underbody[k].name).join(', ') || 'none'}; longest drive loss ${longest.toFixed(1)} s`)
-  assert.ok(d.s > 110, 'it gets through')
-  assert.ok(lifts.length >= 3, 'wheels lift')
-  assert.ok(twist > 0.1, 'the body twists over the diagonal pairs')
-  const card = cards.find((c) => c.zone === 4)
-  t.diagnostic(`card: ${card ? `${card.passed ? 'pass' : 'fail'}: ${card.reason} ${card.figures.map((f) => `${f.label} ${f.value}${f.unit ? ' ' + f.unit : ''}`).join('; ')}` : 'none'}`)
-  for (const line of sumpTouches) t.diagnostic(`sump touch: ${line}`)
-  // Step 8i: on the gate line at 6 km/h the sump should stay clear (the other points may touch, by design). Marked to
-  // do while it touches: the rocks named above are to be lowered in Blender.
-  t.test('the sump stays clear on the gate line at 6 km/h', { todo: sumpTouches.length ? `${sumpTouches.length} sump touches: lower the rocks named in the diagnostics (Blender)` : false }, () => {
-    assert.equal(sumpTouches.length, 0)
-    assert.ok(card && card.passed, card?.reason ?? 'no card')
-  })
-})
+// Zone 4, the rock garden (a rock crawl since world revamp phase 8A): tests/rockCrawl.test.ts.
 
 test('zone 8 forest washboard: the dampers work at speed / 0.7 m', { skip }, (t) => {
   const { roads } = world()

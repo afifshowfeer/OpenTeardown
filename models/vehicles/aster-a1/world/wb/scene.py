@@ -73,3 +73,10 @@ def point_color(mesh, name, rgba):
     attr = mesh.color_attributes.new(name=name, type="FLOAT_COLOR", domain="POINT")
     attr.data.foreach_set("color", np.ascontiguousarray(rgba, dtype=np.float32).ravel())
     return attr
+
+
+def corner_color(mesh, name, rgba):
+    """A float colour attribute per face corner (loops x 4): faces meeting at a vertex can read different values."""
+    attr = mesh.color_attributes.new(name=name, type="FLOAT_COLOR", domain="CORNER")
+    attr.data.foreach_set("color", np.ascontiguousarray(rgba, dtype=np.float32).ravel())
+    return attr

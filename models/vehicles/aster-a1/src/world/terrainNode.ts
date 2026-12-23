@@ -13,14 +13,17 @@ export function readTerrainData(dir: string, withScatter = true): TerrainData {
   const img = decodeGreyPng(new Uint8Array(readFileSync(join(dir, 'surface.png'))), (z) => new Uint8Array(inflateSync(z)))
   const scatterPath = join(dir, 'scatter.json')
   const heightHeader = json('height.json')
+  const features = json('features.json').features
+  const field = features.find((f: { kind: string }) => f.kind === 'rock_field')
   return {
     heightHeader,
     heights: unpackHeights(new Uint8Array(inflateSync(readFileSync(join(dir, 'height.bin')))), heightHeader.size[0], heightHeader.size[1]),
     surfaceHeader: json('surface.json'),
     surfaceIds: img.pixels,
     roads: json('roads.json'),
-    features: json('features.json').features,
+    features,
     scatter: withScatter && existsSync(scatterPath) ? json('scatter.json') : null,
+    rockField: field ? { header: field, bytes: new Uint8Array(inflateSync(readFileSync(join(dir, field.file)))) } : null,
   }
 }
 

@@ -229,7 +229,7 @@ export class TestDrive {
     this.brakeTemp.fill(this.ambient)
     this.lock = geometry.steering.maxTurns * 2 * Math.PI
     this.steerState = steer(geometry.steering, 0)
-    this.frame = newFrame(this.steerState, geometry.underbody.length)
+    this.frame = newFrame(this.steerState, this.vehicle.points.length)
     this.reset(options.x ?? 0, options.y ?? 0, options.heading ?? Math.PI / 2)
   }
 

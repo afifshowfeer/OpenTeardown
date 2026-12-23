@@ -81,14 +81,14 @@ test('low things: everything under 0.45 m is ground and no solid, everything lar
 })
 
 /** A stone on nearly level, clear land: rising at least `least` above it, the nearest such to the yard. */
-function stone(least: number): { k: LowThing; high: number } {
+function stone(least: number, most = 0.25): { k: LowThing; high: number } {
   const { T, bare } = world()
   let best: { k: LowThing; high: number } | null = null, near = Infinity
   for (const k of T.lowThings) {
     const d = Math.hypot(k.x, k.y + 60)
     if (d >= near) continue
     const high = T.height(k.x, k.y) - bare.height(k.x, k.y)
-    let flat = high >= least && high < 0.25 && T.solidsNear(k.x, k.y, 9).length === 0
+    let flat = high >= least && high < most && T.solidsNear(k.x, k.y, 9).length === 0
     const z = bare.height(k.x, k.y)
     for (let a = 0; flat && a < 6.28; a += 0.5) {
       for (const r of [2, 4, 6]) {
@@ -119,7 +119,9 @@ function over(ground: Ground, k: LowThing, aside: number, kmh: number) {
 
 test('low things: a stone in the grass jolts the wheel that runs over it (it used to pass through)', { skip }, (t) => {
   const { T, bare } = world()
-  const { k, high } = stone(0.1)
+  // Under 18 cm: the arch liner's lip just ahead of each front tyre is 21 cm up (model.glb), and since phase 8B it meets a
+  // taller stone before the tyre does.
+  const { k, high } = stone(0.1, 0.18)
   for (const kmh of [10, 25]) {
     const was = over(bare, k, 0.765, kmh), now = over(T, k, 0.765, kmh)
     t.diagnostic(`a ${(100 * high).toFixed(0)} cm stone at (${k.x}, ${k.y}), ${kmh} km/h: tyre load up to ${(now.load / 1000).toFixed(1)} kN, was ${(was.load / 1000).toFixed(1)} kN`)
@@ -131,7 +133,8 @@ const floorAt = (shape: (x: number, y: number) => number, solids: Solid[] = []):
   ({ height: shape, surface: () => ASPHALT, inSea: () => false, solidsNear: () => solids })
 
 test('low things: the floor hits a stone taller than its clearance, and even a 44 cm stump does not throw the car', () => {
-  for (const [h, hit] of [[0.12, false], [0.3, true], [0.44, true]] as const) {
+  // The body's lowest point is the fuel tank, 12.4 cm up (model.glb; checked against the ground since phase 8B).
+  for (const [h, hit] of [[0.1, false], [0.3, true], [0.44, true]] as const) {
     for (const kmh of [10, 30, 60]) {
       const ground = floorAt((x, y) => { const d = Math.hypot(x - 12, y); return d < 0.35 ? h : d < 0.4 ? (h * (0.4 - d)) / 0.05 : 0 })
       const car = new TestDrive(geometry, ground, { heading: 0 })
@@ -144,7 +147,10 @@ test('low things: the floor hits a stone taller than its clearance, and even a 4
         up = Math.max(up, car.vehicle.pos[2] - z0)
       }
       if (car.vehicle.pos[0] > 11) assert.equal(floor > 0, hit, `${h} m at ${kmh} km/h`)
-      assert.ok(up < 0.5 && car.vehicle.tilt < 0.4, `${h} m at ${kmh} km/h: up ${up.toFixed(2)} m, tilted ${car.vehicle.tilt.toFixed(2)}`)
+      // Since phase 8B the bumper meets what stands taller than its lower edge (21 cm): at 60 km/h that is a crash, and the
+      // nose rides up the stump, as a car's would; it still must not leave the car on its side.
+      const most = kmh < 60 ? 0.5 : 1
+      assert.ok(up < most && car.vehicle.tilt < 0.4, `${h} m at ${kmh} km/h: up ${up.toFixed(2)} m, tilted ${car.vehicle.tilt.toFixed(2)}`)
     }
   }
 })

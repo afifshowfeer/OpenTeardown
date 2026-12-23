@@ -34,7 +34,7 @@ ZONE_SURFACES = (
     "Forest_TrailDetail", "Town_SpeedBumps", "Town_PavementCorners", "Town_CornerAprons", "Zone_Yard_Slabs",
     "Zone_Yard_Ramp", "Zone_Yard_Apron_Edge", "Zone_SkidPad_Runoff", "Mountain_EscapeLane_Bed",
     "Mountain_EscapeLane_mt_concrete_edge", "Mountain_Lookout_Park", "Mountain_Lookout_mt_concrete_edge",
-    "Mountain_Lookout_mt_paving", "RockGarden_rocks", "Suspension_Humps",
+    "Mountain_Lookout_mt_paving", "RockGarden_field", "Suspension_Humps",
 )
 
 
@@ -142,6 +142,25 @@ def samples(roads_json, features_json, rng=None):
         elif k == "rock":
             r = f["reach"]
             add(*_ellipse_grid(f["centre"], r, r, 0.0, 1.0, 6), "rock")
+        elif k == "rock_field":
+            # The rock crawl: all over it, and densely along both lines' wheel tracks.
+            t = np.asarray(f["along"], float)
+            left = np.array([-t[1], t[0]])
+            o0, s0 = f["o0"], f["s0"]
+            ni, nj = f["cells"]
+            ss = s0 + rng.uniform(0, ni * f["step"], 2500)
+            oo = o0 + rng.uniform(0, nj * f["step"], 2500)
+            p = np.asarray(f["origin"]) + t * ss[:, None] + left * oo[:, None]
+            add(p[:, 0], p[:, 1], "rock_field")
+            for pts in f["lines"].values():
+                q = np.asarray(pts, float)
+                d = np.gradient(q, axis=0)
+                n = np.column_stack([-d[:, 1], d[:, 0]]) / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+                for side in (-0.765, 0.0, 0.765):
+                    w = q + n * side
+                    sl = (w - np.asarray(f["origin"])) @ t
+                    keep = (sl > s0) & (sl < s0 + ni * f["step"])
+                    add(w[keep, 0], w[keep, 1], "rock_line")
         elif k in ("speed_bump", "speed_table"):
             c, ax = np.asarray(f["centre"][:2]), np.asarray(f["axis"])
             lat = np.array([-ax[1], ax[0]])

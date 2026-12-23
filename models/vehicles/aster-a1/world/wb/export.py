@@ -164,6 +164,11 @@ def write(out_dir, ground, roads, nodes, features, scatter=None, stones=None):
         })
     with open(os.path.join(out_dir, "roads.json"), "w", newline="\n") as f:
         json.dump(data, f, separators=(",", ":"))
+    for feat in features:  # a feature may bring a file of its own (zones/rock_garden.py: rock_field.bin)
+        blob = feat.pop("_bytes", None)
+        if blob is not None:
+            with open(os.path.join(out_dir, feat["file"]), "wb") as f:
+                f.write(blob)
     with open(os.path.join(out_dir, "features.json"), "w", newline="\n") as f:
         json.dump({"axes": header["axes"], "features": features}, f, separators=(",", ":"))
     atmosphere.write(out_dir)  # atmosphere.json (sun, sky, fog for the browser) and the sky pictures

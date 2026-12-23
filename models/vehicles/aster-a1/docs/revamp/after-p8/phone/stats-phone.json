@@ -1,0 +1,47 @@
+{
+ "rocks": {
+  "all": {
+   "calls": 70,
+   "triangles": 884151
+  },
+  "level": "light",
+  "note": "first phone run of this set"
+ },
+ "rocks2": {
+  "all": {
+   "calls": 93,
+   "triangles": 643924
+  },
+  "level": "light",
+  "note": "first phone run of this set"
+ },
+ "rc-gully": {
+  "all": {
+   "calls": 85,
+   "triangles": 972555
+  },
+  "noTerrain": {
+   "calls": 80,
+   "triangles": 906443
+  },
+  "noScatter": {
+   "calls": 66,
+   "triangles": 927450
+  },
+  "noSights": {
+   "calls": 82,
+   "triangles": 958247
+  },
+  "noCar": {
+   "calls": 79,
+   "triangles": 591885
+  },
+  "memory": {
+   "geometries": 944,
+   "textures": 112
+  },
+  "frameMs": 69.7,
+  "dpr": 1.5,
+  "level": "light"
+ }
+}

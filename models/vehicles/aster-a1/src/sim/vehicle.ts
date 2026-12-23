@@ -45,6 +45,15 @@ export const VEHICLE = {
   solid: { stiffness: 400_000, damping: 150_000, friction: 0.4 },
   /** Underbody points on the ground: N/m, N·s/m, the sliding friction, and the most a point carries before the floor gives, N. */
   underbody: { stiffness: 300_000, damping: 15_000, friction: 0.6, most: 40_000 },
+  /** The rest of the body's outline on the ground (BODY): bumpers, floor, tank, exhaust; stiffer and better damped, so a bumper
+   *  meeting rock at walking pace gives a few centimetres, not a bounce (world revamp 8B; illustrative). The floor gives at
+   *  `mostUp` a point, as the underbody's does, so a tall stump under it cannot throw the car; a face takes up to `most`.
+   *  Coming away it pushes with `rebound` of that: it crumples rather than bounces. */
+  body: { stiffness: 2_500_000, damping: 60_000, friction: 0.4, most: 100_000, mostUp: 40_000, rebound: 0.3 },
+  /** The most the ground under the floor (normal within 45° of up) pushes on all the body's points together, N: seven times the car's weight. */
+  floorMost: 80_000,
+  /** The same for the faces together (bumpers against a step, the body against a bank), N: about 18 g, a hard knock. */
+  faceMost: 200_000,
   /** Tipped past this (radians) for `rightAfter` seconds, the car is set back on its wheels over `rightTime`. */
   rightAngle: (60 * Math.PI) / 180,
   rightAfter: 1,
@@ -57,6 +66,8 @@ export interface UnderbodyPoint {
   name: string
   /** Car frame (glTF axes, metres, model origin on the ground between the axles). */
   point: [number, number, number]
+  /** Half sizes of the patch of body the point stands for, across (x) and along (z) the car: looked over near the ground. */
+  patch?: [number, number]
 }
 
 /**
@@ -74,6 +85,65 @@ export const UNDERBODY: UnderbodyPoint[] = [
   { name: 'left sill', point: [0.7, 0.215, -0.005] },
   { name: 'right sill', point: [-0.7, 0.215, -0.005] },
 ]
+
+/**
+ * The body's lower outline in the car frame (x left, y up, z forward, metres from the model's origin on the ground
+ * between the axles): the lowest point of everything fixed to the body (not wheels, brakes or arms) in 10 cm slices
+ * along the car, in the middle (|x| under 0.45), between (0.45 to 0.7) and outside (past 0.7); 9 where a slice has
+ * nothing there (over a wheel, the arch is left out). Read from model.glb's meshes, Draco decoded
+ * (tests/bodyContact.test.ts drives against it). [z, middle, between, outside]
+ */
+export const BODY_OUTLINE: readonly (readonly [number, number, number, number])[] = [
+  [-2.0, 0.268, 0.275, 0.326], [-1.9, 0.213, 0.214, 0.297], [-1.8, 0.222, 0.222, 0.242], [-1.7, 0.234, 0.229, 0.229],
+  [-1.6, 0.233, 0.345, 0.227], [-1.5, 0.237, 0.345, 9], [-1.4, 0.245, 0.345, 9], [-1.2, 0.197, 0.345, 9],
+  [-1.0, 0.13, 0.124, 0.217], [-0.9, 0.142, 0.124, 0.207], [-0.8, 0.142, 0.218, 0.212], [-0.7, 0.13, 0.124, 0.212],
+  [-0.6, 0.142, 0.222, 0.212], [-0.5, 0.204, 0.236, 0.212], [-0.4, 0.167, 0.236, 0.212], [-0.3, 0.205, 0.236, 0.212],
+  [-0.2, 0.142, 0.236, 0.212], [-0.1, 0.205, 0.236, 0.213], [0.0, 0.205, 0.236, 0.213], [0.1, 0.204, 0.236, 0.213],
+  [0.2, 0.205, 0.159, 0.213], [0.3, 0.159, 0.236, 0.213], [0.4, 0.205, 0.236, 0.212], [0.5, 0.205, 0.236, 0.212],
+  [0.6, 0.204, 0.236, 0.212], [0.7, 0.159, 0.159, 0.212], [0.8, 0.166, 0.222, 0.212], [0.9, 0.195, 0.21, 0.213],
+  [1.0, 0.165, 0.165, 9], [1.1, 0.255, 0.341, 9], [1.2, 0.282, 0.341, 9], [1.3, 0.287, 0.165, 9], [1.4, 0.265, 0.368, 9],
+  [1.5, 0.255, 0.56, 9], [1.6, 0.165, 0.165, 0.21], [1.7, 0.204, 0.204, 0.21], [1.8, 0.206, 0.206, 0.258],
+  [1.9, 0.214, 0.217, 0.277], [2.0, 0.24, 0.24, 0.295], [2.05, 0.3, 0.32, 9], [2.08, 0.4, 9, 9],
+]
+
+/** Rows of body points along the car, m (about 0.35 m apart), and the points across each row: x and outline band. */
+const BODY_ROWS = [-1.98, -1.75, -1.45, -1.2, -0.95, -0.65, -0.35, -0.05, 0.25, 0.55, 0.85, 1.15, 1.45, 1.7, 1.92]
+const BODY_ACROSS: [number, number][] = [[0, 1], [0.3, 1], [-0.3, 1], [0.58, 2], [-0.58, 2], [0.8, 3], [-0.8, 3]]
+
+function bodyName(z: number, band: number) {
+  if (z > 1.75) return 'front bumper'
+  if (z > 0.95) return 'front underside'
+  if (z < -1.8) return 'rear bumper'
+  if (z < -1.1) return band === 1 ? 'exhaust' : 'rear bumper'
+  if (z < -0.6 && band < 3) return 'fuel tank'
+  return band === 3 ? 'sill' : 'floor'
+}
+
+/**
+ * The rest of the body checked against the ground as the underbody points are (world revamp 8B): a point for each row
+ * and band of BODY_OUTLINE, at the lowest the outline goes within half a row of it, so a rock between two rows meets
+ * the lower of them; and the bumpers' faces, which meet a ledge. Each point stands for the patch round it (`patch`, half
+ * the way to the next point across and along), which it looks over when the ground comes near. Car frame, as UNDERBODY.
+ */
+export const BODY: UnderbodyPoint[] = (() => {
+  const out: UnderbodyPoint[] = []
+  for (const z of BODY_ROWS) {
+    for (const [x, band] of BODY_ACROSS) {
+      let y = 9
+      for (const row of BODY_OUTLINE) if (Math.abs(row[0] - z) <= 0.18) y = Math.min(y, row[band])
+      if (y >= 9 || y > 0.5) continue
+      out.push({ name: bodyName(z, band), point: [x, y, z], patch: [band === 3 ? 0.05 : 0.075, 0.085] })
+    }
+  }
+  // The bumpers' faces.
+  for (const [x, y, z] of [[0, 0.42, 2.08], [0, 0.3, 2.05], [0.4, 0.3, 2.03], [-0.4, 0.3, 2.03], [0.72, 0.33, 1.96], [-0.72, 0.33, 1.96]]) {
+    out.push({ name: 'front bumper', point: [x, y, z], patch: [0.1, 0.02] })
+  }
+  for (const [x, y, z] of [[0, 0.42, -2.03], [0, 0.3, -2.02], [0.45, 0.32, -2.0], [-0.45, 0.32, -2.0], [0.76, 0.35, -1.9], [-0.76, 0.35, -1.9]]) {
+    out.push({ name: 'rear bumper', point: [x, y, z], patch: [0.1, 0.02] })
+  }
+  return out
+})()
 
 /** Points round the body's outline, car frame, checked against solids: bumper corners, bumper middles, doors. */
 const HULL: [number, number, number][] = [
@@ -292,8 +362,18 @@ export class Vehicle {
   /** Spring + damper + stop + bar force on each corner, N; and whether a stop is touched (1 bump, −1 rebound). */
   readonly suspForce = new Float64Array(4)
   readonly atStop = new Int8Array(4)
-  /** Underbody points touching, and the force, N. */
+  /**
+   * Every point of the body checked against the ground: the six UNDERBODY points (the model's, first, in their order),
+   * then BODY. `underbodyLoad` holds the force on each, N.
+   */
+  readonly points: UnderbodyPoint[]
   readonly underbodyLoad: Float64Array
+  /** Step counter, and the step at which each point is next looked at (see `bodyOnGround`). */
+  private stepCount = 0
+  private readonly nextLook: Int32Array
+  private readonly floorTouch: Uint8Array
+  /** How each point touched last step: 0 not, 1 ground under the body, 2 a face (`bodyOnGround`). */
+  private readonly touchKind: Uint8Array
   /** Force from solids on the body this step, N. */
   solidForce = 0
   /** Seconds tipped past 60°, and the righting in progress (seconds left), if any. */
@@ -352,8 +432,12 @@ export class Vehicle {
     const l = loads(susp, poses, { arbL: arb('FL'), arbR: arb('FR') })
     this.barRate.front = l.bar.FL / d
     this.barRate.rear = l.bar.RL / d
-    this.underbodyLoad = new Float64Array(geometry.underbody.length)
-    this.underbodyTouch = new Uint8Array(geometry.underbody.length)
+    this.points = [...geometry.underbody, ...BODY]
+    this.underbodyLoad = new Float64Array(this.points.length)
+    this.underbodyTouch = new Uint8Array(this.points.length)
+    this.nextLook = new Int32Array(this.points.length)
+    this.floorTouch = new Uint8Array(this.points.length)
+    this.touchKind = new Uint8Array(this.points.length)
     quatToMat(this.R, this.q)
   }
 
@@ -399,6 +483,8 @@ export class Vehicle {
     this.wheelSpeed.fill(0)
     this.righting = 0
     this.tipped = 0
+    this.nextLook.fill(0)
+    this.touchKind.fill(0)
     const c = Math.cos(heading)
     const s = Math.sin(heading)
     // Ground under each wheel, with the car level; then fit pitch and roll and settle the height.
@@ -437,6 +523,14 @@ export class Vehicle {
       lift = Math.max(lift, z[i] - (this.pos[2] + R[6] * bx + R[7] * by + R[8] * bz))
     }
     this.pos[2] += lift
+    // And until no point of the body is in the ground (a rock or a bank under the body, a step under the bumper).
+    let into = 0
+    for (const p of this.points) {
+      const bx = p.point[0] - this.cg[0], by = p.point[1] - this.cg[1], bz = p.point[2] - this.cg[2]
+      const gz = ground.height(this.pos[0] + R[0] * bx + R[1] * by + R[2] * bz, this.pos[1] + R[3] * bx + R[4] * by + R[5] * bz)
+      into = Math.max(into, gz - (this.pos[2] + R[6] * bx + R[7] * by + R[8] * bz))
+    }
+    this.pos[2] += into
     this.saveSafe(this.safe)
     this.saveSafe(this.safeNext)
     this.solidsClock = 0
@@ -657,41 +751,75 @@ export class Vehicle {
     Fx -= drag * this.vel[0]
     Fy -= drag * this.vel[1]
     Fz -= drag * this.vel[2]
-    // Underbody points on the ground, then solids.
-    const ub = this.geometry.underbody
-    for (let k = 0; k < ub.length; k++) {
-      const [x0, y0, z0] = ub[k].point
-      const bx = x0 - this.cg[0], by = y0 - this.cg[1], bz = z0 - this.cg[2]
+    // The body's points on the ground (underbody and outline), then solids.
+    this.stepCount++
+    const pts = this.points
+    let floor = 0, fl0 = 0, fl1 = 0, fl2 = 0, fl3 = 0, fl4 = 0, fl5 = 0
+    let face = 0, fa0 = 0, fa1 = 0, fa2 = 0, fa3 = 0, fa4 = 0, fa5 = 0
+    for (let k = 0; k < pts.length; k++) {
+      if (this.nextLook[k] > this.stepCount) continue
+      const p0 = pts[k].point
+      const bx = p0[0] - this.cg[0], by = p0[1] - this.cg[1], bz = p0[2] - this.cg[2]
       const ax = R[0] * bx + R[1] * by + R[2] * bz
       const ay = R[3] * bx + R[4] * by + R[5] * bz
       const az = R[6] * bx + R[7] * by + R[8] * bz
-      const px = this.pos[0] + ax, py = this.pos[1] + ay
-      const pen = ground.height(px, py) - (this.pos[2] + az)
+      const vx = this.vel[0] + wy * az - wz * ay
+      const vy = this.vel[1] + wz * ax - wx * az
+      const vz = this.vel[2] + wx * ay - wy * ax
+      let px = this.pos[0] + ax, py = this.pos[1] + ay
+      const pz = this.pos[2] + az
+      let hp = ground.height(px, py)
+      // Near the ground, the point looks over the patch of body it stands for, and meets the highest ground under it.
+      const patch = pts[k].patch
+      if (patch && pz - hp < NEAR) {
+        const cx = px, cy = py
+        for (let c = 0; c < 4; c++) {
+          const sx = c & 1 ? patch[0] : -patch[0], sz = c & 2 ? patch[1] : -patch[1]
+          const qx = cx + R[0] * sx + R[2] * sz, qy = cy + R[3] * sx + R[5] * sz
+          const hq = ground.height(qx, qy)
+          if (hq > hp) { hp = hq; px = qx; py = qy }
+        }
+      }
+      const pen = hp - pz
       let fn = 0
-      let gx = 0, gy = 0, gz = 0
       if (pen > 0) {
-        const vx = this.vel[0] + wy * az - wz * ay
-        const vy = this.vel[1] + wz * ax - wx * az
-        const vz = this.vel[2] + wx * ay - wy * ax
-        const { stiffness, damping, friction, most } = VEHICLE.underbody
-        fn = Math.min(most, Math.max(0, stiffness * pen - damping * vz))
-        const vh = length2(vx, vy)
-        const slide = (friction * fn * Math.tanh(vh / 0.05)) / Math.max(vh, 1e-6)
-        gx = -slide * vx
-        gy = -slide * vy
-        gz = fn
+        fn = bodyOnGround(ground, px, py, pz, hp, this.pos[0], this.pos[1], vx, vy, vz, k < this.geometry.underbody.length ? VEHICLE.underbody : VEHICLE.body, this.touchKind[k])
+        this.touchKind[k] = touch[4]
+        if (fn > 0) {
+          const rx = px - this.pos[0], ry = py - this.pos[1]
+          const tx = ry * touch[2] - az * touch[1], ty = az * touch[0] - rx * touch[2], tz = rx * touch[1] - ry * touch[0]
+          if (touch[3] > 0.7) {
+            // Ground under the floor: summed apart, so the floor as a whole can give (below).
+            floor += fn
+            fl0 += touch[0]; fl1 += touch[1]; fl2 += touch[2]; fl3 += tx; fl4 += ty; fl5 += tz
+            this.floorTouch[k] = 1
+          } else {
+            face += fn
+            fa0 += touch[0]; fa1 += touch[1]; fa2 += touch[2]; fa3 += tx; fa4 += ty; fa5 += tz
+            this.floorTouch[k] = 2
+          }
+        }
         if (!this.underbodyTouch[k]) this.events.push({ kind: 'underbody', index: k })
+        this.nextLook[k] = this.stepCount + 1
+      } else {
+        this.nextLook[k] = this.stepCount + lookAgain(ground, px, py, pz, hp, vx, vy, vz, h)
       }
       this.underbodyTouch[k] = pen > 0 ? 1 : 0
+      if (pen <= 0) this.touchKind[k] = 0
       this.underbodyLoad[k] = fn
-      if (fn > 0) {
-        Fx += gx
-        Fy += gy
-        Fz += gz
-        Tx += ay * gz - az * gy
-        Ty += az * gx - ax * gz
-        Tz += ax * gy - ay * gx
-      }
+      if (fn === 0) this.floorTouch[k] = 0
+    }
+    // The floor gives as a whole past `floorMost`, as each point does past `mostUp`: a stump under it cannot throw the car.
+    // The faces (bumpers on a step, the body on a bank) likewise past `faceMost`.
+    if (floor > 0) {
+      const give = Math.min(1, VEHICLE.floorMost / floor)
+      Fx += give * fl0; Fy += give * fl1; Fz += give * fl2; Tx += give * fl3; Ty += give * fl4; Tz += give * fl5
+      if (give < 1) for (let k = 0; k < pts.length; k++) if (this.floorTouch[k] === 1) this.underbodyLoad[k] *= give
+    }
+    if (face > 0) {
+      const give = Math.min(1, VEHICLE.faceMost / face)
+      Fx += give * fa0; Fy += give * fa1; Fz += give * fa2; Tx += give * fa3; Ty += give * fa4; Tz += give * fa5
+      if (give < 1) for (let k = 0; k < pts.length; k++) if (this.floorTouch[k] === 2) this.underbodyLoad[k] *= give
     }
     this.solidForce = 0
     if (--this.solidsClock <= 0) {
@@ -853,6 +981,109 @@ export class Vehicle {
   get isRighting() {
     return this.righting > 0
   }
+}
+
+/** Shared result of `bodyOnGround`: the force on the body at the point, world, N; the normal's upward part; the kind of touch (1 under, 2 face). */
+const touch = new Float64Array(5)
+/** How far in towards the car's middle the ground is looked at to tell a step's face from ground under the body, m. */
+const INWARD = 0.1
+/** How far ahead (along the point's own path) the ground is looked at before a point is left alone a while, m. */
+const AHEAD = 0.3
+/** Within this of the ground a body point looks over its whole patch, m. */
+const NEAR = 0.15
+
+/**
+ * The ground's push on a body point at (px, py, pz), with the ground at hp above it there (hp > pz), the car's middle at
+ * (cx, cy) and the point moving at (vx, vy, vz). `was` is how the point touched last step (0 not, 1 ground under the
+ * body, 2 a face). Fills `touch` (and its kind in touch[4]); returns the force along the ground's normal, N.
+ *
+ * A new touch is told by looking 10 cm in towards the car's middle. If the ground there is below the point, the point has
+ * gone into the face of a step or a bank: the ground rises outward with the slope between the two, and on a face steeper
+ * than 2:1 the depth is how far the point is past the face's edge (found by halving). Otherwise the point is over ground
+ * that runs on under the body (a rock under the floor): its normal comes from the slope round the point, and the depth
+ * from the height. A touch keeps its kind while it lasts: a bumper driven deep into a step at speed still meets a face
+ * (its edge looked for up to 0.8 m in), and is not pushed up onto it. A spring and damper along the normal as for the
+ * underbody points (`VEHICLE.underbody`), with sliding friction across it.
+ */
+function bodyOnGround(ground: Ground, px: number, py: number, pz: number, hp: number, cx: number, cy: number, vx: number, vy: number, vz: number,
+  spring: { stiffness: number; damping: number; friction: number; most: number; mostUp?: number; rebound?: number }, was: number): number {
+  let dx = cx - px, dy = cy - py
+  const dl = length2(dx, dy)
+  dx /= dl || 1
+  dy /= dl || 1
+  // Where inward the ground is below the point: at 10 cm for a new touch or ground under the body; further for a face.
+  let reach = Math.min(INWARD, dl)
+  let hi = ground.height(px + reach * dx, py + reach * dy)
+  let inside = 0
+  if (hi >= pz && was === 2) {
+    for (let t = 2 * INWARD; t <= 8 * INWARD + 1e-9 && t <= dl; t *= 2) {
+      const ht = ground.height(px + t * dx, py + t * dy)
+      if (ht < pz) { inside = reach; reach = t; hi = ht; break }
+      reach = t
+    }
+  }
+  let nx: number, ny: number, nz: number, depth: number
+  if (hi < pz && was !== 1) {
+    // A face: the ground rises from (inward) to the point by k per metre outward.
+    const k = (hp - hi) / reach
+    const l = Math.sqrt(1 + k * k)
+    nx = (k * dx) / l
+    ny = (k * dy) / l
+    nz = 1 / l
+    if (k > 2 || inside > 0) {
+      // Steep: how far past the face's edge, along the way in, by halving between the last high look and the low one.
+      let a = inside, b = reach
+      for (let j = 0; j < 6; j++) {
+        const m = (a + b) / 2
+        if (ground.height(px + m * dx, py + m * dy) > pz) a = m
+        else b = m
+      }
+      depth = ((a + b) / 2) * k / l
+    } else depth = (hp - pz) / l
+    touch[4] = 2
+  } else {
+    // Ground under the body: its slope round the point.
+    const e = 0.04
+    const gx = (ground.height(px + e, py) - ground.height(px - e, py)) / (2 * e)
+    const gy = (ground.height(px, py + e) - ground.height(px, py - e)) / (2 * e)
+    const l = Math.sqrt(1 + gx * gx + gy * gy)
+    nx = -gx / l
+    ny = -gy / l
+    nz = 1 / l
+    depth = (hp - pz) / l
+    touch[4] = 1
+  }
+  const { stiffness, damping, friction } = spring
+  const most = nz > 0.7 ? spring.mostUp ?? spring.most : spring.most
+  const vn = vx * nx + vy * ny + vz * nz
+  let fn = Math.min(most, Math.max(0, stiffness * depth - damping * vn))
+  // A body crumples: coming away from the ground it gives back only part of what pressed it in (`rebound`).
+  if (vn > 0 && spring.rebound !== undefined) fn *= spring.rebound
+  // Sliding across the normal.
+  const tx = vx - vn * nx, ty = vy - vn * ny, tz = vz - vn * nz
+  const tl = length3(tx, ty, tz)
+  const slide = (friction * fn * Math.tanh(tl / 0.05)) / Math.max(tl, 1e-6)
+  touch[0] = fn * nx - slide * tx
+  touch[1] = fn * ny - slide * ty
+  touch[2] = fn * nz - slide * tz
+  touch[3] = nz
+  return fn
+}
+
+/**
+ * Steps (of h seconds) a body point clear of the ground can be left alone: until it could have come down by its
+ * clearance, or gone AHEAD along its path, whichever is sooner, and no more than 30. The clearance counts the ground
+ * where the point will be then too, so a step or a rock just ahead is seen in time. Every step while within 5 mm.
+ */
+function lookAgain(ground: Ground, px: number, py: number, pz: number, hp: number, vx: number, vy: number, vz: number, h: number): number {
+  const vh = length2(vx, vy)
+  let n = Math.min(30, Math.floor(AHEAD / (vh * h + 1e-9)))
+  if (n < 1) return 1
+  const ha = ground.height(px + vx * n * h, py + vy * n * h)
+  const clear = pz - Math.max(hp, ha) - 0.005
+  if (clear <= 0) return 1
+  n = Math.min(n, Math.floor(clear / ((Math.abs(vz) + 1) * h)))
+  return n < 1 ? 1 : n
 }
 
 /** How far down from the hull's points the body's sides reach, m: what a boulder or a stump shorter than the bumper meets. */
