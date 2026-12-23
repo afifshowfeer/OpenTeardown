@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Index } from '../data/hierarchy.ts'
 import type { Spec, ModelFile } from '../data/schema.ts'
 import { useStore } from '../store.ts'
@@ -10,12 +11,13 @@ const STATUS_LABEL: Record<Spec['status'], string> = {
   unavailable: 'Unavailable',
 }
 
-export default function SpecPanel({ index, sources }: { index: Index; sources: ModelFile['sources'] }) {
+/** The side panel: the picked part's specifications, or `intro` while nothing is picked. */
+export default function SpecPanel({ index, sources, intro }: { index: Index; sources: ModelFile['sources']; intro?: ReactNode }) {
   const { selectedId, select } = useStore()
   const component = selectedId ? index.byId.get(selectedId) : null
 
   if (!component) {
-    return <p className="muted">Select a part on the car or in the list to see its specifications.</p>
+    return intro ?? <p className="muted">Select a part on the car or in the list to see its specifications.</p>
   }
 
   return (

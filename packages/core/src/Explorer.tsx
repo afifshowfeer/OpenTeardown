@@ -10,6 +10,7 @@ import Breadcrumb from './ui/Breadcrumb.tsx'
 import ComponentTree from './ui/ComponentTree.tsx'
 import SpecPanel from './ui/SpecPanel.tsx'
 import { closeAll, useActiveView, type ModelPack } from './views.ts'
+import { openView } from './openView.ts'
 
 function hasWebGL() {
   try {
@@ -106,26 +107,35 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
   return (
     <div className={immersive ? `app immersive${offerFullscreen ? ' offer-fullscreen' : ''}` : partsHidden ? 'app no-parts' : 'app'}>
       {!immersive && <header>
+        {/* Left, the way round the page: back to every model, and the parts list. Then what this is. Last, at the
+            right, the site's own buttons and (on a phone) the drawer with the side panel. 2026-12-23. */}
         {onHome && (
-          <button className="parts-toggle" onClick={onHome} title="Choose another model">
-            ← All models
+          <button className="head-button" onClick={onHome} aria-label="All models" title="Choose another model">
+            <Icon name="back" />
+            <span className="head-label">All models</span>
           </button>
         )}
-        <button className="parts-toggle" aria-pressed={!partsHidden} aria-controls="parts-list" onClick={toggleParts}
-          title={partsHidden ? 'Show the parts list' : 'Hide the parts list'}>
-          ☰ Parts
+        <button className="head-button parts-toggle" aria-pressed={!partsHidden} aria-controls="parts-list" onClick={toggleParts}
+          title={partsHidden ? 'Show the list of parts' : 'Hide the list of parts'}>
+          <Icon name="parts" />
+          <span>Parts</span>
         </button>
-        <button className={selectedId || working ? 'info-toggle has-info' : 'info-toggle'} aria-expanded={infoOpen}
-          onClick={() => setInfoOpen(!infoOpen)}>
-          ⓘ Info
-        </button>
-        <h1>{model.name}</h1>
-        <p>
-          {model.maker}
-          {model.year ? ` · ${model.year}` : ''}
-        </p>
+        <div className="title">
+          <h1>{model.name}</h1>
+          <p>
+            {model.maker}
+            {model.year ? ` · ${model.year}` : ''}
+          </p>
+        </div>
         {model.notice && <p className="notice">{model.notice}</p>}
-        {headerExtra}
+        <div className="head-end">
+          {headerExtra}
+          <button className={selectedId || working ? 'head-button info-toggle has-info' : 'head-button info-toggle'} aria-expanded={infoOpen}
+            aria-controls="readouts" onClick={() => setInfoOpen(!infoOpen)} title={infoOpen ? 'Hide the information' : 'Information on what is shown'}>
+            <Icon name="info" />
+            <span>Info</span>
+          </button>
+        </div>
       </header>}
       {!partsHidden && !immersive && (
         <nav id="parts-list" aria-label="Parts">
@@ -133,7 +143,7 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
         </nav>
       )}
       <main>
-        {!immersive && <Breadcrumb index={index} modelName={model.name} />}
+        {!working && <Breadcrumb index={index} modelName={model.name} />}
         {immersive && working && (
           // One exit (it leaves the browser's full screen too); a full-screen button only while not full screen; the
           // readouts drawer. Symbols, with their words for screen readers and on hover.
@@ -168,8 +178,50 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
       <aside id="readouts" aria-label={immersive ? 'Readouts' : 'Specifications'} className={infoOpen ? 'open' : undefined}>
         {model.notice && <p className="notice only-compact">{model.notice}</p>}
         {/* A closed drawer draws nothing: the figures change many times a second. */}
-        {working ? (infoOpen || !immersive) && <working.Readouts /> : <SpecPanel index={index} sources={data.sources} />}
+        {working ? (infoOpen || !immersive) && <working.Readouts />
+          : <SpecPanel index={index} sources={data.sources} intro={<Welcome pack={pack} name={model.name} />} />}
       </aside>
+    </div>
+  )
+}
+
+/**
+ * The side panel while nothing is picked (2026-12-23; it used to hold one grey line): what the model is, how to look
+ * round it with a mouse or by touch, and the way into its working views, the featured one as a button.
+ */
+function Welcome({ pack, name }: { pack: ModelPack; name: string }) {
+  const featured = pack.views.find((v) => v.featured)
+  return (
+    <div className="welcome">
+      <h2>{name}</h2>
+      <p>{pack.summary}</p>
+      <h3>Getting started</h3>
+      <ul className="hints">
+        <li>
+          <Icon name="pointer" />
+          <span><span className="by-mouse">Click</span><span className="by-touch">Tap</span> any part of the car to open it and read about it.</span>
+        </li>
+        <li>
+          <Icon name="rotate" />
+          <span>Drag to turn it round. <span className="by-mouse">Scroll</span><span className="by-touch">Pinch</span> to zoom in and out.</span>
+        </li>
+        <li>
+          <Icon name="parts" />
+          <span>Or find a part by name in the Parts list.</span>
+        </li>
+        {pack.views.length > 0 && (
+          <li>
+            <Icon name="play" />
+            <span>Pick a system along the bottom to watch it work.</span>
+          </li>
+        )}
+      </ul>
+      {featured && (
+        <button className="welcome-cta" onClick={() => openView(pack.views, featured)}>
+          {featured.icon}
+          <span>{featured.label}</span>
+        </button>
+      )}
     </div>
   )
 }
