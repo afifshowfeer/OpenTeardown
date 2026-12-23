@@ -1,4 +1,4 @@
-import { Dock, Looks, Pedal, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Dock, Icon, Pedal, Section, Segmented, Select, Switch, Toggle, useKeys, type Action } from '@openteardown/core/controls'
 import { HEAD_LABELS, HEAD_SWITCH, newOutput, unpackLamps, type Side } from '../sim/lights.ts'
 import { useLights } from '../sim/lightStore.ts'
 import { LIGHT_LOOKS } from '../sim/lightView.ts'
@@ -24,7 +24,11 @@ const ACTIONS: Action[] = [
   { id: 'night', label: 'Garage lights on or off', keys: ['KeyN'], press: () => at().setNight(!at().night) },
 ]
 
-/** The car's lamp switches, its brake pedal, reverse and key, and the garage's own light. */
+/**
+ * The lamps, grouped as a driver finds their switches (2026-12-23): the key; the headlamp switch with main beam and
+ * flash; the indicators either side of the hazard button; what lights at the back (brake pedal, reverse, rear fog);
+ * and inside (the cabin lamp, and the garage's own lights). Each switch lights in its tell-tale's colour.
+ */
 export default function LightControls() {
   const s = useLights()
   const { lights } = s
@@ -36,49 +40,63 @@ export default function LightControls() {
   )
   // Main beam and the fog lamp do nothing without the dipped beam, as in the car.
   const blocked = o.LitDipped > 0 || lights.main || lights.fog ? undefined : 'Needs the dipped beam: turn the switch to Dipped, with the key on'
+  const flash = (on: boolean) => () => s.flash(on)
 
   return (
     <Dock
       keys={keys}
+      looks={{ looks: LIGHT_LOOKS, value: s.look, onChange: s.setLook }}
       settings={
         <>
-          <Looks looks={LIGHT_LOOKS} value={s.look} onChange={s.setLook} />
           <Toggle label="Cover the left headlamp" checked={s.covered.left} onChange={(v) => s.cover('left', v)} />
           <Toggle label="Cover the right headlamp" checked={s.covered.right} onChange={(v) => s.cover('right', v)} />
           <Select label="Rear indicators" value={s.failed === 'left' ? 1 : s.failed === 'right' ? 2 : 0}
             onChange={(v) => s.fail(v === 1 ? 'left' : v === 2 ? 'right' : null)} options={[[0, 'both work'], [1, 'left one failed'], [2, 'right one failed']]} />
-          <Select label="Motion" value={s.slowMotion} onChange={s.setSlowMotion} options={[[1, 'real speed'], [4, '4× slower'], [10, '10× slower']]} />
+          <Select label="Slow motion" value={s.slowMotion} onChange={s.setSlowMotion} options={[[1, 'off'], [4, '4× slower'], [10, '10× slower']]} />
         </>
       }
     >
-      <button className={`ignition ${s.engine}`} onClick={s.turnKey}>
-        {s.engine === 'off' ? 'Turn the key' : s.engine === 'cranking' ? 'Cranking…' : 'Key off'} <kbd>{keys.name('key')}</kbd>
-      </button>
-      <div className="lights-group">
-        <div className="choices" role="radiogroup" aria-label="Headlamp switch">
-          {HEAD_SWITCH.map((h) => (
-            <button key={h} role="radio" aria-checked={lights.head === h} className={lights.head === h ? 'current' : ''} onClick={() => s.setHead(h)}>{HEAD_LABELS[h]}</button>
-          ))}
-          <kbd>{keys.name('head')}</kbd>
+      <Section title="Key">
+        <Switch on={s.engine !== 'off'} tone="green" icon={<Icon name="key" />} hotkey={keys.name('key')} onToggle={s.turnKey}
+          label={s.engine === 'off' ? 'Key off' : s.engine === 'cranking' ? 'Cranking…' : 'Engine on'}
+          title="Turn the key: most lamps need it on" />
+      </Section>
+      <Section title="Headlamps" className="stacked">
+        <div className="with-key">
+          <Segmented label="Headlamp switch" value={lights.head} onChange={s.setHead}
+            choices={HEAD_SWITCH.map((h) => ({ value: h, label: HEAD_LABELS[h] }))} />
+          <kbd title="Steps the switch round">{keys.name('head')}</kbd>
         </div>
-        <div className="choices" role="group" aria-label="Lamps">
-          <button aria-pressed={lights.main} disabled={!!blocked} title={blocked} onClick={() => s.setMain(!lights.main)}>Main <kbd>{keys.name('main')}</kbd></button>
-          <button aria-pressed={lights.flash} onPointerDown={() => s.flash(true)} onPointerUp={() => s.flash(false)} onPointerLeave={() => s.flash(false)}
-            onPointerCancel={() => s.flash(false)}>Flash <kbd>{keys.name('flash')}</kbd></button>
-          <button aria-pressed={lights.fog} disabled={!!blocked} title={blocked} onClick={() => s.setFog(!lights.fog)}>Rear fog <kbd>{keys.name('fog')}</kbd></button>
-          <button aria-pressed={lights.cabin} onClick={() => s.setCabin(!lights.cabin)}>Cabin <kbd>{keys.name('cabin')}</kbd></button>
+        <div className="dock-row">
+          <Switch on={lights.main} label="Main beam" icon={<Icon name="lights" />} tone="blue" hotkey={keys.name('main')}
+            disabled={!!blocked} title={blocked} onToggle={() => s.setMain(!lights.main)} />
+          <button className="switch tone-blue" aria-pressed={lights.flash} title="Flash the main beam while held"
+            onPointerDown={flash(true)} onPointerUp={flash(false)} onPointerLeave={flash(false)} onPointerCancel={flash(false)}>
+            <Icon name="lights" />
+            <span className="switch-label">Flash</span>
+            <kbd>{keys.name('flash')}</kbd>
+          </button>
         </div>
-      </div>
-      <div className="lights-turn">
+      </Section>
+      <Section title="Indicators">
         {arrow('left')}
-        <button aria-pressed={lights.hazards} className={lights.hazards ? 'hazard on' : 'hazard'} onClick={s.toggleHazards}>△ Hazards <kbd>{keys.name('hazards')}</kbd></button>
+        <Switch on={lights.hazards} label="Hazards" icon={<Icon name="hazard" />} tone="red" hotkey={keys.name('hazards')} onToggle={s.toggleHazards} />
         {arrow('right')}
-      </div>
-      <Pedal label="Brake" hotkey={keys.name('brake')} tone="brake" value={s.brake} set={s.setBrake} />
-      <div className="lights-group">
-        <button aria-pressed={s.reverse} onClick={() => s.setReverse(!s.reverse)}>Reverse gear <kbd>{keys.name('reverse')}</kbd></button>
-        <button aria-pressed={!s.night} onClick={() => s.setNight(!s.night)}>Garage lights <kbd>{keys.name('night')}</kbd></button>
-      </div>
+      </Section>
+      <Section title="Rear">
+        <Pedal label="Brake" hotkey={keys.name('brake')} tone="brake" value={s.brake} set={s.setBrake} />
+        <div className="dock-column">
+          <Switch on={s.reverse} label="Reverse gear" icon={<Icon name="reverse" />} hotkey={keys.name('reverse')}
+            onToggle={() => s.setReverse(!s.reverse)} title="In reverse the white reversing lamps light" />
+          <Switch on={lights.fog} label="Rear fog" icon={<Icon name="fog" />} tone="amber" hotkey={keys.name('fog')}
+            disabled={!!blocked} title={blocked} onToggle={() => s.setFog(!lights.fog)} />
+        </div>
+      </Section>
+      <Section title="Inside" className="stacked">
+        <Switch on={lights.cabin} label="Cabin lamp" icon={<Icon name="cabin" />} hotkey={keys.name('cabin')} onToggle={() => s.setCabin(!lights.cabin)} />
+        <Switch on={!s.night} label="Garage lights" icon={<Icon name={s.night ? 'moon' : 'sun'} />} hotkey={keys.name('night')}
+          onToggle={() => s.setNight(!s.night)} title="The garage's own lights: off to see the lamps in the dark" />
+      </Section>
     </Dock>
   )
 }

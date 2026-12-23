@@ -496,9 +496,16 @@ def rear_seat(bm):
                  cushion_lines(half[1], 0.030, 0.034, extra=REAR_CHANNELS + list(REAR_PANEL)), cushion_lines(half[2], 0.030, 0.04)),
                 height, lambda x, y, f=fabric_at: fabric if x is not None and f(x, y) > 0.5 else leather)
     # The sides, over the wheelhouses: a bolster each, standing between the back and the body side up to the parcel shelf.
+    # Below the wheelhouse's roof its outer face stops at the wheelhouse's inner wall: it used to reach through into the
+    # tyre (phase 12's clearance check).
+    wall = REAR_WELL_X - 0.008
     for s in (1, -1):
+        before = set(bm.verts)
         pad(bm, back @ Matrix.Translation((s * 0.600, 0.070, 0.230)) @ Matrix.Rotation(-s * math.radians(6), 4, "Y"), (0.085, 0.110, 0.265),
             power=3.0, segments=20, rings=10, mat_index=leather)
+        for v in bm.verts:
+            if v not in before and s * v.co.x > wall and math.hypot(v.co.y - AXLE_Y, v.co.z - 0.31) < REAR_ARCH_R + 0.03:
+                v.co.x = s * wall
     # Headrests: two outer, a lower one in the middle.
     for cx, z, half in ((-FRONT_X * 0.92, 0.660, (0.110, 0.068, 0.045)), (FRONT_X * 0.92, 0.660, (0.110, 0.068, 0.045)),
                         (-0.012, 0.615, (0.090, 0.052, 0.040))):

@@ -110,6 +110,18 @@ export class WiperMotor {
 }
 
 /** Reads the linkage the model carries on its Wiper_Assembly node. */
+/**
+ * A lift table's value at a sweep angle (radians from parked), in straight lines between its steps: how far an arm leans
+ * on its hinge, or its blade rocks on its saddle, to keep the rubber on the curved glass (build.py `wiper_lift`).
+ */
+export function liftAt(lift: { step: number; values: number[] }, sweep: number) {
+  const { values } = lift
+  if (values.length < 2) return values[0] ?? 0
+  const x = Math.max(0, sweep / lift.step)
+  const i = Math.min(Math.floor(x), values.length - 2)
+  return values[i] + (values[i + 1] - values[i]) * Math.min(1, x - i)
+}
+
 export function linkageFrom(json: string) {
   const data = JSON.parse(json) as Linkage & {
     origin: number[]; s: number[]; t: number[]; n: number[]; crankDepth: number; linkDepth: number

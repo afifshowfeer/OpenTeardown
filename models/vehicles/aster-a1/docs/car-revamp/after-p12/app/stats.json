@@ -1,0 +1,52 @@
+{
+ "home-cabin": {
+  "calls": 301,
+  "triangles": 370008
+ },
+ "home-default": {
+  "calls": 703,
+  "triangles": 698184
+ },
+ "drive-yard": {
+  "all": {
+   "calls": 114,
+   "triangles": 1506716
+  },
+  "car": {
+   "calls": 6,
+   "triangles": 491686
+  },
+  "frameMs": 16.7,
+  "busyMs": 2.9,
+  "dpr": 1,
+  "level": "full"
+ },
+ "drive-front": {
+  "all": {
+   "calls": 118,
+   "triangles": 1580891
+  },
+  "car": {
+   "calls": 9,
+   "triangles": 723848
+  },
+  "frameMs": 16.7,
+  "busyMs": 3,
+  "dpr": 1,
+  "level": "full"
+ },
+ "night-driver": {
+  "all": {
+   "calls": 267,
+   "triangles": 1059215
+  },
+  "car": {
+   "calls": 149,
+   "triangles": 225130
+  },
+  "frameMs": 16.7,
+  "busyMs": 5.2,
+  "dpr": 1,
+  "level": "full"
+ }
+}

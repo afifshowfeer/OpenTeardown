@@ -1,4 +1,4 @@
-import { Dock, Looks, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
+import { Dock, Section, Segmented, Select, Toggle, useKeys, type Action } from '@openteardown/core/controls'
 import type { WiperMode } from '../sim/wipers.ts'
 import { useWipers, type WiperLook } from '../sim/wiperStore.ts'
 import { WIPER_LOOKS } from '../sim/wiperView.ts'
@@ -24,7 +24,7 @@ const ACTIONS: Action[] = [
   { id: 'down', label: 'Stalk down', keys: ['KeyS', 'ArrowDown'], press: () => step(-1) },
 ]
 
-/** Wiper stalk, camera choices and drawing speed for the wipers view. */
+/** The wiper stalk as printed on it, each position's full name under it (2026-12-23). */
 export default function WiperControls() {
   const mode = useWipers((s) => s.mode)
   const setMode = useWipers((s) => s.setMode)
@@ -39,24 +39,20 @@ export default function WiperControls() {
 
   return (
     <Dock
+      looks={{ looks: WIPER_LOOKS, value: look, onChange: setLook }}
       settings={
         <>
-          <Looks looks={WIPER_LOOKS} value={look} onChange={setLook} />
-          <Select label="Motion" value={slowMotion} onChange={setSlowMotion}
-            options={[[1, 'real speed'], [4, '4× slower'], [10, '10× slower'], [30, '30× slower']]} />
+          <Select label="Slow motion" value={slowMotion} onChange={setSlowMotion}
+            options={[[1, 'off'], [4, '4× slower'], [10, '10× slower'], [30, '30× slower']]} />
           <Toggle label="See-through hood and gearbox" checked={xray} onChange={setXray} />
         </>
       }
       keys={keys}
     >
-      <div className="choices stalk" role="radiogroup" aria-label="Wiper switch">
-        {POSITIONS.map((p) => (
-          <button key={p.mode} role="radio" aria-checked={mode === p.mode} className={mode === p.mode ? 'current' : ''}
-            title={p.name} onClick={() => setMode(p.mode)}>
-            <strong>{p.label}</strong> <kbd>{keys.name(p.mode)}</kbd>
-          </button>
-        ))}
-      </div>
+      <Section title="Wiper stalk">
+        <Segmented label="Wiper switch" value={mode} onChange={setMode} className="stalk"
+          choices={POSITIONS.map((p) => ({ value: p.mode, label: <strong>{p.label}</strong>, note: p.name, hotkey: keys.name(p.mode) }))} />
+      </Section>
     </Dock>
   )
 }

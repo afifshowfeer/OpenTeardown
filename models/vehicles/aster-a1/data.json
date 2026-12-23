@@ -788,7 +788,7 @@
       "name": "Windscreen",
       "category": "exterior",
       "meshName": "Panel_Windscreen",
-      "description": "Front glass, with the black ceramic band round its edge that hides the adhesive.",
+      "description": "Front glass, with the black ceramic band round its edge that hides the adhesive, and the black cowl at its foot, under the bonnet's back edge, that the wiper spindles stand up through.",
       "group": "Body",
       "carExplode": {
         "direction": [
@@ -5422,7 +5422,7 @@
       "name": "Carpet and mats",
       "category": "interior",
       "meshName": "Int_Carpet",
-      "description": "Moulded carpet over the floor, the tunnel and the seat crossmembers and up the bulkhead under the dashboard, with four mats, a footrest for the driver's left foot and a scuff plate over each sill, lettered at the front doors.",
+      "description": "Moulded carpet over the floor, the tunnel and the seat crossmembers and up the bulkhead under the dashboard, with four mats, a footrest for the driver's left foot and a scuff plate over each sill, lettered at the front doors. The clutch and accelerator pedals, either side of the brake pedal, are part of it here: they only show what a driver's feet reach, and work nothing in this model.",
       "explode": {
         "direction": [
           0,

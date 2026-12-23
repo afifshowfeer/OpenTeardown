@@ -87,6 +87,15 @@ The explorer gives each view its toolbar button, shows only its meshes, moves th
 and side panel. Keep the physics in plain TypeScript with no 3D code (the car's `src/sim/`), so it can be tested on
 its own; the rig only turns its results into node positions.
 
+The controls go in a `Dock` (`@openteardown/core/controls`), built the same way in every view so they read alike:
+
+- `looks={{ looks, value, onChange }}` puts the camera positions in a row over the panel, one tap away (not in Settings).
+- `Section` splits the panel into titled parts, left to right in the order a driver meets them ("Speed", "Brake
+  pedal", "Anti-lock").
+- `Switch` is anything on or off: a symbol, its name, and a lamp lit in the tell-tale's colour (`tone`).
+- `Segmented` is one choice of several, in a row or (`column`) a list; on a phone a list wraps into rows.
+- A key's letter goes in `hotkey`, and shows in the button's corner. `settings` holds the rest: slow motion, see-through.
+
 Shared building blocks: `@openteardown/core/kit.css` (control panels, sliders, readout rows) and
 `@openteardown/core/fluid-pipes` (fluid flowing along a pipe, coloured by its state).
 
