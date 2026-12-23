@@ -18,8 +18,15 @@ function Loading() {
   return active ? <div className="loading">Loading model… {Math.round(progress)}%</div> : null
 }
 
-/** `readouts`: in a working view, the switch for its readouts drawer (the explorer keeps whether it is open). */
-export default function Viewer({ index, pack, readouts }: { index: Index; pack: ModelPack; readouts?: { open: boolean; toggle: () => void } }) {
+/**
+ * `info`: the switch for the information drawer (the car's, or in a working view its readouts); the explorer keeps
+ * whether it is open. `news` puts a dot on it: a picked part's specifications are in it.
+ */
+export default function Viewer({ index, pack, info }: {
+  index: Index
+  pack: ModelPack
+  info?: { open: boolean; toggle: () => void; news?: boolean }
+}) {
   const { focusId, hoveredId, hoveredPart, exploded, drawing, setExploded, toggleDrawing, reset } = useStore()
   const [pointer, setPointer] = useState({ x: 0, y: 0 })
   const [painting, setPainting] = useState(false)
@@ -131,14 +138,20 @@ export default function Viewer({ index, pack, readouts }: { index: Index; pack: 
       )}
       {!working?.immersive && (
         // How the car is shown, apart from what it does: a column of tools at the right edge, as 3D viewers keep them.
-        // Taking it apart and the paint only with no view open; in a view, the switch for its readouts; the drawing style
+        // Taking it apart and the paint only with no view open; the information (a view's readouts); the drawing style
         // and the way home always.
         <div className="view-tools" role="toolbar" aria-label="View" aria-orientation="vertical">
-          {readouts && (
-            <button className="tool" data-tool="readouts" aria-expanded={readouts.open} aria-controls="readouts" onClick={readouts.toggle}
-              title={readouts.open ? 'Hide the readouts' : 'Show the readouts: the figures as it works'}>
-              <Icon name="readouts" />
-              <span>Readouts</span>
+          {info && (
+            <button className={info.news && !info.open ? 'tool has-info' : 'tool'} data-tool={working ? 'readouts' : 'info'}
+              aria-expanded={info.open} aria-controls="readouts"
+              onClick={() => {
+                setPainting(false)
+                info.toggle()
+              }}
+              title={working ? (info.open ? 'Hide the readouts' : 'Show the readouts: the figures as it works')
+                : info.open ? 'Hide the information' : 'About the car, how to look round it, and the picked part'}>
+              <Icon name={working ? 'readouts' : 'info'} />
+              <span>{working ? 'Readouts' : 'Info'}</span>
             </button>
           )}
           {!working && (
@@ -148,7 +161,10 @@ export default function Viewer({ index, pack, readouts }: { index: Index; pack: 
               <span>{exploded ? 'Assemble' : 'Explode'}</span>
             </button>
           )}
-          {!working && <PaintButton pack={pack} open={painting} onToggle={() => setPainting(!painting)} />}
+          {!working && <PaintButton pack={pack} open={painting} onToggle={() => {
+            if (!painting && info?.open) info.toggle() // the paint and the drawer open in the same place
+            setPainting(!painting)
+          }} />}
           <button className="tool" data-tool="drawing" aria-pressed={drawing} onClick={toggleDrawing}
             title={drawing ? 'Back to the rendered look' : 'Show it as a technical line drawing'}>
             <Icon name="drawing" />

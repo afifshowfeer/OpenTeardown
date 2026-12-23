@@ -71,7 +71,7 @@ A working view is a mode that takes over the 3D view to show part of the model r
 | `looks`, `wide` | Camera positions: the nodes to frame and the direction to look from |
 | `Rig` | A component with `useFrame` that moves the model while the view is open, and puts it back when it closes |
 | `Controls` | Overlaid along the bottom of the 3D view |
-| `Readouts` | The side panel: live figures, a diagram, an explanation |
+| `Readouts` | The Readouts drawer (behind its switch in the view tools): live figures, a diagram, an explanation |
 
 How its button looks and where it sits (all optional; the views' order in the pack is their order in the toolbar):
 
@@ -81,7 +81,7 @@ How its button looks and where it sits (all optional; the views' order in the pa
 | `short` | A shorter name for the button when `label` is long (`Engine` for `Engine & gears`) |
 | `blurb` | What it shows, in a line: the button's hover text |
 | `group` | Views of one group sit together, with a thin divider between groups |
-| `featured` | The model's main event: its button comes first, in colour, and the side panel's welcome offers it as a button |
+| `featured` | The model's main event: its button comes first, in colour, and the Info drawer's welcome offers it as a button |
 
 The explorer gives each view its toolbar button, shows only its meshes, moves the camera, and swaps in its controls
 and readouts (a drawer over the 3D view, behind the Readouts switch in the view tools). Keep the physics in plain TypeScript with no 3D code (the car's `src/sim/`), so it can be tested on
