@@ -1,0 +1,59 @@
+{
+ "note": "Draw calls and triangles with everything drawn, from each capture (the capture keeps only the last view whole). The susp views were captured more than once while the camera was tuned; the last of each is kept.",
+ "rc-over": {
+  "all": {
+   "calls": 167,
+   "triangles": 1474691
+  },
+  "level": "full"
+ },
+ "rc-slab": {
+  "all": {
+   "calls": 170,
+   "triangles": 1933893
+  },
+  "level": "full"
+ },
+ "rc-gully": {
+  "all": {
+   "calls": 166,
+   "triangles": 1942732
+  },
+  "level": "full"
+ },
+ "rc-humps": {
+  "all": {
+   "calls": 169,
+   "triangles": 1936935
+  },
+  "level": "full"
+ },
+ "rc-top": {
+  "all": {
+   "calls": 78,
+   "triangles": 1093639
+  },
+  "level": "full"
+ },
+ "susp-66": {
+  "all": {
+   "calls": 1073,
+   "triangles": 2229095
+  },
+  "level": "full"
+ },
+ "susp-70": {
+  "all": {
+   "calls": 1070,
+   "triangles": 2199692
+  },
+  "level": "full"
+ },
+ "susp-40": {
+  "all": {
+   "calls": 1071,
+   "triangles": 2163941
+  },
+  "level": "full"
+ }
+}

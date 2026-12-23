@@ -1294,6 +1294,9 @@ export function openFromUrl(search: string) {
   if (cam && cam.length >= 3 && cam.every(Number.isFinite)) {
     state.setCamera({ mode: 'orbit', yaw: deg(cam[0]), pitch: deg(cam[1]), distance: cam[2] })
   }
+  // `&camera=suspension` (any camera mode): for pictures from that camera.
+  const mode = params.get('camera')
+  if (mode && !cam) state.pickCamera(mode as CameraMode)
   return { hideCar: params.has('nocar') }
 }
 

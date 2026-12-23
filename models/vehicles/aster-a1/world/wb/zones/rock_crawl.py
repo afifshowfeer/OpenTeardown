@@ -228,7 +228,15 @@ def relief(S, O, seed=4410):
     off = 1 - near_line
     h0 = h0 + 0.07 * lump * off * _smooth(h0 / 0.1)
     step = 0.16 * (1 + 0.32 * _fbm(S, O, 2.2, seed + 21, octaves=2) * off)
-    slick = _ledges(h0, step, sharp) + 0.012 * fine
+    # Phase 11 (*provisional*): seen from afar the masses off the lines read as stepped pyramids, their ledges rings
+    # round each dome. Real slickrock breaks along beds that dip: the ledges are cut from tilted planes (about 3 %
+    # along, 2.5 % across), so they run across a mass and die out on its sides; the beds differ in thickness, and some
+    # risers are worn back to slopes. None of it reaches the lines or their clearance (`off` is 0 there).
+    dip = off * (0.03 * (S - 38.0) + 0.025 * O)
+    step = step * (1 + 0.35 * off * _fbm(S, O, 5.0, seed + 25, octaves=2))
+    worn_off = np.clip(0.5 + 1.1 * _fbm(S, O, 2.8, seed + 26, octaves=2), 0, 1)
+    sharp = sharp + off * (0.08 + 0.6 * worn_off ** 2)
+    slick = _ledges(h0 + dip, step, sharp) - dip + 0.012 * fine
     slick *= _smooth((u - 26.5) / 1.0) * _smooth((52.0 - u) / 1.5)
     rock = np.maximum(0.0, slick)
 
@@ -250,7 +258,10 @@ def relief(S, O, seed=4410):
     out = np.clip(wall_d, 0, None)
     peak = 1.0 + 0.6 * _fbm(S, O, 2.5, seed + 10, octaves=2)
     ridge = np.where(out < peak, out / peak, np.clip(1 - (out - peak) / (1.8 + 0.8 * big), 0, 1) ** 1.5)
-    wall = _ledges(ridge * (0.6 + 0.2 * big), 0.15 * (1 + 0.35 * _fbm(S, O, 1.8, seed + 22, octaves=2)), 0.3) + 0.04 * lump * (out > 0)
+    # Its ledges cut from tilted beds too, away from the lines (phase 11, as the slickrock's).
+    dip_w = off * (0.03 * (S - 55.0) - 0.025 * O)
+    wall = _ledges(ridge * (0.6 + 0.2 * big) + dip_w, 0.15 * (1 + 0.35 * _fbm(S, O, 1.8, seed + 22, octaves=2)),
+                   0.3 + off * 0.45 * worn_off ** 2) - dip_w + 0.04 * lump * (out > 0)
     in_gully = _smooth((Sw - 48.5) / 2.0) * _smooth((62.5 - Sw) / 2.0)
     chan = _smooth(-wall_d / 0.25) * _smooth((S - 49.5) / 1.0) * _smooth((61.5 - S) / 1.0)
     floor = 0.05 + tilt_g * np.clip(across / floor_half, -1, 1) + 0.01 * fine
