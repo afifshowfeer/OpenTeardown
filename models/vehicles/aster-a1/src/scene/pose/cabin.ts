@@ -29,8 +29,8 @@ interface Moving {
 }
 
 
-/** The screens' materials: they glow as built, by night too (the Telltale material and the instruments' face with them). */
-const SCREENS = new Set(['Screen', 'ScreenInk', 'Telltale', 'ClusterFace'])
+/** The screens' materials: they glow as built, by night too (the Telltale material, the instruments' face and the infotainment's). */
+const SCREENS = new Set(['Screen', 'ScreenInk', 'Telltale', 'ClusterFace', 'InfoFace'])
 
 const turn = new Quaternion()
 const axis = new Vector3()

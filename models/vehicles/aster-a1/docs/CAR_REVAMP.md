@@ -665,6 +665,7 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 9 Cabin detail, driver's-seat camera | **done 2026-12-23, committed b7bffd6, PR #24 open** | 647,900, 2.3 MB; chase 486,624 in 6 calls, orbit 718,650 in 9; explorer 709 calls (was 683), **686 meshes of 680 (provisional, notes)**; interior 55,000 of 130,000; 16.7 ms a frame as before | 301 tests pass (14 new), types and build clean. Same node names, 6 new. The cabin check passes from four seats (0.33 to 0.53%). Driver's-seat camera in the test drive, as fast as the bonnet camera on phones. Pictures in [after-p9/](car-revamp/after-p9/), the cabin in `inside/`, the Lights view's Dashboard look in `app/dash-*`, the driver's seat in `app/night-driver` and `night-day-driver`. Branch `feature/car-revamp-touch` from `main` (7a48aa3). Notes below |
 | 10 Textures, picker, proof | **done 2026-12-23, committed 3dfde8a, PR #25 open** | 647,900, 2.5 MB, textures 440 KB (120 KB on phones); chase 486,626 in 6 calls, orbit 718,652 in 9; explorer 703 calls, **680 meshes of 680**; 16.7 ms a frame as before | 304 tests pass (3 new), types and build clean. Same node names. Phone emulation: chase 16.7 to 17.3 ms a frame (phase 8: 17 to 19), driver's seat 24.6 and bonnet 27.5 in the same run. Pictures in [after-p10/](car-revamp/after-p10/), the cabin in `inside/`. Branch `feature/car-revamp-finish` from `feature/car-revamp-touch` (PR #24). Notes below |
 | 10b Fixes after phase 10 (user, 2026-12-23): instruments, looking round, nothing inside | **done 2026-12-23, committed 3dfde8a with phase 10, PR #25 open** | 647,100, 2.5 MB; meshes 680 of 680 (none added); driver's seat 149 calls | 309 tests pass (5 new), types and build clean. Phone emulation: chase 16.7, forest 17.0, driver's seat 25.9 ms a frame. Pictures in [after-fixes/](car-revamp/after-fixes/). Same branch as phase 10. Notes below |
+| 11 A smooth, realistic interior (user, 2026-12-23: "the seats and all interior looks like shapes being put together using tape"; and the infotainment) | **done 2026-12-23, not committed** | 687,100, 2.6 MB; interior 82,400 plus door cards 13,400 (95,900 of 130,000); chase 491,614 in 6 calls, orbit 723,640 in 9 (both just inside: notes); 653 primitives as before; driver's seat 149 calls | 312 tests pass (3 new), types and build clean. Phone emulation, old and new model back to back: chase 17.4 to 18.4 ms against 16.6 to 17.9, driver's seat 29.7 to 30.0 against 28.2 to 32.5 (the machine was slower all day than at phase 10). Same node names, no new ones. Pictures in [after-p11/](car-revamp/after-p11/), the cabin in `inside/`, the app in `app/`. Branch `feature/car-revamp-interior` from `feature/car-revamp-finish` (PR #25). Notes below |
 
 **Phase 1, what to know for the next phases**
 
@@ -900,11 +901,31 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
   running after they exit (`docs/revamp/chrome.mjs` closes it with `Browser.close` and exits at once); stop them by hand between measurements.
 - The Blender scene could not be reached, so no `Draft_Aster` was shown in `world.blend`.
 
+**Phase 11, what to know** (the user, 2026-12-23: "revamp infotainment system, also the seats and all interior looks like shapes being put together using tape revampt the interior to more smooth realistic looking one")
+
+- **Seats are sewn covers, not stacked pads.** `cockpit.cushion` lays a rounded box out as a cube's surface (lines straight across the top, a seam on a line) and shapes its top with a height function: bolsters
+  rising out of the fabric centre, a sunk seam where they meet, soft channels across the fabric, a shallow dish (cushions) or a lumbar swell (backrests). Each cushion, backrest and headrest is one surface; fabric and
+  leatherette are told apart by where a face lies. Twin rows of light grey topstitching beside the seams are flat slivers (two triangles each). The rear bench and both rear backs are made the same way, with the
+  places sewn in. Cushions sitting on their frames have no underside.
+- **Infotainment drawn, as the instruments are.** `Int_Infotainment` is a slim gloss black housing with rounded edges, a glass (`InfoFace`, coordinates 0 to 1 across it) and a knurled volume knob under it.
+  `src/scene/infoFace.ts` draws a 10-inch page: a moving map with the route in blue, the next turn (every 900 m, alternately right and left, counting down) and the arrival; what is playing; the range from the fuel
+  gauge (42 l at 6.1 l/100 km, provisional) and the outside air; a status line and seven soft keys. Live while the driver's seat can see it (10 times a second at most, 6 on phones, only when something changed), dark
+  with the key off; the glow comes from the drawing through the same patch as the instruments (`glowFromDrawing` in `clusterFace.ts`).
+- **Dashboard, doors, console:** the dash fascia swells softly, its steps are finer, the knee panel and glovebox face curve, the vents have rounded satin rims (`cabin.bezel`) instead of square rings. The door cards
+  run a smooth curve through their rows instead of straight lines (they looked folded from board), with rounded switch pods. The console has a rounded shoulder, an armrest and lid built like the seats, and rounded
+  rims round the cups (nearly round), the tray, the handbrake slot and the gaiter.
+- **Colours (provisional):** the yellow accent is now a dark graphite satin (`Accent`, with the trim's grain), the stitching a light grey thread (`Stitching`, new, in place of `Accent` in the seats and wheel, so the
+  primitives stay 653). A brighter satin read as a pale band in the app by day. The pale ledge under the dials by day is sunlight on the well's floor (the cabin receives no shadows), as at phase 10.
+- **Budgets:** the chase and orbit cameras draw the cabin from the cheap copy, which now thins the cabin to 15 mm (was 5) and the seats to 25 mm: from 3 to 5 m outside, through glass, the channels and stitching
+  are under a pixel. That brought the copy back to 491,614 of 492,000 (chase) and 723,640 of 724,000 (orbit): no room left, so the next addition must save as it adds. `thin` now keeps the normals for any grid
+  but the shadow's (a 25 mm seat grid equal to the shadow's dropped them and broke the copy).
+- The Blender scene could not be reached, so no `Draft_Aster` was shown in `world.blend`.
+
 Open for the user (carry on with the recommendation meanwhile):
 
 - The Aster becomes a "compact crossover" instead of a hatchback, at the same size. *Assumed yes.*
 - Default paint. *Assumed Meridian Blue.*
-- Cabin colours. *Assumed charcoal and grey with yellow accents.*
+- Cabin colours. *Assumed charcoal and grey; since phase 11 a graphite satin trim and light grey stitching instead of yellow.*
 - A paint picker for visitors. *Assumed yes, in phase 10.*
 - A night switch for the island, so the headlamps can be seen working. *Assumed yes, day stays the default.*
 - A ninth working view for the lights. *Assumed yes.*

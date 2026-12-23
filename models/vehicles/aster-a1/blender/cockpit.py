@@ -21,7 +21,7 @@ def use(names):
     for key, value in names.items():
         if not key.startswith("__") and key not in globals():
             globals()[key] = value
-    global INK, TELLTALE, CLUSTER_FACE
+    global INK, TELLTALE, CLUSTER_FACE, INFO_FACE
     # What the screens show: dials, tiles, letters. It glows a little, as a screen does.
     INK = material("ScreenInk", (0.42, 0.62, 0.80), roughness=0.3, emission=1.0)
     # The instruments' ink and warning symbols in one material, to keep within section 9's meshes: each face's first
@@ -32,6 +32,8 @@ def use(names):
     # The instruments' face: a screen under glossy glass, dark as switched off. The app draws the dials on it and keeps
     # them live (src/scene/clusterFace.ts); its texture coordinates run 0 to 1 across the glass.
     CLUSTER_FACE = material("ClusterFace", (0.010, 0.012, 0.015), roughness=0.12, emission=1.0)
+    # The infotainment's glass, dark as switched off: the app draws its pages on it (src/scene/infoFace.ts).
+    INFO_FACE = material("InfoFace", (0.010, 0.012, 0.015), roughness=0.08, emission=1.0)
 
 
 # --- helpers -----------------------------------------------------------------------------------------
@@ -157,9 +159,140 @@ def axes_matrix(origin, x, y):
 
 
 # --- seats ---------------------------------------------------------------------------------------------
-# Section 7.2: a fabric centre panel in six slabs (five channels between them) between leatherette bolsters, sunk seams, an
-# accent stitch along each bolster, a raked backrest narrower at the shoulders, a headrest on two posts, a plastic shield
-# with the levers, rails on the floor and a map pocket. The outline stays within x +-0.22 of each seat's centre.
+# Phase 11: each cushion, backrest and headrest is one upholstered surface (`cushion`), finely divided, as a sewn cover
+# over foam: a fabric centre panel with soft sewn channels, leatherette bolsters rising out of it, a sunk seam where the two
+# meet with twin topstitching beside it, and edges that roll round with a radius. A plastic shield with the levers, rails
+# on the floor, a map pocket and the headrest posts as before. The outline stays within x +-0.22 of each seat's centre.
+
+T0 = 0.5  # where a cushion's flat middle gives way to its rounded edges, in the cube coordinates `cushion` lays it out in
+
+
+def smooth(a, b, x):
+    """0 below a, 1 above b, a smooth step between (a may be above b, to step down)."""
+    t = min(1.0, max(0.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def seam(d, width=0.004):
+    """How deep a sewn seam pulls the cover in, 0 to 1, at d metres from its line."""
+    return math.exp(-(d / width) ** 2)
+
+
+def cushion_lines(half, radius, spacing, roll=3, extra=()):
+    """One axis' lines, in cube coordinates -1 to 1: evenly across the flat middle at about `spacing` metres, `roll` parts
+    round each edge, and three more at each of `extra` (metres from the middle: a seam or a channel), at it and either side."""
+    core = half - radius
+    count = max(1, round(2 * core / spacing))
+    ts = [-T0 + 2 * T0 * k / count for k in range(count + 1)]
+    for x in extra:
+        for d in (-0.0042, 0.0, 0.0042):
+            if abs(x + d) < core:
+                ts.append((x + d) * T0 / core)
+    ts += [s * (T0 + (1 - T0) * k / roll) for s in (1, -1) for k in range(1, roll + 1)]
+    ts.sort()
+    kept = [ts[0]]
+    for t in ts[1:]:
+        if t - kept[-1] > 0.0012 * T0 / core:
+            kept.append(t)
+    return kept
+
+
+def cushion(bm, matrix, half, radius, lines, height=None, material_at=None, warp=None, bottom=True):
+    """An upholstered cushion: a slab `half` its half sizes with edges rounded to `radius`, in the frame `matrix`, its top
+    (+z) shaped by height(x, y) in metres (bolsters, seams, channels) and each top face given material_at(x, y); the rest is
+    material_at(None, None). `lines`: the three axes' lines (`cushion_lines`). `warp(Vector)` bends the whole slab (a taper,
+    a curl) before it goes into the frame. The bottom's flat middle is one face: it is never seen, or flat behind a seat;
+    without `bottom` there is none, for a cushion sitting on its frame.
+
+    Laid out as a cube's surface, each point pushed to a rounded box: the cube's flat middle is the slab's flat middle, the
+    outer part of each face the edge's first half round, so lines run straight across the top and a seam sits on a line."""
+    cores = [h - radius for h in half]
+    xs, ys, zs = lines
+    verts, canon = {}, {}
+
+    def point(i, j, k):
+        key = (i, j, k)
+        if key in verts:
+            return verts[key]
+        t = (xs[i], ys[j], zs[k])
+        s = [math.copysign(min(1.0, max(0.0, (abs(c) - T0) / (1 - T0))), c) for c in t]
+        n = Vector(s).normalized()
+        p = Vector([cores[a] * min(1.0, max(-1.0, t[a] / T0)) for a in range(3)]) + n * radius
+        if height:
+            p.z += height(p.x, p.y) * ((t[2] + 1) / 2) ** 2
+        canon[key] = p
+        if warp:
+            p = warp(p)
+        v = verts[key] = bm.verts.new(matrix @ p)
+        return v
+
+    nx, ny, nz = len(xs) - 1, len(ys) - 1, len(zs) - 1
+    flat_x = [i for i in range(nx + 1) if abs(xs[i]) <= T0 + 1e-9]
+    flat_y = [j for j in range(ny + 1) if abs(ys[j]) <= T0 + 1e-9]
+    faces = []
+
+    def quad(a, b, c, d, top):
+        f = bm.faces.new((point(*a), point(*b), point(*c), point(*d)))
+        if material_at:
+            if top:
+                centre = sum((canon[k] for k in (a, b, c, d)), Vector()) / 4
+                f.material_index = material_at(centre.x, centre.y)
+            else:
+                f.material_index = material_at(None, None)
+        faces.append(f)
+
+    for i in range(nx):  # top and bottom
+        for j in range(ny):
+            quad((i, j, nz), (i + 1, j, nz), (i + 1, j + 1, nz), (i, j + 1, nz), True)
+            if bottom and not (flat_x[0] <= i < flat_x[-1] and flat_y[0] <= j < flat_y[-1]):
+                quad((i, j, 0), (i, j + 1, 0), (i + 1, j + 1, 0), (i + 1, j, 0), False)
+    if bottom:
+        ring = ([(i, flat_y[0], 0) for i in flat_x] + [(flat_x[-1], j, 0) for j in flat_y[1:]]
+                + [(i, flat_y[-1], 0) for i in reversed(flat_x[:-1])] + [(flat_x[0], j, 0) for j in reversed(flat_y[1:-1])])
+        f = bm.faces.new([point(*k) for k in reversed(ring)])
+        if material_at:
+            f.material_index = material_at(None, None)
+    first = 0 if bottom else next(k for k in range(nz) if zs[k] >= -T0 - 1e-9)  # the sides from where the bottom's roll ends
+    for k in range(first, nz):
+        for i in range(nx):  # front and back
+            quad((i, 0, k), (i + 1, 0, k), (i + 1, 0, k + 1), (i, 0, k + 1), False)
+            quad((i, ny, k), (i, ny, k + 1), (i + 1, ny, k + 1), (i + 1, ny, k), False)
+        for j in range(ny):  # sides
+            quad((0, j, k), (0, j, k + 1), (0, j + 1, k + 1), (0, j + 1, k), False)
+            quad((nx, j, k), (nx, j + 1, k), (nx, j + 1, k + 1), (nx, j, k + 1), False)
+
+
+def topstitch(bm, matrix, half, height, warp, ends, mat_index, step=0.0085):
+    """Twin rows of stitches on a cushion's top, along a seam: `ends` are its two ends (x, y) in metres, the rows 3.5 and 7 mm
+    to one side (the bolster's), given by the sign of the third item. Each stitch is a flat sliver just over the cover: two
+    triangles, where a raised one took eight."""
+    (x0, y0), (x1, y1), side = ends
+    d = Vector((x1 - x0, y1 - y0, 0))
+    length = d.length
+    d.normalize()
+    across = Vector((-d.y, d.x, 0)) * side
+
+    def at(x, y):
+        z = half[2] + height(x, y)
+        p = Vector((x, y, z))
+        n = Vector((height(x - 0.001, y) - height(x + 0.001, y), height(x, y - 0.001) - height(x, y + 0.001), 0.002)).normalized()
+        if warp:
+            q, qn = warp(p), warp(p + n * 0.01)
+            p, n = q, (qn - q).normalized()
+        return matrix @ p, (matrix.to_3x3() @ n).normalized()
+
+    for off in (0.0035, 0.007):
+        count = int(length / step)
+        for k in range(count):
+            a = Vector((x0, y0, 0)) + d * (k * step + 0.001) + across * off
+            b = a + d * step * 0.6
+            pa, na = at(a.x, a.y)
+            pb, _ = at(b.x, b.y)
+            side = (pb - pa).cross(na).normalized() * 0.0008
+            lift = na * 0.0006
+            f = bm.faces.new([bm.verts.new(q + lift) for q in (pa - side, pb - side, pb + side, pa + side)])
+            f.material_index = mat_index
+
 
 FRONT_X = 0.36  # the front seats' centres, either side
 CUSHION = (0.055, 0.395)  # the cushion frame's y and z, under the middle of the cushion
@@ -168,48 +301,98 @@ BACK = (0.25, 0.405)  # where the backrest leans from
 BACK_RAKE = math.radians(-22)  # 22 degrees back from upright
 RAIL_X = 0.150  # the rails, either side of a seat's centre
 
+SEAT_HALF = (0.212, 0.238, 0.052)  # a front cushion
+SEAT_SEAM = 0.112  # where its fabric centre meets the bolsters
+SEAT_CHANNELS = [-0.158, -0.084, -0.010, 0.064, 0.138]
+BACK_HALF = (0.212, 0.318, 0.056)  # a front backrest, laid out with y up it and z out of its front
+BACK_SEAM, BACK_PANEL = 0.108, (-0.262, 0.214)  # its fabric panel's sides, bottom and top
+BACK_CHANNELS = [-0.192, -0.115, -0.038, 0.039, 0.116]
+BACK_TAPER = 0.09  # narrower at the shoulders
+
+
+def seat_height(x, y):
+    """A front cushion's top: the bolsters rise out of the fabric, a seam where they meet, channels across the fabric, a
+    shallow dish where one sits."""
+    ax = abs(x)
+    front = smooth(-0.245, -0.120, y) * smooth(0.245, 0.170, y)
+    h = 0.034 * smooth(SEAT_SEAM + 0.004, SEAT_SEAM + 0.062, ax) * (0.45 + 0.55 * front)
+    h -= 0.0045 * seam(ax - SEAT_SEAM)
+    fabric = smooth(SEAT_SEAM - 0.002, SEAT_SEAM - 0.014, ax)
+    h -= fabric * (0.0042 * sum(seam(y - c, 0.0038) for c in SEAT_CHANNELS) + 0.008 * math.exp(-((y - 0.06) / 0.13) ** 2))
+    h += fabric * 0.0025 * (1 - (ax / SEAT_SEAM) ** 2)
+    return h
+
+
+def back_height(x, y):
+    """A front backrest's front: tall bolsters that ease off at the shoulders, a lumbar swell, seams round the fabric
+    panel, channels across it."""
+    ax = abs(x)
+    shoulders = smooth(0.30, 0.10, y) * smooth(-0.33, -0.22, y)
+    h = 0.040 * smooth(BACK_SEAM + 0.004, BACK_SEAM + 0.066, ax) * (0.35 + 0.65 * shoulders)
+    lo, hi = BACK_PANEL
+    inside = smooth(BACK_SEAM - 0.002, BACK_SEAM - 0.014, ax) * smooth(lo + 0.002, lo + 0.014, y) * smooth(hi - 0.002, hi - 0.014, y)
+    h -= 0.0045 * max(seam(ax - BACK_SEAM) * (lo - 0.01 < y < hi + 0.01), seam(y - lo) * (ax < BACK_SEAM + 0.01),
+                      seam(y - hi) * (ax < BACK_SEAM + 0.01))
+    h -= inside * 0.0042 * sum(seam(y - c, 0.0038) for c in BACK_CHANNELS)
+    h += inside * (0.011 * math.exp(-((y + 0.12) / 0.13) ** 2) + 0.003 * (1 - (ax / BACK_SEAM) ** 2))
+    return h
+
+
+def back_warp(p):
+    return Vector((p.x * (1 - BACK_TAPER * p.y / BACK_HALF[1]), p.y, p.z))
+
+
+def headrest_height(x, y):
+    return 0.008 * max(0.0, 1 - (x / 0.11) ** 2) * max(0.0, 1 - (y / 0.07) ** 2) - 0.003 * seam(y + 0.018, 0.0035)
+
+
+UP = Matrix.Rotation(math.radians(90), 4, "X")  # a cushion stood up: its y runs up, its top faces forward (-y)
+
 
 def front_seat(bm, cx, materials):
-    """One front seat. `materials`: leatherette, fabric, plastic, steel, accent."""
-    leather, fabric, plastic, steel, accent = materials
+    """One front seat. `materials`: leatherette, fabric, plastic, steel, stitching."""
+    leather, fabric, plastic, steel, stitch = materials
     out = 1 if cx > 0 else -1  # the outer side, by the door
-    cushion = frame_matrix((cx, *CUSHION), pitch=CUSHION_PITCH)
-    pad(bm, cushion @ Matrix.Translation((0, 0, -0.004)), (0.205, 0.236, 0.042), power=3.0, segments=16, rings=6, mat_index=leather)
-    for k in range(6):
-        pad(bm, cushion @ Matrix.Translation((0, -0.195 + 0.074 * k, 0.040)), (0.116, 0.0345, 0.019), power=3.6, segments=12, rings=4,
-            mat_index=fabric)
+    cushion_frame = frame_matrix((cx, *CUSHION), pitch=CUSHION_PITCH)
+    seat = cushion_frame @ Matrix.Translation((0, 0, 0.004))
+    cushion(bm, seat, SEAT_HALF, 0.030,
+            (cushion_lines(SEAT_HALF[0], 0.030, 0.03, extra=(-SEAT_SEAM, SEAT_SEAM)),
+             cushion_lines(SEAT_HALF[1], 0.030, 0.03, extra=SEAT_CHANNELS), cushion_lines(SEAT_HALF[2], 0.030, 0.03)),
+            seat_height, lambda x, y: leather if x is None or abs(x) > SEAT_SEAM else fabric, bottom=False)
     for s in (1, -1):
-        pad(bm, cushion @ Matrix.Translation((s * 0.168, 0.0, 0.046)) @ Matrix.Rotation(-s * math.radians(10), 4, "Y"),
-            (0.050, 0.226, 0.048), power=2.8, segments=14, rings=6, mat_index=leather, stitch=(-s * 0.45, accent, 10, "top"))
+        topstitch(bm, seat, SEAT_HALF, seat_height, None, ((s * SEAT_SEAM, -0.20), (s * SEAT_SEAM, 0.205), -s), stitch)
     # The shields: a long one outside with the recline lever at its back and the height lever at its front, a short one inside.
-    pad(bm, cushion @ Matrix.Translation((out * 0.214, 0.0, -0.040)), (0.012, 0.215, 0.048), power=3.2, segments=12, rings=4,
+    pad(bm, cushion_frame @ Matrix.Translation((out * 0.214, 0.0, -0.040)), (0.012, 0.215, 0.048), power=3.6, segments=16, rings=6,
         mat_index=plastic)
-    pad(bm, cushion @ Matrix.Translation((out * 0.229, 0.185, -0.022)) @ Matrix.Rotation(math.radians(-12), 4, "X"),
-        (0.008, 0.050, 0.011), power=2.6, segments=10, rings=4, mat_index=plastic)
-    pad(bm, cushion @ Matrix.Translation((out * 0.229, -0.075, -0.048)) @ Matrix.Rotation(math.radians(18), 4, "X"),
-        (0.008, 0.045, 0.015), power=2.6, segments=10, rings=4, mat_index=plastic)
-    pad(bm, cushion @ Matrix.Translation((-out * 0.208, 0.10, -0.036)), (0.010, 0.11, 0.034), power=3.2, segments=10, rings=4,
+    pad(bm, cushion_frame @ Matrix.Translation((out * 0.229, 0.185, -0.022)) @ Matrix.Rotation(math.radians(-12), 4, "X"),
+        (0.008, 0.050, 0.011), power=2.6, segments=12, rings=5, mat_index=plastic)
+    pad(bm, cushion_frame @ Matrix.Translation((out * 0.229, -0.075, -0.048)) @ Matrix.Rotation(math.radians(18), 4, "X"),
+        (0.008, 0.045, 0.015), power=2.6, segments=12, rings=5, mat_index=plastic)
+    pad(bm, cushion_frame @ Matrix.Translation((-out * 0.208, 0.10, -0.036)), (0.010, 0.11, 0.034), power=3.6, segments=14, rings=5,
         mat_index=plastic)
 
     back = frame_matrix((cx, *BACK), pitch=BACK_RAKE)
-    pad(bm, back @ Matrix.Translation((0, 0.030, 0.315)), (0.208, 0.050, 0.318), power=3.0, segments=16, rings=8, mat_index=leather,
-        taper=0.09)
-    for k in range(6):
-        z = 0.088 + 0.077 * k
-        pad(bm, back @ Matrix.Translation((0, -0.012, z)), (0.112 * (1 - 0.09 * (z - 0.315) / 0.318), 0.019, 0.0362), power=3.6,
-            segments=12, rings=4, mat_index=fabric)
+    rest = back @ Matrix.Translation((0, 0.024, 0.318)) @ UP
+    cushion(bm, rest, BACK_HALF, 0.032,
+            (cushion_lines(BACK_HALF[0], 0.032, 0.03, extra=(-BACK_SEAM, BACK_SEAM)),
+             cushion_lines(BACK_HALF[1], 0.032, 0.032, extra=BACK_CHANNELS + list(BACK_PANEL)),
+             cushion_lines(BACK_HALF[2], 0.032, 0.04)),
+            back_height,
+            lambda x, y: (fabric if x is not None and abs(x) < BACK_SEAM and BACK_PANEL[0] < y < BACK_PANEL[1] else leather),
+            back_warp)
     for s in (1, -1):
-        pad(bm, back @ Matrix.Translation((s * 0.160, -0.030, 0.275)) @ Matrix.Rotation(-s * math.radians(3), 4, "Y")
-            @ Matrix.Rotation(-s * math.radians(18), 4, "Z"),
-            (0.050, 0.052, 0.255), power=2.8, segments=14, rings=7, mat_index=leather, stitch=(-s * 0.5, accent, 12))
+        topstitch(bm, rest, BACK_HALF, back_height, back_warp, ((s * BACK_SEAM, BACK_PANEL[0] + 0.01), (s * BACK_SEAM, 0.28), -s), stitch)
     # The map pocket on the back, and the headrest on its posts, with a collar where each goes in.
-    pad(bm, back @ Matrix.Translation((0, 0.081, 0.205)), (0.150, 0.010, 0.088), power=4.0, segments=12, rings=4, mat_index=plastic)
+    pad(bm, back @ Matrix.Translation((0, 0.087, 0.205)), (0.150, 0.010, 0.088), power=4.0, segments=16, rings=6, mat_index=plastic)
     for s in (1, -1):
-        rod(bm, back @ Vector((s * 0.056, 0.032, 0.600)), back @ Vector((s * 0.056, 0.032, 0.770)), 0.0065, segments=8, mat_index=steel)
-        pad(bm, back @ Matrix.Translation((s * 0.056, 0.032, 0.632)), (0.013, 0.013, 0.008), power=2.4, segments=8, rings=3,
+        rod(bm, back @ Vector((s * 0.056, 0.032, 0.600)), back @ Vector((s * 0.056, 0.032, 0.770)), 0.0065, segments=10, mat_index=steel)
+        pad(bm, back @ Matrix.Translation((s * 0.056, 0.032, 0.634)), (0.013, 0.013, 0.008), power=2.4, segments=10, rings=4,
             mat_index=plastic)
-    pad(bm, back @ Matrix.Translation((0, 0.035, 0.800)) @ Matrix.Rotation(math.radians(6), 4, "X"), (0.125, 0.052, 0.080), power=2.8,
-        segments=16, rings=7, mat_index=leather)
+    head = back @ Matrix.Translation((0, 0.035, 0.800)) @ Matrix.Rotation(math.radians(6), 4, "X") @ UP
+    half = (0.125, 0.080, 0.052)
+    cushion(bm, head, half, 0.040,
+            (cushion_lines(half[0], 0.040, 0.035), cushion_lines(half[1], 0.040, 0.035, extra=(-0.018,)), cushion_lines(half[2], 0.040, 0.03)),
+            headrest_height, lambda x, y: leather)
 
     # Rails on the seat crossmembers, and the legs up to the cushion.
     for s in (1, -1):
@@ -221,7 +404,7 @@ def front_seat(bm, cx, materials):
 
 
 def front_seats(bm):
-    """0 leatherette bolsters and sides, 1 fabric centres, 2 black plastic (shields, rails, posts), 3 accent stitching."""
+    """0 leatherette bolsters and sides, 1 fabric centres, 2 black plastic (shields, rails, posts), 3 stitching."""
     for cx in (FRONT_X, -FRONT_X):
         front_seat(bm, cx, (0, 1, 2, 2, 3))
 
@@ -232,53 +415,112 @@ REAR_BACK = (1.035, 0.515)
 REAR_RAKE = math.radians(-18)
 SPLIT_X = 0.110  # the 60:40 split: the larger part behind the driver
 
+BENCH_HALF = (0.532, 0.232, 0.076)  # the rear cushion, centred 30 mm behind its frame
+BENCH_SEATS = [(-FRONT_X * 0.92, 0.115), (0.0, 0.068), (FRONT_X * 0.92, 0.115)]  # fabric: each place's centre and half width
+BENCH_CHANNELS = [-0.142, -0.068, 0.007, 0.082]
+REAR_BACK_HALF_H = 0.300  # each part of the backrest, up it
+REAR_PANEL = (-0.228, 0.222)
+REAR_CHANNELS = [-0.155, -0.079, -0.003, 0.073, 0.149]
+
+
+def bench_seams():
+    return sorted(c + s * w for c, w in BENCH_SEATS for s in (1, -1))
+
+
+def bench_fabric(x):
+    """How far inside a place's fabric x is, 1 well inside, 0 at or past its seam."""
+    return max(smooth(w - 0.002, w - 0.014, abs(x - c)) for c, w in BENCH_SEATS)
+
+
+def bench_height(x, y):
+    """The rear cushion's top: a place each side and a narrower one in the middle, sewn in, leatherette between them, the
+    outer edges rolled up into low bolsters."""
+    near = min(abs(abs(x - c) - w) for c, w in BENCH_SEATS)
+    h = 0.026 * smooth(0.452, 0.505, abs(x)) * smooth(-0.24, -0.10, y)
+    h += 0.004 * (1 - bench_fabric(x)) * (abs(x) < 0.44)
+    h -= 0.0045 * seam(near)
+    fabric = bench_fabric(x)
+    h -= fabric * 0.0042 * sum(seam(y - c, 0.0038) for c in BENCH_CHANNELS)
+    h -= fabric * 0.006 * math.exp(-((y - 0.03) / 0.12) ** 2) * (abs(x) > 0.1)
+    return h
+
+
+def rear_back_height(x0, x1):
+    places = [(c, w) for c, w in BENCH_SEATS if x0 < c < x1]
+    mid = (x0 + x1) / 2
+
+    def fabric(x, y):
+        xx = x + mid
+        lo, hi = REAR_PANEL
+        return (max(smooth(w - 0.002, w - 0.014, abs(xx - c)) for c, w in places)
+                * smooth(lo + 0.002, lo + 0.014, y) * smooth(hi - 0.002, hi - 0.014, y))
+
+    def height(x, y):
+        xx = x + mid
+        lo, hi = REAR_PANEL
+        f = fabric(x, y)
+        near = min(abs(abs(xx - c) - w) for c, w in places)
+        h = 0.030 * smooth(0.44, 0.50, abs(xx)) * smooth(0.30, 0.18, y)
+        h -= 0.0045 * max(seam(near) * (lo - 0.01 < y < hi + 0.01),
+                          max(seam(y - lo), seam(y - hi)) * any(abs(xx - c) < w + 0.01 for c, w in places))
+        h -= f * 0.0042 * sum(seam(y - c, 0.0038) for c in REAR_CHANNELS)
+        h += f * 0.006 * math.exp(-((y + 0.13) / 0.12) ** 2)
+        return h
+
+    return height, fabric, places
+
 
 def rear_seat(bm):
-    """0 leatherette, 1 fabric, 2 black plastic (tags, straps, collars, posts), 3 accent stitching."""
-    leather, fabric, plastic, steel, accent = 0, 1, 2, 2, 3
-    cushion = frame_matrix((0, *REAR), pitch=REAR_PITCH)
-    pad(bm, cushion @ Matrix.Translation((0, 0.030, -0.030)), (0.532, 0.232, 0.086), power=3.4, segments=24, rings=6, mat_index=leather)
-    for cx in (-FRONT_X, FRONT_X):
-        for k in range(5):
-            pad(bm, cushion @ Matrix.Translation((cx * 0.92, -0.150 + 0.075 * k, 0.054)), (0.115, 0.0345, 0.018), power=3.6, segments=12,
-                rings=4, mat_index=fabric)
-    pad(bm, cushion @ Matrix.Translation((0, 0.0, 0.052)), (0.068, 0.180, 0.020), power=3.4, segments=12, rings=4, mat_index=fabric)
-    for s in (1, -1):
-        pad(bm, cushion @ Matrix.Translation((s * 0.488, 0.0, 0.060)) @ Matrix.Rotation(-s * math.radians(8), 4, "Y"),
-            (0.044, 0.196, 0.042), power=2.8, segments=12, rings=5, mat_index=leather, stitch=(-s * 0.45, accent, 9, "top"))
+    """0 leatherette, 1 fabric, 2 black plastic (tags, straps, collars, posts), 3 stitching."""
+    leather, fabric, plastic, steel, stitch = 0, 1, 2, 2, 3
+    cushion_frame = frame_matrix((0, *REAR), pitch=REAR_PITCH)
+    bench = cushion_frame @ Matrix.Translation((0, 0.030, -0.022))
+    seams = bench_seams()
+    cushion(bm, bench, BENCH_HALF, 0.034,
+            (cushion_lines(BENCH_HALF[0], 0.034, 0.04, extra=seams),
+             cushion_lines(BENCH_HALF[1], 0.034, 0.032, extra=BENCH_CHANNELS), cushion_lines(BENCH_HALF[2], 0.034, 0.04)),
+            bench_height, lambda x, y: fabric if x is not None and bench_fabric(x) > 0.5 else leather, bottom=False)
+    for c, w in BENCH_SEATS[::2]:  # the outer places' seams, stitched on the leatherette's side
+        for s in (1, -1):
+            x = c + s * w
+            topstitch(bm, bench, BENCH_HALF, bench_height, None, ((x, -0.19), (x, 0.19), -s), stitch)
 
     back = frame_matrix((0, *REAR_BACK), pitch=REAR_RAKE)
     for x0, x1 in ((-0.532, SPLIT_X - 0.003), (SPLIT_X + 0.003, 0.532)):
-        pad(bm, back @ Matrix.Translation(((x0 + x1) / 2, 0.045, 0.268)), ((x1 - x0) / 2, 0.055, 0.300), power=3.4, segments=20, rings=8,
-            mat_index=leather)
+        mid = (x0 + x1) / 2
+        half = ((x1 - x0) / 2, REAR_BACK_HALF_H, 0.055)
+        height, fabric_at, places = rear_back_height(x0, x1)
+        part = back @ Matrix.Translation((mid, 0.045, 0.268)) @ UP
+        cushion(bm, part, half, 0.030,
+                (cushion_lines(half[0], 0.030, 0.04, extra=[c + s * w - mid for c, w in places for s in (1, -1)]),
+                 cushion_lines(half[1], 0.030, 0.034, extra=REAR_CHANNELS + list(REAR_PANEL)), cushion_lines(half[2], 0.030, 0.04)),
+                height, lambda x, y, f=fabric_at: fabric if x is not None and f(x, y) > 0.5 else leather)
     # The sides, over the wheelhouses: a bolster each, standing between the back and the body side up to the parcel shelf.
     for s in (1, -1):
         pad(bm, back @ Matrix.Translation((s * 0.600, 0.070, 0.230)) @ Matrix.Rotation(-s * math.radians(6), 4, "Y"), (0.085, 0.110, 0.265),
-            power=3.0, segments=14, rings=6, mat_index=leather)
-    for cx in (-FRONT_X, FRONT_X):
-        for k in range(6):
-            pad(bm, back @ Matrix.Translation((cx * 0.92, -0.008, 0.075 + 0.076 * k)), (0.112, 0.018, 0.0358), power=3.6, segments=10,
-                rings=4, mat_index=fabric)
-    pad(bm, back @ Matrix.Translation((-0.012, -0.006, 0.262)), (0.068, 0.018, 0.215), power=3.4, segments=10, rings=4, mat_index=fabric)
-    for s in (1, -1):
-        pad(bm, back @ Matrix.Translation((s * 0.482, -0.022, 0.265)) @ Matrix.Rotation(-s * math.radians(15), 4, "Z"),
-            (0.046, 0.048, 0.240), power=2.8, segments=12, rings=6, mat_index=leather, stitch=(-s * 0.5, accent, 11))
+            power=3.0, segments=20, rings=10, mat_index=leather)
     # Headrests: two outer, a lower one in the middle.
-    for cx, z, half in ((-FRONT_X * 0.92, 0.660, (0.110, 0.045, 0.068)), (FRONT_X * 0.92, 0.660, (0.110, 0.045, 0.068)),
-                        (-0.012, 0.615, (0.090, 0.040, 0.052))):
+    for cx, z, half in ((-FRONT_X * 0.92, 0.660, (0.110, 0.068, 0.045)), (FRONT_X * 0.92, 0.660, (0.110, 0.068, 0.045)),
+                        (-0.012, 0.615, (0.090, 0.052, 0.040))):
         for s in (1, -1):
-            rod(bm, back @ Vector((cx + s * 0.048, 0.045, 0.540)), back @ Vector((cx + s * 0.048, 0.045, z - 0.03)), 0.006, segments=8,
+            rod(bm, back @ Vector((cx + s * 0.048, 0.045, 0.540)), back @ Vector((cx + s * 0.048, 0.045, z - 0.03)), 0.006, segments=10,
                 mat_index=steel)
-            pad(bm, back @ Matrix.Translation((cx + s * 0.048, 0.045, 0.566)), (0.012, 0.012, 0.007), power=2.4, segments=8, rings=3,
+            pad(bm, back @ Matrix.Translation((cx + s * 0.048, 0.045, 0.570)), (0.012, 0.012, 0.007), power=2.4, segments=10, rings=4,
                 mat_index=plastic)
-        pad(bm, back @ Matrix.Translation((cx, 0.048, z)), half, power=2.8, segments=14, rings=6, mat_index=leather)
+        head = back @ Matrix.Translation((cx, 0.048, z)) @ UP
+        r = 0.034
+        cushion(bm, head, half, r, (cushion_lines(half[0], r, 0.035), cushion_lines(half[1], r, 0.035, extra=(-0.014,)),
+                                    cushion_lines(half[2], r, 0.03)),
+                lambda x, y, hx=half[0], hy=half[1]: (0.006 * max(0.0, 1 - (x / hx) ** 2) * max(0.0, 1 - (y / hy) ** 2)
+                                                      - 0.003 * seam(y + 0.014, 0.0035)),
+                lambda x, y: leather)
     # ISOFIX tags at the foot of the outer backs, and a strap at each part's outer shoulder to fold it.
     for cx in (-FRONT_X * 0.92, FRONT_X * 0.92):
         for s in (1, -1):
-            pad(bm, back @ Matrix.Translation((cx + s * 0.125, -0.034, 0.030)), (0.012, 0.004, 0.014), power=3.0, segments=8, rings=3,
+            pad(bm, back @ Matrix.Translation((cx + s * 0.125, -0.036, 0.030)), (0.012, 0.004, 0.014), power=3.0, segments=8, rings=3,
                 mat_index=plastic)
     for x in (-0.44, 0.44):
-        pad(bm, back @ Matrix.Translation((x, 0.060, 0.566)) @ Matrix.Rotation(math.radians(30), 4, "X"), (0.020, 0.004, 0.016),
+        pad(bm, back @ Matrix.Translation((x, 0.062, 0.566)) @ Matrix.Rotation(math.radians(30), 4, "X"), (0.020, 0.004, 0.016),
             power=3.0, segments=8, rings=3, mat_index=plastic)
 
 
@@ -304,8 +546,8 @@ def rim_point(a):
 
 
 def steering_wheel(bm):
-    """0 leatherette rim and hub, 1 black plastic, 2 satin silver, 3 accent stitching."""
-    leather, plastic, silver, accent = range(4)
+    """0 leatherette rim and hub, 1 black plastic, 2 satin silver, 3 stitching."""
+    leather, plastic, silver, stitch = range(4)
     m = wheel_matrix()
     count, around = 56, 10
     angles = [math.tau * k / count for k in range(count)]
@@ -331,7 +573,7 @@ def steering_wheel(bm):
         for j in range(around):
             bm.faces.new((a[j], b[j], b[(j + 1) % around], a[(j + 1) % around])).material_index = leather
     for k in range(0, count, 2):
-        dash(bm, stitch_at[k][0], stitch_at[(k + 1) % count][0], stitch_at[k][1], width=0.002, height=0.001, mat_index=accent)
+        dash(bm, stitch_at[k][0], stitch_at[(k + 1) % count][0], stitch_at[k][1], width=0.002, height=0.001, mat_index=stitch)
 
     # Spokes: the side ones carry the switch pads, the bottom one a silver strip.
     for s in (1, -1):
@@ -426,9 +668,14 @@ def console(bm):
     for hole, depth in ((TRAY, 0.022), (CUPS[0], 0.062), (CUPS[1], 0.062), (SLOT, 0.030), (GAITER, 0.020)):
         a, b, c, d = hole
         cabin.inner_well(bm, top, steps(a, b, 2), steps(c, d, 2), depth, up, mat_index=plastic)
+    # Rounded rims over the openings' square edges (phase 11): the cups' nearly round, the rest a satin frame.
+    for a, b, c, d in CUPS:
+        cabin.bezel(bm, top, a, b, c, d, 0.024, 0.0105, up, mat_index=trim, lift=0.0022, depth=0.006)
+    for (a, b, c, d), r in ((TRAY, 0.008), (SLOT, 0.006), (GAITER, 0.010)):
+        cabin.bezel(bm, top, a, b, c, d, r, 0.0055, up, mat_index=silver, lift=0.0016)
     # The sides: a rounded shoulder from the top down to the tunnel's carpet.
-    shoulder = [(0.090, CONSOLE_TOP), (0.097, CONSOLE_TOP - 0.003), (0.101, CONSOLE_TOP - 0.010), (CONSOLE_X + 0.002, CONSOLE_TOP - 0.022),
-                (CONSOLE_X + 0.004, CONSOLE_FOOT)]
+    shoulder = [(0.090 + 0.012 * math.sin(a), CONSOLE_TOP - 0.012 + 0.012 * math.cos(a)) for a in steps(0, math.pi / 2, 6)]
+    shoulder += [(CONSOLE_X + 0.003, CONSOLE_TOP - 0.040), (CONSOLE_X + 0.004, CONSOLE_FOOT)]
     for s in (1, -1):
         def side(y, k, s=s):
             i = min(int(k), len(shoulder) - 2)
@@ -445,26 +692,26 @@ def console(bm):
     for x in (-0.022, 0.022):
         box(bm, (x - 0.008, TRAY[2] + 0.0005, CONSOLE_TOP - 0.016), (x + 0.008, TRAY[2] + 0.003, CONSOLE_TOP - 0.009), silver)
         box(bm, (x - 0.006, TRAY[2] + 0.002, CONSOLE_TOP - 0.0145), (x + 0.006, TRAY[2] + 0.0035, CONSOLE_TOP - 0.0105), plastic)
-    # The handbrake slot's surround.
-    a, b, c, d = SLOT
-    for lo, hi in (((a - 0.006, c - 0.006), (b + 0.006, c)), ((a - 0.006, d), (b + 0.006, d + 0.006)),
-                   ((a - 0.006, c), (a, d)), ((b, c), (b + 0.006, d))):
-        box(bm, (lo[0], lo[1], CONSOLE_TOP), (hi[0], hi[1], CONSOLE_TOP + 0.003), silver)
     # The gaiter, the lever and its knob, with the pattern on top.
-    pad(bm, Matrix.Translation(GEAR + Vector((0, 0, 0.010))), (0.044, 0.044, 0.042), power=2.4, segments=14, rings=6, mat_index=leather,
+    pad(bm, Matrix.Translation(GEAR + Vector((0, 0, 0.010))), (0.044, 0.044, 0.042), power=2.4, segments=20, rings=8, mat_index=leather,
         cone=0.68)
     rod(bm, GEAR + Vector((0, 0, 0.040)), GEAR + Vector((0, 0.012, 0.050)), 0.012, segments=12, mat_index=silver)
     rod(bm, GEAR + Vector((0, 0.010, 0.045)), GEAR + Vector((0, 0.008, 0.138)), 0.0065, segments=8, mat_index=silver)
     knob = GEAR + Vector((0, 0.006, 0.160))
-    pad(bm, Matrix.Translation(knob), (0.024, 0.029, 0.026), power=2.6, segments=14, rings=6, mat_index=leather)
+    pad(bm, Matrix.Translation(knob), (0.024, 0.029, 0.026), power=2.6, segments=20, rings=8, mat_index=leather)
     pad(bm, Matrix.Translation(knob + Vector((0, 0, 0.022))), (0.020, 0.024, 0.006), power=3.2, segments=12, rings=4, mat_index=plastic)
     lift = knob.z + 0.0275
     for text, dy in (("1 3 5", -0.008), ("2 4 R", 0.008)):
         lettering(bm, text, 0.0105, lambda u, v, dy=dy: (Vector((knob.x - u, knob.y + dy - v, lift)), up), 0.0006, silver)
-    # The armrest: a charcoal box with a padded lid, hinged at the back.
-    prism_y(bm, [(-0.098, CONSOLE_FOOT), (0.098, CONSOLE_FOOT), (0.100, 0.530), (0.092, 0.548), (-0.092, 0.548), (-0.100, 0.530)],
-            CONSOLE_Y[1] - 0.002, 0.440, mat_index=trim)
-    pad(bm, Matrix.Translation((0, 0.328, 0.566)), (0.097, 0.118, 0.024), power=3.4, segments=16, rings=5, mat_index=leather)
+    # The armrest: a charcoal box with rounded edges and a padded lid, sewn like the seats, hinged at the back.
+    half = (0.100, 0.1135, 0.072)
+    cushion(bm, Matrix.Translation((0, 0.3265, 0.476)), half, 0.012,
+            (cushion_lines(half[0], 0.012, 1.0), cushion_lines(half[1], 0.012, 1.0), cushion_lines(half[2], 0.012, 1.0)), None,
+            lambda x, y: trim)
+    half = (0.097, 0.118, 0.024)
+    cushion(bm, Matrix.Translation((0, 0.328, 0.563)), half, 0.018,
+            (cushion_lines(half[0], 0.018, 0.03, extra=(-0.066, 0.066)), cushion_lines(half[1], 0.018, 0.04), cushion_lines(half[2], 0.018, 1.0)),
+            lambda x, y: 0.005 * max(0.0, 1 - (x / 0.08) ** 2) - 0.0025 * seam(abs(x) - 0.066, 0.0035), lambda x, y: leather)
     box(bm, (-0.03, 0.208, 0.536), (0.03, 0.214, 0.552), plastic)  # the lid's catch
 
 
@@ -611,33 +858,39 @@ def infotainment_matrix():
     return axes_matrix(p + (turn @ Vector((0, 1, 0))) * 0.003, across, Vector((0, 0, 1)))
 
 
+INFO_HALF = (0.1215, 0.0745)  # the infotainment's glass, either side of its middle and up (src/scene/infoFace.ts INFO_GLASS)
+INFO_BEZEL = 0.0045
+
+
 def infotainment(bm):
-    """0 black plastic, 1 screen, 2 ink."""
-    plastic, screen, ink = range(3)
+    """0 gloss black housing, 1 the screen (InfoFace), 2 satin silver: the volume knob's ring. A slim housing with rounded
+    edges, standing 15 mm off the stack, 4.5 mm of gloss black round a glass whose pages the app draws live
+    (src/scene/infoFace.ts): the map, what is playing, the trip, a row of soft keys along its foot. Its texture coordinates
+    run 0 to 1 across the glass. Under it the volume knob."""
+    black, screen, silver = range(3)
     m = infotainment_matrix()
-    flat(bm, m, rect(-0.1245, -0.076, 0.1245, 0.076), 0.012, mat_index=plastic)
-    g = m @ Matrix.Translation((0, 0, 0.012))
-    flat(bm, g, rect(-0.1215, -0.0625, 0.1215, 0.0730), 0.0006, mat_index=screen)
-    s = g @ Matrix.Translation((0, 0, 0.0006))
-    # The home screen: a status line with the time, eight app tiles, a large media tile.
-    flat(bm, s, rect(-0.118, 0.0645, 0.118, 0.0655), 0.0003, mat_index=ink)
-    lettering(bm, "12:30", 0.0075, lambda u, v: (s @ Vector((0.104 + u, 0.0695 + v, 0)), m.to_3x3() @ Vector((0, 0, 1))), 0.0003, ink)
-    for i in range(4):
-        for j in range(2):
-            u, v = -0.098 + 0.034 * i, 0.030 - 0.042 * j
-            flat(bm, s, rect(u - 0.012, v - 0.012, u + 0.012, v + 0.012), 0.0003, mat_index=ink)
-    for lo, hi in (((0.040, -0.052), (0.116, -0.050)), ((0.040, 0.058), (0.116, 0.060)), ((0.040, -0.050), (0.042, 0.058)),
-                   ((0.114, -0.050), (0.116, 0.058))):
-        flat(bm, s, rect(lo[0], lo[1], hi[0], hi[1]), 0.0003, mat_index=ink)
-    flat(bm, s, rect(0.052, -0.040, 0.104, -0.036), 0.0003, mat_index=ink)
-    flat(bm, s, rect(0.064, -0.010, 0.092, 0.034), 0.0003, mat_index=ink)
-    # Five keys and the volume knob in a row under it.
-    for i in range(5):
-        u = -0.108 + 0.039 * i
-        flat(bm, m @ Matrix.Translation((u, -0.087, 0)), rect(-0.016, -0.0045, 0.016, 0.0045), 0.004, lift=-0.004, mat_index=plastic)
-        flat(bm, m @ Matrix.Translation((u, -0.087, 0)), rect(-0.004, -0.0006, 0.004, 0.0006), 0.0003, lift=0.0, mat_index=ink)
-    flat(bm, m @ Matrix.Translation((0.098, -0.087, 0)), disc(0.0095, 16), 0.014, lift=-0.004, mat_index=plastic)
-    flat(bm, m @ Matrix.Translation((0.098, -0.087, 0)), rect(-0.0008, 0.003, 0.0008, 0.008), 0.0004, lift=0.010, mat_index=ink)
+    w, h = INFO_HALF
+    half = (w + INFO_BEZEL, h + INFO_BEZEL, 0.0075)
+    r = 0.004
+    cushion(bm, m @ Matrix.Translation((0, 0, half[2] - 0.0005)), half, r,
+            (cushion_lines(half[0], r, 1.0), cushion_lines(half[1], r, 1.0), cushion_lines(half[2], r, 1.0)), None, lambda x, y: black)
+    front = 2 * half[2] - 0.0005
+    flat(bm, m, rect(-w, -h, w, h), 0.0005, lift=front - 0.0002, mat_index=screen)
+    uv = bm.loops.layers.uv.verify()
+    to_face = m.inverted()
+    for f in bm.faces:
+        if f.material_index == screen:
+            for loop in f.loops:
+                p = to_face @ loop.vert.co
+                # Up from the lower left, as Blender counts: glTF's export turns them to count down from the top, as the canvas does.
+                loop[uv].uv = (min(1.0, max(0.0, (p.x + w) / (2 * w))), min(1.0, max(0.0, (p.y + h) / (2 * h))))
+    # The volume knob under the glass: a knurled ring with a black cap.
+    k = m @ Matrix.Translation((0, -h - INFO_BEZEL - 0.0125, 0))
+    teeth = 24
+    ring = [(0.0105 if j % 2 else 0.0099) * Vector((math.cos(math.tau * j / (2 * teeth)), math.sin(math.tau * j / (2 * teeth)), 0))
+            for j in range(2 * teeth)]
+    flat(bm, k, [(p.x, p.y) for p in ring], 0.013, lift=-0.003, mat_index=silver)
+    flat(bm, k, disc(0.0086, 20), 0.0142, lift=-0.003, mat_index=black)
 
 
 # --- belts ---------------------------------------------------------------------------------------------------

@@ -2002,9 +2002,9 @@ def build_interior():
     assembly = empty("Interior_Assembly")
     wheel = child_group("Int_Steering", assembly)
     # Turning the wheel anticlockwise (to the left) is a turn about the column, towards the driver.
-    make("Int_SteeringWheel", cockpit.steering_wheel, [cabin.LEATHER, PLASTIC, SILVER, cabin.ACCENT], wheel, pivot=STEERING_CENTRE,
+    make("Int_SteeringWheel", cockpit.steering_wheel, [cabin.LEATHER, PLASTIC, SILVER, cabin.STITCH], wheel, pivot=STEERING_CENTRE,
          props={"steerMotion": "turn", "axis": gl(-COLUMN_AXIS), "ratio": 1.0})
-    seat = [cabin.LEATHER, cabin.FABRIC, PLASTIC, cabin.ACCENT]
+    seat = [cabin.LEATHER, cabin.FABRIC, PLASTIC, cabin.STITCH]
     for name, builder, materials in [
         ("Int_Dashboard", cabin.dashboard, [cabin.SOFT, cabin.TRIM, cabin.ACCENT, PLASTIC, GLOSS_BLACK]),
         ("Int_Carpet", cabin.carpet, [cabin.CARPET, cabin.CARPET_MAT, SILVER, PLASTIC]),
@@ -2012,7 +2012,7 @@ def build_interior():
         ("Int_PillarTrim", cabin.pillar_trim, [cabin.HEADLINER, cabin.TRIM]),
         ("Int_BootTrim", cabin.boot_trim, [cabin.CARPET, cabin.TRIM, LIT_CABIN]),
         ("Int_Cluster", cockpit.cluster, [cockpit.CLUSTER_FACE, cockpit.TELLTALE]),
-        ("Int_Infotainment", cockpit.infotainment, [PLASTIC, SCREEN, cockpit.INK]),
+        ("Int_Infotainment", cockpit.infotainment, [GLOSS_BLACK, cockpit.INFO_FACE, SILVER]),
         ("Int_Console", cockpit.console, [cabin.TRIM, cabin.LEATHER, SILVER]),
         ("Int_FrontSeats", cockpit.front_seats, seat),
         ("Int_RearSeat", cockpit.rear_seat, seat),
