@@ -1,4 +1,5 @@
-import { lazy } from 'react'
+import { createElement, lazy } from 'react'
+import { Icon, type IconName } from '@openteardown/core/controls'
 import type { WorkingView } from '@openteardown/core/views'
 import DriveRig from './scene/DriveRig.tsx'
 import DriveControls from './ui/DriveControls.tsx'
@@ -46,27 +47,42 @@ import TestDriveReadouts from './ui/TestDriveReadouts.tsx'
 import { useTestDrive } from './sim/testDriveStore.ts'
 import { testDriveRole } from './sim/testDriveView.ts'
 
-/** The car's working views, in toolbar order. */
+const icon = (name: IconName) => createElement(Icon, { name })
+
+/**
+ * The car's working views, in toolbar order (2026-12-23): the test drive first, the car's main event; then what makes
+ * it go (engine and gears, cooling), what steers, carries and stops it (steering, suspension, brakes), and its body's
+ * systems (lights, wipers, climate). The order runs from the bonnet back to the cabin, as a driver meets them.
+ */
 export const views: WorkingView[] = [
-  { id: 'drive', label: 'Drive', leave: 'Leave drive view', store: useDrive, role: driveRole, looks: LOOKS, wide: ['all'],
-    Rig: DriveRig, Controls: DriveControls, Readouts: DriveReadouts },
-  { id: 'steer', label: 'Steer', leave: 'Leave steering view', store: useSteer, role: steerRole, looks: STEER_LOOKS,
-    wide: ['all', 'top'], Rig: SteerRig, Controls: SteerControls, Readouts: SteerReadouts },
-  { id: 'suspension', label: 'Suspension', leave: 'Leave suspension view', store: useSusp, role: suspRole,
-    looks: SUSP_LOOKS, wide: ['all', 'under'], Rig: SuspRig, Controls: SuspControls, Readouts: SuspReadouts },
-  { id: 'brake', label: 'Brake', leave: 'Leave brake view', store: useBrake, role: brakeRole, looks: BRAKE_LOOKS,
-    wide: ['all', 'above'], Rig: BrakeRig, Controls: BrakeControls, Readouts: BrakeReadouts },
-  { id: 'wipers', label: 'Wipers', leave: 'Leave wipers view', store: useWipers, role: wiperRole, looks: WIPER_LOOKS,
-    wide: ['all', 'front'], Rig: WiperRig, Controls: WiperControls, Readouts: WiperReadouts },
-  // The garage and its beams are loaded only when the view opens.
-  { id: 'lights', label: 'Lights', leave: 'Leave lights view', store: useLights, role: lightRole, looks: LIGHT_LOOKS,
-    wide: ['all', 'wall'], Rig: LightRig, Controls: LightControls, Readouts: LightReadouts, World: lazy(() => import('./scene/LightGarage.tsx')) },
-  { id: 'climate', label: 'AC & Heater', leave: 'Leave AC & heater view', store: useAc, role: acRole, looks: AC_LOOKS,
-    wide: ['all'], Rig: AcRig, Controls: AcControls, Readouts: AcReadouts },
-  { id: 'cooling', label: 'Engine Cooling', leave: 'Leave engine cooling view', store: useCool, role: coolRole,
-    looks: COOL_LOOKS, wide: ['all'], Rig: CoolRig, Controls: CoolControls, Readouts: CoolReadouts },
   // The island's code is loaded only when the view opens.
-  { id: 'testdrive', label: 'Test drive', leave: 'Leave test drive', store: useTestDrive, role: testDriveRole,
+  { id: 'testdrive', label: 'Test drive', leave: 'Leave test drive', icon: icon('road'), featured: true,
+    blurb: 'drive it round an island, in full screen', store: useTestDrive, role: testDriveRole,
     looks: { chase: { label: 'Chase', frame: [], from: [0, 0.3, -1] } }, Rig: TestDriveRig, Controls: TestDriveControls,
     Readouts: TestDriveReadouts, World: lazy(() => import('./scene/World.tsx')), ownsCamera: true, far: 2500, immersive: true },
+  { id: 'drive', label: 'Engine & gears', short: 'Engine', leave: 'Leave engine view', icon: icon('engine'), group: 'go',
+    blurb: 'start the engine, work the clutch and gears, and follow the power to the wheels',
+    store: useDrive, role: driveRole, looks: LOOKS, wide: ['all'], Rig: DriveRig, Controls: DriveControls, Readouts: DriveReadouts },
+  { id: 'cooling', label: 'Engine cooling', short: 'Cooling', leave: 'Leave engine cooling view', icon: icon('cooling'), group: 'go',
+    blurb: 'coolant through pump, thermostat, radiator and heater', store: useCool, role: coolRole,
+    looks: COOL_LOOKS, wide: ['all'], Rig: CoolRig, Controls: CoolControls, Readouts: CoolReadouts },
+  { id: 'steer', label: 'Steering', leave: 'Leave steering view', icon: icon('wheel'), group: 'chassis',
+    blurb: 'the wheel, column, rack and pinion turning the front wheels', store: useSteer, role: steerRole, looks: STEER_LOOKS,
+    wide: ['all', 'top'], Rig: SteerRig, Controls: SteerControls, Readouts: SteerReadouts },
+  { id: 'suspension', label: 'Suspension', leave: 'Leave suspension view', icon: icon('suspension'), group: 'chassis',
+    blurb: 'springs and dampers over bumps', store: useSusp, role: suspRole,
+    looks: SUSP_LOOKS, wide: ['all', 'under'], Rig: SuspRig, Controls: SuspControls, Readouts: SuspReadouts },
+  { id: 'brake', label: 'Brakes', leave: 'Leave brake view', icon: icon('brakes'), group: 'chassis',
+    blurb: 'pedal to wheels: servo, master cylinder, ABS, calipers and drums', store: useBrake, role: brakeRole, looks: BRAKE_LOOKS,
+    wide: ['all', 'above'], Rig: BrakeRig, Controls: BrakeControls, Readouts: BrakeReadouts },
+  // The garage and its beams are loaded only when the view opens.
+  { id: 'lights', label: 'Lights', leave: 'Leave lights view', icon: icon('lights'), group: 'body',
+    blurb: 'every lamp, its wiring and fuses, in a dark garage', store: useLights, role: lightRole, looks: LIGHT_LOOKS,
+    wide: ['all', 'wall'], Rig: LightRig, Controls: LightControls, Readouts: LightReadouts, World: lazy(() => import('./scene/LightGarage.tsx')) },
+  { id: 'wipers', label: 'Wipers', leave: 'Leave wipers view', icon: icon('wipers'), group: 'body',
+    blurb: 'the motor and linkage that sweep the windscreen', store: useWipers, role: wiperRole, looks: WIPER_LOOKS,
+    wide: ['all', 'front'], Rig: WiperRig, Controls: WiperControls, Readouts: WiperReadouts },
+  { id: 'climate', label: 'AC & heater', short: 'Climate', leave: 'Leave AC & heater view', icon: icon('climate'), group: 'body',
+    blurb: 'air conditioning and heating: compressor, condenser, blend door', store: useAc, role: acRole, looks: AC_LOOKS,
+    wide: ['all'], Rig: AcRig, Controls: AcControls, Readouts: AcReadouts },
 ]
