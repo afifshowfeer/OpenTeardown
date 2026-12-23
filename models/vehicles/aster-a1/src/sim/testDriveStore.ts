@@ -616,7 +616,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   setXray: (xray) => set({ xray }),
   pickCamera: (mode) => {
     if (!isSystemCamera(mode)) live.driving = mode
-    get().setCamera(isSystemCamera(mode) ? { mode, yaw: 0, pitch: 0, distance: 1 } : mode === 'orbit' ? { ...CHASE, mode } : { mode })
+    get().setCamera(isSystemCamera(mode) || mode === 'driver' ? { mode, yaw: 0, pitch: 0, distance: 1 } : mode === 'orbit' ? { ...CHASE, mode } : { mode })
   },
   cycleDriving: () => {
     const mode = get().camera.mode

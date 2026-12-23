@@ -15,6 +15,7 @@ import { COOL_LOOKS } from '../sim/coolView.ts'
  *   with speed (`chaseStep`); never below the ground under it.
  * - **Bonnet:** low over the bonnet, fixed to the body, looking ahead.
  * - **Driver's seat:** at the driver's eyes, right-hand seat, fixed to the body: the cabin, the instruments and the road.
+ *   A drag (or the pad's look stick) turns the driver's head round the cabin; a double tap looks ahead again.
  * - **Orbit:** round the moving car with the mouse or a finger (drag to turn, wheel or pinch to zoom). It follows the
  *   car's heading with the chase camera's lag, so a bend swings the view round smoothly rather than locked to the body.
  * - **Trackside:** a fixed point beside the road ahead that turns to follow the car past it, then hops on
@@ -44,6 +45,45 @@ const BONNET = { eye: new Vector3(0, 1.20, 0.95), target: new Vector3(0, 1.20 - 
  */
 const DRIVER_PITCH = (5 * Math.PI) / 180
 const DRIVER = { eye: new Vector3(-0.36, 1.16, -0.38), target: new Vector3(-0.36, 1.16 - 20.38 * Math.tan(DRIVER_PITCH), 20) }
+/**
+ * Looking round from the driver's seat: the head turns on the neck, 0.08 m below the eyes and 0.1 m behind them, as far
+ * as a seated driver turns it (yaw positive to the car's left: over either shoulder to the rear seats; up to the
+ * headlining, down to the footwell). The camera's own yaw and pitch, added to the seat's straight-ahead look.
+ */
+export const DRIVER_LOOK = { yaw: 2.4, up: 0.5, down: 0.75 }
+/**
+ * The driver's-seat near plane: the head turned towards the door brings the B pillar and the door card within 0.3 m
+ * (the world's near plane, which cut them open); 0.12 m keeps them whole, and the road 500 m off still resolves to
+ * 0.1 m of depth.
+ */
+const DRIVER_NEAR = 0.12
+const NECK = new Vector3(0, -0.08, -0.1)
+const lookDir = new Vector3()
+const headEye = new Vector3()
+const turnHead = new Quaternion()
+const pitchAxis = new Vector3()
+
+/** The driver's look after turning by (`dYaw`, `dPitch`) radians, held within what a seated driver can turn. */
+export const driverLook = (c: Pick<CameraState, 'yaw' | 'pitch'>, dYaw: number, dPitch: number) => ({
+  yaw: Math.max(-DRIVER_LOOK.yaw, Math.min(DRIVER_LOOK.yaw, c.yaw + dYaw)),
+  pitch: Math.max(-DRIVER_LOOK.down, Math.min(DRIVER_LOOK.up, c.pitch + dPitch)),
+})
+
+/** Where the driver's eyes are and the point they look at (car frame), for a head turned by yaw and pitch. */
+export const driverEyes = (yaw: number, pitch: number, eye: Vector3, target: Vector3) => {
+  lookDir.copy(DRIVER.target).sub(DRIVER.eye)
+  headEye.copy(NECK).negate()
+  // Up and down first (about the car's left-right axis), then round (about the vertical): the horizon stays level.
+  pitchAxis.set(1, 0, 0)
+  turnHead.setFromAxisAngle(pitchAxis, -pitch)
+  lookDir.applyQuaternion(turnHead)
+  headEye.applyQuaternion(turnHead)
+  turnHead.setFromAxisAngle(Y, yaw)
+  lookDir.applyQuaternion(turnHead)
+  headEye.applyQuaternion(turnHead)
+  eye.copy(DRIVER.eye).add(NECK).add(headEye)
+  target.copy(eye).add(lookDir)
+}
 
 type Frame = { frame: string[]; from: [number, number, number]; scale?: number }
 
@@ -165,7 +205,7 @@ export class TestDriveCameras {
     camera.up.copy(Y)
     if (c.mode !== 'trackside') {
       this.trackside.ready = false
-      this.lens(camera, LENS.fov)
+      this.lens(camera, LENS.fov, c.mode === 'driver' ? DRIVER_NEAR : LENS.near)
     }
     if (c.mode !== 'orbit') this.orbitFollow.ready = false
     switch (c.mode) {
@@ -199,8 +239,9 @@ export class TestDriveCameras {
       }
       case 'driver': {
         this.chase.ready = false
-        camera.position.copy(DRIVER.eye).applyMatrix4(ctx.body)
-        camera.lookAt(v.copy(DRIVER.target).applyMatrix4(ctx.body))
+        driverEyes(c.yaw, c.pitch, camera.position, v)
+        camera.position.applyMatrix4(ctx.body)
+        camera.lookAt(v.applyMatrix4(ctx.body))
         return
       }
       case 'orbit': {
@@ -241,9 +282,10 @@ export class TestDriveCameras {
   }
 
   /** Sets a perspective camera's field of view when it changes. */
-  private lens(camera: Camera, fov: number) {
-    if (!(camera instanceof PerspectiveCamera) || Math.abs(camera.fov - fov) < 0.05) return
+  private lens(camera: Camera, fov: number, near = LENS.near) {
+    if (!(camera instanceof PerspectiveCamera) || (Math.abs(camera.fov - fov) < 0.05 && camera.near === near)) return
     camera.fov = fov
+    camera.near = near
     camera.updateProjectionMatrix()
   }
 

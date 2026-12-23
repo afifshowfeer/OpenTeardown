@@ -99,6 +99,19 @@ dd { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; ali
 
 
 
+/* Paint picker (ModelPack.paints): a panel over the toolbar */
+.paint-dot { display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.4em; border-radius: 50%; border: 1px solid #ffffff55; vertical-align: -0.08em; }
+.paint-panel {
+  position: absolute; bottom: 4.2rem; left: 50%; translate: -50% 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem 0.9rem;
+  max-width: calc(100% - 1rem); padding: 0.55rem 0.8rem; background: #0b0e12e6; border: 1px solid #2c3541; border-radius: 10px;
+}
+.paint-swatches { display: flex; gap: 0.45rem; }
+.paint-swatch { width: 2rem; height: 2rem; padding: 0; border-radius: 50%; border: 2px solid #ffffff30; }
+.paint-swatch[aria-checked='true'] { border-color: #ff8a1f; box-shadow: 0 0 0 2px #0b0e12, 0 0 0 3px #ff8a1f; }
+.paint-name { min-width: 9rem; color: #c9d3df; font-size: 0.9rem; }
+.paint-roof { display: flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; white-space: nowrap; }
+.viewport.driving .paint-panel { top: 4.2rem; bottom: auto; }
+
 /* Working views: the toolbar moves to the top while one is open */
 .viewport.driving .toolbar { top: 0.8rem; bottom: auto; }
 

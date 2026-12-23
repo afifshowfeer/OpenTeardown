@@ -6,8 +6,8 @@ import type { Plugin } from 'vite'
 
 /**
  * Makes the built site installable and able to open offline: after `vite build` writes `sw.js` from
- * `serviceWorker.js`, with the list of the build's files to pre-cache (all but the worlds, which are cached as they
- * are used, and source maps) and a version hashed from their contents. The manifest and icons are in `public/`;
+ * `serviceWorker.js`, with the list of the build's files to pre-cache (all but the worlds and textures, which are
+ * cached as they are used, and source maps) and a version hashed from their contents. The manifest and icons are in `public/`;
  * `src/install.ts` registers the worker. Nothing happens in dev, where a worker's cache would only get in the way.
  */
 export function serviceWorker(): Plugin {
@@ -28,7 +28,8 @@ export function serviceWorker(): Plugin {
           const rel = relative(outDir, file).split(sep).join('/')
           if (statSync(file).isDirectory()) {
             if (rel !== 'worlds') walk(file)
-          } else if (rel !== 'sw.js' && !rel.endsWith('.map')) files.push(rel)
+          // Textures come in two sizes, of which a device loads one: cached as they are used, not on install.
+          } else if (rel !== 'sw.js' && !rel.endsWith('.map') && !rel.endsWith('.ktx2')) files.push(rel)
         }
       }
       walk(outDir)

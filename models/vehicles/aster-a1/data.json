@@ -21,12 +21,12 @@
       "name": "Body structure",
       "category": "exterior",
       "meshName": "Body_Structure",
-      "description": "The steel body the panels bolt to: a five-door hatchback unibody. Open it on its own and the parts show their steel grade, the way car makers draw them: grey mild steel, green high-strength, yellow advanced high-strength, red press-hardened boron steel, silver aluminium. The red cage round the cabin (sills, A and B pillars, roof rails, windscreen header) is the strongest, so the cabin keeps its shape in a crash, while the front and rear rails are softer and fold up to absorb it. Simplified for demonstration.",
+      "description": "The steel body the panels bolt to: a five-door compact crossover unibody. Open it on its own and the parts show their steel grade, the way car makers draw them: grey mild steel, green high-strength, yellow advanced high-strength, red press-hardened boron steel, silver aluminium. The red cage round the cabin (sills, A and B pillars, roof rails, windscreen header) is the strongest, so the cabin keeps its shape in a crash, while the front and rear rails are softer and fold up to absorb it. Simplified for demonstration.",
       "group": "Body",
       "specs": [
         {
           "label": "Body style",
-          "value": "Five-door hatchback",
+          "value": "Five-door compact crossover",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -38,14 +38,21 @@
         },
         {
           "label": "Overall length",
-          "value": 4050,
+          "value": 4081,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Overall width",
-          "value": 1750,
+          "value": 1790,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall height",
+          "value": 1571,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"

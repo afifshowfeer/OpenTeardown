@@ -1,6 +1,6 @@
 # Car revamp: the Aster A1's body, paint, cabin and lights
 
-Status: **phases 0 to 7 built** (2026-12-20): the outside of the car is finished, its lamps work, and its headlamps light the island by night. Next is phase 8, the cabin shell. Tracker task 8. This is the brief for the sessions that do the work.
+Status: **all ten phases built** (2026-12-23): the outside, the working lamps and the night, the finished cabin and the things in it, the driver's seat, textures and the paint picker. Section 13 has what each phase left open. Tracker task 8. This is the brief for the sessions that did the work.
 
 The user's request: take the look, feel and realism of the Aster A1 up a level. The exterior body, the colour quality and the
 interior, with much more detail, taking inspiration from cars like the Chevrolet Trax. **Not the physics and not how anything works**, with one addition the
@@ -278,6 +278,10 @@ on it. There is no orange: that is the colour of a selected part.
 **Paint picker:** six swatches in the explorer's toolbar (and the black roof switch), remembered in the browser. `ModelPack` gets an optional `paints` list;
 the `Paint` material's colour, metalness and roughness are set from it. The test drive's copy of the car reads the materials every frame, so it follows.
 
+*Built in phase 10:* `ModelPack.paints` (`packages/core/src/views.ts`) with a `roof` option, `packages/core/src/paint.ts` (the choice per model, kept in `localStorage`), and a **Paint** button in the toolbar opening the six
+swatches and a "Black roof" switch over it (`ui/PaintPicker.tsx`; outside the toolbar, which scrolls on phones). The roof is `Panel_Roof` in gloss black; the test drive's copy gives roof paint a colour slot of its own
+(`userData.paintGroup`). No flake: section 12 cuts it first, and at 0.38 roughness it would not show.
+
 ### 6.3 Everything else
 
 | Material | New or changed | Look |
@@ -317,6 +321,12 @@ largest side. All textures tile at real size.
 | Paint flake, normal | 128 | Metallic paint, desktop only |
 
 Make them with scripts or take them from Poly Haven (CC0, credited by the build). Ship as KTX2, as the world does (`world/bake_textures.mjs`, `src/scene/worldTextures.ts`; the decoder is already served).
+
+*Built in phase 10:* five normal maps drawn by `textures/make_textures.mjs` from tileable height fields (pebble grain, leatherette plates, a plain weave, carpet loops, felt) and encoded by the world's
+`bake_textures.mjs`: 440 KB full size, 120 KB at half for touch screens. They are **not in `model.glb`** (Blender cannot write KTX2): the pack's `dress` step (`ModelPack.dress`, new in `packages/core`)
+lays them on the materials by name (`src/scene/carTextures.ts`: tile size in metres and strength each). The materials marked `textured=True` in the build get texture coordinates in metres (`unwrap`).
+Left out, provisional: the atlas (the screens, symbols, labels and plate are real geometry since phases 3 and 9, and look sharp at any distance); the fabric's second tone (normal only); the flake.
+`look.py` renders do not show the textures, the app does.
 
 ## 7. Interior
 
@@ -653,7 +663,8 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
 | 7 Beams and night | **done 2026-12-20, committed db46ada, PR #18 merged** | Model unchanged (600,200, 2.1 MB); same calls and triangles as phase 6; 16.7 ms a frame as before | 243 tests pass (5 new), types and build clean. Pictures in [after-p7/](car-revamp/after-p7/) (`night-*` by night). Notes below |
 | 8 Rear lamps, red on the road, cabin shell | **done 2026-12-22, committed e9fc4a2, PR #22 open** | 634,800, 2.3 MB; chase 482,116 in 6 calls, orbit 714,142 in 9; explorer 683 calls (was 650), 660 meshes of 680; 16.7 ms a frame as before | 287 tests pass, types and build clean. Same 363 node names, 9 new. The build checks the cabin from four seats (0.17 to 0.33% painted metal, slivers at joins). 9.3 done, 9.2 not (notes). Pictures in [after-p8/](car-revamp/after-p8/), the cabin in `inside/`. Branch `feature/car-revamp-cabin` from `main` (c1fa9ab). Notes below |
 | 9 Cabin detail, driver's-seat camera | **done 2026-12-23, committed b7bffd6, PR #24 open** | 647,900, 2.3 MB; chase 486,624 in 6 calls, orbit 718,650 in 9; explorer 709 calls (was 683), **686 meshes of 680 (provisional, notes)**; interior 55,000 of 130,000; 16.7 ms a frame as before | 301 tests pass (14 new), types and build clean. Same node names, 6 new. The cabin check passes from four seats (0.33 to 0.53%). Driver's-seat camera in the test drive, as fast as the bonnet camera on phones. Pictures in [after-p9/](car-revamp/after-p9/), the cabin in `inside/`, the Lights view's Dashboard look in `app/dash-*`, the driver's seat in `app/night-driver` and `night-day-driver`. Branch `feature/car-revamp-touch` from `main` (7a48aa3). Notes below |
-| 10 Textures, picker, proof | not started | | |
+| 10 Textures, picker, proof | **done 2026-12-23, committed 3dfde8a, PR #25 open** | 647,900, 2.5 MB, textures 440 KB (120 KB on phones); chase 486,626 in 6 calls, orbit 718,652 in 9; explorer 703 calls, **680 meshes of 680**; 16.7 ms a frame as before | 304 tests pass (3 new), types and build clean. Same node names. Phone emulation: chase 16.7 to 17.3 ms a frame (phase 8: 17 to 19), driver's seat 24.6 and bonnet 27.5 in the same run. Pictures in [after-p10/](car-revamp/after-p10/), the cabin in `inside/`. Branch `feature/car-revamp-finish` from `feature/car-revamp-touch` (PR #24). Notes below |
+| 10b Fixes after phase 10 (user, 2026-12-23): instruments, looking round, nothing inside | **done 2026-12-23, committed 3dfde8a with phase 10, PR #25 open** | 647,100, 2.5 MB; meshes 680 of 680 (none added); driver's seat 149 calls | 309 tests pass (5 new), types and build clean. Phone emulation: chase 16.7, forest 17.0, driver's seat 25.9 ms a frame. Pictures in [after-fixes/](car-revamp/after-fixes/). Same branch as phase 10. Notes below |
 
 **Phase 1, what to know for the next phases**
 
@@ -848,6 +859,46 @@ If something has to go, cut from the bottom: paint flake, black roof option, roo
   chase, front, side, town, forest, straight, night and the driver's seat, desktop and phone emulation. In the test drive the stalk turns 6° on the indicator, the button sinks 2 mm on the hazards and each symbol lights
   (read from the scene). Not checked: all six paints and the black roof, the wipers' sweep and full lock by hand (nothing near them changed; the build checks the tyres), a replay from the driver's seat, a real phone.
 - The Blender scene could not be reached this session (no MCP server running), so no `Draft_Aster` was shown in `world.blend`.
+
+**Phase 10, what to know**
+
+- **Paint picker** (6.2): six colours and a black roof from the toolbar's **Paint** button, remembered per model; works in every working view and follows into the test drive (its copy reads the materials).
+  Packs without `paints` show no button (the Aster Lumen).
+- **Textures** (6.4): see the note there. The explorer, the Lights view and the test drive's inside cameras (bonnet, driver's seat, systems) show them; the copy outside does not. Leatherette at 0.3 strength, as
+  more sparkled on the wheel rim up close.
+- **Meshes back to 680 of 680.** The instruments' ink and six warning symbols are one material, `Telltale` (the six `Telltale…` materials and the cluster's `ScreenInk` are gone from `Int_Cluster`): each face's texture coordinate
+  says which it is, and `src/scene/telltaleShader.ts` (installed by the dress step) lights each with its own colour and keeps unlit ones dark. `CabinPoser` drives it. Without the app the symbols show as ink.
+- **Words:** "compact crossover" in `data.json`, `index.ts`, `package.json`, both READMEs and `apps/explorer/index.html`; the body's sizes from the model (4,081 x 1,790 x 1,571 mm, height with the rails); the wheel specs were right
+  since phase 4. The pack's README describes the new body, the paint and the cabin.
+- **Previews and share picture:** `build.py -- --render` made new `blender/previews/`; `apps/explorer/public/og-image.jpg` is made from `car_exploded.png` as the root README says, with "Lights" and the night added to its list.
+- **Budgets at the end** (section 9): model 647,900 of 850,000; interior 55,000 of 130,000; chase 486,626 of 492,000; orbit 718,652 of 724,000; draw calls 6 and 9 (7 and 10 with glare); meshes 680 of 680;
+  `model.glb` 2.5 MB of 3.2; textures 440 KB of 1.5 MB, 120 KB of 0.5 MB on phones.
+- Still wrong beside `before/`: the column shaft under the wheel from some angles; the black roof covers the roof panel only, not the spoiler; the textures are subtle from the home view's distance, as they should be,
+  but show best in the driver's seat. The checklist in section 11 was gone through with pictures (`after-p10/app`), not every item by hand: paints were tried, the wipers' sweep and full lock not (unchanged).
+- **Phone level:** the Light level's chase, front, side and night views look as on the desktop, with no tears from thinning; frame times in the table. The textures come in two sizes and are left out of the
+  service worker's install list (`apps/explorer/pwa.ts`): each device caches the one it uses when it first loads it, so a phone downloads about 120 KB for them and the model grew by 0.15 MB.
+- The Blender scene could not be reached (no MCP server running), so no `Draft_Aster` was shown in `world.blend`.
+
+**Fixes after phase 10, what to know** (the user, 2026-12-23: "the instrument cluster ... looks cartoonish it needs to be realistic", "the drivers view cam when moved it goes back to orbit view ... I want to see the insides during move", "in that view the dust effects of car movement on mud is also going inside of vehicle")
+
+- **Instruments drawn, not built.** The cluster's dials were raised shapes in the model (arcs, nine ticks, a thick needle, a big gear letter on flat blue). Now `Int_Cluster` is the glass (`ClusterFace`, dark as a
+  screen switched off, coordinates 0 to 1 across it) and the six warning symbols (`Telltale`, unchanged scheme, no ink faces left); `src/scene/clusterFace.ts` draws the face on a canvas: speedometer 0 to 200 and rev counter
+  0 to 7 with fine graduations, numerals and a red zone from 6,000 (the limiter is 6,380), thin lit needles on dark hubs, the gear in a frame and the speed in figures between them, fuel and coolant as segments along the
+  dials' feet, outside temperature and time along the top (under the rim from the seat), the odometer along the bottom. The symbols' places are shared with `cockpit.py` (`TELLTALE_AT`, a test keeps them equal).
+- **Live while driving:** needles follow the revs and the road speed, damped; fuel from what has been burnt (42 l tank, starting three quarters full, provisional); the odometer counts on from 12,486 km. Drawn again at
+  most 20 times a second (12 on phones, at three quarters the size), only while the driver's seat can see it, in either window; key off dims it to an unlit screen. The explorer and the bench views show it at rest, key on.
+- **Its glow comes from the drawing** (a shader patch): the material keeps its dark glow colour as built, since the explorer puts the colour back after every hover and the test drive's copy reads it; that colour only
+  scales the drawing (the night's boost, at most 12 times).
+- **Looking round from the driver's seat.** A drag (mouse or finger) or the pad's look stick turns the driver's head instead of switching to the orbit camera, and it stays turned while driving; a double tap or choosing
+  the camera again looks ahead. The head turns on the neck (8 cm below and 10 cm behind the eyes), up to 2.4 rad either way (over the shoulder to the rear seats), 0.5 up and 0.75 down. The mouse turns the way it moves,
+  a finger drags the view. The wheel and pinch do nothing there. The driver's seat's near plane is 0.12 m (the world's 0.3 cut the B pillar open with the head turned to the door).
+- **Nothing from outside shows inside the cabin** (`src/scene/cabinCut.ts`): dust, spray, stones and clods (`worldEffects.ts`), and the plants and branches the car drives through (`worldScatter.ts`, the forest
+  trail had ferns and fir branches across the rear seats), are cut away inside the cabin's shape measured from the model (carpet to headlining, inside the door glass, behind the dash and windscreen, ahead of the tailgate).
+  Dust is cut for every camera; plants only while a camera inside the car draws (driver's seat, bonnet), since every plant paying for the test slowed a phone's chase camera from 16.6 to 24 to 29 ms.
+- `docs/car-revamp/look-around.mjs` drives off on loose ground and photographs the driver's seat looking ahead, left, right, back and down.
+- Still wrong, not asked for: the infotainment screen is still the old flat blue with white tiles; the explorer's day light makes the cabin's pale trim look washed out. The capture scripts leave their headless Chrome
+  running after they exit (`docs/revamp/chrome.mjs` closes it with `Browser.close` and exits at once); stop them by hand between measurements.
+- The Blender scene could not be reached, so no `Draft_Aster` was shown in `world.blend`.
 
 Open for the user (carry on with the recommendation meanwhile):
 

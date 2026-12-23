@@ -111,7 +111,7 @@ ALU = material("AluminiumStructure", (0.78, 0.80, 0.83), metallic=0.85, roughnes
 LENS = material("ClearLens", (0.02, 0.025, 0.03), roughness=0.03, alpha=0.10)  # dark, or it veils what is behind it
 GLOSS_BLACK = material("GlossBlack", srgb("#0B0C0D"), roughness=0.4, coat=1.0)  # window frames, the screens' edges
 SILVER = material("SatinSilver", srgb("#B9BCC0"), metallic=0.5, roughness=0.35)  # silver paint: bare metal goes black in the dark studio
-CLADDING = material("Cladding", srgb("#1C1D1F"), roughness=0.7)
+CLADDING = material("Cladding", srgb("#1C1D1F"), roughness=0.7, textured=True)
 # Lamps that light together are one material, a circuit: the app finds them by these names (docs/CAR_REVAMP.md, 8.1). Only
 # the daytime blades glow in the model itself.
 BLADES = {side: material(f"LitBlade{side}", (0.92, 0.96, 1.0), roughness=0.1, emission=2.0) for side in "LR"}
@@ -2011,7 +2011,7 @@ def build_interior():
         ("Int_Headliner", cabin.headliner, [cabin.HEADLINER, PLASTIC, LIT_CABIN]),
         ("Int_PillarTrim", cabin.pillar_trim, [cabin.HEADLINER, cabin.TRIM]),
         ("Int_BootTrim", cabin.boot_trim, [cabin.CARPET, cabin.TRIM, LIT_CABIN]),
-        ("Int_Cluster", cockpit.cluster, [SCREEN, cockpit.INK, *cockpit.TELLTALES.values()]),
+        ("Int_Cluster", cockpit.cluster, [cockpit.CLUSTER_FACE, cockpit.TELLTALE]),
         ("Int_Infotainment", cockpit.infotainment, [PLASTIC, SCREEN, cockpit.INK]),
         ("Int_Console", cockpit.console, [cabin.TRIM, cabin.LEATHER, SILVER]),
         ("Int_FrontSeats", cockpit.front_seats, seat),
