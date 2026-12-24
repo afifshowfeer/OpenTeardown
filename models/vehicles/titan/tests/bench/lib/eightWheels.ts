@@ -16,8 +16,13 @@
  * twisted to (wind-up stays wound), and lets go when the wheel turns back. κ' is held within ±1.5 (sliding). Its stiffness
  * for the implicit step is r·dFx/dκ'·dκ'/dω, never below zero. The carcass is damped as the car's contact patch is
  * (5,000 N·s/m on 120,000 N/m: 0.04 s times its stiffness), Fd = 0.04·Fz·μ·C·B·dκ'/dt, so that at a standstill, where the
- * relaxation term no longer damps anything, the truck does not rock on its tyres for seconds. State lives in the rig's
- * buffer; nothing allocated per step.
+ * relaxation term no longer damps anything, the truck does not rock on its tyres for seconds. Past the force's peak
+ * (κ' above 0.117) the patch is sliding, and κ' is slide, not stretch: when the slide stops (the patch's speed over the
+ * road below 0.05 m/s, as a locked wheel coming to rest) the patch sticks with the stretch that gives the same force, on
+ * the rising side of the curve, so the force does not jump and a stopped truck rocks back a few centimetres instead of
+ * being pushed backwards by a slide that has ended. Only with `stickAfterSlide` (phase 4's air rig turns it on): it
+ * also fires in phase 3's runs wherever a wheel comes to rest after slipping, and those stay as committed. Phase 6's
+ * tyres should do this always. State lives in the rig's buffer; nothing allocated per step.
  */
 
 import { AERO, AXLE_Z, G, GEOMETRY, MASS, TYRE } from '../../../src/spec.ts'
@@ -28,6 +33,16 @@ const C = 1.65
 const KAPPA_MAX = 1.5
 /** Carcass damping over stiffness, s (the car's patch: 5,000 / 120,000). */
 const CARCASS_TAU = 0.04
+/** κ' at the force's peak: C·atan(B·κ) = π/2. */
+const KAPPA_PEAK = Math.tan(Math.PI / (2 * C)) / B
+/** Below this speed of the patch over the road, m/s, a sliding patch sticks. */
+const STICK_SPEED = 0.05
+
+/** The stretch on the rising side of the curve that gives the same force as κ' (past the peak). */
+function stuck(kap: number) {
+  const f = Math.sin(C * Math.atan(B * Math.abs(kap)))
+  return (Math.sign(kap) * Math.tan(Math.asin(f) / C)) / B
+}
 
 export interface GroundSetup {
   kind: 'truck' | 'rollers'
@@ -90,6 +105,8 @@ export class EightWheelGround {
   push = 0
   private s: Float64Array = new Float64Array(SIZE)
   private readonly theta: number
+  /** A slide that has stopped sticks (see above). Off: phase 3's tyre. */
+  stickAfterSlide = false
   private readonly sigma = TYRE.relaxation.road.along
   private readonly r = TYRE.rollingRadius
 
@@ -141,6 +158,9 @@ export class EightWheelGround {
   tyre(i: number, omega: number, h: number, loads: WheelLoads) {
     const r = this.r, sig = this.sigma
     const v = this.contactSpeed(i)
+    // A slide that has stopped sticks (see above).
+    const k0 = this.s[KAP + i]
+    if (this.stickAfterSlide && Math.abs(k0) > KAPPA_PEAK && Math.abs(omega * r - v) < STICK_SPEED) this.s[KAP + i] = stuck(k0)
     const relax = 1 + (h * Math.abs(v)) / sig
     let kap = (this.s[KAP + i] + (h * (omega * r - v)) / sig) / relax
     let clamped = false
