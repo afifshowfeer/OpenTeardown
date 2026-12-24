@@ -6,6 +6,7 @@ import { LAYERS } from './worldGround.ts'
 import { loadGlb, loadJson } from './worldData.ts'
 import { replace } from './shaderPatch.ts'
 import { BOUNCE } from './worldSky.ts'
+import { sightReactions } from '../sim/sightReactions.ts'
 
 /**
  * The sights along the roads (world/wb/zones/sights.py says what they are; bake_sights.py writes them): everything that
@@ -83,7 +84,7 @@ export function versionAt(radius: number, d: number, full: boolean, was = 3): nu
   return 3
 }
 
-interface Placed { id: number; kind: number; radius: number; base: Matrix4; move?: Move; version: number; x: number; y: number; z: number }
+interface Placed { id: number; kind: number; radius: number; base: Matrix4; move?: Move; version: number; x: number; y: number; z: number; reacted?: boolean }
 
 export class Sights {
   readonly group = new Group()
@@ -172,6 +173,7 @@ export class Sights {
     const next = this.waiting.shift()
     if (next) this.put(next.kind, next.version, next.geometry)
     const turnNow = this.frame++ % SHARE
+    const react = sightReactions
     for (let i = 0; i < this.placed.length; i++) {
       const p = this.placed[i]
       if (i % SHARE === turnNow) {
@@ -185,6 +187,23 @@ export class Sights {
         }
       }
       if (p.move && p.version < 3) this.batch.setMatrixAt(p.id, moveAt(p.move, t, matrix).premultiply(p.base))
+      else if (react && p.version < 3) {
+        // A sheep stepped away, the rocking stone swinging (sightReactions.ts; the island's x, y are glTF's x, -z).
+        const sheep = react.sheepAt(i), rock = sheep ? null : react.rockAt(i)
+        if (sheep && (sheep.dx || sheep.dy)) {
+          this.batch.setMatrixAt(p.id, matrix.makeTranslation(sheep.dx, sheep.dz, -sheep.dy).multiply(p.base))
+          p.reacted = true
+        } else if (rock && rock.angle) {
+          turn.setFromAxisAngle(axis.set(rock.ax, 0, -rock.ay), rock.angle)
+          matrix.makeRotationFromQuaternion(turn)
+          pivot.makeTranslation(p.x, p.y, p.z)
+          this.batch.setMatrixAt(p.id, matrix.premultiply(pivot).multiply(unpivot.makeTranslation(-p.x, -p.y, -p.z)).multiply(p.base))
+          p.reacted = true
+        } else if (p.reacted) {
+          this.batch.setMatrixAt(p.id, p.base)
+          p.reacted = false
+        }
+      }
     }
   }
 
@@ -199,6 +218,8 @@ export class Sights {
 }
 
 const matrix = new Matrix4()
+const pivot = new Matrix4()
+const unpivot = new Matrix4()
 
 /** The geometries of one file, by name, their colours and surfaces under names three.js does nothing with. */
 async function versions(file: string) {

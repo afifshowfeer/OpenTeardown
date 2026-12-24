@@ -79,7 +79,8 @@ test('low things: everything under 0.45 m is ground and no solid, everything lar
     }
   }
   assert.equal(T.solids.length, bare.solids.length + high)
-  assert.equal(T.lowThings.length, low)
+  // And the sights' climbable tops (task 10 phase 3), one low thing each.
+  assert.equal(T.lowThings.length, low + T.topBoxes.length)
   t.diagnostic(`${low} low things to climb, ${high} scatter solids, ${rocks} rocks among them`)
   assert.ok(low > 2000 && rocks > 1000)
 })

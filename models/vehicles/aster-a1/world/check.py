@@ -252,10 +252,21 @@ def game_reads(out):
         bad = [f.get("from") for f in fitted if not sound(f)]
         check(len(fitted) == col["pieces"] and not bad, f"collision: {len(fitted)} pieces in collision.bin from {col['objects'].get('solid', 0)} "
               f"solid objects, every one a sound shape" + (f" ({bad[:3]})" if bad else ""))
-        # Sights' own solids wait for phase 3; signs are solid only when they say so.
-        live_hand = [f.get("name") or f["kind"] for f in feats if not f.get("fitted") and not str(f.get("name", "")).startswith("sight_")
+        # Signs are solid only when they say so; the sights' animals keep their hand-written solids (`hand`, phase 3).
+        live_hand = [f.get("name") or f["kind"] for f in feats if not f.get("fitted") and not f.get("hand")
                      and ((f["kind"] in ("solid", "wall", "barrier") and f.get("solid", True) is not False)
                           or (f["kind"] == "sign" and f.get("solid")))]
+        # Phase 3: the sights fitted too, and what a car climbs on them as ground (collision.bin's tops).
+        tops = getattr(wbc.read_bin, "tops", [])
+        n_tops = sum(f.get("tops", 0) for f in feats if f["kind"] in ("collision", "collision_late"))
+        sights_fit = sum(1 for f in fitted if not f["from"][0].isupper())
+        check(sights_fit > 500 and col["objects"].get("sight", 0) >= 50, f"collision: the sights fitted to their models "
+              f"({col['objects'].get('sight', 0)} objects, {sights_fit} pieces)")
+        tops_ok = all(t["cols"] >= 1 and t["rows"] >= 1 and np.isfinite(t["z"]).any() and np.isfinite([t["x0"], t["y0"], t["z0"]]).all() for t in tops)
+        check(len(tops) == n_tops and len(tops) >= 5 and tops_ok, f"collision: {len(tops)} climbable tops on the sights "
+              f"(steps, plinths, bases), every one sound")
+        animals = [f for f in feats if f.get("hand") and str(f.get("name", "")).startswith("sight_")]
+        check(len(animals) >= 12, f"collision: the sights' {len(animals)} animals keep their own solids")
         check(not live_hand, f"collision: no hand-written solid left beside the fitted ones ({len(col['replaced'])} replaced, "
               f"{len(col['undrawn'])} with nothing drawn switched off)" + (f": {live_hand[:5]}" if live_hand else ""))
         if os.path.exists(sc_path):

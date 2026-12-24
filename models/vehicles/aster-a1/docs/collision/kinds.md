@@ -19,8 +19,20 @@ The kinds:
   paint, kerbs, ramps, humps, the rock field. Decision 8: anything a tyre can climb is ground.
 - **movable**: knocked over and pushed by the car (`src/sim/movables.ts`), not cut into pieces: the features say where.
 - **drive-through**: drawn but felt by nothing: plants the car pushes through.
-- **sight**: every object in the sights' collections (`WB_Sights`, `WB_Moving_sights`), whatever its name: fitted piece by
-  piece in phase 3; until then their hand-written solids stay as phase 1 left them.
+- **sight**: every object in the sights' collections (`WB_Sights`, `WB_Moving_sights`), whatever its name. Since task 10
+  phase 3 (*provisional*): the still ones are fitted piece by piece as **solid** is, and their hand-written boxes and
+  cylinders (which stood over doorways, gaps and the space under arches) are left out; what a car climbs on them is ground,
+  not solid: each cell's highest face up over something drawn under it (its lowest where the space under it is open: a
+  floor under a lintel), where every rise from the ground or the top beside it is no more than 0.25 m (a squared step; the
+  scatter's rounded stones go to 0.45), a top higher than that only over something drawn under it (steps, a plinth, the
+  dolmen's base, a low wall, fallen stones), and only where the tops within 0.18 m of it differ by no more than that (a
+  tyre's footing: a battered wall's face or a roof's eaves, a little higher every 4 cm, is not climbed). Sent to the game as
+  grids of heights (collision_sights.bin's tops, felt as the scatter's small stones are). Two passes: the tops over the bare
+  ground, then every object's band over the felt ground with them (a car up on a plinth meets what stands 0.2 to 1.4 m over
+  it). A face higher than a rise beside open ground stays solid (a stair's side).
+  The animals (sheep, deer) keep their hand-written cylinders: the sheep walk away from a slow car (`src/sim/sightReactions.ts`).
+  The moving parts (a bell, a door's leaf, the lens, the sails, gulls, swans) are out of the car's reach or ride on a fitted
+  still part, and have no solid of their own.
 - **scatter**: the scatter's kinds, whose shapes are fitted to their near models by kind (`wb/collision.py` `fit_scatter`, below).
   The recipe's `solid` in `wb/scatter_kinds.py` still says which kinds are drive-through and which placements are low enough to
   be ground (under 0.45 m: `src/world/lowThings.ts`); the fitted `fit` beside it in `scatter.json` is what the game meets.

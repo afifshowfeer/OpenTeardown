@@ -4,8 +4,9 @@ Run by build.py after the export is written (it needs `height()` as the game has
 (docs/collision/kinds.md) calls solid is cut, loose part by loose part, into convex pieces from what is drawn in the car's band
 (footprint.py), and those pieces are added to features.json as solids (`shape` "hull" or "cylinder", `fitted` true, `from` the
 object). The hand-written solids they now cover are switched off (`solid` false, `fitted_by` "wb/collision.py"); a hand-written
-solid with nothing drawn near it is switched off too (`undrawn` true): it was an invisible wall. The sights' solids are phase 3's
-and stay as they are.
+solid with nothing drawn near it is switched off too (`undrawn` true): it was an invisible wall. The sights' still models are
+fitted the same way (task 10 phase 3) and their hand-written solids left out; the animals (sheep, deer: they move away from a
+car) and the moving parts (a bell, a door's leaf, sails, gulls, swans) keep their hand-written solids.
 
     run(out_dir)                -> the report, also written to out_dir/collision.json
 """
@@ -31,6 +32,9 @@ WORLD = os.path.dirname(HERE)
 ROOT = os.path.dirname(WORLD)  # models/vehicles/aster-a1
 KINDS_MD = os.path.join(ROOT, "docs", "collision", "kinds.md")
 SIGHT_COLLECTIONS = ("WB_Sights", "WB_Moving_sights")
+ANIMALS = ("sight_sheep_", "sight_deer_")  # meshes of the sights' animals: not fitted (phase 3 makes them move)
+ANIMAL_NEAR = 0.8  # m: a sight's hand-written cylinder (under ANIMAL_R) this near an animal's middle is that animal's
+ANIMAL_R = 1.1
 
 THIN = 0.12  # m: a sheet or a thin rail is felt this thick (6 cm each side at most: section 3 allows 10)
 POST_MIN = 0.06  # m: the least radius of a round post
@@ -39,6 +43,16 @@ ROUND_MOST = 0.6  # m: ... if no wider than this (a round tank or a tower stays 
 UNDER = 0.3  # m: a piece standing on the ground reaches this far under it
 REPLACE_NEAR = 0.35  # m: a hand-written solid's point this near a fitted piece is covered by it
 DRAWN_NEAR = 1.0  # m: a hand-written solid with no drawn solid part this near any of its points has nothing drawn
+# Climbing (task 10 phase 3, step 2; *provisional*): steps, plinths, bases and low walls drawn on a sight are ground a tyre
+# climbs where each rise from the ground or the top beside it is no more than RISE. The scatter's rounded stones are ground
+# up to 0.45 m (lowThings.ts LOW), but a squared step that high stops a tyre dead: the gateway's 4 m lintel and the arches'
+# deck, reached that way, stood as ground over the open space under them.
+RISE = 0.25  # m
+RAISED = 0.05  # m: a top less high than this over the ground is the ground itself
+UP = 0.5  # a triangle whose normal points up more than this is a top a car may stand on
+NEAR_TOP = 2  # cells: a top joins a climbable one this near (a riser stands in a cell between two treads)
+FOOT = 4  # cells each way: the square a tyre stands on (0.36 m; provisional)
+TOP_SURFACE = "rock"
 
 
 def kinds():
@@ -61,11 +75,13 @@ def kind_of(name, table):
 
 class Ground:
     """height() from the game's own code (docs/collision/solids.ts): bilinear on its 1 m grid, and over the shapes with steps
-    (pads, slabs, the ramp, kerbs) the highest felt ground within 10 to 20 cm on its fine grid, as the audit measures it."""
+    (pads, slabs, the ramp, kerbs) the highest felt ground within 10 to 20 cm on its fine grid, as the audit measures it; without
+    the sights' climbable tops from the export (solids.ts --bare), which this step makes: with `late` (a collision file of
+    tops written by this step, solids.ts --late), with those (the felt ground a car stands on, up on a sight's step too)."""
 
-    def __init__(self, export_dir, scratch):
+    def __init__(self, export_dir, scratch, late=None):
         subprocess.run(["node", "--experimental-strip-types", "--no-warnings", os.path.join(ROOT, "docs", "collision", "solids.ts"),
-                        scratch, export_dir], check=True, cwd=ROOT, capture_output=True)
+                        scratch, export_dir, "--bare"] + (["--late", late] if late else []), check=True, cwd=ROOT, capture_output=True)
         with open(os.path.join(scratch, "solids.json"), encoding="utf8") as f:
             doc = json.load(f)
         self.head = doc["ground"]
@@ -166,15 +182,151 @@ def thing_pieces(cells, top_of, zlow, ground, name, z0_fixed=None):
     return out
 
 
-def fit_object(obj, ground, movables):
+def climb(co, tris, ground, support):
+    """Where a car can climb onto what is drawn: {(i, j): z} of the tops it reaches from the ground by rises of no more than
+    RISE, and the band's highest point per cell {(i, j): z}. A cell's top is its highest face up over `support` (the cells
+    drawn in the band, closed shells filled: solid under it, where the faces of stones buried in a wall lie under the one a
+    tyre meets), else its lowest (open under it: a floor under a lintel). A top higher than one rise counts only over
+    `support`: a lintel or a bridge's deck has open space under it, not ground."""
+    p = co[tris]
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    nz = n[:, 2] / (np.linalg.norm(n, axis=1) + 1e-12)
+    ij, z = fp.sample_cells(p[nz > UP], ground, 0.6 * RAISED, 12.0, "min")
+    if not len(ij):
+        return {}, {}
+    if support:
+        hi_ij, hi_z = fp.sample_cells(p[nz > UP], ground, 0.6 * RAISED, 12.0, "max")
+        highest_up = {(int(a), int(b)): float(zz) for (a, b), zz in zip(hi_ij, hi_z)}
+        z = np.array([highest_up.get((int(a), int(b)), zz) if (int(a), int(b)) in support else zz for (a, b), zz in zip(ij, z)])
+    g = ground((ij[:, 0] + 0.5) * fp.CELL, (ij[:, 1] + 0.5) * fp.CELL)
+    over = {(int(a), int(b)): float(zz - gg) for (a, b), zz, gg in zip(ij, z, g)}
+    tops = {(int(a), int(b)): float(zz) for (a, b), zz in zip(ij, z) if over[(int(a), int(b))] <= RISE or (int(a), int(b)) in support}
+    tops = footing(tops)
+    reach = [k for k in tops if over[k] <= RISE]
+    ok = set(reach)
+    while reach:
+        i, j = reach.pop()
+        zi = tops[(i, j)]
+        for a in range(-NEAR_TOP, NEAR_TOP + 1):
+            for b in range(-NEAR_TOP, NEAR_TOP + 1):
+                k = (i + a, j + b)
+                if k in tops and k not in ok and abs(tops[k] - zi) <= RISE:
+                    ok.add(k)
+                    reach.append(k)
+    raised = {k: tops[k] for k in ok if over[k] > RAISED}
+    hij, hz = fp.sample_cells(p, ground, fp.BAND[0], fp.BAND[1], "max")
+    return raised, {(int(a), int(b)): float(zz) for (a, b), zz in zip(hij, hz)}
+
+
+def footing(tops):
+    """The tops a tyre can stand on: those within FOOT cells of which (a square about a tyre's footprint) no top is more than
+    RISE from another. A step and its tread pass; a battered wall's face (a little higher every cell) and a roof's eaves do not:
+    climbed cell by cell, they took the flood up a hut's walls onto its roof (phase 3)."""
+    if not tops:
+        return tops
+    ij = np.array(list(tops), dtype=np.int64)
+    zs = np.array(list(tops.values()))
+    i0, j0 = ij.min(axis=0) - FOOT
+    w, h = ij.max(axis=0) - (i0, j0) + 1 + FOOT
+    hi = np.full((h, w), -np.inf)
+    hi[ij[:, 1] - j0, ij[:, 0] - i0] = zs
+    lo = np.full((h, w), np.inf)
+    lo[ij[:, 1] - j0, ij[:, 0] - i0] = zs
+
+    def slide(m, f):
+        for axis in (0, 1):
+            out = m.copy()
+            for k in range(1, FOOT + 1):
+                out = f(out, np.roll(m, k, axis=axis))
+                out = f(out, np.roll(m, -k, axis=axis))
+            m = out
+        return m
+    spread = slide(hi, np.maximum) - slide(lo, np.minimum)
+    ok = spread[ij[:, 1] - j0, ij[:, 0] - i0] <= RISE
+    return {k: z for k, z, o in zip(tops, zs, ok) if o}
+
+
+def climbed(bc, raised, highest, ground):
+    """Which band cells are steps a car climbs (dropped from the solids): those near a climbable top whose highest point is
+    no more than RISE over the lowest top or open ground beside them (a riser between two treads, a plinth's edge, a low wall).
+    A cell with a higher drop beside it to the open ground stays solid (a stair's side). Looked up all at once by sorted keys."""
+    if not raised or not len(bc):
+        return np.zeros(len(bc), dtype=bool)
+    rij = np.array(list(raised), dtype=np.int64)
+    rz = np.array(list(raised.values()), dtype=np.float64)
+    o = np.argsort(fp._keys(rij))
+    rk, rz = fp._keys(rij)[o], rz[o]
+    bk = np.unique(fp._keys(bc))
+
+    def find(sorted_keys, k):
+        pos = np.minimum(np.searchsorted(sorted_keys, k), len(sorted_keys) - 1)
+        return pos, sorted_keys[pos] == k
+    bc = np.asarray(bc, dtype=np.int64)
+    near = np.zeros(len(bc), dtype=bool)
+    for a in (-1, 0, 1):
+        for b in (-1, 0, 1):
+            near |= find(rk, fp._keys(bc + (a, b)))[1]
+    out = np.zeros(len(bc), dtype=bool)
+    sel = np.nonzero(near)[0]
+    if not len(sel):
+        return out
+    c = bc[sel]
+    offs = [(a, b) for a in range(-NEAR_TOP, NEAR_TOP + 1) for b in range(-NEAR_TOP, NEAR_TOP + 1)]
+    nb = (c[:, None, :] + np.array(offs)[None, :, :]).reshape(-1, 2)
+    k = fp._keys(nb)
+    pos, is_top = find(rk, k)
+    _, in_band = find(bk, k)
+    low = np.full(len(k), np.inf)
+    low[is_top] = rz[pos[is_top]]
+    open_ = ~is_top & ~in_band
+    if open_.any():
+        low[open_] = ground((nb[open_, 0] + 0.5) * fp.CELL, (nb[open_, 1] + 0.5) * fp.CELL)
+    low = low.reshape(len(c), len(offs)).min(axis=1)
+    high = np.array([highest.get((int(i), int(j)), math.inf) for i, j in c.tolist()])
+    out[sel] = high - low <= RISE
+    return out
+
+
+def top_grid(raised, name):
+    """The climbable tops as a grid of heights at the cells' middles (lowThings.ts Top; no top: nothing)."""
+    ij = np.array(list(raised), dtype=np.int64)
+    i0, j0 = ij.min(axis=0)
+    cols, rows = ij.max(axis=0) - (i0, j0) + 1
+    z0 = min(raised.values())
+    mm = np.full((rows, cols), -32768, dtype=np.int32)
+    for (i, j), z in raised.items():
+        mm[j - j0, i - i0] = min(32767, int(round((z - z0) * 1000)))
+    return {"from": name, "x0": (i0 + 0.5) * fp.CELL, "y0": (j0 + 0.5) * fp.CELL, "z0": z0, "step": fp.CELL,
+            "cols": int(cols), "rows": int(rows), "mm": mm}
+
+
+def climb_object(obj, ground):
+    """The first pass for a sight (over the bare ground): what a car climbs on it, {(i, j): z} (climb), with the band's cells
+    over that ground as the support."""
+    co, tris = tris_of(obj)
+    if not len(tris):
+        return {}
+    label = fp.components(len(co), tris)
+    bc, _, _ = fp.band_cells(co, tris, ground, label[tris[:, 0]], fp.BAND)
+    raised, _ = climb(co, tris, ground, set(map(tuple, fp.fill_cells(bc).tolist())) if len(bc) else set())
+    return raised
+
+
+def fit_object(obj, ground, movables, raised=None):
     """Pieces for every thing drawn in a solid object (its band cells grouped where they touch: a barrier's rail, posts and
-    bolts are one thing), and the cells it has (for telling drawn from undrawn)."""
+    bolts are one thing), and the cells it has (for telling drawn from undrawn). With `raised` (climb_object's tops, and
+    `ground` the felt ground with them), the band stands over the tops where a car climbs, and the steps still in it
+    (climbed) are ground, not solid."""
     co, tris = tris_of(obj)
     if not len(tris):
         return [], np.zeros((0, 2))
     label = fp.components(len(co), tris)
     tri_label = label[tris[:, 0]]
     bc, bl, bz = fp.band_cells(co, tris, ground, tri_label, fp.BAND)
+    if raised and len(bc):
+        hij, hz = fp.sample_cells(co[tris], ground, fp.BAND[0], fp.BAND[1], "max")
+        drop = climbed(bc, raised, {(int(a), int(b)): float(z) for (a, b), z in zip(hij, hz)}, ground)
+        bc, bl, bz = bc[~drop], bl[~drop], bz[~drop]
     rc, rl, rz = fp.band_cells(co, tris, ground, tri_label, fp.ROOF)
     # The movables drawn in the same object (photocell stands among gate posts) are not cut: they are movables.
     if len(movables):
@@ -267,7 +419,7 @@ def hand_points(f):
 
 def is_hand_solid(f):
     if f["kind"] == "solid":
-        return not str(f.get("name", "")).startswith("sight_") and not f.get("fitted") and f.get("solid", True) is not False
+        return not f.get("fitted") and f.get("solid", True) is not False
     if f["kind"] == "wall":
         return f.get("solid", True) is not False
     if f["kind"] == "barrier":
@@ -333,7 +485,7 @@ def run(out_dir, log=print):
         doc = json.load(f)
     features = doc["features"]
     # A rebuild of collision alone (on an export that has it already) starts from the hand-written ones.
-    features = [f for f in features if not f.get("fitted") and f["kind"] != "collision"]
+    features = [f for f in features if not f.get("fitted") and f["kind"] not in ("collision", "collision_late")]
     for f in features:
         if f.pop("fitted_by", None) or f.pop("undrawn", None):
             f.pop("solid", None) if f["kind"] in ("solid", "wall") else f.__setitem__("solid", True)
@@ -347,12 +499,21 @@ def run(out_dir, log=print):
     movables = np.array([[*f["position"][:2], f.get("radius", f.get("base", 0.4) / 2)] for f in features if f.get("movable")]).reshape(-1, 3)
 
     sight_objs = {o.name for c in SIGHT_COLLECTIONS if bpy.data.collections.get(c) for o in bpy.data.collections[c].all_objects}
+    still = bpy.data.collections.get("WB_Sights")
+    still = {o.name for o in still.all_objects} if still else set()
+    # Their middles (the sights' meshes are made in place: their objects stand at the origin).
+    animals = np.array([tris_of(o)[0][:, :2].mean(axis=0) for o in bpy.data.objects
+                        if o.name in still and o.data and o.data.name.startswith(ANIMALS)]).reshape(-1, 2)
     fitted, drawn, by_kind, unlisted, per_object, solid = [], [], {}, [], {}, []
     for o in bpy.data.objects:
         if o.type != "MESH" or not any(c.name.startswith("WB_") for c in o.users_collection):
             continue
         if o.name in sight_objs:
-            by_kind["sight"] = by_kind.get("sight", 0) + 1
+            animal = o.data.name.startswith(ANIMALS)
+            k = "sight" if o.name in still and not animal else "sight-animal" if animal else "sight-moving"
+            by_kind[k] = by_kind.get(k, 0) + 1
+            if k == "sight":
+                solid.append(o)
             continue
         k = kind_of(o.name, table)
         if k is None:
@@ -363,9 +524,34 @@ def run(out_dir, log=print):
             solid.append(o)
     if unlisted:
         raise RuntimeError(f"collision: objects no row of docs/collision/kinds.md matches: {sorted(unlisted)[:30]}")
+    # Two passes for the sights: what a car climbs on them over the bare ground, then every object's band over the felt
+    # ground with those tops (a car up on a plinth or a deck meets what stands 0.2 to 1.4 m over it, as the audit measures).
+    tops, raised_of = [], {}
+    for o in solid:
+        if o.name in still:
+            raised = climb_object(o, ground)
+            if raised:
+                raised_of[o.name] = raised
+                tops.append(top_grid(raised, o.name))
+    if tops:
+        late = os.path.join(out_dir, ".collision_tops.bin")
+        objects = sorted({t["from"] for t in tops})
+        with open(late, "wb") as fh:
+            fh.write(zlib.compress(encode([], tops, objects), 9))
+        with open(late + ".json", "w", encoding="utf-8") as fh:
+            json.dump({"kind": "collision_late", "file": os.path.basename(late), "pieces": 0, "tops": len(tops), "unit_xy": XY,
+                       "unit_z": Z, "top_z": TOP_Z, "objects": objects}, fh)
+        os.makedirs(scratch, exist_ok=True)
+        try:
+            ground = Ground(os.path.abspath(out_dir), scratch, late)
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+            for f in (late, late + ".json"):
+                os.remove(f)
+        log(f"collision: {len(tops)} sights' tops, the felt ground with them ({time.time() - t0:.1f} s)")
     for o in solid:
         t1 = time.time()
-        feats, cells = fit_object(o, ground, movables)
+        feats, cells = fit_object(o, ground, movables, raised_of.get(o.name))
         per_object[o.name] = len(feats)
         fitted += feats
         if len(cells):
@@ -384,6 +570,19 @@ def run(out_dir, log=print):
         pts = hand_points(f)
         if not pts:
             continue
+        sight = str(f.get("name", "")).startswith("sight_")
+        if sight and f.get("shape") == "cylinder" and f["radius"] < ANIMAL_R and len(animals) and \
+                np.min(np.hypot(*(animals - np.array(f["centre"][:2])).T)) < ANIMAL_NEAR:
+            f["hand"] = True
+            kept.append(f.get("name", "sight"))
+            continue
+        if sight:
+            # A still sight's hand-written solids are all covered by its fitted pieces (the boxes typed by hand stand over
+            # gaps, doorways and the space under arches: those are open now).
+            f["solid"] = False
+            f["fitted_by"] = "wb/collision.py"
+            replaced.append(f["name"])
+            continue
         cover = sum(index.near(x, y, REPLACE_NEAR) for x, y in pts) / len(pts)
         name = f.get("name") or f.get("what") or f.get("type") or f["kind"]
         if cover >= 0.6:
@@ -401,7 +600,7 @@ def run(out_dir, log=print):
     # The hand-written solids, walls and barriers the pieces replace are only collision: left out of the export (signs stay,
     # switched off: their boards are named for other uses).
     features = [f for f in features if not (f.get("fitted_by") and f["kind"] in ("solid", "wall", "barrier"))]
-    doc["features"] = features + [write_bin(out_dir, fitted)]
+    doc["features"] = features + write_bin(out_dir, fitted, tops, late=still)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, separators=(",", ":"))
     shapes = {}
@@ -410,29 +609,95 @@ def run(out_dir, log=print):
     report = {
         "note": "wb/collision.py: solids worked out from the drawn model (task 10 phase 2); the hand-written ones they cover are switched off",
         "objects": by_kind, "pieces": len(fitted), "shapes": shapes, "per_object": per_object,
+        "tops": {t["from"]: [t["cols"], t["rows"], int((t["mm"] > -32768).sum())] for t in tops},
         "replaced": sorted(replaced), "undrawn": sorted(undrawn), "kept_hand": sorted(kept),
     }
     with open(os.path.join(out_dir, "collision.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
     report["scatter"] = fit_scatter(out_dir, log)
+    report["tops"]["probes"] = write_top_probes(out_dir, [coarse(t) for t in tops])
     with open(os.path.join(out_dir, "collision.json"), "w", encoding="utf-8") as f:
         json.dump(report, f, indent=1)
-    world_sizes(out_dir, ("features.json", "scatter.json", BIN))
+    world_sizes(out_dir, ("features.json", "scatter.json", BIN, "collision.json"), late=(LATE_BIN,))
     log(f"collision: {len(fitted)} pieces {shapes} from {sum(1 for v in per_object.values() if v)} objects; hand-written "
         f"replaced {len(replaced)}, undrawn {len(undrawn)}, kept {len(kept)} ({time.time() - t0:.1f} s)")
     return report
 
 
+FLAT = 10  # mm: a probe stands where the tops round it (8 cm each way) are within this of each other (rough stone)
+
+
+def coarse(t):
+    """A top as collision_sights.bin keeps it (every TOP_STEP cells): {from, x0, y0, step, z} with z absolute, NaN where none."""
+    mm = t["mm"][::TOP_STEP, ::TOP_STEP]
+    return {"from": t["from"], "x0": t["x0"], "y0": t["y0"], "step": t["step"] * TOP_STEP,
+            "z": np.where(mm == -32768, np.nan, t["z0"] + mm / 1000)}
+
+
+def top_probes(obj, t, most=48, seed=0):
+    """Drawn = felt on the climbable tops (phase 3, the new probes): rays cast straight down onto the object's own mesh at
+    up to `most` grid points of the top `t` (coarse, or decode's) where it is flat (its eight neighbours within FLAT), from
+    30 cm over it. [{x, y, z, object}]: z where the ray met an upward face."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    zz = t["z"]
+    rows, cols = zz.shape
+    if rows < 3 or cols < 3:
+        return []
+    win = np.array([zz[1 + b:rows - 1 + b, 1 + a:cols - 1 + a] for a in (-1, 0, 1) for b in (-1, 0, 1)])
+    with np.errstate(invalid="ignore"):
+        flat = ~np.isnan(win).any(axis=0) & (np.nanmax(win, axis=0) - np.nanmin(win, axis=0) <= FLAT / 1000)
+    jj, ii = np.nonzero(flat)
+    if not len(jj):
+        return []
+    rng = np.random.default_rng(seed)
+    pick = rng.choice(len(jj), min(most, len(jj)), replace=False)
+    co, tris = tris_of(obj)
+    bvh = BVHTree.FromPolygons([tuple(v) for v in co], [tuple(int(k) for k in tr) for tr in tris])
+    out = []
+    for k in pick:
+        j, i = int(jj[k]) + 1, int(ii[k]) + 1
+        x, y = t["x0"] + i * t["step"], t["y0"] + j * t["step"]
+        hit, nrm, _, _ = bvh.ray_cast(Vector((x, y, float(zz[j, i]) + 0.3)), Vector((0, 0, -1)), 0.6)
+        if hit is not None and nrm.z > UP:
+            out.append({"x": round(x, 4), "y": round(y, 4), "z": round(hit.z, 4), "object": t["from"]})
+    return out
+
+
+def write_top_probes(out_dir, tops):
+    """probes.json gets `sight_tops` (tests/sightTops.test.ts): top_probes for every top (coarse or decode's). Returns how many."""
+    path = os.path.join(out_dir, "probes.json")
+    if not os.path.exists(path):
+        return 0
+    with open(path, encoding="utf-8") as f:
+        doc = json.load(f)
+    doc["sight_tops"] = [p for n, t in enumerate(tops) if bpy.data.objects.get(t["from"]) for p in top_probes(bpy.data.objects[t["from"]], t, seed=n)]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(doc, f, separators=(",", ":"))
+    return len(doc["sight_tops"])
+
+
+def remake_probes(out_dir):
+    """The sight tops' probes again from collision_sights.bin as it is (with the built world open): write_top_probes."""
+    read_bin(out_dir)
+    return write_top_probes(out_dir, read_bin.tops)
+
+
 BIN = "collision.bin"
+LATE_BIN = "collision_sights.bin"  # the sights' pieces and tops, fetched after the first view (phase 3: the phones' first load)
 XY, Z = 0.02, 0.01  # m a step in collision.bin: corners to 2 cm, heights to 1 cm
+TOP_STEP = 2  # cells: the climbable tops go every 8 cm (4 cm made collision.bin 0.5 MB)
+TOP_Z = 0.01  # m a step in the tops' heights
 
 
-def write_bin(out_dir, fitted):
-    """The fitted pieces as collision.bin (zlib, little-endian), read by src/world/terrain.ts `addFitted`: int32 count, then
-    each piece: uint16 object (index into the feature's `objects`), uint8 corners n, int16 z0 and z1 (cm), int16 x and y of
-    its first corner (2 cm steps), then n - 1 x int16 dx, dy to the next. Round posts go as twelve-sided hulls round them.
-    Returns the features.json entry that names it (kind "collision")."""
-    objects = sorted({f["from"] for f in fitted})
+def encode(fitted, tops, objects):
+    """One collision file's bytes before deflating (zlib, little-endian), read by src/world/terrain.ts `addCollision`:
+    int32 count, then each piece: uint16 object (index into the entry's `objects`), uint8 corners n (+128: the steps below are
+    int8), int16 z0 and z1 (cm), int32 x and y of its first corner (2 cm steps; int16 reached only 655 m, short of the sea
+    stack), then n - 1 steps dx, dy to the next corner, int8 or int16. Round posts go as twelve-sided hulls round them.
+    Then the climbable tops (phase 3): int32 count, each uint16 object, float32 x0, y0, z0, step, uint16 cols, rows, then
+    cols x rows int16 row by row: the first of a row its height over z0 in cm, each next the change from the one before it
+    (-32768: no top there, and the next counts from 0)."""
     at = {n: i for i, n in enumerate(objects)}
     out = [struct.pack("<i", len(fitted))]
     for f in fitted:
@@ -445,46 +710,106 @@ def write_bin(out_dir, fitted):
             pts, z0, z1 = f["points"], f["z0"], f["z1"]
         q = [(int(round(x / XY)), int(round(y / XY))) for x, y in pts]
         q = [p for i, p in enumerate(q) if p != q[i - 1]] or q[:1]
-        out.append(struct.pack("<HBhhhh", at[f["from"]], len(q), int(math.floor(z0 / Z)), int(math.ceil(z1 / Z)), *q[0]))
-        out.append(b"".join(struct.pack("<hh", b[0] - a[0], b[1] - a[1]) for a, b in zip(q[:-1], q[1:])))
-    with open(os.path.join(out_dir, BIN), "wb") as fh:
-        fh.write(zlib.compress(b"".join(out), 9))
-    return {"kind": "collision", "file": BIN, "pieces": len(fitted), "unit_xy": XY, "unit_z": Z, "objects": objects,
-            "note": "task 10 phase 2: every solid drawn object's collision, worked out from its mesh by wb/collision.py"}
+        d = [(b[0] - a[0], b[1] - a[1]) for a, b in zip(q[:-1], q[1:])]
+        small = all(-128 <= u <= 127 and -128 <= v <= 127 for u, v in d)
+        out.append(struct.pack("<HBhhii", at[f["from"]], len(q) | (128 if small else 0), int(math.floor(z0 / Z)), int(math.ceil(z1 / Z)), *q[0]))
+        out.append(b"".join(struct.pack("<bb" if small else "<hh", u, v) for u, v in d))
+    out.append(struct.pack("<i", len(tops)))
+    for t in tops:
+        mm = t["mm"][::TOP_STEP, ::TOP_STEP]
+        rows, cols = mm.shape
+        none = mm == -32768
+        cm = np.where(none, 0, np.round(mm / (1000 * TOP_Z))).astype(np.int64)
+        prev = np.concatenate([np.zeros((rows, 1), dtype=np.int64), cm[:, :-1]], axis=1)
+        prev[:, 1:][none[:, :-1]] = 0
+        dd = np.clip(cm - prev, -32767, 32767)
+        dd[none] = -32768
+        out.append(struct.pack("<HffffHH", at[t["from"]], t["x0"], t["y0"], t["z0"], t["step"] * TOP_STEP, cols, rows))
+        out.append(dd.astype("<i2").tobytes())
+    return b"".join(out)
 
 
-def read_bin(out_dir):
-    """collision.bin back as pieces: [{'points', 'z0', 'z1', 'from'}] (for check.py)."""
-    with open(os.path.join(out_dir, "features.json"), encoding="utf-8") as f:
-        head = next((f for f in json.load(f)["features"] if f["kind"] == "collision"), None)
-    if head is None:
-        return []
-    with open(os.path.join(out_dir, head["file"]), "rb") as fh:
-        b = zlib.decompress(fh.read())
+def write_bin(out_dir, fitted, tops=(), late=()):
+    """collision.bin (the pieces of every object not in `late`) and collision_sights.bin (the pieces and tops of those in
+    `late`): encode. Returns the features.json entries that name them (kinds "collision" and "collision_late")."""
+    entries = []
+    for name, kind, ps, ts in ((BIN, "collision", [f for f in fitted if f["from"] not in late], [t for t in tops if t["from"] not in late]),
+                               (LATE_BIN, "collision_late", [f for f in fitted if f["from"] in late], [t for t in tops if t["from"] in late])):
+        objects = sorted({f["from"] for f in ps} | {t["from"] for t in ts})
+        with open(os.path.join(out_dir, name), "wb") as fh:
+            fh.write(zlib.compress(encode(ps, ts, objects), 9))
+        entries.append({"kind": kind, "file": name, "pieces": len(ps), "tops": len(ts), "unit_xy": XY, "unit_z": Z, "top_z": TOP_Z,
+                        "objects": objects, "note": "task 10 phases 2 and 3: collision worked out from the drawn models by wb/collision.py"
+                        + ("; the sights', fetched after the first view" if kind == "collision_late" else "")})
+    return entries
+
+
+def decode(b, head):
+    """encode's bytes back: (pieces [{'points', 'z0', 'z1', 'from'}], tops [{'from', 'x0', 'y0', 'z0', 'step', 'cols', 'rows', 'z'}])."""
     n, = struct.unpack_from("<i", b, 0)
     o, out = 4, []
     for _ in range(n):
-        obj, k, z0, z1, x, y = struct.unpack_from("<HBhhhh", b, o)
-        o += 11
+        obj, k, z0, z1, x, y = struct.unpack_from("<HBhhii", b, o)
+        o += 15
+        small, k = k & 128, k & 127
         pts = [(x, y)]
         for _ in range(k - 1):
-            dx, dy = struct.unpack_from("<hh", b, o)
-            o += 4
+            dx, dy = struct.unpack_from("<bb" if small else "<hh", b, o)
+            o += 2 if small else 4
             pts.append((pts[-1][0] + dx, pts[-1][1] + dy))
         out.append({"points": [(px * head["unit_xy"], py * head["unit_xy"]) for px, py in pts], "z0": z0 * head["unit_z"],
                     "z1": z1 * head["unit_z"], "from": head["objects"][obj]})
-    assert o == len(b), "collision.bin: bytes left over"
+    tops = []
+    m, = struct.unpack_from("<i", b, o)
+    o += 4
+    for _ in range(m):
+        obj, x0, y0, z0, step, cols, rows = struct.unpack_from("<HffffHH", b, o)
+        o += 22
+        dd = np.frombuffer(b, dtype="<i2", count=cols * rows, offset=o).reshape(rows, cols).astype(np.int64)
+        o += 2 * cols * rows
+        z = np.full((rows, cols), np.nan)
+        for j in range(rows):
+            run = 0
+            for i in range(cols):
+                if dd[j, i] == -32768:
+                    run = 0
+                    continue
+                run += dd[j, i]
+                z[j, i] = z0 + run * head.get("top_z", TOP_Z)
+        tops.append({"from": head["objects"][obj], "x0": x0, "y0": y0, "z0": z0, "step": step, "cols": cols, "rows": rows, "z": z})
+    assert o == len(b), "collision file: bytes left over"
+    return out, tops
+
+
+def read_bin(out_dir):
+    """Both collision files back as pieces (for check.py); their tops in read_bin.tops."""
+    with open(os.path.join(out_dir, "features.json"), encoding="utf-8") as f:
+        heads = [f for f in json.load(f)["features"] if f["kind"] in ("collision", "collision_late")]
+    out, tops = [], []
+    for head in heads:
+        with open(os.path.join(out_dir, head["file"]), "rb") as fh:
+            p, t = decode(zlib.decompress(fh.read()), head)
+        out += p
+        tops += t
+    read_bin.tops = tops
     return out
 
 
-def world_sizes(out_dir, names):
-    """world.json's sizes of the files rewritten here, and its totals by as much (both files load first)."""
+def world_sizes(out_dir, names, late=()):
+    """world.json's sizes of the files rewritten here, and its totals by as much (`names` load first, `late` after the first
+    view)."""
     path = os.path.join(out_dir, "world.json")
     if not os.path.exists(path):
         return
     with open(path, encoding="utf-8") as f:
         world = json.load(f)
-    grow = 0
+    grow = later = 0
+    for n in late:
+        files = world.setdefault("files", {})
+        if os.path.exists(os.path.join(out_dir, n)):
+            size = os.path.getsize(os.path.join(out_dir, n))
+            later += size - files.get(n, 0)
+            files[n] = size
     for n in names:
         files = world.setdefault("files", {})
         if os.path.exists(os.path.join(out_dir, n)):
@@ -493,6 +818,11 @@ def world_sizes(out_dir, names):
             files[n] = size
     world["files"] = dict(sorted(world["files"].items()))
     t = world.get("totals")
+    if t and later:
+        t["bytes"] += later
+        t["mb"] = round(t["bytes"] / 1e6, 2)
+        if "after_first_view_mb" in t:
+            t["after_first_view_mb"] = round(t["after_first_view_mb"] + later / 1e6, 2)
     if t and grow:
         t["bytes"] += grow
         t["mb"] = round(t["bytes"] / 1e6, 2)

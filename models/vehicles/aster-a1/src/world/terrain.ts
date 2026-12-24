@@ -25,7 +25,7 @@ import {
   addKerb, Ask, BACK, buildRoad, evalSegment, IBR, insidePoly, invBilinear, KIND_WIDTH, OUTER, roadFormula, RoadHit, roadMod, roughMod, segmentBoxes,
   type RoadModel,
 } from './terrainRoads.ts'
-import { LOW, lowThingHeight, makeTop, solidHeight, topReach, type LowThing } from './lowThings.ts'
+import { LOW, lowThingHeight, makeTop, solidHeight, topReach, type LowThing, type Top } from './lowThings.ts'
 import { gritTile, roughPatches } from './roughness.ts'
 import type { Feature, HeightHeader, RoadsJson, ScatterJson, SurfaceHeader, TerrainData } from './terrainTypes.ts'
 import { length2 } from './lengths.ts'
@@ -153,6 +153,16 @@ function quadTable(xs: Float64Array, ys: Float64Array, x: number): number {
 }
 
 /** A uniform grid of item codes (compressed rows), built from (cell, code) pairs. */
+/** Where a collision file's pieces end (its tops start): wb/collision.py `encode`. */
+function piecesEnd(v: DataView): number {
+  let o = 4
+  for (let i = 0, n = v.getInt32(0, true); i < n; i++) {
+    const flag = v.getUint8(o + 2)
+    o += 15 + ((flag & 127) - 1) * (flag & 128 ? 2 : 4)
+  }
+  return o
+}
+
 class CellGrid {
   readonly ox: number
   readonly cell: number
@@ -189,6 +199,13 @@ class CellGrid {
     this.pairs = []
   }
 
+  /** Back to taking more (`add`, then `finish` again): what it holds already is kept. */
+  reopen(): void {
+    const p: number[] = []
+    for (let c = 0, nc = this.n * this.n; c < nc; c++) for (let k = this.start[c]; k < this.start[c + 1]; k++) p.push(c, this.items[k])
+    this.pairs = p
+  }
+
   /** Index of the cell holding (x, y), or -1 outside the grid. */
   cellOf(x: number, y: number): number {
     const c = Math.floor((x - this.ox) / this.cell), r = Math.floor((y - this.ox) / this.cell)
@@ -207,6 +224,8 @@ export class Terrain implements Ground {
   readonly scatterRuns: [number, string][] = []
   /** The pieces from collision.bin: where they start in `solids`, and each one's drawn object (for the collision audit). */
   fitted: { start: number; objects: string[]; index: Uint16Array } | null = null
+  /** The same for the sights' collision file (collision_sights.bin, task 10 phase 3). */
+  fittedLate: { start: number; objects: string[]; index: Uint16Array } | null = null
   /** Grips by surface id. */
   readonly grips: SurfaceGrip[] = []
   readonly surfaceIds: Record<string, number>
@@ -246,6 +265,8 @@ export class Terrain implements Ground {
   private rocks: Rock[] = []
   /** Small stones, logs and stumps lying about. */
   readonly lowThings: LowThing[] = []
+  /** The sights' climbable tops' extents (buildTops), for the collision audit's fine ground (docs/collision/solids.ts). */
+  readonly topBoxes: { x0: number; y0: number; x1: number; y1: number }[] = []
   private solidBox: Box[] = []
   private featBox: Box[] = []
   private solidStamp: Int32Array = new Int32Array(0)
@@ -309,9 +330,11 @@ export class Terrain implements Ground {
     this.buildPads()
     this.buildZoneShapes(data.features)
     this.buildLowThings(data.scatter ?? null)
+    this.buildTops(data.collision ?? null)
+    this.buildTops(data.collisionLate ?? null)
     this.grid.finish()
     this.nearGrid.finish()
-    this.buildSolids(data.features, data.scatter ?? null, data.collision ?? null)
+    this.buildSolids(data.features, data.scatter ?? null, data.collision ?? null, data.collisionLate ?? null)
     this.buildFeatureIndex(data.features)
   }
 
@@ -972,6 +995,55 @@ export class Terrain implements Ground {
     }
   }
 
+  /**
+   * The sights' steps, plinths, bases and low walls a tyre climbs (task 10 phase 3; wb/collision.py `climb`): grids of the
+   * drawn tops after a collision file's pieces, felt as ground the way the scatter's small stones are (lowThings.ts). A
+   * cell with no top is -Infinity, so the ground beside a top is the land's. Heights go row by row as changes (encode).
+   */
+  private buildTops(file: TerrainData['collision']): void {
+    if (!file) return
+    const { header, bytes } = file
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    let o = piecesEnd(v)
+    const m = v.getInt32(o, true)
+    o += 4
+    const surface = this.idOf('rock'), dz: number = header.top_z ?? 0.01
+    for (let t = 0; t < m; t++) {
+      const x0 = v.getFloat32(o + 2, true), y0 = v.getFloat32(o + 6, true), z0 = v.getFloat32(o + 10, true)
+      const step = v.getFloat32(o + 14, true), cols = v.getUint16(o + 18, true), rows = v.getUint16(o + 20, true)
+      o += 22
+      const z = new Float32Array(cols * rows)
+      for (let j = 0; j < rows; j++) {
+        let run = 0
+        for (let i = 0; i < cols; i++, o += 2) {
+          const d = v.getInt16(o, true)
+          if (d === -32768) { run = 0; z[j * cols + i] = -Infinity; continue }
+          run += d
+          z[j * cols + i] = run * dz
+        }
+      }
+      const top: Top = { step, u0: 0, v0: 0, cols, rows, z, surface }
+      this.grid.add((T_LOW << SHIFT) | this.lowThings.length, x0, y0, x0 + (cols - 1) * step, y0 + (rows - 1) * step)
+      this.topBoxes.push({ x0, y0, x1: x0 + (cols - 1) * step, y1: y0 + (rows - 1) * step })
+      this.lowThings.push({ x: x0, y: y0, z: z0, ca: 1, sa: 0, scale: 1, top })
+    }
+    if (o !== bytes.byteLength) throw new Error(`${header.file}: ${bytes.byteLength - o} bytes left over after the tops`)
+  }
+
+  /**
+   * A collision file that comes after the terrain was made (the sights', fetched after the first view: task 10 phase 3):
+   * its tops into the ground's grid and its pieces into the solids', both grids made again with them.
+   */
+  addLate(file: NonNullable<TerrainData['collision']>): void {
+    this.grid.reopen()
+    this.solidGrid.reopen()
+    this.buildTops(file)
+    this.fittedLate = this.addFitted(file.header, file.bytes)
+    this.grid.finish()
+    this.solidGrid.finish()
+    this.solidStamp = new Int32Array(this.solids.length)
+  }
+
   // ---------------------------------------------------------------- solids and the feature index
 
   private addSolid(s: Solid): void {
@@ -1018,8 +1090,9 @@ export class Terrain implements Ground {
     }
   }
 
-  private buildSolids(features: Feature[], scatter: ScatterJson | null, pieces: TerrainData['collision']): void {
-    if (pieces) this.addFitted(pieces.header, pieces.bytes)
+  private buildSolids(features: Feature[], scatter: ScatterJson | null, pieces: TerrainData['collision'], late: TerrainData['collision']): void {
+    if (pieces) this.fitted = this.addFitted(pieces.header, pieces.bytes)
+    if (late) this.fittedLate = this.addFitted(late.header, late.bytes)
     for (const f of features) {
       // Hand solids the world build has replaced with ones fitted to the drawn mesh, or that stand where nothing is drawn.
       if ((f.kind === 'solid' || f.kind === 'wall') && f.solid === false) continue
@@ -1096,28 +1169,27 @@ export class Terrain implements Ground {
   }
 
   /** collision.bin (wb/collision.py `write_bin`): every solid drawn object cut into convex pieces at build time. */
-  private addFitted(head: Feature, bytes: Uint8Array): void {
+  private addFitted(head: Feature, bytes: Uint8Array): { start: number; objects: string[]; index: Uint16Array } {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     const xy: number = head.unit_xy, uz: number = head.unit_z
     const n = v.getInt32(0, true)
     const objects = new Uint16Array(n)
-    this.fitted = { start: this.solids.length, objects: head.objects as string[], index: objects }
+    const run = { start: this.solids.length, objects: head.objects as string[], index: objects }
     let o = 4
     for (let i = 0; i < n; i++) {
       objects[i] = v.getUint16(o, true)
-      const k = v.getUint8(o + 2)
+      const flag = v.getUint8(o + 2), small = flag & 128, k = flag & 127
       const z0 = v.getInt16(o + 3, true) * uz, z1 = v.getInt16(o + 5, true) * uz
-      let x = v.getInt16(o + 7, true), y = v.getInt16(o + 9, true)
-      o += 11
+      let x = v.getInt32(o + 7, true), y = v.getInt32(o + 11, true)
+      o += 15
       const pts: [number, number][] = [[x * xy, y * xy]]
       for (let j = 1; j < k; j++) {
-        x += v.getInt16(o, true)
-        y += v.getInt16(o + 2, true)
-        o += 4
+        if (small) { x += v.getInt8(o); y += v.getInt8(o + 1); o += 2 } else { x += v.getInt16(o, true); y += v.getInt16(o + 2, true); o += 4 }
         pts.push([x * xy, y * xy])
       }
       this.addSolid(hull(pts, z0, z1))
     }
+    return run
   }
 
   private buildFeatureIndex(features: Feature[]): void {
@@ -1181,9 +1253,16 @@ export async function loadTerrain(base: string, fetchFn: typeof fetch = fetch): 
   const [img, inflated, fieldBytes, pieceBytes] = await Promise.all([decodeGreyPngAsync(png), inflateAsync(heightBytes),
     field ? bytes(field.file).then(inflateAsync) : Promise.resolve(null),
     pieces ? bytes(pieces.file).then(inflateAsync) : Promise.resolve(null)])
-  return new Terrain({
+  const terrain = new Terrain({
     heightHeader, heights: unpackHeights(inflated, heightHeader.size[0], heightHeader.size[1]), surfaceHeader, surfaceIds: img.pixels, roads,
     features: features.features, scatter, rockField: field && fieldBytes ? { header: field, bytes: fieldBytes } : null,
     collision: pieces && pieceBytes ? { header: pieces, bytes: pieceBytes } : null,
   })
+  // The sights' collision after the island is in (task 10 phase 3: off the phones' first load); they stand far from the start.
+  const late = features.features.find((f) => f.kind === 'collision_late')
+  if (late) {
+    bytes(late.file).then(inflateAsync).then((b) => terrain.addLate({ header: late, bytes: b }),
+      (e) => console.warn('The sights have no collision this visit:', e))
+  }
+  return terrain
 }

@@ -108,48 +108,48 @@ PLAN = [
          view="Older than the story: something white on the beach that turns out to be ribs", solid=[slab(5.5, 0, 6, 3, 2), slab(-1, 0, 7, 3.6, 3)]),
 
     # ---- the small finds, road by road
-    dict(name="gateway", make=(ruins.gateway,), by=("hill_climb", 62, 7.2), yaw=28, solid=[slab(-2, 0, 1.7, .9, 4), slab(2, 0, 1.7, .9, 3)]),
-    dict(name="well", make=(ruins.well,), by=("hill_climb", 150, -6.5), yaw=20, keep=3, solid=[cyl(0, 0, 1.2, 2.4)]),
-    dict(name="dolmen", make=(ruins.dolmen,), by=("hill_climb", 262, -10.5), yaw=20, keep=3.5, solid=[slab(0, 0, 3.8, 2.6, 2.2)]),
-    dict(name="carved_stones", make=(ruins.carved_stone, 0), by=("hill_climb", 392, 7), yaw=20, keep=2.5, solid=[slab(0, 0, 1.4, .6, 2.6)],
+    dict(name="gateway", view="Two gate pillars, with no wall left to hang a gate in", make=(ruins.gateway,), by=("hill_climb", 62, 7.2), yaw=28, solid=[slab(-2, 0, 1.7, .9, 4), slab(2, 0, 1.7, .9, 3)]),
+    dict(name="well", view="An old stone well on the way up the hill", make=(ruins.well,), by=("hill_climb", 150, -6.5), yaw=20, keep=3, solid=[cyl(0, 0, 1.2, 2.4)]),
+    dict(name="dolmen", view="A great capstone resting on standing stones", make=(ruins.dolmen,), by=("hill_climb", 262, -10.5), yaw=20, keep=3.5, solid=[slab(0, 0, 3.8, 2.6, 2.2)]),
+    dict(name="carved_stones", view="Three stones carved long ago", make=(ruins.carved_stone, 0), by=("hill_climb", 392, 7), yaw=20, keep=2.5, solid=[slab(0, 0, 1.4, .6, 2.6)],
          more=[{"make": (ruins.carved_stone, 1), "dx": 3.2, "dy": 0.9, "yaw": -14, "solid": [slab(0, 0, 1.4, .6, 2.1)]},
                {"make": (ruins.carved_stone, 2), "dx": -3.0, "dy": 1.2, "yaw": 17, "solid": [slab(0, 0, 1.4, .6, 2.3)]}]),
-    dict(name="wind_thorn", make=(land.wind_thorn,), by=("hill_climb", 655, -9.5), keep=3.5, solid=[cyl(0, 0, .45, 3)]),
-    dict(name="rocking_stone", make=(land.rocking_stone,), by=("hill_climb", 852, -11), yaw=30, keep=5, sink=0.3, solid=[cyl(0, 0, 4.6, 9)]),
-    dict(name="beacon", make=(land.beacon,), by=("ridge_descent", 52, -9), keep=4, solid=[cyl(0, 0, 2.1, 3)]),
-    dict(name="leaning_stone", make=(ruins.menhir, 3), by=("switchbacks", 288, 7.5), yaw=20, keep=2.5, k=1.3, solid=[slab(0.2, 0, 1.6, 1, 2.6)]),
-    dict(name="cairn", make=(land.cairn,), by=("switchbacks", 213, -6.5), keep=3, solid=[cyl(0, 0, 1.2, 2.2)]),
-    dict(name="sheepfold", make=(ruins.sheepfold,), by=("switchbacks", 405, 8.5), pad=(3.0, 3), keep=3.6, solid=[cyl(0, 0, 3, 1.2)],
+    dict(name="wind_thorn", view="A lone thorn bent by the wind", make=(land.wind_thorn,), by=("hill_climb", 655, -9.5), keep=3.5, solid=[cyl(0, 0, .45, 3)]),
+    dict(name="rocking_stone", view="A boulder balanced so finely that a nudge sets it rocking", make=(land.rocking_stone,), by=("hill_climb", 852, -11), yaw=30, keep=5, sink=0.3, solid=[cyl(0, 0, 4.6, 9)]),
+    dict(name="beacon", view="A beacon's sticks piled ready to light", make=(land.beacon,), by=("ridge_descent", 52, -9), keep=4, solid=[cyl(0, 0, 2.1, 3)]),
+    dict(name="leaning_stone", view="A standing stone leaning towards the road", make=(ruins.menhir, 3), by=("switchbacks", 288, 7.5), yaw=20, keep=2.5, k=1.3, solid=[slab(0.2, 0, 1.6, 1, 2.6)]),
+    dict(name="cairn", view="A cairn of stones piled by walkers", make=(land.cairn,), by=("switchbacks", 213, -6.5), keep=3, solid=[cyl(0, 0, 1.2, 2.2)]),
+    dict(name="sheepfold", view="A round stone fold, its sheep still in it", make=(ruins.sheepfold,), by=("switchbacks", 405, 8.5), pad=(3.0, 3), keep=3.6, solid=[cyl(0, 0, 3, 1.2)],
          more=_flock((0.5, 0.4, 150, 1, False), (-0.8, 0.9, 60, 0, False), (3.4, -1.6, 200, 0, True))),
-    dict(name="watch_corner", make=(ruins.watch_corner,), by=("switchbacks", 452, 7), yaw=15, keep=3, solid=[slab(0.2, -.8, 4.4, .8, 3), slab(-1.8, .6, .8, 3, 3)]),
-    dict(name="high_cross", make=(ruins.high_cross,), by=("forest_trail", 112, -6), yaw=25, keep=3, solid=[slab(0, 0, 1.7, 1.3, 4.5)]),
-    dict(name="stair", make=(ruins.stair,), by=("forest_trail", 214, 6.5), yaw=20, keep=3, solid=[slab(0, 0, 5, 2.6, 3.5)]),
-    dict(name="headstones", make=(ruins.headstones,), by=("forest_trail", 442, 8.5), yaw=10, keep=3.5, solid=[slab(0, .7, 5, 2.4, 1.1)]),
-    dict(name="hollow_trunk", make=(land.hollow_trunk,), by=("forest_trail", 345, -9.5), yaw=65, keep=4.5, sink=0.25, solid=[slab(0, 0, 9.4, 2.4, 2)]),
-    dict(name="lime_kiln", make=(ruins.lime_kiln,), by=("forest_trail", 686, -7), yaw=15, pad=(2.6, 3), keep=3.5, solid=[slab(0, .2, 4.4, 2.8, 3.3)]),
-    dict(name="window_wall", make=(ruins.window_wall,), by=("forest_trail", 800, 6.5), yaw=15, keep=3, solid=[slab(0, 0, 5, .8, 3.5)]),
-    dict(name="deer", make=(land.deer, 0, True), by=("forest_trail", 905, -7), yaw=70, keep=3, solid=[cyl(0, 0, .8, 1.6)],
+    dict(name="watch_corner", view="The corner of a watch house, two walls left standing", make=(ruins.watch_corner,), by=("switchbacks", 452, 7), yaw=15, keep=3, solid=[slab(0.2, -.8, 4.4, .8, 3), slab(-1.8, .6, .8, 3, 3)]),
+    dict(name="high_cross", view="A carved high cross at the edge of the wood", make=(ruins.high_cross,), by=("forest_trail", 112, -6), yaw=25, keep=3, solid=[slab(0, 0, 1.7, 1.3, 4.5)]),
+    dict(name="stair", view="A stone stair that climbs to nothing", make=(ruins.stair,), by=("forest_trail", 214, 6.5), yaw=20, keep=3, solid=[slab(0, 0, 5, 2.6, 3.5)]),
+    dict(name="headstones", view="A row of old headstones among the trees", make=(ruins.headstones,), by=("forest_trail", 442, 8.5), yaw=10, keep=3.5, solid=[slab(0, .7, 5, 2.4, 1.1)]),
+    dict(name="hollow_trunk", view="A fallen trunk, hollow from end to end", make=(land.hollow_trunk,), by=("forest_trail", 345, -9.5), yaw=65, keep=4.5, sink=0.25, solid=[slab(0, 0, 9.4, 2.4, 2)]),
+    dict(name="lime_kiln", view="An old lime kiln", make=(ruins.lime_kiln,), by=("forest_trail", 686, -7), yaw=15, pad=(2.6, 3), keep=3.5, solid=[slab(0, .2, 4.4, 2.8, 3.3)]),
+    dict(name="window_wall", view="One wall of a house, its window still in it", make=(ruins.window_wall,), by=("forest_trail", 800, 6.5), yaw=15, keep=3, solid=[slab(0, 0, 5, .8, 3.5)]),
+    dict(name="deer", view="Deer at the edge of the trees", make=(land.deer, 0, True), by=("forest_trail", 905, -7), yaw=70, keep=3, solid=[cyl(0, 0, .8, 1.6)],
          more=[{"make": (land.deer, 1, False), "dx": 2.1, "dy": 1.8, "yaw": -35, "solid": [cyl(0, 0, .8, 1.3)]}, {"make": (land.deer, 0, False), "dx": -1.6, "dy": 3.0, "yaw": 25, "solid": [cyl(0, 0, .8, 1.5)]}]),
-    dict(name="hives", make=(land.hives,), by=("forest_trail", 1085, -7), keep=3.5, solid=[slab(2.2, .2, 5, 1, 1.1)]),
-    dict(name="keepers_door", make=(ship.keepers_door,), by=("ridge_descent", 222, 6.5), yaw=0, keep=3, solid=[slab(0, 0, 2.6, .7, 2.9), slab(0, 0, 5, .7, .7)],
+    dict(name="hives", view="A row of old beehives", make=(land.hives,), by=("forest_trail", 1085, -7), keep=3.5, solid=[slab(2.2, .2, 5, 1, 1.1)]),
+    dict(name="keepers_door", view="A doorway standing alone, the keeper's house gone", make=(ship.keepers_door,), by=("ridge_descent", 222, 6.5), yaw=0, keep=3, solid=[slab(0, 0, 2.6, .7, 2.9), slab(0, 0, 5, .7, .7)],
          moves=[("", (0, 0, 0), None), ("leaf", ship.KEEPERS_HINGE, {"kind": "rock", "at": ship.KEEPERS_HINGE, "axis": (0, 0, 1), "by": 0.5, "rest": 0.85, "period": 5.5})]),
-    dict(name="bellcote", make=(ruins.bellcote,), by=("ridge_descent", 425, 7), yaw=15, keep=3, solid=[slab(0, 0, 3.4, 1.2, 5)],
+    dict(name="bellcote", view="A bell still hanging in its gable", make=(ruins.bellcote,), by=("ridge_descent", 425, 7), yaw=15, keep=3, solid=[slab(0, 0, 3.4, 1.2, 5)],
          moves=[("", (0, 0, 0), None), ("bell", ruins.BELL, {"kind": "rock", "at": ruins.BELL, "axis": (1, 0, 0), "by": 0.28, "period": 2.6})]),
-    dict(name="seven_crosses", make=(ruins.sea_cross, 0), by=("ridge_descent", 611, 6), keep=1.2, solid=[cyl(0, 0, .25, 2.2)],
+    dict(name="seven_crosses", view="Seven crosses along the cliff", make=(ruins.sea_cross, 0), by=("ridge_descent", 611, 6), keep=1.2, solid=[cyl(0, 0, .25, 2.2)],
          more=[{"make": (ruins.sea_cross, i % 3), "by": ("ridge_descent", 611 + 6.5 * i, 6 + 0.8 * math.sin(i * 2.1)), "yaw": 14 * math.sin(i * 1.7), "solid": [cyl(0, 0, .25, 2.2)]} for i in range(1, 7)]),
-    dict(name="ammonite", make=(land.ammonite,), by=("west_link", 322, 7), yaw=20, keep=3, sink=0.2, solid=[slab(0, 0, 3.4, .9, 3)]),
-    dict(name="hut", make=(ruins.hut,), by=("west_link", 208, 7), keep=3, solid=[cyl(0, 0, 1.9, 2.7)]),
-    dict(name="west_flock", make=(land.sheep, 0, False), by=("west_link", 92, -11), keep=2, solid=[cyl(0, 0, .45, .9)],
+    dict(name="ammonite", view="A stone curled like a shell", make=(land.ammonite,), by=("west_link", 322, 7), yaw=20, keep=3, sink=0.2, solid=[slab(0, 0, 3.4, .9, 3)]),
+    dict(name="hut", view="A round stone hut", make=(ruins.hut,), by=("west_link", 208, 7), keep=3, solid=[cyl(0, 0, 1.9, 2.7)]),
+    dict(name="west_flock", view="Sheep grazing beside the west link", make=(land.sheep, 0, False), by=("west_link", 92, -11), keep=2, solid=[cyl(0, 0, .45, .9)],
          more=_flock((1.9, .6, 190, 0, False), (-2.2, -1.0, 20, 0, False), (3.8, -2.8, 70, 1, False), (-4.6, 2.2, 130, 0, True), (6.2, 2.4, -20, 2, False))),
-    dict(name="millstones", make=(ruins.millstones,), by=("pothole_lane", 212, -6), yaw=20, keep=2.4, solid=[slab(0, .3, 2.2, 1.2, 1.8), cyl(1.5, -.3, .9, .5)]),
-    dict(name="scarecrow", make=(land.scarecrow,), by=("town_link", 92, 9), yaw=25, keep=1.5, solid=[cyl(0, 0, .3, 1.9)]),
-    dict(name="boat_shed", make=(ship.boat_shed,), by=("town_link", 236, 8), yaw=90, keep=3.5, solid=[slab(0, 0, 4.6, 2.2, 2)]),
-    dict(name="cargo", make=(ship.cargo,), by=("long_straight", 205, 8.5), yaw=15, keep=3, solid=[slab(.1, .7, 6.8, 3.2, 1.6)]),
-    dict(name="old_boat", make=(ship.boat_ribs,), by=("long_straight", 655, 10), yaw=20, keep=3.5, sink=0.2, solid=[slab(0.1, 0, 8.4, 2.6, 1.5)]),
-    dict(name="anchor", make=(ship.big_anchor,), by=("long_straight", 885, -8), yaw=20, keep=2.5, solid=[cyl(0, .2, 1.1, 2), slab(0, -1.5, 2.8, .9, 1.2)]),
-    dict(name="boats", make=(ship.boat,), by=("straight_link_E", 150, 7.5), yaw=60, keep=2.5, sink=0.12, pitch=0, solid=[slab(0, 0, 4.4, 1.6, .8)]),
-    dict(name="tall_stone", make=(ruins.menhir, 2), by=("straight_link_E", 258, -8), yaw=-25, keep=2.5, k=1.5, solid=[slab(0.05, 0, 1.2, .95, 3.8)]),
-    dict(name="field_wall", make=(ruins.field_wall,), by=("slalom", 215, -10), keep=2, solid=[slab(3.9, 0, 8, .8, 1.3), slab(13.6, 0, 7.2, .8, 1.3)]),
+    dict(name="millstones", view="Old millstones left by the lane", make=(ruins.millstones,), by=("pothole_lane", 212, -6), yaw=20, keep=2.4, solid=[slab(0, .3, 2.2, 1.2, 1.8), cyl(1.5, -.3, .9, .5)]),
+    dict(name="scarecrow", view="A scarecrow keeping watch", make=(land.scarecrow,), by=("town_link", 92, 9), yaw=25, keep=1.5, solid=[cyl(0, 0, .3, 1.9)]),
+    dict(name="boat_shed", view="An old boat shed", make=(ship.boat_shed,), by=("town_link", 236, 8), yaw=90, keep=3.5, solid=[slab(0, 0, 4.6, 2.2, 2)]),
+    dict(name="cargo", view="Cargo washed up from a wreck", make=(ship.cargo,), by=("long_straight", 205, 8.5), yaw=15, keep=3, solid=[slab(.1, .7, 6.8, 3.2, 1.6)]),
+    dict(name="old_boat", view="The ribs of an old boat in the sand", make=(ship.boat_ribs,), by=("long_straight", 655, 10), yaw=20, keep=3.5, sink=0.2, solid=[slab(0.1, 0, 8.4, 2.6, 1.5)]),
+    dict(name="anchor", view="A great anchor on the beach", make=(ship.big_anchor,), by=("long_straight", 885, -8), yaw=20, keep=2.5, solid=[cyl(0, .2, 1.1, 2), slab(0, -1.5, 2.8, .9, 1.2)]),
+    dict(name="boats", view="Small boats pulled up above the tide", make=(ship.boat,), by=("straight_link_E", 150, 7.5), yaw=60, keep=2.5, sink=0.12, pitch=0, solid=[slab(0, 0, 4.4, 1.6, .8)]),
+    dict(name="tall_stone", view="The tallest standing stone on the island", make=(ruins.menhir, 2), by=("straight_link_E", 258, -8), yaw=-25, keep=2.5, k=1.5, solid=[slab(0.05, 0, 1.2, .95, 3.8)]),
+    dict(name="field_wall", view="A dry stone wall across the field", make=(ruins.field_wall,), by=("slalom", 215, -10), keep=2, solid=[slab(3.9, 0, 8, .8, 1.3), slab(13.6, 0, 7.2, .8, 1.3)]),
 ]
 
 
@@ -417,6 +417,7 @@ def falling_water(ctx):
 def build(ctx):
     """The near versions, in WB_Sights (and WB_Moving_sights: what moves shades nothing that is baked); the solids as features."""
     import bpy
+    from mathutils import Matrix
     from .. import scene
     still, moving = scene.collection("Sights"), scene.collection("Moving_sights")
     mat = _material()
@@ -427,8 +428,10 @@ def build(ctx):
             meshes[k] = _mesh(k, made(t["make"], 0)[t["part"]], mat)
         o = bpy.data.objects.new(f"{t['sight']}_{i}", meshes[k])
         place = t["place"] + t["turn"] @ _rest(t["move"], t["offset"])
-        o.matrix_world = [[*t["turn"][r], place[r]] for r in range(3)] + [[0, 0, 0, 1]]
         (moving if t["move"] else still).objects.link(o)
+        # Linked first, as a Matrix: assigned a list to an object not yet in the scene, Blender kept it at the origin (every
+        # sight in world.blend stood at (0, 0, 0) until task 10 phase 3, which fits collision to these objects).
+        o.matrix_basis = Matrix([[float(v) for v in t["turn"][r]] + [float(place[r])] for r in range(3)] + [[0.0, 0.0, 0.0, 1.0]])
     return features(ctx)
 
 

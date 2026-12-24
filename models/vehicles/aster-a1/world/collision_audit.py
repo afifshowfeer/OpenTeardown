@@ -3,6 +3,7 @@
 Run headless, never on the open world.blend (it imports the shipped glbs into an empty scene and writes nothing back):
 
     blender --background --factory-startup --python world/collision_audit.py -- [--export world/export] [--out docs/collision]
+        [--pictures fails|all] [--only sights]  (--only sights: the sights' rows and pictures alone, into another --out)
 
 For every drawn object in objects.glb and sights_near.glb, and for each of the scatter's kinds, its footprint in the car's
 height band (BAND above the felt ground: where bumpers, doors and wheel arches meet things) against the footprint of the
@@ -494,6 +495,7 @@ with open(os.path.join(EXPORT, 'sights.json'), encoding='utf8') as f:
 C = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=np.float64)  # glTF axes -> build axes
 parts = []
 missing = []
+MOVING, ANIMALS = set(), set()
 for n, thing in enumerate(SIGHTS['things']):
     o = sight_objs.get(thing['g'])
     if o is None:
@@ -507,6 +509,10 @@ for n, thing in enumerate(SIGHTS['things']):
     co, t = tris_of(o, M)
     xy, _ = band_samples(co, t)
     label = f"sight {thing.get('sight', '?')}/{thing['g']}"
+    if thing.get('move'):
+        MOVING.add(label)  # a moving part (sails, a lens, gulls, swans): no solid, by docs/collision/kinds.md
+    elif thing['g'].startswith(('sheep', 'deer')):
+        ANIMALS.add(label)  # the animals keep their written cylinders: they move off as a car comes (sightReactions.ts)
     if len(xy) == 0:
         rows.append({'object': label, 'source': 'sights_near.glb', 'written': 'ground', 'drawn': False, 'note': 'nothing drawn in the band'})
         continue
@@ -633,7 +639,10 @@ movables = FELT['movables']
 
 drawn_cover = {}  # solid index -> share of its felt slice with something drawn within GAP_MAX
 shells = []  # each drawn object's footprint, closed shells filled: (x0, y0, cell, mask, box), for solids inside one
+ONLY_SIGHTS = OPT.get('only') == 'sights'  # `--only sights --out <folder>`: the sights' rows and pictures alone (a short run)
 for gi, members in groups.items():
+    if ONLY_SIGHTS and not any(parts[p].label.startswith('sight') for p in members):
+        continue
     box = pboxes[members]
     x0, y0 = box[:, 0].min(), box[:, 1].min()
     x1, y1 = box[:, 2].max(), box[:, 3].max()
@@ -688,7 +697,8 @@ for gi, members in groups.items():
     rows.append({'object': name, 'near': best, 'source': 'sights_near.glb' if labels[0].startswith('sight') else 'objects.glb',
                  'at': [round(float(cx), 1), round(float(cy), 1)], 'size': [round(float(x1 - x0), 1), round(float(y1 - y0), 1)], 'written': written,
                  'drawn': True, 'cell': cell, 'iou': iou, 'iou1': iou_within(drawn, felt), 'gap': gap, 'uncovered': unc, 'depth': depth,
-                 'solids': len(froms), 'from': sorted(set(froms))[:6], 'parts': len(members)})
+                 'solids': len(froms), 'from': sorted(set(froms))[:6], 'parts': len(members),
+                 'moving': all(lb in MOVING for lb in labels), 'animal': all(lb in ANIMALS or lb in MOVING for lb in labels) and any(lb in ANIMALS for lb in labels)})
     rows[-1]['key'] = f"{name} @ {round(cx)},{round(cy)}"
     pictures[rows[-1]['key']] = (drawn, felt)
     if drawn.any():
@@ -698,6 +708,8 @@ log('objects measured')
 # Solids with nothing drawn.
 nothing = []
 for k, s in enumerate(solids):
+    if ONLY_SIGHTS:
+        break
     if drawn_cover.get(k, 0.0) < 0.5:
         b = sboxes[k]
         # A piece inside a closed building (its walls far off) is drawn round, not nothing: measured against the building's
@@ -723,6 +735,10 @@ log(f'{len(nothing)} solids with nothing (or under half) drawn')
 def verdict(r):
     if not r.get('drawn'):
         return 'ground'
+    if r.get('moving'):
+        return 'moving'  # task 10 phase 3: a sight's moving part has no solid
+    if r.get('animal'):
+        return 'animal'  # its written cylinder, kept: it walks off
     if r['written'] != 'solid':
         # Plants the recipe writes as drive-through (docs/collision/kinds.md) are meant to be felt by nothing.
         if r['written'] == 'drive-through' and r['source'] == 'scatter.glb':
@@ -766,6 +782,21 @@ if OPT.get('pictures') in ('fails', 'all'):
             at = r.get('at', [0, 0])
             picture(os.path.join(OUT, 'fails', f"{'sight' if r['object'].startswith('sight') else 'obj'}_{at[0]:.0f}_{at[1]:.0f}.png"),
                     d[::-1], fe[::-1], max(1, min(8, 600 // max(d.shape))))
+
+# Every sight's picture by its name (task 10 phase 3: docs/collision/sights/), several rows of one sight told apart by place.
+os.makedirs(os.path.join(OUT, 'sights'), exist_ok=True)
+_sight_rows = [r for r in rows if r['object'].startswith('sight ') and r.get('drawn') and r.get('key', r['object']) in pictures]
+_names = {}
+for r in _sight_rows:
+    _names[r['object']] = _names.get(r['object'], 0) + 1
+for r in _sight_rows:
+    d, fe = pictures[r.get('key', r['object'])]
+    at = r.get('at', [0, 0])
+    stem = r['object'][6:].replace(' + ', '+').replace(' ', '_')
+    if _names[r['object']] > 1:
+        stem += f"_{at[0]:.0f}_{at[1]:.0f}"
+    r['picture_sight'] = f'sights/{stem}.png'
+    picture(os.path.join(OUT, r['picture_sight']), d[::-1], fe[::-1], max(1, min(8, 600 // max(d.shape))))
 
 
 def fm(v, unit=' m', none='> 2 m'):

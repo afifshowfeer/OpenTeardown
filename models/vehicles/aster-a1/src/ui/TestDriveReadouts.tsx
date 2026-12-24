@@ -1,6 +1,7 @@
 import { useTestDrive, CAMERA_LABELS } from '../sim/testDriveStore.ts'
 import { ChallengeResults } from './ChallengeCard.tsx'
 import { DriveMoments } from './OffCourse.tsx'
+import { FoundCount } from './FoundCard.tsx'
 
 const CORNERS = ['FL', 'FR', 'RL', 'RR']
 const deg = (r: number) => `${Math.round((r * 180) / Math.PI)}°`
@@ -76,6 +77,7 @@ export default function TestDriveReadouts() {
         <div><dt>Car at</dt><dd>{x.toFixed(0)} m E, {y.toFixed(0)} m N, {(r?.z ?? car.z).toFixed(1)} m up</dd></div>
         <div><dt>Heading</dt><dd>{deg(r?.heading ?? car.heading)}{r?.road ? `, on ${r.road.replace(/_/g, ' ')}` : ''}</dd></div>
         <div><dt>Camera</dt><dd>{CAMERA_LABELS[mode]}</dd></div>
+        <FoundCount />
         <div><dt>Time</dt><dd>{paused ? 'paused' : timeScale === 1 ? 'real speed' : `${timeScale}× (slow motion)`}</dd></div>
         {r && <div><dt>Physics</dt><dd>{r.physicsMs.toFixed(2)} ms a frame</dd></div>}
         {s && (

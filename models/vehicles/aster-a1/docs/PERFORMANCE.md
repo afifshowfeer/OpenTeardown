@@ -214,3 +214,32 @@ state go to `docs/bugs/fixed/`, where `tests/void.test.ts` plays them and wants 
 long straight 0.51, ridge descent beside its barriers 0.61; 105 to 120 ground lookups a millisecond. The PC was slower that
 night: phase 1's own code on phase 1's world took 1.02 to 1.03 ms on the trail in the same lock hold (0.49 when phase 1 was
 measured), so the pieces add nothing measurable. To be timed again on a quiet PC.
+
+### Phase 3: the sights (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 3, lane A, branch `feature/perf-sights`. Findings in that file's section 7. *Provisional* where
+marked.
+
+**What the build makes:** the still sights fitted as phase 2's objects are: 5,173 pieces from 60 sight objects, and 33 grids
+of climbable tops (steps, plinths, low walls, the chapel's floor), in `world/export/collision_sights.bin` (85 KB), fetched
+after the first view, so the first load stays at 29.79 MB (Full) and 17.96 MB (Light). The sights' 65 hand-written solids are
+gone; the 12 animals keep their cylinders. The build's `collision` stage takes 8.4 minutes (it was 22 before `climbed` was
+done in one go).
+
+**Sights audit** (`docs/collision/sights/audit.md`, a picture of every sight by its name; 83 rows):
+
+| | Phase 2 | Phase 3 |
+|---|---|---|
+| Passing | 5 | **53** |
+| Animals (their cylinders, kept: they walk off) | - | 13 |
+| Moving parts (no solid) | - | 5 |
+| Lying flat (ground) | 6 | 6 |
+| Failing | 66 | 6: keep, windmill, chapel, old boat (worst gap 12 cm, one cell over), lighthouse (28 cm), sea arch (IoU 0.89) |
+
+**Drives** (`tests/sightDrives.test.ts`): 45 sights driven at from four sides at 20 km/h, 164 drives (16 sides have no land to
+start from: sea, steep ground or something standing there): none passes through a piece, none is thrown, none needs the safety net; the arches' three spans and the gateway
+are driven through without touching their sides. **Drawn = felt** on the tops: 164 rays cast onto 5 sights' meshes
+(`probes.json` `sight_tops`), height() within 6.4 mm (`tests/sightTops.test.ts`).
+
+**Physics a frame** (this PC, `tests/cost.test.ts` alone, two runs): forest trail 0.97 to 1.04 ms, rock garden 0.83 to 0.95,
+long straight 0.47 to 0.52, ridge descent 0.56; 105 to 120 ground lookups a millisecond: as phase 2.

@@ -78,4 +78,6 @@ export interface TerrainData {
   rockField?: { header: Feature; bytes: Uint8Array } | null
   /** Task 10 phase 2: every solid drawn object's pieces, its features.json entry (kind 'collision') and collision.bin, inflated. */
   collision?: { header: Feature; bytes: Uint8Array } | null
+  /** Task 10 phase 3: the sights' pieces and climbable tops (kind 'collision_late', collision_sights.bin), inflated. */
+  collisionLate?: { header: Feature; bytes: Uint8Array } | null
 }

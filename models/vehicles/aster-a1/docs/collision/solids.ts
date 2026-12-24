@@ -3,7 +3,11 @@
  * terrain.ts builds them from the world export, each labelled with what it came from, the movables, the scatter
  * kinds' written kinds, and the felt ground (`height()`) on a 1 m grid for the audit's height band.
  *
- *   node --experimental-strip-types docs/collision/solids.ts <out folder> [export folder]
+ *   node --experimental-strip-types docs/collision/solids.ts <out folder> [export folder] [--bare] [--late <file>]
+ *
+ * --bare: without the sights' collision file (wb/collision.py fits the sights over the ground as it is without their own
+ * climbable tops, so that one run of it does not stand on what the run before made). --late: this collision file in its
+ * place (deflated, its header in <file>.json: the sights' tops of wb/collision.py's first pass, for its second).
  *
  * Writes <out>/solids.json, <out>/ground.f32 (little-endian float32, row by row from the south-west corner) and <out>/fine.f32 (the
  * same at 10 cm over the shapes with steps, window after window, as solids.json's `fine` lists them).
@@ -12,16 +16,28 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadTerrainFromDir } from '../../src/world/terrainNode.ts'
+import { readTerrainData } from '../../src/world/terrainNode.ts'
+import { createTerrain } from '../../src/world/terrain.ts'
 import { LOW, solidHeight } from '../../src/world/lowThings.ts'
 import type { Solid } from '../../src/world/ground.ts'
 
-const out = process.argv[2]
-if (!out) throw new Error('usage: solids.ts <out folder> [export folder]')
-const EXPORT = process.argv[3] ?? fileURLToPath(new URL('../../world/export', import.meta.url))
+const BARE = process.argv.includes('--bare')
+const lateAt = process.argv.indexOf('--late')
+const LATE = lateAt > 0 ? process.argv[lateAt + 1] : null
+const args = process.argv.slice(2).filter((a, k, all) => a !== '--bare' && a !== '--late' && all[k - 1] !== '--late')
+const out = args[0]
+if (!out) throw new Error('usage: solids.ts <out folder> [export folder] [--bare]')
+const EXPORT = args[1] ?? fileURLToPath(new URL('../../world/export', import.meta.url))
 mkdirSync(out, { recursive: true })
 
-const T = loadTerrainFromDir(EXPORT)
+const data = readTerrainData(EXPORT)
+if (BARE) data.collisionLate = null
+if (LATE) {
+  const { readFileSync } = await import('node:fs')
+  const { inflateSync } = await import('node:zlib')
+  data.collisionLate = { header: JSON.parse(readFileSync(`${LATE}.json`, 'utf8')), bytes: new Uint8Array(inflateSync(readFileSync(LATE))) }
+}
+const T = createTerrain(data)
 type Feature = Record<string, any>
 type Kind = { solid: Record<string, any> | null; top?: unknown; fit?: unknown; placements: number[][] }
 const features: Feature[] = (T as unknown as { features?: Feature[] }).features
@@ -54,9 +70,11 @@ const scatterOf = (i: number): string | null => {
   for (const [start, kind] of runs) if (i >= start) found = `scatter:${kind}`
   return found
 }
-const fit = T.fitted
-const fittedOf = (i: number): string | null =>
-  fit && i >= fit.start && i < fit.start + fit.index.length ? `solid:${fit.objects[fit.index[i - fit.start]]}` : null
+const fits = [T.fitted, T.fittedLate]
+const fittedOf = (i: number): string | null => {
+  for (const fit of fits) if (fit && i >= fit.start && i < fit.start + fit.index.length) return `solid:${fit.objects[fit.index[i - fit.start]]}`
+  return null
+}
 const solids = T.solids.map((s, i) => ({
   ...s, ...(s.shape === 'hull' ? { planes: undefined } : {}),
   from: (s as { from?: string }).from ?? fittedOf(i) ?? scatterOf(i) ?? from.get(key(...where(s))) ?? 'unknown',
@@ -91,16 +109,21 @@ const box = (f: Feature): [number, number, number, number] | null => {
 const windows: { origin: [number, number]; size: [number, number]; offset: number; what: string }[] = []
 const chunks: Float32Array[] = []
 let offset = 0
+// The shapes with steps: some features, and the sights' climbable tops (task 10 phase 3: a riser is the ground's own face).
+const stepped: [[number, number, number, number], string][] = []
 for (const f of features) {
   if (!['pad', 'slab', 'ramp', 'arrester_bed', 'kerb'].includes(f.kind)) continue
   const b = box(f)
-  if (!b) continue
+  if (b) stepped.push([b, name(f, 0)])
+}
+T.topBoxes.forEach((t, k) => stepped.push([[t.x0 - 0.5, t.y0 - 0.5, t.x1 + 0.5, t.y1 + 0.5], `top:${k}`]))
+for (const [b, what] of stepped) {
   const x0 = Math.floor(b[0] / FINE) * FINE, y0 = Math.floor(b[1] / FINE) * FINE
   const nx = Math.ceil((b[2] - x0) / FINE) + 1, ny = Math.ceil((b[3] - y0) / FINE) + 1
   if (nx * ny > 4e6) continue // nothing this big has steps worth a 10 cm grid
   const w = new Float32Array(nx * ny)
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) w[j * nx + i] = T.height(x0 + i * FINE, y0 + j * FINE)
-  windows.push({ origin: [x0, y0], size: [nx, ny], offset, what: name(f, 0) })
+  windows.push({ origin: [x0, y0], size: [nx, ny], offset, what })
   chunks.push(w)
   offset += w.length
 }

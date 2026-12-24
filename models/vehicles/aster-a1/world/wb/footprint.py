@@ -355,3 +355,48 @@ def fill_cells(ij):
         m = fill_holes(m)
     jj, ii = np.nonzero(m)
     return np.stack([ii + i0, jj + j0], axis=1)
+
+
+def sample_cells(p, ground, lo, hi, how, cell=CELL):
+    """Per cell `cell` apart, the lowest (`how` "min") or highest ("max") point of the triangles `p` ((n, 3, 3)) that stands
+    between `lo` and `hi` over the ground: ((m, 2) cell i, j; (m,) z). Sampled as band_cells is."""
+    empty = (np.zeros((0, 2), dtype=np.int64), np.zeros(0))
+    if not len(p):
+        return empty
+    e = np.maximum(np.maximum(np.linalg.norm(p[:, 1] - p[:, 0], axis=1), np.linalg.norm(p[:, 2] - p[:, 1], axis=1)),
+                   np.linalg.norm(p[:, 0] - p[:, 2], axis=1))
+    steps = np.clip(np.ceil(e / cell).astype(np.int64), 1, 2000)
+    sign = 1.0 if how == "min" else -1.0
+    keys, zs = [], []
+
+    def reduce(k, z):
+        o = np.lexsort((sign * z, k))
+        k, z = k[o], z[o]
+        first = np.ones(len(k), dtype=bool)
+        first[1:] = k[1:] != k[:-1]
+        return k[first], z[first]
+    for s in np.unique(steps):
+        sel = np.nonzero(steps == s)[0]
+        i, j = np.meshgrid(np.arange(s + 1), np.arange(s + 1), indexing='ij')
+        ok = (i + j) <= s
+        u = (i[ok] / s)[None, :, None]
+        v = (j[ok] / s)[None, :, None]
+        chunk = max(1, 2_000_000 // u.shape[1])
+        for c0 in range(0, len(sel), chunk):
+            q = p[sel[c0:c0 + chunk]]
+            pts = q[:, 0:1] * (1 - u - v) + q[:, 1:2] * u + q[:, 2:3] * v
+            hh = pts[..., 2] - ground(pts[..., 0], pts[..., 1])
+            k = np.nonzero((hh >= lo) & (hh <= hi))
+            if not len(k[0]):
+                continue
+            ci = np.floor(pts[..., 0][k] / cell).astype(np.int64) + (1 << 20)
+            cj = np.floor(pts[..., 1][k] / cell).astype(np.int64) + (1 << 20)
+            kk, zz = reduce((ci << 21) | cj, pts[..., 2][k])
+            keys.append(kk)
+            zs.append(zz)
+    if not keys:
+        return empty
+    kk, zz = reduce(np.concatenate(keys), np.concatenate(zs))
+    ci = (kk >> 21) - (1 << 20)
+    cj = (kk & ((1 << 21) - 1)) - (1 << 20)
+    return np.stack([ci, cj], axis=1), zz

@@ -7,6 +7,7 @@ import { HEAD_LABELS, HEAD_SWITCH } from '../sim/lights.ts'
 import { chip, chipOf, currentGraphics, plainName, useGraphicsPrefs, type GraphicsChoice } from '../scene/graphics.ts'
 import PadPanel from './PadPanel.tsx'
 import { Row, SCALE_NAMES, Segmented, Switch } from './settingsParts.tsx'
+import { useFound } from '../sim/found.ts'
 import { askForTilt, centreTilt } from './tilt.ts'
 import { CAN_BUZZ, useTouchPrefs } from './touchPrefs.ts'
 import { runLap, useLap } from './phoneLap.ts'
@@ -246,7 +247,28 @@ function WorldPage({ k }: { k: Hint }) {
           <button onClick={() => td().recover()}><Icon name="reset" />Reset</button>
         </Row>
       </section>
+      <SightsFound />
     </>
+  )
+}
+
+/** The sights found (task 10 phase 3, provisional): the card on or off, and starting again. */
+function SightsFound() {
+  const on = useFound((s) => s.on)
+  const count = useFound((s) => s.seen.length)
+  const total = useFound((s) => s.sights.length)
+  return (
+    <section>
+      <h3>Sights</h3>
+      <Row label="Card when a sight is found" hint={total ? `${count} of ${total} found` : 'Drive near the ruins, the lighthouse, the wrecks and the rest'}>
+        <Switch label="Card when a sight is found" checked={on} onChange={(v) => useFound.getState().setOn(v)} />
+      </Row>
+      {count > 0 && (
+        <Row label="Forget the sights found">
+          <button onClick={() => useFound.getState().forget()}>Forget</button>
+        </Row>
+      )}
+    </section>
   )
 }
 

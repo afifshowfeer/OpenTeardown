@@ -12,6 +12,8 @@ import {
   type Held, type KeyControls, type Message, type MomentReplay, type PadControls, type PointerControls,
 } from './testDriveLogic.ts'
 import { Replay, copyFrame, type ReplayCar } from './replay.ts'
+import { watchFound, type FoundSight } from './found.ts'
+import { SightReactions, setSightReactions, sightReactions } from './sightReactions.ts'
 import {
   Lights, newOutput, newTelltales, packLamps, telltales, unpackLamps, viewLights, type CabinOutput, type HeadSwitch, type LampOutput, type LightsView, type Side,
 } from './lights.ts'
@@ -368,6 +370,18 @@ let loadGround: GroundLoader = async () => {
     import('../world/terrain.ts'), import('../scene/worldData.ts'), import('../scene/worldFetch.ts'),
   ])
   return loadTerrain(WORLD_URL, worldFetch)
+}
+/** sights.json, for being found (found.ts). */
+const loadSights = async () => {
+  const { loadJson } = await import('../scene/worldData.ts')
+  const doc = await loadJson<{ sights?: FoundSight[]; things?: { g: string; sight: string; p: number[] }[] }>('sights.json')
+  // What reacts at the sights (sightReactions.ts): glTF axes to the island's.
+  const g = ground
+  if (g && doc.things) {
+    setSightReactions(new SightReactions(doc.things.map((t, index) => ({ index, sight: t.sight, g: t.g, x: t.p[0], y: -t.p[2] })),
+      (x, y, r) => g.solidsNear(x, y, r), 5, (x, y) => g.height(x, y)))
+  }
+  return doc
 }
 /** The simulation class, loaded with the ground (it is only needed once the view opens). */
 let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading: number) => Promise<TestDrive> = async (g, gr, x, y, heading) => {
@@ -917,6 +931,11 @@ export function tick(dt: number): TestDriveFrame | null {
 
   if (challenges) watchChallenges(challenges, f, sim)
   if (!state.paused) watchCourse(f, dt)
+  // The sights, found on the island's own ground (task 10 phase 3; not on the tests' flat ground).
+  if (!state.paused && !state.replay && ground?.nearestRoad) {
+    watchFound(f.position[0], f.position[1], dt, loadSights)
+    sightReactions?.step(f.position[0], f.position[1], f.velocity[0], f.velocity[1], f.events.some((e) => e.kind === 'solid'), dt)
+  }
 
   if (simClock - live.published > 0.1) {
     live.published = simClock

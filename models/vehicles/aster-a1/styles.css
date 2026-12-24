@@ -291,6 +291,7 @@
 .td-moments li { margin: 0.15rem 0; }
 /* Off the course: one line pointing at the small Reset button, which glows meanwhile. */
 .td-messages p.td-offcourse { border-color: #6b4a1f; color: #ffe2b0; }
+.td-messages p.td-found { border-color: #3d5a2a; color: #d8f0c0; }
 /* A finished run: its Result button opens the card (the line takes clicks, unlike the other messages). */
 .td-messages p.td-challenge.done { pointer-events: auto; }
 .td-messages p.td-challenge.done button { margin-left: 0.5rem; padding: 0.1rem 0.6rem; font-size: 0.82rem; }

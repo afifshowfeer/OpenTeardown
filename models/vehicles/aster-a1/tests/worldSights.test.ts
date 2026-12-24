@@ -82,8 +82,10 @@ test('every sight\'s solid stands in the ground under all of it: none floats ove
   // the ground at its own place, up to 3.5 m clear of the ground at the far end, and the bonnet came up under it at (-470, 482)
   // (fuzz seed 1101333487). Now every solid stands from under the lowest ground beneath it (world/wb/zones/sights.py features).
   const T = loadTerrainFromDir(EXPORT, false)
-  const solids = T.features.filter((f) => f.kind === 'solid' && String(f.name ?? '').startsWith('sight_'))
-  assert.ok(solids.length > 50, `${solids.length} sight solids`)
+  // Task 10 phase 3: the still sights are felt as pieces fitted to what is drawn (wb/collision.py, standing from under the
+  // lowest ground beneath them); the written solids left are the animals' cylinders (they walk off: sightReactions.ts).
+  const solids = T.features.filter((f) => f.kind === 'solid' && f.solid !== false && String(f.name ?? '').startsWith('sight_'))
+  assert.ok(solids.length >= 12, `${solids.length} sight solids`)
   const floating: string[] = []
   for (const f of solids) {
     const [x, y, z] = f.centre as number[]
