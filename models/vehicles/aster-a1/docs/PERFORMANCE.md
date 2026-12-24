@@ -255,3 +255,79 @@ physics and the world export are untouched, and nothing needs a world rebuild.
   plants on it (17 % of the climb view).
 - Thinned object copies (Light, every tile switched at once in five road views): 0.01 to 0.1 % of pixels, small objects far
   away, as much as one frame of wind.
+
+## 9. Phase 7 of the physics and performance revamp: the phone's graphics chip (2026-12-24)
+
+`PERF_PHYSICS_REVAMP.md` phase 7, lane B, branch `feature/perf-gpu` (phase 5's work carried over, neither committed yet).
+Everything below was checked against phase 5's build by `capture.mjs --still` and is the same picture (see the end).
+
+**The phones (live site, before this phase).** Three phones ran the lap on the deployed site
+(`docs/performance/phone/2026-12-24-live-*.json`): every one is held up by its graphics chip, the processor busy 7 to 12 ms of
+each frame.
+
+| Phone (chip) | Level | Mean | p50 | p99 | Worst | Processor | Canvas drawn |
+|---|---|---|---|---|---|---|---|
+| Oppo Reno 14 (Mali-G615 MC6) | Full (chosen) | 23.2 ms | 16.6 | 82.8 | 282 | 7.7 ms | 1855 x 844 |
+| Samsung S24 Ultra (Adreno 750) | Full (chosen) | 25.1 ms | 16.7 | 66.6 | 5,412 | 7.1 ms | 1664 x 768 |
+| Moto g73 (PowerVR BXM-8-256) | Auto: Light | 109.6 ms | 99.5 | 398 | 863 | 11.8 ms | 1920 x 864 |
+
+What they showed: (1) **dynamic resolution never worked on a phone.** The viewer's canvas was given `dpr={[1, 2]}`, and R3F
+applies that again on every render of the viewer, which re-renders on every pointer move: the first touch put the canvas back
+to twice its CSS pixels and it stayed there once dynamic resolution had stepped down. Every report says 0.75 and every canvas is
+exactly twice the CSS size; the Moto drew 1920 x 864 where Light at its lowest asks for 720 x 324, seven times the pixels. The
+scripted lap in the laptop's phone emulation never touches the screen, so it never showed. (2) The S24's frames come at 16.7,
+33, 50 and 83 ms: uneven, and slower after about two minutes on the road (heat, likely). (3) The Reno's come at multiples of
+11.1 ms: its browser runs the screen at 90 Hz.
+
+**What was changed**
+
+1. **The canvas's pixel ratio is the world's** (`packages/core/src/store.ts` `canvasDpr`, `Viewer.tsx`, `World.tsx`): the canvas
+   takes it from the store, which the world sets, so no re-render puts the screen's back. On the emulated phone the canvas now
+   stays 1266 x 585 through pointer moves (it went to 1688 x 780 before).
+2. **The sun's shadows drawn once** (`src/scene/worldShadow.ts`, decision 14): the land's casters (objects, the plants' shadow
+   copies, on layer 5) go into a cached map 4 m wider each way, in whole texels of the same size, drawn again only when the car has
+   gone 4 m across the sun, a caster has come or gone, or a movable has moved; each frame its window round the car is copied into
+   the sun's map (a depth blit) and only the car, its parts and the sights (layer 6) are drawn on top. Drawn while the car moves, the
+   map sits on a texel grid fixed to the island, so shadow edges no longer crawl; a car at rest gets the plain map exactly as before
+   (`?shadows=live`: the old way; `?shadows=exact`: the plain map again for any offset at all, for pixel comparisons). Shadow pass
+   draws: 14 to 19 → 2. Redrawn once every 4 to 4.5 m (about 7 a second at 30 m/s).
+3. **Far tree pictures in two draws** (`worldImpostor.ts`, `worldScatter.ts`, `worldTextures.ts` `stack`): kinds whose pictures are
+   the same size share one texture array and one instanced mesh (trees: fir, young fir, both broadleaves; small: hedge, gorse, bush):
+   7 draws → 2. `?pictures=apart` draws each kind alone, to compare.
+4. **The sky last** (`worldSky.ts`): it was drawn first and shaded every pixel before the land covered it; on the far plane, drawn
+   after the solid things, it shades only what nothing covers.
+5. **Frame pacer** (`graphics.ts` `FramePacer`, `World.tsx`): the world's own loop draws the screen frames the pacer says: an even
+   60 where the screen allows (120 Hz: every second frame; 90 Hz: every second, 45 a second, provisional), and where even that cannot
+   be held with no sharpness left (on the last level, or one chosen) a steady 30, trying 60 again after 10 s, then 20, 40... A held
+   clock (the tools) draws every frame; `?pace=off` turns it off, and `chrome.mjs` adds that for uncapped runs.
+
+Considered and not done (provisional): near and mid trees by material in one draw (different shapes per kind: needs BatchedMesh,
+which in three r187 has no instanced multi-draw, and the fades would move to a data texture; about 10 draws); precision and
+packed vertex formats (7.4, first in the cut order; the figures above did not point at vertices); depth read-back (none: the only
+depth copies are the shadow blits); the canvas's alpha (in core's Canvas defaults; left).
+
+**What it gained** (production builds, in turn, at most 10 minutes in all; `lap.mjs --roads forest_trail,town_link,rock_garden`)
+
+| | Phase 5's build | This build |
+|---|---|---|
+| Built-in chip, Medium, the chip's own time (`measure.mjs --chip weak --level medium`, two runs each), forest | 12.1 / 10.8 ms | **9.8 / 8.6 ms** |
+| the same, town | 6.0 / 4.6 ms | **3.7 / 4.0 ms** |
+| Draws, forest / town (Medium) | 72 / 104 | **56 / 81** |
+| Draws on the emulated phone (Light), forest / town / meadow / hairpins | 64 / 91 / 67 / 50 | **48 / 68 / 53 / 41** |
+| Medium lap, mean / p99 | 10.7 / 17.9 ms | 10.2 / 23.7 ms (one 228 ms frame; a 2-minute trace of the trail, twice over, found none over 50 ms on this build and an 84 ms one on phase 5's) |
+| Phone emulation (processor slowed 4 times), mean / p99 / worst | 18.1 / 33.8 / 66 ms | 18.5 / 34.4 / 62 ms |
+
+The phone emulation slows only the processor and does not show a graphics chip's work, so it does not move; section 3's phone
+targets (mean 11 ms, p99 20) are the processor's too and are phase 6's. The real phones' figures after this phase are to come
+(`http://<laptop>:5299/?testdrive=yard`, then Settings, Display & sound, Show performance, Run the lap). Full on the graphics card
+and the Slow 4G laps were not taken again (the 10-minute limit).
+
+**Same pictures.** `capture.mjs --still` against phase 5's build, with `?shadows=exact`: 8 views (town, straight, yard, meadow,
+hairpins, trail, forest, mill) largest difference 4 of 255 on 0.001 % of one view, the build's own noise; the bonnet, driver,
+orbit and trackside cameras and picture in picture (3 views each) largest 1 (11 on 0.001 % of one inset); night (3 views)
+largest 1; the emulated phone (4 views) largest 3. Without `exact`, a car settling on its springs (a few microns in 300 frames)
+keeps its map, and a shadow edge moves by a pixel here and there: 0.02 to 0.03 % of the hairpins and trail views. Looked at full size
+and driven: tree shadows on the trail as before, no seams where the map is drawn again.
+
+New tools: `docs/performance/draws.mjs` (every draw call of a frame, by pass and object), `capture.mjs --camera`, `--pip`,
+`--frames`, and the shadow map's redraws in `lap.mjs`.

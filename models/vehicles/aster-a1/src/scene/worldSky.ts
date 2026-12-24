@@ -144,7 +144,9 @@ export function skyDome(atmosphere: Atmosphere, picture: Texture | null, { groun
   const dome = new Mesh(new SphereGeometry(100, 32, 16), material)
   dome.name = 'Sky'
   dome.frustumCulled = false
-  dome.renderOrder = -1000
+  // Last of the solid things (perf revamp phase 7): on the far plane, it fills only the pixels nothing has covered, and a
+  // phone's chip shades no sky under the land. What blends over it (the sea, glare, dust) is drawn after the solid things.
+  dome.renderOrder = 1000
   return dome
 }
 

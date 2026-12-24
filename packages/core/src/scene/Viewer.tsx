@@ -12,6 +12,9 @@ import { leaveView, openView } from '../openView.ts'
 import { PaintButton, PaintPanel } from '../ui/PaintPicker.tsx'
 import Icon from '../controls/Icon.tsx'
 
+/** The canvas's pixel ratio: the screen's, at least 1 and at most 2 (one array, so each render passes the same). */
+const DEFAULT_DPR: [number, number] = [1, 2]
+
 /** Plain DOM overlay, so loading never creates a second React root inside the canvas. */
 function Loading() {
   const { active, progress } = useProgress()
@@ -31,6 +34,7 @@ export default function Viewer({ index, pack, info }: {
   const [pointer, setPointer] = useState({ x: 0, y: 0 })
   const [painting, setPainting] = useState(false)
   const back = useStore((s) => s.back)
+  const canvasDpr = useStore((s) => s.canvasDpr)
   const pressed = useRef({ x: 0, y: 0 })
   const { view: working } = useActiveView(pack.views)
   const canExplode = focusId ? hasChildren(index, focusId) : canExplodeCar(index)
@@ -62,7 +66,8 @@ export default function Viewer({ index, pack, info }: {
       }}
       style={{ cursor: hovered ? 'pointer' : 'grab' }}
     >
-      <Canvas camera={{ position: HOME_POSITION, fov: 35 }} dpr={[1, 2]}>
+      {/* The pixel ratio a world asks for, or the screen's within 1 to 2 (R3F applies it again on every render of this). */}
+      <Canvas camera={{ position: HOME_POSITION, fov: 35 }} dpr={canvasDpr ?? DEFAULT_DPR}>
         <Stage stage={stage} drawing={drawing} />
         {stage.homeLighting && (
           <>

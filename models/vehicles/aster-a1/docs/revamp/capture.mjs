@@ -9,6 +9,9 @@
  *     [--port 5198]      (another dev server, e.g. one started with WORLD_EXPORT=<trial export folder>)
  *     [--still]          (the page's clock held: 300 frames of exactly 1/60 s, then the picture; for pictures that must
  *                         match another build's to the pixel. The draw counts' frame time means nothing then.)
+ *     [--frames 600]     (with --still: so many frames instead of 300; a car settling on its springs moves by microns)
+ *     [--camera bonnet]  (this driving camera instead of the chase camera; the pictures' names get it: bonnet-forest.png)
+ *     [--pip driver]     (this camera in the corner window too)
  *
  * Writes <view>.jpg (.png with --still) and stats.json. `--phone` is an 844 x 390 touch screen at 3x with the processor slowed 4 times:
  * it shows main-thread cost (physics, draw calls), NOT a phone's graphics chip. Only a real phone shows that.
@@ -83,14 +86,19 @@ for (const [name, query] of VIEWS) {
   await open(`http://localhost:${site}/?testdrive=${addressOf(await roads(), query)}${extra}`, name)
   // The picture without the controls.
   await js(`(() => { const s = document.createElement('style'); s.textContent = 'body *:not(:has(canvas)):not(canvas){visibility:hidden!important}'; document.head.append(s) })()`)
+  const camera = args.includes('--camera') ? args[args.indexOf('--camera') + 1] : null
+  const pip = args.includes('--pip') ? args[args.indexOf('--pip') + 1] : null
+  if (camera) await js(`__testDrive.getState().pickCamera('${camera}')`)
+  if (pip) await js(`__testDrive.getState().setPip('${pip}')`)
   if (still) {
-    await js(`__still.run = 300`)
+    await js(`__still.run = ${args.includes('--frames') ? Number(args[args.indexOf('--frames') + 1]) : 300}`)
     for (let i = 0; i < 200 && (await js(`__still.run`)) > 0; i++) await sleep(100)
     await sleep(1500)
   } else await sleep(5000)
   // Still pictures are PNG, so two builds can be compared to the pixel (diff.mjs); the others JPEG.
   const shot = await send('Page.captureScreenshot', still ? { format: 'png' } : { format: 'jpeg', quality: 88 })
-  writeFileSync(join(out, `${phone ? 'phone-' : ''}${name}.${still ? 'png' : 'jpg'}`), Buffer.from(shot.result.data, 'base64'))
+  const prefix = `${phone ? 'phone-' : ''}${camera ? `${camera}-` : ''}${pip ? `pip-${pip}-` : ''}`
+  writeFileSync(join(out, `${prefix}${name}.${still ? 'png' : 'jpg'}`), Buffer.from(shot.result.data, 'base64'))
   stats[name] = JSON.parse(await js(COUNTS))
   console.log(name, JSON.stringify(stats[name]))
   // A shader that does not compile leaves its meshes out of the picture without stopping anything.

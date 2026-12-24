@@ -281,11 +281,116 @@ export class DynamicResolution {
     return false
   }
 
+  /** Frames now come at another rate (FramePacer): what was measured before says nothing, so it starts again. */
+  restart() {
+    this.avg = this.aim
+    this.since = this.slowFor = this.onTimeFor = 0
+  }
+
   private step(by: number) {
     this.dpr = Math.max(this.min, Math.min(this.max, this.dpr + by))
     this.since = this.slowFor = this.onTimeFor = 0
   }
 }
+
+/** Seconds of late frames, nothing left to give, before the pacer halves the rate; a try back up fails sooner. */
+const HALVE_AFTER = 3
+const TRY_FAILS = 1
+/** Seconds at the halved rate before 60 is tried again, first and at most (it doubles each time a try fails), and how long a try lasts. */
+const BACK_FIRST = 10
+const BACK_MOST = 160
+const TRY_HOLDS = 4
+
+/**
+ * The frame pacer (perf revamp phase 7): which of the screen's frames are drawn, so the picture moves evenly. A frame drawn
+ * every screen frame on a 120 Hz phone is twice the work for nothing the eye wants; one late now and then on a 60 Hz screen
+ * is a stutter. So frames come every `every` screen frames: as near 60 a second as the screen's rate divides evenly (120 Hz:
+ * every second; 90: every second, 45 a second; 60 or slower: every one), or, where even that cannot be held with no
+ * sharpness left to give (`struggling`: DynamicResolution), half as often: a steady 30, never between. From 30 it tries 60
+ * again now and then, waiting twice as long each time that fails. Pure arithmetic: the time of each screen frame goes in.
+ *
+ * A clock that stands still (the tools' held clock: docs/revamp/chrome.mjs) draws every frame, as before.
+ */
+export class FramePacer {
+  /** The screen's own frame time, ms: the quickest tenth of its last frames. */
+  screenMs = AIM
+  /** Screen frames to each drawn frame. */
+  every = 1
+  /** At half the rate (30 a second on a 60 Hz screen). */
+  halved = false
+  private readonly seen = new Float32Array(60)
+  private readonly sorted = new Float32Array(60)
+  private n = 0
+  private lastScreen = NaN
+  private lastDrawn = -Infinity
+  private lateFor = 0
+  private since = 0
+  private wait = BACK_FIRST
+  private trying = false
+
+  /** A screen frame at `t` ms (requestAnimationFrame's time); true if it is to be drawn. */
+  tick(t: number): boolean {
+    const gap = t - this.lastScreen
+    this.lastScreen = t
+    if (gap > 1 && gap < 100) {
+      this.seen[this.n++ % this.seen.length] = gap
+      if (this.n % this.seen.length === 0) {
+        this.sorted.set(this.seen)
+        this.sorted.sort()
+        this.screenMs = this.sorted[Math.floor(this.sorted.length / 10)]
+        this.every = this.base() * (this.halved ? 2 : 1)
+      }
+    }
+    if (!(gap > 0.5)) return true
+    if (t - this.lastDrawn < (this.every - 0.5) * this.screenMs) return false
+    this.lastDrawn = t
+    return true
+  }
+
+  /** Screen frames to each drawn frame at the full rate. */
+  private base() {
+    return Math.max(1, Math.round(AIM / this.screenMs))
+  }
+
+  /**
+   * A drawn frame, `ms` after the last; whether frames are late with nothing left to give, and whether the rate may be halved
+   * (not on Auto while there is a level below: that comes first). True when the rate changes.
+   */
+  drawn(ms: number, struggling: boolean, mayHalve: boolean): boolean {
+    if (ms > 250) return false
+    const s = ms / 1000
+    this.since += s
+    if (this.halved) {
+      if (this.since < this.wait) return false
+      this.halved = false
+      this.trying = true
+      return this.set()
+    }
+    // Half of the full rate must still be 30 a second or more.
+    const may = mayHalve && this.base() * 2 * this.screenMs < 1000 / 30 + 1
+    this.lateFor = struggling && may ? this.lateFor + s : 0
+    if (may && this.lateFor >= (this.trying ? TRY_FAILS : HALVE_AFTER)) {
+      if (this.trying) this.wait = Math.min(BACK_MOST, this.wait * 2)
+      this.trying = false
+      this.halved = true
+      return this.set()
+    }
+    if (this.trying && this.since >= TRY_HOLDS) {
+      this.trying = false
+      this.wait = BACK_FIRST
+    }
+    return false
+  }
+
+  private set() {
+    this.every = this.base() * (this.halved ? 2 : 1)
+    this.since = this.lateFor = 0
+    return true
+  }
+}
+
+/** Whether frames are paced: `?pace=off` draws every screen frame, as before (the tools that time frames uncapped). */
+export const pacing = () => typeof location === 'undefined' || new URLSearchParams(location.search).get('pace') !== 'off'
 
 /**
  * Notices, on Auto, that a level is too much for the device: frames late for `after` seconds with no sharpness left to

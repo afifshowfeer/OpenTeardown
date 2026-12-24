@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { advance, useFrame, useThree } from '@react-three/fiber'
+import { useStore } from '@openteardown/core/store'
 import {
   AgXToneMapping,
   Box3,
@@ -47,7 +48,8 @@ import { worldFetch } from './worldFetch.ts'
 import { Terrain } from './worldTerrain.ts'
 import { WorldTextures } from './worldTextures.ts'
 import { groundMaterials } from './worldGround.ts'
-import { impostorMaterials, Scatter, SHADOW_LAYER, shadowBox, viewOf, type ShadowBox, type View } from './worldScatter.ts'
+import { impostorMaterials, Scatter, shadowBox, STATIC_LAYER, viewOf, type ShadowBox, type View } from './worldScatter.ts'
+import { cachedShadows, LIVE_LAYER, SunShadow } from './worldShadow.ts'
 import { horizonDip, setUpObjects, showSky, skyDome, skyEnvironment, skyPicture, useLook } from './worldSky.ts'
 import { Air, useAir } from './worldAir.ts'
 import { IslandMap } from './worldIsland.ts'
@@ -65,7 +67,9 @@ import { facadeUniforms } from './worldFacade.ts'
 import { setUpLamps, type Lamps } from './worldLamps.ts'
 import WorldBoards from './WorldBoards.tsx'
 import CollisionOverlay from './CollisionOverlay.tsx'
-import { chip, currentGraphics, currentLeaves, DynamicResolution, levelBelow, Lowering, plainName, ScreenRate, seeChip, useGraphicsPrefs } from './graphics.ts'
+import {
+  chip, currentGraphics, currentLeaves, DynamicResolution, FramePacer, levelBelow, Lowering, pacing, plainName, ScreenRate, seeChip, useGraphicsPrefs,
+} from './graphics.ts'
 
 /**
  * The test drive's island (docs/TEST_DRIVE.md 3.5): terrain with levels of detail, roads and zones, trees and
@@ -73,7 +77,8 @@ import { chip, currentGraphics, currentLeaves, DynamicResolution, levelBelow, Lo
  *
  * Floating origin: the car stays at the scene's origin facing +Z, and the whole island hangs from one group placed
  * at the inverse of the car's position and heading, so numbers near the camera stay small. The sun's light and its
- * 60 m shadow box live in the scene (round the car); only their direction turns with the island.
+ * 60 m shadow box live in the scene (round the car); only their direction turns with the island. The land's shadows are drawn
+ * once and kept while the car is near where they were drawn (worldShadow.ts).
  */
 
 const Y = new Vector3(0, 1, 0)
@@ -116,7 +121,9 @@ interface Loaded {
 export default function World() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
-  const setDpr = useThree((s) => s.setDpr)
+  // The canvas takes its pixel ratio from the store (Viewer): set through R3F, every re-render of the viewer (each pointer
+  // move) put the screen's back, so phones drew at twice their CSS pixels whatever the level asked (perf revamp phase 7).
+  const setDpr = useStore((s) => s.setCanvasDpr)
   const choice = useGraphicsPrefs((s) => s.graphics)
   const learned = useGraphicsPrefs((s) => s.learned)
   seeChip(gl)
@@ -125,6 +132,7 @@ export default function World() {
   const resolution = useMemo(() => new DynamicResolution(1, 2), [])
   const screenRate = useMemo(() => new ScreenRate(), [])
   const lowering = useMemo(() => new Lowering(), [])
+  const pacer = useMemo(() => new FramePacer(), [])
   const island = useMemo(() => {
     const g = new Group()
     g.name = 'Island'
@@ -136,12 +144,11 @@ export default function World() {
   const sun = useMemo(() => {
     const light = new DirectionalLight()
     light.castShadow = true
-    // The scatter's shadow-only copies of the near trees are on their own layer, seen by this camera alone.
-    light.shadow.camera.layers.enable(SHADOW_LAYER)
-    // The car's real parts are on their own layer while the test drive is open (carProxy.ts).
-    light.shadow.camera.layers.enable(REAL_LAYER)
     return light
   }, [])
+  // Which layers its shadow camera sees (the land's casters, the car's, the sights) is the cache's to say.
+  const shadows = useMemo(() => new SunShadow(gl, sun, [0, 0, 1], cachedShadows()), [gl, sun])
+  useEffect(() => () => shadows.dispose(), [shadows])
   const sky = useRef<Mesh | null>(null)
   const hemi = useMemo(() => new HemisphereLight(), [])
   // The headlamps' light: here from the start and dark until they are on (headlampBeam.ts).
@@ -159,12 +166,33 @@ export default function World() {
     gl.shadowMap.needsUpdate = true
   }, [gl])
 
-  // The canvas's own pixel ratio (Viewer's) comes back when the view closes. Before the level's effect, which sets it.
+  // The canvas's own pixel ratio (Viewer's) comes back when the view closes.
   const get = useThree((s) => s.get)
+  useEffect(() => () => setDpr(null), [setDpr])
+
+  // The frame pacer (graphics.ts): the world's own loop draws the screen frames it says, an even 60 or a steady 30. The clock
+  // goes on from where the canvas's own loop left it; the canvas's loop comes back when the view closes.
   useEffect(() => {
-    const saved = get().viewport.dpr
-    return () => setDpr(saved)
-  }, [get, setDpr])
+    if (!pacing()) return
+    const state = get()
+    const was = state.frameloop
+    const start = state.clock.elapsedTime
+    state.setFrameloop('never')
+    state.clock.elapsedTime = start
+    let offset = NaN
+    let id = 0
+    const tick = (t: number) => {
+      id = requestAnimationFrame(tick)
+      if (!pacer.tick(t)) return
+      if (offset !== offset) offset = t / 1000 - start
+      advance(t / 1000 - offset, true, get())
+    }
+    id = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(id)
+      get().setFrameloop(was)
+    }
+  }, [get, pacer])
 
   // The graphics level (graphics.ts): the canvas's pixel ratio range, the shadow map, the scatter's distances.
   useEffect(() => {
@@ -172,20 +200,14 @@ export default function World() {
     resolution.range(Math.min(graphics.minDpr, screen), Math.min(graphics.maxDpr, screen))
     resolution.dpr = resolution.max
     setDpr(resolution.dpr)
-    const size = Math.min(graphics.shadowMap, atmosphere.current?.sun.shadow.map_size ?? graphics.shadowMap)
-    if (sun.shadow.mapSize.x !== size) {
-      sun.shadow.mapSize.set(size, size)
-      sun.shadow.map?.dispose()
-      sun.shadow.map = null
-    }
     if (atmosphere.current) {
       const across = Math.min(graphics.shadowSize, atmosphere.current.sun.shadow.frustum_m)
-      setShadowSize(sun, across)
+      shadows.size(Math.min(graphics.shadowMap, atmosphere.current.sun.shadow.map_size), across)
       if (loaded.current) loaded.current.shadow.half = across / 2
     }
     loaded.current?.scatter?.setGraphics(graphics)
     loaded.current?.grass.setSpec(graphics.grass)
-  }, [graphics, resolution, setDpr, sun])
+  }, [graphics, resolution, setDpr, shadows])
 
   useEffect(() => {
     let gone = false
@@ -229,9 +251,8 @@ export default function World() {
       hemi.intensity = atmo.ambient.intensity
       sun.color.copy(linear(atmo.sun.colour))
       sun.intensity = atmo.sun.intensity
-      setShadowSize(sun, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
-      const shadowSize = Math.min(atmo.sun.shadow.map_size, currentGraphics().shadowMap)
-      sun.shadow.mapSize.set(shadowSize, shadowSize)
+      shadows.aim(atmo.sun.direction_build)
+      shadows.size(Math.min(atmo.sun.shadow.map_size, currentGraphics().shadowMap), Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
       sun.shadow.bias = atmo.sun.shadow.bias
       sun.shadow.normalBias = atmo.sun.shadow.normal_bias
       sun.shadow.radius = 2
@@ -280,6 +301,9 @@ export default function World() {
         const stones = new Stones(manifest.stones, g.uniforms, map, !half)
         made.push(map, sea.material, grass, sights, stones)
         setUpObjects(objects.scene, landSky, turn, map, sea.material, g.pieces, g.rough)
+        // The objects' shadows go into the sun's cached map; the sights' move, and are drawn into it every frame.
+        objects.scene.traverse((o) => { if ((o as Mesh).isMesh && o.castShadow) o.layers.enable(STATIC_LAYER) })
+        sights.group.traverse((o) => { if (o.castShadow) o.layers.enable(LIVE_LAYER) })
         undress = mirrorSky(scene, island, carSky, turn)
         const objectNodes: Loaded['objectNodes'] = []
         objects.scene.traverse((o) => {
@@ -350,7 +374,7 @@ export default function World() {
       ;(window as { __worldStats?: unknown }).__worldStats = undefined
       ;(window as { __three?: unknown }).__three = undefined
     }
-  }, [gl, scene, island, sun, hemi])
+  }, [gl, scene, island, sun, hemi, shadows])
 
   // The main thread's time in each frame, for the dynamic resolution: from the first frame callback to the end of the
   // render call (the draw calls are submitted by then; the graphics chip's own work is not in it).
@@ -379,6 +403,7 @@ export default function World() {
   const cam = useMemo(() => new Vector3(), [])
   const look = useMemo(() => new Vector3(), [])
   const right = useMemo(() => new Vector3(), [])
+  const towards = useMemo(() => new Vector3(), [])
   const wide = useRef({ look: new Vector3(), right: new Vector3(), zoom: 0, zoomUp: 0, view: null as View | null })
   const timing = useRef({ ms: 16.7, sent: 0, worst: 0, worstAt: 0, busy: 0 })
   const lastStart = useRef(0)
@@ -413,6 +438,7 @@ export default function World() {
       l.warm = 'wait'
     }
     if (l.warm !== 'done') {
+      if (l.warm === 'wait') shadows.warm()
       // Warmed up by night with the headlamps on, so the first time they are wanted nothing is new.
       beam.warm()
       const exposure = gl.toneMappingExposure
@@ -431,11 +457,12 @@ export default function World() {
       const level = levelBelow(graphics.level)
       if (level) useGraphicsPrefs.getState().setLearned({ chip: chip(), level, on: Date.now() })
     }
+    // Still late on the last level, or one chosen: a steady 30 rather than an uneven 40-something (and 60 tried now and then).
+    if (pacer.drawn(delta * 1000, resolution.struggling, choice !== 'auto' || levelBelow(graphics.level) === null)) resolution.restart()
     lastStart.current = b.start
-    // The sun's direction turns with the island; its shadow box stays round the car.
-    sun.position.copy(l.sun).applyQuaternion(q).multiplyScalar(150)
-    sun.target.position.set(0, 0, 0)
-    sun.target.updateMatrixWorld()
+    // The sun's direction turns with the island; its shadow box stays round the car, the cached map where it was drawn.
+    shadows.follow(car.x, car.y, car.z)
+    shadows.place(q, towards.copy(l.sun).applyQuaternion(q), car)
     l.turn.set(0, car.heading - Math.PI, 0)
     l.seaTime.value = performance.now() / 1000
     beam.update(lampOutput(), dusk.beam, dusk.rear)
@@ -444,7 +471,7 @@ export default function World() {
     island.worldToLocal(cam.copy(camera.position))
     const bx = cam.x
     const by = -cam.z
-    l.air.update(sun.position, cam.y)
+    l.air.update(towards, cam.y)
     // From up high the horizon lies a little below level: the sky reaches down to it.
     if (sky.current) (sky.current.material as ShaderMaterial).uniforms.dip.value = horizonDip(cam.y)
     const t0 = performance.now()
@@ -471,22 +498,32 @@ export default function World() {
     }
     const view = pip.on ? null : w.view
     l.terrain.cull(bx, by, view)
-    l.scatter?.update(bx, by, false, l.shadow, view)
+    let castersChanged = false
+    if (l.scatter) {
+      const was = l.scatter.shadowChanges
+      l.scatter.shadowAll = shadows.cached
+      l.scatter.update(bx, by, false, shadows.cached ? shadows.box : l.shadow, view)
+      castersChanged = l.scatter.shadowChanges !== was
+    }
     l.stones.update(bx, by, view)
     l.grass.update(cam, look, car, bodyLift() < 0.25, l.seaTime.value, isSystemCamera(main.mode) || (pip.on && isSystemCamera(pip.inset.mode)))
     l.sights.update(cam.x, cam.y, cam.z, l.seaTime.value)
     const places = movablePlaces()
     if (places) {
       l.movables ??= new WorldMovables(testDrive()!.movables.specs, [...new Set(l.objectNodes.filter((n) => /^WB_plain/.test(n.mesh.name)).flatMap((n) => (n.thin ? [n.mesh, n.thin.batch] : [n.mesh])))])
-      l.movables.update(places)
+      if (l.movables.update(places)) castersChanged = true
     }
     for (const n of l.objectNodes) {
       const d = acrossTo(n.box, cam.x, cam.z)
       const drawn = d < (n.detail ? graphics.details : 1000)
       const thin = n.thin !== null && d > graphics.thinObjects
-      n.mesh.visible = drawn && !thin
+      const shown = drawn && !thin
+      if (n.mesh.visible !== shown && n.mesh.castShadow) castersChanged = true
+      n.mesh.visible = shown
       if (n.thin) n.thin.batch.setVisibleAt(n.thin.id, drawn && thin)
     }
+    if (castersChanged) shadows.changed()
+    shadows.frame(scene)
     const updateMs = performance.now() - t0
 
     // Debug readout and the numbers for screenshots: last frame's draws (shadow pass included) and time.
@@ -525,6 +562,10 @@ export default function World() {
         pagesLoading: ts.pagesLoading,
         scatterInstances: l.scatter?.instances ?? 0,
         scatterShadows: l.scatter?.shadowInstances ?? 0,
+        shadowRedraws: shadows.redraws,
+        screenMs: pacer.screenMs,
+        paceEvery: pacer.every,
+        shadowExact: shadows.exact,
         settled: l.terrain.settled,
         camera: [Math.round(bx * 10) / 10, Math.round(by * 10) / 10, Math.round(cam.y * 10) / 10],
         drawables: drawables(scene, island),
@@ -633,13 +674,6 @@ function warmStep(l: Loaded, gl: WebGLRenderer, scene: Scene, camera: Camera): b
   l.warm = 'done'
   useTestDrive.getState().setWorld({ state: 'ready', message: '' })
   return true
-}
-
-/** The square round the car that the sun's shadow map covers, `across` m wide. */
-function setShadowSize(sun: DirectionalLight, across: number) {
-  const reach = across / 2
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 400 })
-  sun.shadow.camera.updateProjectionMatrix()
 }
 
 /** The loading screen waits at most this long for the fine land round the start, ms (a slow network: the rest streams in). */

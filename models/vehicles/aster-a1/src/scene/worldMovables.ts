@@ -65,14 +65,16 @@ export class WorldMovables {
     return this.parts.map((parts) => parts.reduce((n, p) => n + p.at.length, 0))
   }
 
-  /** Puts the vertices of whatever has moved since the last call where `place` (movables.ts) says. */
+  /** Puts the vertices of whatever has moved since the last call where `place` (movables.ts) says; true if anything had. */
   update(place: ArrayLike<number>) {
     const { drawn, q, v } = this
+    let moved = false
     for (let i = 0; i < this.specs.length; i++) {
       const o = i * PLACE
       let same = true
       for (let k = 0; k < PLACE && same; k++) same = drawn[o + k] === place[o + k]
       if (same) continue
+      moved = true
       for (let k = 0; k < PLACE; k++) drawn[o + k] = place[o + k]
       // Build axes to glTF: (x, y, z) to (x, z, -y), for the turn as for the place.
       q.set(place[o + 4], place[o + 6], -place[o + 5], place[o + 3])
@@ -99,5 +101,6 @@ export class WorldMovables {
         ball.radius = Math.max(ball.radius, v.distanceTo(ball.center) + 1)
       }
     }
+    return moved
   }
 }

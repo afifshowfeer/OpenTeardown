@@ -88,7 +88,11 @@ try {
   const all = []
   /** Frames after the first two seconds on each road (the target in PERF_PHYSICS_REVAMP.md section 3). */
   const settled = []
+  // How often the sun's cached shadow map is drawn again (perf revamp phase 7), and over how many metres of road.
+  const redrawsAt = async () => Number(await js('window.__worldStats?.shadowRedraws ?? 0'))
+  let redraws = 0, metres = 0
   for (const road of roads) {
+    const before = await redrawsAt()
     const pts = road.points.map((p) => [p[0], p[1]])
     if (switches) await js('globalThis.__switches.since = performance.now()')
     // Along the road in the page, one step per frame at `speed` m/s of the world's clock; returns the frame times.
@@ -110,6 +114,8 @@ try {
       }
       requestAnimationFrame(step) })`)
     // The first frames after a jump to a new road load what is there: kept apart from the driving.
+    redraws += (await redrawsAt()) - before
+    for (let i = 1; i < pts.length; i++) metres += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])
     const r = stat(times.slice(30))
     all.push(...times.slice(30))
     let sum = 0
@@ -120,6 +126,7 @@ try {
   console.log('WHOLE LAP'.padEnd(20), show(stat(all)), phone ? '(phone emulation)' : '')
   console.log('AFTER 2 S ON A ROAD'.padEnd(20), show(stat(settled)))
   console.log('graphics level', await js(`window.__worldStats?.level`), network ? `(network ${network})` : '')
+  console.log(`SHADOW MAP REDRAWS  ${redraws} over ${(metres / 1000).toFixed(1)} km: one every ${(metres / Math.max(1, redraws)).toFixed(1)} m (${(redraws / (metres / speed)).toFixed(1)} a second at ${speed} m/s)`)
   if (switches) {
     const s = await js(`(() => { const s = globalThis.__switches; s.on = false; return s })()`)
     console.log(`LEVEL SWITCHES  frames ${s.frames}, with a chunk in view drawn coarser than its band ${s.framesCoarse} ` +

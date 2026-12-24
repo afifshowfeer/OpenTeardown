@@ -9,7 +9,8 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 /**
  * A new Chrome with one page: `send` a protocol command, run `js`, `open` a test-drive address and wait for the island.
  * `chip`: on a laptop with two graphics chips, 'fast' or 'weak' (the one built into the processor, which browsers on Windows
- * use unless told otherwise). `uncapped`: frames as fast as they come, not 60 a second, so a frame's time is what it costs.
+ * use unless told otherwise). `uncapped`: frames as fast as they come, not 60 a second, so a frame's time is what it costs
+ * (the world's frame pacer is turned off for it: `pace=off` goes on every address opened).
  * `size`: the window, CSS pixels and pixel ratio. `network`: 'fast4g' slows the network as Chrome's "Fast 4G" preset
  * (9 Mbit/s down, 1.5 Mbit/s up, 165 ms, each scaled as Chrome scales its presets; provisional), 'slow4g' as its "Slow 4G"
  * (1.6 Mbit/s down, 750 kbit/s up, 562.5 ms), and turns off the cache.
@@ -108,6 +109,8 @@ export async function openChrome({ phone = false, chip = 'fast', uncapped = fals
     removeProfile()
   }
   const open = async (url, name = url) => {
+    // Added as it is, so the rest of the address is not encoded again.
+    if (uncapped && /^https?:/.test(url) && !/[?&]pace=/.test(url)) url += `${url.includes('?') ? '&' : '?'}pace=off`
     await send('Page.navigate', { url })
     await sleep(1500)
     let ready = false
