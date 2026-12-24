@@ -31,7 +31,9 @@ import {
   movablePlaces,
   testDrive,
   useTestDrive,
+  type WorldStatus,
 } from '../sim/testDriveStore.ts'
+import type { LampOutput } from '../sim/lights.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
 import {
   linear,
@@ -111,7 +113,17 @@ interface Loaded {
   warm: 'wait' | 'compiling' | 'upload' | 'done'
 }
 
-export default function World() {
+/**
+ * The one seam for another vehicle (TRUCK.md phase 9, section 8): the place it is drawn round (build axes, compass heading,
+ * read each frame), its headlamps, and where the island's loading is told. Left out, the car's test drive.
+ */
+export interface Follow {
+  place: { x: number; y: number; z: number; heading: number }
+  lamps?: () => LampOutput
+  setWorld?: (world: Partial<WorldStatus>) => void
+}
+
+export default function World({ follow }: { follow?: Follow } = {}) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const setDpr = useThree((s) => s.setDpr)
@@ -187,7 +199,7 @@ export default function World() {
 
   useEffect(() => {
     let gone = false
-    const { setWorld } = useTestDrive.getState()
+    const setWorld = follow?.setWorld ?? useTestDrive.getState().setWorld
     const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
     const made: { dispose: () => void }[] = []
     let ownFog: (() => void) | null = null
@@ -344,11 +356,11 @@ export default function World() {
       ownDay?.()
       ownLook?.()
       island.clear()
-      useTestDrive.getState().setWorld({ state: 'idle', message: '', stats: null })
+      setWorld({ state: 'idle', message: '', stats: null })
       ;(window as { __worldStats?: unknown }).__worldStats = undefined
       ;(window as { __three?: unknown }).__three = undefined
     }
-  }, [gl, scene, island, sun, hemi])
+  }, [gl, scene, island, sun, hemi, follow])
 
   // The main thread's time in each frame, for the dynamic resolution: from the first frame callback to the end of the
   // render call (the draw calls are submitted by then; the graphics chip's own work is not in it).
@@ -382,7 +394,8 @@ export default function World() {
   const lastStart = useRef(0)
 
   useFrame(({ camera }, delta) => {
-    const { car, setWorld, night, camera: shown } = useTestDrive.getState()
+    const { car: own, setWorld: ownSet, night, camera: shown } = useTestDrive.getState()
+    const car = follow?.place ?? own, setWorld = follow?.setWorld ?? ownSet
     // Night falls over a second and a half; a view that opens by night is dark from the start.
     moveDusk(night, delta, loaded.current?.warm !== 'done')
     gl.toneMappingExposure = (atmosphere.current?.tone_mapping.exposure ?? 1) * exposureFor(shown.mode)
@@ -410,6 +423,7 @@ export default function World() {
       const ready = warmStep(l, gl, scene, camera)
       gl.toneMappingExposure = exposure
       if (!ready) return
+      setWorld({ state: 'ready', message: '' })
       resolution.aim = screenRate.aim
     }
     // Last frame's busy time (this frame's render has not run yet).
@@ -428,7 +442,7 @@ export default function World() {
     sun.target.updateMatrixWorld()
     l.turn.set(0, car.heading - Math.PI, 0)
     l.seaTime.value = performance.now() / 1000
-    beam.update(lampOutput(), dusk.beam, dusk.rear)
+    beam.update(follow?.lamps?.() ?? lampOutput(), dusk.beam, dusk.rear)
 
     // The camera in build axes, for the levels of detail and the scatter.
     island.worldToLocal(cam.copy(camera.position))
@@ -618,7 +632,6 @@ function warmStep(l: Loaded, gl: WebGLRenderer, scene: Scene, camera: Camera): b
   undo()
   l.scatter?.invalidate()
   l.warm = 'done'
-  useTestDrive.getState().setWorld({ state: 'ready', message: '' })
   return true
 }
 
