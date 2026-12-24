@@ -239,6 +239,9 @@ export class Chassis implements ChassisModule {
   solidForce = 0
   /** Deepest any body, axle or beam point was in the ground or a solid this step, m. */
   deepest = 0
+  /** The same in the ground alone, and in solids alone (phase 7: the watchdog's fall is the ground's, as the car's), m. */
+  deepestGround = 0
+  deepestSolid = 0
 
   // ---- Working arrays ----
   private readonly nPoints: number
@@ -258,6 +261,15 @@ export class Chassis implements ChassisModule {
   /** How many of `near` are such steps (none: the tyres press on the ground alone). */
   private steps = 0
   private nearBox = new Float64Array(64)
+  /** Per solid in `near` (phase 7, for cost): what `solidPush` is given, the solid itself or, for a wall, the stretch of it that
+   *  can reach the truck (`wallView`), and that stretch's first segment (its ways out are numbered as the whole wall's). The
+   *  far segments could never claim a point (each is tested against its reach first), so the result is the same, bit for bit;
+   *  on the hill climb's barriers a step cost 1.4 ms with every ring point walking every segment. */
+  private readonly nearUse: Solid[] = []
+  private nearFrom = new Int32Array(64)
+  /** For a wall in `near`: its stretch's box (x0, y0, x1, y1) grown by its reach in `solidPush`; a point outside it is never in. */
+  private nearWall = new Float64Array(256)
+  private readonly wallView: { shape: 'wall'; points: [number, number, number][]; height: number; thickness: number }[] = []
   /** Axle forces along the frame's up axis (N) and torques about their own centre (N·m), summed each step. */
   private readonly axleForce = new Float64Array(AXLES)
   private readonly axleTorque = new Float64Array(AXLES)
@@ -1090,7 +1102,7 @@ export class Chassis implements ChassisModule {
     let n = 0
     let worst = -1
     let worstDepth = CONTACT.net
-    let deepest = 0
+    let deepest = 0, deepGround = 0, deepSolid = 0
     this.pointLoad.fill(0)
     for (let k = 0; k < this.nPoints; k++) {
       if (this.nextLook[k] > step) continue
@@ -1118,6 +1130,7 @@ export class Chassis implements ChassisModule {
           this.cV[3 * n] = vx; this.cV[3 * n + 1] = vy; this.cV[3 * n + 2] = vz
           this.cK[n] = sp.stiffness; this.cC[n] = sp.damping; this.cMu[n] = sp.friction; this.cReb[n] = sp.rebound
           if (touch[3] > deepest) deepest = touch[3]
+          if (touch[3] > deepGround) deepGround = touch[3]
           if (touch[3] > worstDepth) { worstDepth = touch[3]; worst = n }
           n++
         }
@@ -1149,12 +1162,18 @@ export class Chassis implements ChassisModule {
           // Its footprint's circle: most points are far from most solids.
           const bo = 4 * s
           if (length2(px - this.nearBox[bo], py - this.nearBox[bo + 1]) > this.nearBox[bo + 2] || pz > this.nearBox[bo + 3]) continue
+          // A wall: outside its stretch's box no segment can claim the point.
+          if (this.nearBox[bo + 2] === Infinity && (px < this.nearWall[bo] || py < this.nearWall[bo + 1] || px > this.nearWall[bo + 2] || py > this.nearWall[bo + 3])) continue
           const kx = this.nearBox[bo], ky = this.nearBox[bo + 1]
+          const from = this.nearFrom[s]
           if (this.faceStep[k] === step - 1 && this.faceKey[2 * k] === kx && this.faceKey[2 * k + 1] === ky) {
             SOLID.way = this.faceWhich[k]
             SOLID.was = this.faceDepth[k]
+            // A wall's segment way, as numbered in the stretch given (one before it is none of the stretch's).
+            if (SOLID.way >= 16) SOLID.way = SOLID.way - from >= 16 ? SOLID.way - from : -1
           }
-          const inside = solidPush(solid, px, py, pz, this.pos[0], this.pos[1])
+          const inside = solidPush(this.nearUse[s], px, py, pz, this.pos[0], this.pos[1])
+          if (inside && push[7] >= 16) push[7] += from
           const kept = SOLID.way
           SOLID.way = -1
           SOLID.was = 0
@@ -1184,12 +1203,15 @@ export class Chassis implements ChassisModule {
           this.cV[3 * n] = this.wv[0]; this.cV[3 * n + 1] = this.wv[1]; this.cV[3 * n + 2] = this.wv[2]
           this.cK[n] = spS.stiffness; this.cC[n] = spS.damping; this.cMu[n] = spS.friction; this.cReb[n] = spS.rebound
           if (push[2] > deepest) deepest = push[2]
+          if (push[2] > deepSolid) deepSolid = push[2]
           if (push[2] > worstDepth) { worstDepth = push[2]; worst = n }
           n++
         }
       }
     }
     this.deepest = deepest
+    this.deepestGround = deepGround
+    this.deepestSolid = deepSolid
     if (worst >= 0) {
       this.rescue(worst)
       return -1
@@ -1223,10 +1245,13 @@ export class Chassis implements ChassisModule {
   private solidsBy(solids: Solid[], ground: Ground): Solid[] {
     const near = this.near
     near.length = 0
+    this.nearUse.length = 0
     this.steps = 0
     let box = this.nearBox
     if (box.length < 4 * solids.length) box = this.nearBox = new Float64Array(4 * solids.length * 2)
     if (this.nearStep.length < solids.length) this.nearStep = new Uint8Array(solids.length * 2)
+    if (this.nearFrom.length < solids.length) this.nearFrom = new Int32Array(solids.length * 2)
+    if (this.nearWall.length < 4 * solids.length) this.nearWall = new Float64Array(8 * solids.length)
     const cx = this.pos[0], cy = this.pos[1]
     for (const s of solids) {
       let x: number, y: number, r: number, top: number
@@ -1240,9 +1265,38 @@ export class Chassis implements ChassisModule {
         x = (x0 + x1) / 2; y = (y0 + y1) / 2; r = 0.5 * Math.hypot(x1 - x0, y1 - y0) + s.thickness; top = z1 + s.height
         // The way-keeping key is the wall's first point, as the car's.
         if (length2(x - cx, y - cy) > r + 5.2) continue
-        const o = 4 * near.length
-        this.nearStep[near.length] = 0
+        // The segments that can reach the truck: within its 5.2 m and the wall's own reach in `solidPush`.
+        const reach = 5.2 + s.thickness + 1.5
+        let i0 = -1, i1 = -1
+        for (let i = 0; i + 1 < s.points.length; i++) {
+          const p0 = s.points[i], p1 = s.points[i + 1]
+          if ((cx < p0[0] - reach && cx < p1[0] - reach) || (cx > p0[0] + reach && cx > p1[0] + reach)) continue
+          if ((cy < p0[1] - reach && cy < p1[1] - reach) || (cy > p0[1] + reach && cy > p1[1] + reach)) continue
+          if (i0 < 0) i0 = i
+          i1 = i
+        }
+        if (i0 < 0) continue
+        const slot = near.length
+        const view = this.wallView[slot] ?? (this.wallView[slot] = { shape: 'wall', points: [], height: 0, thickness: 0 })
+        view.points.length = 0
+        const wr = s.thickness + 1.5, wo = 4 * near.length
+        let wx0 = Infinity, wy0 = Infinity, wx1 = -Infinity, wy1 = -Infinity
+        for (let i = i0; i <= i1 + 1; i++) {
+          const q = s.points[i]
+          view.points.push(q)
+          if (q[0] < wx0) wx0 = q[0]
+          if (q[0] > wx1) wx1 = q[0]
+          if (q[1] < wy0) wy0 = q[1]
+          if (q[1] > wy1) wy1 = q[1]
+        }
+        this.nearWall[wo] = wx0 - wr; this.nearWall[wo + 1] = wy0 - wr; this.nearWall[wo + 2] = wx1 + wr; this.nearWall[wo + 3] = wy1 + wr
+        view.height = s.height
+        view.thickness = s.thickness
+        const o = 4 * slot
+        this.nearStep[slot] = 0
+        this.nearFrom[slot] = i0
         near.push(s)
+        this.nearUse.push(view)
         box[o] = s.points[0][0]; box[o + 1] = s.points[0][1]; box[o + 2] = Infinity; box[o + 3] = Infinity
         continue
       }
@@ -1251,8 +1305,10 @@ export class Chassis implements ChassisModule {
       // A stump, stone or block no taller than the step stands to the tyres as ground to climb (the body and axles still meet it).
       const step = top - ground.height(x, y) < CHASSIS.tyreStep ? 1 : 0
       this.nearStep[near.length] = step
+      this.nearFrom[near.length] = 0
       this.steps += step
       near.push(s)
+      this.nearUse.push(s)
       box[o] = x; box[o + 1] = y; box[o + 2] = r + 0.05; box[o + 3] = top + 0.05
     }
     return near

@@ -21,7 +21,7 @@
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { loadTerrainFromDir } from '../../src/world/terrainNode.ts'
@@ -135,18 +135,11 @@ function openLand(T: Terrain, x: number, y: number) {
   return Math.abs(T.height(x, y) - T.landHeight(x, y)) < 1e-6
 }
 
-async function main() {
-  const t0 = Date.now()
-  mkdirSync(OUT, { recursive: true })
-  const T = loadTerrainFromDir(EXPORT)
-  const manifest: Manifest = JSON.parse(readFileSync(join(EXPORT, 'world.json'), 'utf8'))
-  const hh = T.heightHeader
-  const origin = Math.ceil(hh.origin[0])
-  const n = Math.floor(hh.origin[0] + (hh.size[0] - 1) * hh.cell) - origin + 1
-  console.log(`grid ${n} x ${n} from ${origin} m`)
-  const { levels, missing } = await loadLevels(manifest, n, origin)
-  console.log(`drawn land loaded (${((Date.now() - t0) / 1000).toFixed(0)} s); missing nodes ${missing.length}`)
-
+/**
+ * The felt land on a 1 m grid of n x n points from `origin` (height, grip, open land, sea) and part (c): the closed hollows,
+ * largest first, split into the shore's (floor in the water) and the pits. Exported for tests/landPits.test.ts.
+ */
+export function closedHollows(T: Terrain, origin: number, n: number, climb = CLIMB) {
   // Felt height, surface grip and open land, once a cell.
   const felt = new Float32Array(n * n)
   const grip = new Float32Array(n * n)
@@ -161,74 +154,12 @@ async function main() {
       open[k] = openLand(T, x, y) ? 1 : 0
     }
   }
-  console.log(`felt ground sampled (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
-
-  // (a) drawn against felt, per level, on open land.
-  const drawnReport = levels.map((g, level) => {
-    let cells = 0, over10 = 0, over50 = 0, holes = 0, above = 0, below = 0
-    const worst: { x: number; y: number; diff: number }[] = []
-    for (let k = 0; k < n * n; k++) {
-      if (sea[k]) continue
-      const z = g.z[k]
-      if (Number.isNaN(z)) { holes++; continue }
-      if (!open[k]) continue
-      cells++
-      const d = z - felt[k]
-      const a = Math.abs(d)
-      if (a > 0.1) over10++
-      if (a > 0.5) over50++
-      if (d > 0.1) above++
-      if (d < -0.1) below++
-      if (a > 0.1) worst.push({ x: (k % n) + origin, y: Math.floor(k / n) + origin, diff: Math.round(d * 1000) / 1000 })
-    }
-    worst.sort((p, q) => Math.abs(q.diff) - Math.abs(p.diff))
-    const spaced: typeof worst = []
-    for (const w of worst) {
-      if (spaced.length >= 25) break
-      if (spaced.every((s) => Math.hypot(s.x - w.x, s.y - w.y) > 30)) spaced.push(w)
-    }
-    const step = manifest.terrain.levels[level].step_m
-    return { level, step, landCells: cells, over10cm: over10, over50cm: over50, drawnAbove: above, drawnBelow: below, uncoveredLandCells: holes,
-      share10: Math.round((over10 / Math.max(1, cells)) * 10000) / 100, worst: worst[0]?.diff ?? 0, worstPlaces: spaced }
-  })
-  for (const r of drawnReport) console.log(`level ${r.level} (${r.step} m): ${r.over10cm} cells over 10 cm (${r.share10} %), ${r.over50cm} over 50 cm, worst ${r.worst} m, uncovered ${r.uncoveredLandCells}`)
-
-  // (b) seams: on each shared edge, the largest gap between two neighbouring levels against the shallower skirt.
-  const seams: { a: string; b: string; levels: [number, number]; gap: number; skirt: number }[] = []
-  const byIJ = new Map(manifest.terrain.chunks.map((c) => [`${c.i}_${c.j}`, c]))
-  const C = manifest.terrain.chunk_m
-  for (const c of manifest.terrain.chunks) {
-    for (const [di, dj, side, other] of [[1, 0, 1, 3], [0, 1, 2, 0]] as const) {
-      const d = byIJ.get(`${c.i + di}_${c.j + dj}`)
-      if (!d) continue
-      for (let la = 0; la < levels.length; la++) {
-        for (const lb of [la - 1, la + 1]) {
-          if (lb < 0 || lb >= levels.length) continue
-          // Points along the edge, inside each chunk by half a metre (on the edge both grids hold the same cell).
-          let gap = 0
-          for (let s = 0; s <= C; s++) {
-            const ex = di ? c.bounds[2] : c.bounds[0] + s, ey = di ? c.bounds[1] + s : c.bounds[3]
-            const gx = Math.round(ex - origin), gy = Math.round(ey - origin)
-            if (gx < 0 || gy < 0 || gx >= n || gy >= n) continue
-            const k = gy * n + gx
-            const za = levels[la].z[k], zb = levels[lb].z[k]
-            if (Number.isNaN(za) || Number.isNaN(zb)) continue
-            gap = Math.max(gap, Math.abs(za - zb))
-          }
-          const skirt = Math.min(c.skirt[side], d.skirt[other])
-          if (gap > skirt) seams.push({ a: c.id, b: d.id, levels: [la, lb], gap: Math.round(gap * 1000) / 1000, skirt })
-        }
-      }
-    }
-  }
-  console.log(`seams where the gap is deeper than the skirt: ${seams.length}`)
-
   // (c) closed hollows. Moves between the 8 neighbours: downhill always, uphill up to CLIMB × grip.
   const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
   const land = (k: number) => !sea[k]
   const canMove = (from: number, to: number, dist: number) => {
     const rise = (felt[to] - felt[from]) / dist
-    return rise <= CLIMB * Math.min(grip[from], grip[to])
+    return rise <= climb * Math.min(grip[from], grip[to])
   }
   const reach = (forward: boolean) => {
     const seen = new Uint8Array(n * n)
@@ -296,6 +227,89 @@ async function main() {
   // A hollow whose floor is the shore's water is the sea's edge (the simulation puts the car back from there), not a pit.
   const shore = hollows.filter((h) => h.surface === 'water')
   const pits = hollows.filter((h) => h.surface !== 'water')
+  return { felt, grip, open, sea, trap, label, hollows, traps, reachable, shore, pits }
+}
+
+/** The grid the scan uses for this export's terrain: every whole metre the height map covers. */
+export function scanGrid(T: Terrain) {
+  const hh = T.heightHeader
+  const origin = Math.ceil(hh.origin[0])
+  return { origin, n: Math.floor(hh.origin[0] + (hh.size[0] - 1) * hh.cell) - origin + 1 }
+}
+
+async function main() {
+  const t0 = Date.now()
+  mkdirSync(OUT, { recursive: true })
+  const T = loadTerrainFromDir(EXPORT)
+  const manifest: Manifest = JSON.parse(readFileSync(join(EXPORT, 'world.json'), 'utf8'))
+  const { origin, n } = scanGrid(T)
+  console.log(`grid ${n} x ${n} from ${origin} m`)
+  const { levels, missing } = await loadLevels(manifest, n, origin)
+  console.log(`drawn land loaded (${((Date.now() - t0) / 1000).toFixed(0)} s); missing nodes ${missing.length}`)
+
+  const { felt, grip, open, sea, trap, label, hollows, traps, reachable, shore, pits } = closedHollows(T, origin, n)
+  console.log(`felt ground sampled (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
+
+  // (a) drawn against felt, per level, on open land.
+  const drawnReport = levels.map((g, level) => {
+    let cells = 0, over10 = 0, over50 = 0, holes = 0, above = 0, below = 0
+    const worst: { x: number; y: number; diff: number }[] = []
+    for (let k = 0; k < n * n; k++) {
+      if (sea[k]) continue
+      const z = g.z[k]
+      if (Number.isNaN(z)) { holes++; continue }
+      if (!open[k]) continue
+      cells++
+      const d = z - felt[k]
+      const a = Math.abs(d)
+      if (a > 0.1) over10++
+      if (a > 0.5) over50++
+      if (d > 0.1) above++
+      if (d < -0.1) below++
+      if (a > 0.1) worst.push({ x: (k % n) + origin, y: Math.floor(k / n) + origin, diff: Math.round(d * 1000) / 1000 })
+    }
+    worst.sort((p, q) => Math.abs(q.diff) - Math.abs(p.diff))
+    const spaced: typeof worst = []
+    for (const w of worst) {
+      if (spaced.length >= 25) break
+      if (spaced.every((s) => Math.hypot(s.x - w.x, s.y - w.y) > 30)) spaced.push(w)
+    }
+    const step = manifest.terrain.levels[level].step_m
+    return { level, step, landCells: cells, over10cm: over10, over50cm: over50, drawnAbove: above, drawnBelow: below, uncoveredLandCells: holes,
+      share10: Math.round((over10 / Math.max(1, cells)) * 10000) / 100, worst: worst[0]?.diff ?? 0, worstPlaces: spaced }
+  })
+  for (const r of drawnReport) console.log(`level ${r.level} (${r.step} m): ${r.over10cm} cells over 10 cm (${r.share10} %), ${r.over50cm} over 50 cm, worst ${r.worst} m, uncovered ${r.uncoveredLandCells}`)
+
+  // (b) seams: on each shared edge, the largest gap between two neighbouring levels against the shallower skirt.
+  const seams: { a: string; b: string; levels: [number, number]; gap: number; skirt: number }[] = []
+  const byIJ = new Map(manifest.terrain.chunks.map((c) => [`${c.i}_${c.j}`, c]))
+  const C = manifest.terrain.chunk_m
+  for (const c of manifest.terrain.chunks) {
+    for (const [di, dj, side, other] of [[1, 0, 1, 3], [0, 1, 2, 0]] as const) {
+      const d = byIJ.get(`${c.i + di}_${c.j + dj}`)
+      if (!d) continue
+      for (let la = 0; la < levels.length; la++) {
+        for (const lb of [la - 1, la + 1]) {
+          if (lb < 0 || lb >= levels.length) continue
+          // Points along the edge, inside each chunk by half a metre (on the edge both grids hold the same cell).
+          let gap = 0
+          for (let s = 0; s <= C; s++) {
+            const ex = di ? c.bounds[2] : c.bounds[0] + s, ey = di ? c.bounds[1] + s : c.bounds[3]
+            const gx = Math.round(ex - origin), gy = Math.round(ey - origin)
+            if (gx < 0 || gy < 0 || gx >= n || gy >= n) continue
+            const k = gy * n + gx
+            const za = levels[la].z[k], zb = levels[lb].z[k]
+            if (Number.isNaN(za) || Number.isNaN(zb)) continue
+            gap = Math.max(gap, Math.abs(za - zb))
+          }
+          const skirt = Math.min(c.skirt[side], d.skirt[other])
+          if (gap > skirt) seams.push({ a: c.id, b: d.id, levels: [la, lb], gap: Math.round(gap * 1000) / 1000, skirt })
+        }
+      }
+    }
+  }
+  console.log(`seams where the gap is deeper than the skirt: ${seams.length}`)
+
   console.log(`pits on the land: ${pits.length} (${pits.reduce((a, h) => a + h.cells, 0)} cells); shore: ${shore.length}; hollows: ${hollows.length}, ${traps} trap cells of ${reachable} reachable (${((traps / reachable) * 100).toFixed(1)} %)`)
 
   // Maps.
@@ -335,4 +349,4 @@ async function main() {
   console.log(`written to ${OUT}`)
 }
 
-await main()
+if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === resolve(process.argv[1]).toLowerCase()) await main()

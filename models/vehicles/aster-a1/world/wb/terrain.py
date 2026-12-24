@@ -22,6 +22,9 @@ CLIFF = 2.2  # steepest ground anywhere, rise over run (about 65°): sea cliffs 
 SHEER = 3.2  # steepest rock face once it is broken up (about 73°)
 RELIEF_FROM = 12.0  # metres beyond a road's edge where the land's own shape begins; nearer, the verge stays clean
 SEPARATE = 30.0  # metres along a road before it counts as another stretch of road (a hairpin's other leg)
+WAY_OUT = 0.2  # steepest climb out of a hollow on the open land, rise over run (about 11°): what the car climbs on mud,
+#                the land's least grip (task 10 phase 1, provisional)
+WAY_OUT_BANK = 0.4  # the same on the roads' banks, out to the shoulder: what a tyre climbs on rock (task 10 phase 1, *provisional*)
 
 
 # ---------------------------------------------------------------- noise
@@ -316,6 +319,13 @@ def build(roads, nodes, seed=layout.SEED, cell=CELL):
     v = np.clip(1.0 - np.abs(off - 1.1) / 0.8, 0, 1)
     h = h - np.where(has_ditch, 0.35 * v, 0.0)
 
+    # Every hollow on the open land has a way out a car can climb, to a road's verge, a still zone or the sea.
+    h = way_out(h, grid.cell, (beyond < RELIEF_FROM) | (still > 0.5) | (coast >= 0))
+    # And on the banks between, nearer a road than the open land begins: every cell a way out a tyre climbs on rock, out
+    # to the road's shoulder and ditch, which stay as they are (a 1 m hollow 2.2 m deep at the foot of the switchbacks'
+    # hairpin bank, (-187, 451), had none).
+    h = way_out(h, grid.cell, (off < 2.0) | (still > 0.5) | (coast >= 0), climb=WAY_OUT_BANK)
+
     grid.height = h
     ground = Ground(grid, dist, rz, edge, which, coast)
     ground.areas = place
@@ -504,6 +514,74 @@ def _bend_view(grid, roads, radius=80.0):
             w = smoothstep((reach + 8.0 - np.hypot(dx, dy)) / 8.0) * (dx * inward[0] + dy * inward[1] > 0)
             np.maximum(seen[win], w, out=seen[win])
     return seen
+
+
+_STEPS = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
+
+
+def way_out(h, cell, seed, climb=WAY_OUT, report=None):
+    """Raises the floor of every hollow a car could drive into but not climb out of, just enough that a slope no steeper
+    than `climb` leads up out of it to a `seed` cell (a road's verge, a still zone, the sea): the deepest part of a pit
+    becomes a funnel rising to its lowest way out. Ground that already has a way out is not touched, and nothing is ever
+    lowered (task 10 phase 1: the user fell into pits on the open land with no way out but Reset; phase 0's scan found 76).
+
+    First the cells with a way out, flooded from the seeds: a cell has one if a neighbour with one is at most `climb` per
+    metre above it. The rest are the hollows: a priority flood from the cells with a way out round them, lowest level first,
+    sets each hollow cell once, to the lowest height from which the climb to the neighbour that reached it is no steeper
+    than `climb`. `climb` is one figure or one a cell (the climb out of that cell); 0 fills a hollow level to where it spills."""
+    n0, n1 = h.shape
+    climb = np.broadcast_to(np.asarray(climb, float), h.shape)
+    rise = [climb * cell * (math.sqrt(2) if dx and dy else 1.0) for dx, dy in _STEPS]
+    out = seed.copy()
+    pad = np.pad(h, 1, mode="edge")
+    while True:
+        po = np.pad(out, 1)
+        more = out.copy()
+        for (dx, dy), r in zip(_STEPS, rise):
+            sl = (slice(1 + dy, 1 + dy + n0), slice(1 + dx, 1 + dx + n1))
+            more |= po[sl] & (pad[sl] - h <= r + 1e-6)
+        if (more == out).all():
+            break
+        out = more
+    trapped = ~out
+    if report is not None:
+        report["trapped"] = int(trapped.sum())
+    if not trapped.any():
+        return h
+    # The hollows' cells, each set once from a neighbour already set, to the lowest height that climbs to it: every cell
+    # raised has a way out through the one that set it. Taken up in order of the level they are reached at, never below the
+    # level of the cell that reached them (a priority flood): each hollow fills from its lowest way out, and two funnels
+    # from different rims never meet in a new step (before, they did: 6 m at (-178, 551)).
+    e = h.copy()
+    done = out.copy()
+    heap = []
+    for j, i in zip(*np.nonzero(out & _beside(trapped))):
+        heapq.heappush(heap, (float(h[j, i]), int(j), int(i)))
+    while heap:
+        level, j, i = heapq.heappop(heap)
+        v = e[j, i]
+        for (dx, dy), r in zip(_STEPS, rise):
+            jj, ii = j + dy, i + dx
+            if 0 <= jj < n0 and 0 <= ii < n1 and not done[jj, ii]:
+                done[jj, ii] = True
+                e[jj, ii] = max(h[jj, ii], v - r[jj, ii])
+                heapq.heappush(heap, (max(float(e[jj, ii]), level), jj, ii))
+    if report is not None:
+        lift = e - h
+        report["raised"] = int((lift > 0.01).sum())
+        report["most"] = float(lift.max())
+        report["volume"] = float(lift.sum() * cell * cell)
+    return e
+
+
+def _beside(mask):
+    """Cells with a `mask` cell among their eight neighbours."""
+    p = np.pad(mask, 1)
+    n0, n1 = mask.shape
+    near = np.zeros_like(mask)
+    for dx, dy in _STEPS:
+        near |= p[1 + dy:1 + dy + n0, 1 + dx:1 + dx + n1]
+    return near
 
 
 def limit_slope(h, cell, steepest, passes=200):

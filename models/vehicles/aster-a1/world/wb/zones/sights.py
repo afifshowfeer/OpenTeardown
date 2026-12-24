@@ -479,22 +479,51 @@ def _mesh(name, sh, mat):
     return me
 
 
+# A solid that lies or leans along its length is cut into pieces along it, its top falling no more than this along each, m.
+PIECE_FALL = 0.25
+
+
 def features(ctx):
-    """What a car hits: every solid, upright, standing from just under the ground."""
+    """What a car hits: every solid, upright, standing from 0.5 m under the lowest ground anywhere under it up to the thing's top;
+    one that lies or leans along its length (the lighthouse's top, the ships) in pieces along it, each as high as the thing is
+    there. Before (task 10 phase 1), from 0.5 m under the ground at the thing's own place only: the lighthouse's top lies 14 m
+    down the slope beside the ridge descent, and its one box stood up to 3.5 m clear of the ground at the far end, a roof the
+    car's bonnet came up under at (-470, 482) (fuzz seed 1101333487), which the safety net caught. The top is measured from where the
+    thing is drawn (its place, `sink` under the ground), in the frame its shape is drawn in: from the ground, the sunk ships' solids
+    stood 1.25 and 1.5 m higher than their own shapes. Phase 3 fits each sight's solids to what is drawn."""
+    g = ctx.ground.grid
     out = []
     for t in things(ctx):
-        k = t["k"]
+        k, R = t["k"], np.asarray(t["turn"], float)
         c, n = k * math.cos(t["yaw"]), k * math.sin(t["yaw"])
+        px, py = float(t["place"][0]), float(t["place"][1])
+        where = lambda lx, ly: (px + c * lx - n * ly, py + n * lx + c * ly)  # a point of the thing's own plan, on the island
         for s in t["solid"]:
-            x, y = float(t["place"][0] + c * s["x"] - n * s["y"]), float(t["place"][1] + n * s["x"] + c * s["y"])
-            foot = t["ground"] + k * s["z"] - 0.5
-            high = k * s["h"] + 0.5
-            f = {"kind": "solid", "zone": ZONE, "name": f"sight_{t['sight']}", "shape": s["shape"], "centre": [round(x, 3), round(y, 3), round(foot + high / 2, 3)]}
+            name = f"sight_{t['sight']}"
             if s["shape"] == "cylinder":
-                f.update(radius=round(k * s["r"], 3), height=round(high, 3))
-            else:
-                f.update(size=[round(k * s["sx"], 3), round(k * s["sy"], 3), round(high, 3)], yaw=round(t["yaw"] + s["turn"], 4))
-            out.append(f)
+                x, y = where(s["x"], s["y"])
+                r, a = k * s["r"], np.linspace(0, 2 * np.pi, 16, endpoint=False)
+                low = min(float(g.sample(g.height, x, y)), float(np.min(g.sample(g.height, x + r * np.cos(a), y + r * np.sin(a)))))
+                foot, top = low - 0.5, float(t["place"][2]) + k * (s["z"] + s["h"])
+                out.append({"kind": "solid", "zone": ZONE, "name": name, "shape": "cylinder", "centre": [round(x, 3), round(y, 3), round((foot + top) / 2, 3)],
+                            "radius": round(r, 3), "height": round(top - foot, 3)})
+                continue
+            tc, ts = math.cos(s["turn"]), math.sin(s["turn"])
+            own = lambda u, v: (s["x"] + tc * u - ts * v, s["y"] + ts * u + tc * v)  # (u, v) along the box's own sides, from its middle
+            rise = lambda u, v, w: float((R @ np.array([*own(u, v), w]))[2])  # how much higher than its place the thing is there
+            hx, hy, w = s["sx"] / 2, s["sy"] / 2, s["z"] + s["h"]
+            fall = abs(rise(hx, 0, 0) - rise(-hx, 0, 0))
+            m = math.ceil(fall / PIECE_FALL) if fall > PIECE_FALL else 1
+            for j in range(m):
+                u0, u1 = -hx + 2 * hx * j / m, -hx + 2 * hx * (j + 1) / m
+                x, y = where(*own((u0 + u1) / 2, 0))
+                U, V = np.meshgrid(np.linspace(u0, u1, max(2, math.ceil(k * (u1 - u0)) + 1)), np.linspace(-hy, hy, max(2, math.ceil(k * 2 * hy) + 1)))
+                LX, LY = own(U.ravel(), V.ravel())
+                X, Y = where(LX, LY)
+                foot = float(np.min(g.sample(g.height, X, Y))) - 0.5
+                top = float(t["place"][2]) + (max(rise(u, v, w) for u in (u0, u1) for v in (-hy, hy)) if m > 1 else k * w)
+                out.append({"kind": "solid", "zone": ZONE, "name": name, "shape": "box", "centre": [round(x, 3), round(y, 3), round((foot + top) / 2, 3)],
+                            "size": [round(k * (u1 - u0), 3), round(k * s["sy"], 3), round(top - foot, 3)], "yaw": round(t["yaw"] + s["turn"], 4)})
     return out
 
 

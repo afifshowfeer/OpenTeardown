@@ -1,0 +1,90 @@
+{
+  "date": "2026-12-24T06:15:37.917Z",
+  "climb": 0.6,
+  "grid": {
+    "n": 1241,
+    "origin": -620,
+    "cell": 1
+  },
+  "missingNodes": 0,
+  "missing": [],
+  "drawn": [
+    {
+      "level": 0,
+      "step": 1,
+      "landCells": 1044323,
+      "over10cm": 0,
+      "over50cm": 0,
+      "drawnAbove": 0,
+      "drawnBelow": 0,
+      "uncoveredLandCells": 0,
+      "share10": 0,
+      "worst": 0
+    },
+    {
+      "level": 1,
+      "step": 2,
+      "landCells": 1044323,
+      "over10cm": 147382,
+      "over50cm": 28958,
+      "drawnAbove": 58724,
+      "drawnBelow": 88658,
+      "uncoveredLandCells": 0,
+      "share10": 14.11,
+      "worst": -5.385
+    },
+    {
+      "level": 2,
+      "step": 4,
+      "landCells": 1044323,
+      "over10cm": 405633,
+      "over50cm": 96158,
+      "drawnAbove": 166374,
+      "drawnBelow": 239259,
+      "uncoveredLandCells": 0,
+      "share10": 38.84,
+      "worst": -10.46
+    },
+    {
+      "level": 3,
+      "step": 8,
+      "landCells": 1044323,
+      "over10cm": 700290,
+      "over50cm": 263157,
+      "drawnAbove": 278011,
+      "drawnBelow": 422279,
+      "uncoveredLandCells": 0,
+      "share10": 67.06,
+      "worst": -15.175
+    },
+    {
+      "level": 4,
+      "step": 16,
+      "landCells": 1044323,
+      "over10cm": 885584,
+      "over50cm": 518316,
+      "drawnAbove": 316305,
+      "drawnBelow": 569279,
+      "uncoveredLandCells": 0,
+      "share10": 84.8,
+      "worst": -25.132
+    }
+  ],
+  "seamsOverSkirt": 0,
+  "hollows": {
+    "count": 135,
+    "trapCells": 37530,
+    "reachableCells": 1249305,
+    "shore": 135,
+    "shoreCells": 37530
+  },
+  "pits": {
+    "count": 0,
+    "cells": 0,
+    "over20cells": 0,
+    "deeper1m": 0,
+    "bySurface": {},
+    "largest": []
+  },
+  "seconds": 4
+}

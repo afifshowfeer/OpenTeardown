@@ -23,7 +23,11 @@
  *          block and the bogie on a step, the tilt table, the turning circle, the drops, leaf friction's damping against
  *          the damper's, a pull at the coupling, a ridge, and the rock crawl's easy line on the real island with pictures
  *          of the axles at its most twisted
- * Later phases add theirs here (the whole truck).
+ *   truck  phase 7, the whole truck: the crawl, the run-up and the limiter (Helped and Automatic), the hill starts, the stop
+ *          from 80 km/h, the engine brake on the road, the locks on a split slope and in a circle, the same drive twice,
+ *          then scripted drives on the real island (the long straight, the hill climb empty and laden, the rock crawl's easy
+ *          line, the forest mud, the switchbacks both ways, the slalom, the town lap) with pictures, the places where the
+ *          truck does not fit (truck-misfits.md), and the cost of a step
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -54,6 +58,12 @@ import { axleLoads } from './handCalc.ts'
 import { svgTruckPicture } from './lib/truckPicture.ts'
 import { Chassis } from '../../src/sim/chassis.ts'
 import { ENGINE, ENGINE_BRAKE, TARGETS, CLUTCH } from '../../src/spec.ts'
+import { Assist } from '../../src/sim/assists.ts'
+import { Truck } from '../../src/sim/truck.ts'
+import * as TB from './truckBench.ts'
+import * as ID from './islandDrives.ts'
+import { flatGround } from '../../../aster-a1/src/world/ground.ts'
+import { UPHILL } from './lib/truckGround.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const pack = join(here, '..', '..')
@@ -714,6 +724,168 @@ const cases: Record<string, () => void> = {
     console.log(`  pull 10 kN: ${pl.accel.toFixed(3)} m/s² against ${pl.expected.toFixed(3)}; axle load changes ${pl.change.map((v) => v.toFixed(0)).join(' ')} kg`)
     console.log(`  ramp 0.5 m: over ${ramp.passed}, body ${ramp.body.toFixed(0)} N, deepest ${ramp.deepest.toFixed(3)}`)
     console.log(`  crawl: ${cr.reached.toFixed(1)} / ${cr.end.toFixed(1)} m in ${cr.time.toFixed(1)} s, lifted ${cr.lifted}, deepest ${cr.deepest.toFixed(3)}, rescues ${cr.rescues}; pictures at ${cr.pictures.map((p) => `${p.s.toFixed(1)} m (${p.twist.toFixed(1)}°)`).join(', ')}`)
+  },
+  truck() {
+    const LADEN = 2
+    const f2 = (v: number) => v.toFixed(2)
+
+    // ---- Crawl and run-up.
+    const cw = TB.crawl()
+    saveCsv('truck-crawl', cw.rec)
+    const helped = TB.runUp(Assist.helped), auto = TB.runUp(Assist.automatic)
+    saveCsv('truck-runup-helped', helped.rec)
+    saveCsv('truck-runup-automatic', auto.rec)
+    save('truck-runup-speed.svg', svgPlot({
+      title: 'Run-up, empty, 8x4, dry asphalt, full accelerator: speed',
+      subtitle: `0 to 60 km/h in ${f2(helped.t60)} s Helped, ${f2(auto.t60)} s Automatic (target 20 to 30); top ${f2(helped.top)} km/h on the limiter (90)`,
+      xLabel: 'time, s', yLabel: 'km/h',
+      series: [
+        { name: 'Helped', x: helped.rec.column('t'), y: helped.rec.column('kmh') },
+        { name: 'Automatic', x: auto.rec.column('t'), y: auto.rec.column('kmh') },
+      ],
+      marks: [{ y: 60, label: '60 km/h' }, { y: TARGETS.topKmh, label: 'limiter' }],
+    }))
+    save('truck-runup-rpm.svg', svgPlot({
+      title: 'Run-up, Helped: engine speed and gear',
+      subtitle: `Gears ${helped.shifts.join(' ')}`,
+      xLabel: 'time, s', yLabel: 'rpm / gear × 100',
+      series: [
+        { name: 'rpm', x: helped.rec.column('t'), y: helped.rec.column('rpm') },
+        { name: 'gear × 100', x: helped.rec.column('t'), y: helped.rec.column('gear').map((g) => 100 * g), dashed: true },
+      ],
+    }))
+
+    // ---- Hill starts and spring brakes.
+    const hEmpty = TB.hillStart(TARGETS.hillEmpty, 0, 1), hLaden = TB.hillStart(TARGETS.hillLaden, LADEN, 1)
+    saveCsv('truck-hill40-empty', hEmpty.rec)
+    saveCsv('truck-hill25-laden', hLaden.rec)
+    save('truck-hill-starts.svg', svgPlot({
+      title: 'Hill starts from rest in L, 8x8, Helped: distance climbed',
+      subtitle: `40 % empty ${f2(hEmpty.climbed)} m, rolled back ${(100 * hEmpty.back).toFixed(1)} cm; 25 % laden ${f2(hLaden.climbed)} m, back ${(100 * hLaden.back).toFixed(1)} cm; clutch ${hEmpty.clutchC.toFixed(1)} / ${hLaden.clutchC.toFixed(1)} °C`,
+      xLabel: 'time, s', yLabel: 'up the slope, m',
+      series: [
+        { name: '40 % empty', x: hEmpty.rec.column('t'), y: hEmpty.rec.column('y') },
+        { name: '25 % laden', x: hLaden.rec.column('t'), y: hLaden.rec.column('y') },
+      ],
+    }))
+    const holds = [
+      TB.springHold(TARGETS.springHoldUp, true), TB.springHold(TARGETS.springHoldDown, false),
+      TB.springHold(TARGETS.springHoldLaden, true, LADEN), TB.springHold(TARGETS.springHoldLaden, false, LADEN),
+    ]
+
+    // ---- Stop from 80.
+    const st = TB.stop(80, 0, true), stNo = TB.stop(80, 0, false)
+    saveCsv('truck-stop80', st.rec)
+    save('truck-stop80.svg', svgPlot({
+      title: 'Stop from 80 km/h, empty, dry asphalt, every brake through the whole truck',
+      subtitle: `ABS ${f2(st.distance)} m in ${f2(st.seconds)} s, ${(100 * st.off).toFixed(0)} cm off the line (target 45 m, 0.5 m); without ABS ${f2(stNo.distance)} m; chambers 90 % in ${st.chamberFull.toFixed(2)} s`,
+      xLabel: 'time, s', yLabel: 'km/h',
+      series: [
+        { name: 'ABS', x: st.rec.column('t'), y: st.rec.column('kmh') },
+        { name: 'no ABS', x: stNo.rec.column('t'), y: stNo.rec.column('kmh') },
+      ],
+    }))
+
+    // ---- Engine brake on the road.
+    const ebL = TB.engineBrakeRoad(TARGETS.engineBrakeLaden, LADEN, 3)
+    const ebE = TB.engineBrakeRoad(TARGETS.engineBrakeEmpty, 0, 1)
+    const ebOff = TB.engineBrakeRoad(TARGETS.engineBrakeLaden, LADEN, 0)
+    save('truck-engine-brake.svg', svgPlot({
+      title: 'The engine brake on the road from 60 km/h in gear 14, no pedal',
+      subtitle: `Laden 8 % stage 2: at most ${f2(ebL.most)} km/h; empty 6 % stage 0: ${f2(ebE.most)}; laden 8 % off: ${f2(ebOff.end)} after 90 s`,
+      xLabel: 'time, s', yLabel: 'km/h', yRange: [0, 120],
+      series: [
+        { name: 'laden 8 %, stage 2', x: ebL.rec.column('t'), y: ebL.rec.column('kmh') },
+        { name: 'empty 6 %, stage 0', x: ebE.rec.column('t'), y: ebE.rec.column('kmh') },
+        { name: 'laden 8 %, off', x: ebOff.rec.column('t'), y: ebOff.rec.column('kmh'), dashed: true },
+      ],
+      marks: [{ y: 60, label: '60 km/h' }],
+    }))
+
+    // ---- Locks.
+    const splits = [0, 1, 2, 3].map((p) => TB.splitSlope(p))
+    save('truck-split-slope.svg', svgPlot({
+      title: 'Split slope, 10 %, the left side on ice, 8x8, L: up the slope at each lock position',
+      subtitle: splits.map((r, p) => `position ${p}: ${f2(r.moved)} m`).join('; '),
+      xLabel: 'time, s', yLabel: 'up the slope, m',
+      series: splits.map((r, p) => ({ name: `position ${p}`, x: r.rec.column('t'), y: r.rec.column('y') })),
+    }))
+    const circles = [0, 3].map((p) => TB.lockCircle(p))
+
+    // ---- Same drive twice.
+    const FLAT = flatGround(0)
+    const a = TB.scriptedDrive(FLAT, 60, [0, 0, UPHILL], 25000), b = TB.scriptedDrive(FLAT, 60)
+    const resumed = TB.resumeDrive(FLAT, 60, a.snap!, a.snapControls, 25000)
+    const firstDiff = (x: Float64Array, y: Float64Array) => x.findIndex((v, i) => !Object.is(v, y[i]))
+
+    // ---- The island.
+    const T = ID.island()
+    const pictures: { name: string; state: Float64Array; s: number; tilt: number; ballast: number }[] = []
+    const keeper = (name: string, ballast = 0) => (t: Truck, s: number) => pictures.push({ name, state: t.snapshot(), s, tilt: (t.chassis.tilt * 180) / Math.PI, ballast })
+    const drives = [
+      ID.longStraight(T),
+      ID.driveLine(T, 'hill climb', ID.roadLine(T, 'hill_climb'), { kmh: 50, level: Assist.automatic }, keeper('hill climb')),
+      ID.hillClimb(T, LADEN),
+      ID.rockCrawl(T),
+      ID.forestMud(T),
+      ID.roadDrive(T, 'switchbacks', false), ID.roadDrive(T, 'switchbacks', true),
+      ID.roadDrive(T, 'slalom', false),
+      ID.townLap(T),
+    ]
+    const rows = drives.map((d) => `| ${d.name} | ${d.done ? 'yes' : `no, ${d.metres.toFixed(0)} m`} | ${d.seconds.toFixed(0)} | ${d.kmhMean.toFixed(1)} | ${d.kmhMost.toFixed(1)} | ${d.offMost.toFixed(2)} | ${d.tiltMost.toFixed(1)} | ${d.wheelMost.toFixed(2)} | ${d.cornerMost.toFixed(2)} | ${d.leastShare.toFixed(2)} | ${d.liftedMost} | ${d.stalls} | ${d.rescues} | ${d.sea + d.rightings} |`)
+    for (const d of drives) saveCsv(`truck-island-${d.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`, d.rec)
+    const climb = drives[1]
+    save('truck-island-hill-climb.svg', svgPlot({
+      title: 'The hill climb on the island, empty, 8x4, Automatic: speed and gear along the road',
+      subtitle: `Done in ${climb.seconds.toFixed(0)} s, mean ${climb.kmhMean.toFixed(1)} km/h; at most ${climb.offMost.toFixed(2)} m off the line and ${climb.tiltMost.toFixed(1)}° from upright`,
+      xLabel: 'along the road, m', yLabel: 'km/h / gear',
+      series: [
+        { name: 'km/h', x: climb.rec.column('s'), y: climb.rec.column('kmh') },
+        { name: 'gear', x: climb.rec.column('s'), y: climb.rec.column('gear'), dashed: true },
+      ],
+    }))
+    const shown = pictures.filter((p) => p.name === 'hill climb').sort((x, y) => y.tilt - x.tilt).slice(0, 2)
+    shown.forEach((pic, k) => {
+      const t = new Truck({ ballast: pic.ballast })
+      t.restore(pic.state)
+      t.chassis.contact(T)
+      save(`truck-island-${k + 1}.svg`, svgTruckPicture(t.chassis, T, {
+        title: `The hill climb, empty: ${pic.s.toFixed(0)} m along, ${t.speedKmh.toFixed(1)} km/h`,
+        subtitle: `${pic.tilt.toFixed(1)}° from upright; gear ${t.gearbox.gear}`,
+      }))
+    })
+
+    // ---- Misfits.
+    const mis = ID.misfits(T)
+    save('truck-misfits.md', [
+      '# Where the truck does not fit on the island (phase 7, written by `npm run bench -w @openteardown/titan -- truck`)',
+      '', '| Where | At (x, y) | What |', '|---|---|---|',
+      ...mis.map((m) => `| ${m.where} | ${m.at.map((v) => v.toFixed(0)).join(', ')} | ${m.what} |`),
+      '', '## The drives', '',
+      '| Drive | Done | s | mean km/h | most km/h | off line m | tilt ° | wheels from centre m | corners from centre m | least wheel share | most wheels off | stalls | rescues | sea, righted |',
+      '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+      ...rows, '',
+    ].join('\n'))
+
+    // ---- Cost.
+    const flatCost = TB.cost(FLAT, [0, 0, UPHILL])
+    const hc = ID.roadLine(T, 'hill_climb')
+    const climbCost = TB.cost(T, [hc.x[0], hc.y[0], Math.atan2(hc.y[5] - hc.y[0], hc.x[5] - hc.x[0])])
+
+    console.log(`  crawl ${cw.mean.toFixed(3)} km/h (${cw.min.toFixed(3)} to ${cw.max.toFixed(3)}), stalled ${cw.stalled}`)
+    console.log(`  run-up Helped: 0-40 ${f2(helped.t40)} s, 0-60 ${f2(helped.t60)} s, top ${f2(helped.top)} km/h, gears ${helped.shifts.join(' ')}`)
+    console.log(`  run-up Automatic: 0-40 ${f2(auto.t40)} s, 0-60 ${f2(auto.t60)} s, top ${f2(auto.top)} km/h, gears ${auto.shifts.join(' ')}`)
+    console.log(`  hill 40 % empty ${f2(hEmpty.climbed)} m back ${hEmpty.back.toFixed(3)} stalled ${hEmpty.stalled}; 25 % laden ${f2(hLaden.climbed)} m back ${hLaden.back.toFixed(3)} stalled ${hLaden.stalled}`)
+    console.log(`  spring holds (empty up 25, empty down 18, laden up 18, laden down 18): ${holds.map((v) => v.toFixed(4)).join(' ')} m`)
+    console.log(`  stop 80 ABS ${f2(st.distance)} m ${f2(st.seconds)} s off ${st.off.toFixed(3)} chambers ${st.chamberFull.toFixed(3)} s; no ABS ${f2(stNo.distance)} m`)
+    console.log(`  engine brake: laden 8 % stage 2 most ${f2(ebL.most)} end ${f2(ebL.end)}; empty 6 % stage 0 most ${f2(ebE.most)} end ${f2(ebE.end)}; off end ${f2(ebOff.end)}`)
+    console.log(`  split slope: ${splits.map((r) => f2(r.moved)).join(' / ')} m`)
+    console.log(`  lock circle 0: Fy ${circles[0].fy.toFixed(0)} steered ${circles[0].steeredFy.toFixed(0)} wind ${circles[0].wind.toFixed(0)}; 3: Fy ${circles[1].fy.toFixed(0)} steered ${circles[1].steeredFy.toFixed(0)} wind ${circles[1].wind.toFixed(0)}`)
+    console.log(`  same drive twice: first difference ${firstDiff(a.state, b.state)}; resumed ${firstDiff(a.state, resumed)} (−1: none)`)
+    console.log(`  coupling pull 10 kN: ${TB.couplingPull().toFixed(4)} m/s²`)
+    for (const r of rows) console.log(`  ${r}`)
+    console.log(`  misfits: ${mis.length}`)
+    console.log(`  cost: flat ${flatCost.stepMs.toFixed(4)} ms a step (${flatCost.frameMs.toFixed(2)} ms a frame); hill climb ${climbCost.stepMs.toFixed(4)} (${climbCost.frameMs.toFixed(2)}); budget ${TARGETS.physicsMs} ms a frame`)
   },
 }
 
