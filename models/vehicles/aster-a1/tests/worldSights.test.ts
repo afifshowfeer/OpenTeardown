@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Matrix4, Quaternion, Vector3 } from 'three'
 import { moveAt, versionAt, type Move, type SightsFile } from '../src/scene/worldSights.ts'
+import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
 
 // The sights along the roads (src/scene/worldSights.ts, world/wb/bake_sights.py): how they move, which version is drawn, and that
 // the export holds what the game asks of it. The last part skips when the export is missing (it is not in git).
@@ -74,4 +75,38 @@ test('the export has every sight the game places', { skip }, () => {
     assert.equal(g.vertices.length, 3)
   }
   for (const f of Object.values(file.files)) assert.ok(existsSync(join(EXPORT, f)), f)
+})
+
+test('every sight\'s solid stands in the ground under all of it: none floats over a slope (task 10 phase 1)', { skip }, () => {
+  // The lighthouse's top lies 14 m down the slope beside the ridge descent; its solid was one level box standing from 0.5 m under
+  // the ground at its own place, up to 3.5 m clear of the ground at the far end, and the bonnet came up under it at (-470, 482)
+  // (fuzz seed 1101333487). Now every solid stands from under the lowest ground beneath it (world/wb/zones/sights.py features).
+  const T = loadTerrainFromDir(EXPORT, false)
+  const solids = T.features.filter((f) => f.kind === 'solid' && String(f.name ?? '').startsWith('sight_'))
+  assert.ok(solids.length > 50, `${solids.length} sight solids`)
+  const floating: string[] = []
+  for (const f of solids) {
+    const [x, y, z] = f.centre as number[]
+    const pts: [number, number][] = []
+    let bottom: number
+    if (f.shape === 'cylinder') {
+      bottom = z - f.height / 2
+      pts.push([x, y])
+      for (let i = 0; i < 16; i++) pts.push([x + 0.99 * f.radius * Math.cos((i * Math.PI) / 8), y + 0.99 * f.radius * Math.sin((i * Math.PI) / 8)])
+    } else {
+      bottom = z - f.size[2] / 2
+      const c = Math.cos(f.yaw), s = Math.sin(f.yaw), nu = Math.max(2, Math.ceil(f.size[0] / 0.5)), nv = Math.max(2, Math.ceil(f.size[1] / 0.5))
+      for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+        const u = 0.99 * f.size[0] * (i / nu - 0.5), v = 0.99 * f.size[1] * (j / nv - 0.5)
+        pts.push([x + c * u - s * v, y + s * u + c * v])
+      }
+    }
+    let low = Infinity, at: [number, number] = [x, y]
+    for (const [px, py] of pts) {
+      const h = T.height(px, py)
+      if (h < low) { low = h; at = [px, py] }
+    }
+    if (bottom > low + 0.01) floating.push(`${f.name} at (${at[0].toFixed(0)}, ${at[1].toFixed(0)}): ${(bottom - low).toFixed(2)} m over the ground`)
+  }
+  assert.deepEqual(floating, [])
 })
