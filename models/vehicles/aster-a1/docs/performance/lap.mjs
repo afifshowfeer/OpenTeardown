@@ -5,7 +5,11 @@
  *
  *   npx vite build --config apps/explorer/vite.config.ts && npx vite preview --config apps/explorer/vite.config.ts --port 5197
  *   node lap.mjs [--port 5197] [--phone] [--chip weak|fast] [--level full|medium|light|auto] [--speed 30] [--roads a,b]
+ *        [--network fast4g] [--switches]
  *
+ * --network fast4g slows the network as Chrome's "Fast 4G" (docs/revamp/chrome.mjs). --switches counts, frame by frame,
+ * the terrain chunks in view drawn coarser than their band asks for (the fine level not in yet: building can be seen), and
+ * the level switches of chunks in view, split into on time (outside the finer level's band) and late (inside it: seen).
  * --phone emulates a phone (844 x 390 at 3x, touch, the processor slowed 4 times). The 60 a second cap is off unless --capped.
  */
 import { openChrome, roadsOf, sleep } from '../revamp/chrome.mjs'
@@ -17,7 +21,40 @@ const level = opt('--level', 'auto')
 const speed = Number(opt('--speed', 30))
 const phone = args.includes('--phone')
 
-const { js, open, close, log } = await openChrome({ phone, chip: opt('--chip', 'weak'), uncapped: !args.includes('--capped'), size: [1536, 730, 1.25] })
+const network = opt('--network')
+const switches = args.includes('--switches')
+const { js, open, close, log } = await openChrome({ phone, chip: opt('--chip', 'weak'), uncapped: !args.includes('--capped'), size: [1536, 730, 1.25], network })
+// The level-switch counter, run in the page after every frame (reads the terrain, changes nothing).
+const COUNTER = `(() => {
+  const h = globalThis.__terrain; if (!h) return 'no __terrain'
+  const T = h.terrain, island = h.island, cam = globalThis.__three.camera
+  const out = globalThis.__switches = { frames: 0, framesCoarse: 0, chunkFramesCoarse: 0, switches: 0, late: 0, lateOver5: 0, lateOver20: 0, lateWorst: 0, worstLevelsOff: 0, on: true }
+  const last = new Map()
+  const visible = (c) => {
+    const { batch, node } = c.drawn
+    const id = batch >= 2 ? T.instances.get(node) : T.slots[batch].find((s) => s.node === node)?.instance
+    return id !== undefined && T.batches[batch].getVisibleAt(id)
+  }
+  const tick = () => {
+    if (!out.on) return
+    const p = island.worldToLocal(cam.position.clone()); const x = p.x, y = -p.z
+    let coarse = 0
+    for (const c of T.chunks) {
+      if (!c.drawn) continue
+      const [x0, y0, x1, y1] = c.chunk.bounds
+      const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1))
+      let strict = T.bands.findIndex((b) => b >= d); if (strict < 0) strict = 5
+      const seen = visible(c)
+      const was = last.get(c); last.set(c, c.drawn.batch)
+      if (!seen) continue
+      if (strict < 5 && c.drawn.batch > c.batchOf[strict]) { coarse++; out.worstLevelsOff = Math.max(out.worstLevelsOff, c.drawn.batch - c.batchOf[strict]) }
+      if (was !== undefined && was !== c.drawn.batch) { out.switches++; const inside = T.bands[Math.min(was, c.drawn.batch)] - d; if (inside >= 0) { out.late++; if (inside > 5) out.lateOver5++; if (inside > 20) out.lateOver20++; out.lateWorst = Math.max(out.lateWorst, inside) } }
+    }
+    out.frames++; if (coarse) { out.framesCoarse++; out.chunkFramesCoarse += coarse }
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick); return 'counting'
+})()`
 const stat = (t) => {
   const s = [...t].sort((a, b) => a - b)
   return { n: s.length, mean: s.reduce((a, b) => a + b, 0) / Math.max(1, s.length), p99: s[Math.floor(s.length * 0.99)] ?? 0, worst: s.at(-1) ?? 0 }
@@ -33,6 +70,7 @@ try {
   }
   await js(`__testDrive.getState().pickCamera('chase')`)
   await sleep(2000)
+  if (switches) console.log('level-switch counter:', await js(COUNTER))
   const all = []
   for (const road of roads) {
     const pts = road.points.map((p) => [p[0], p[1]])
@@ -60,6 +98,12 @@ try {
     console.log(road.name.padEnd(20), show(r), ` first second worst ${Math.max(0, ...times.slice(0, 30)).toFixed(0)} ms`)
   }
   console.log('WHOLE LAP'.padEnd(20), show(stat(all)), phone ? '(phone emulation)' : '')
-  console.log('graphics level', await js(`window.__worldStats?.level`))
+  console.log('graphics level', await js(`window.__worldStats?.level`), network ? `(network ${network})` : '')
+  if (switches) {
+    const s = await js(`(() => { const s = globalThis.__switches; s.on = false; return s })()`)
+    console.log(`LEVEL SWITCHES  frames ${s.frames}, with a chunk in view drawn coarser than its band ${s.framesCoarse} ` +
+      `(${(100 * (1 - s.framesCoarse / Math.max(1, s.frames))).toFixed(2)} % clean; ${s.chunkFramesCoarse} chunk-frames, worst ${s.worstLevelsOff} levels off); ` +
+      `switches in view ${s.switches}, late (inside the finer band) ${s.late}: over 5 m inside ${s.lateOver5}, over 20 m ${s.lateOver20}, worst ${s.lateWorst.toFixed(1)} m`)
+  }
   if (log.length) console.log('errors on the page:', log.slice(0, 3))
 } catch (e) { console.error(e) } finally { close(); await sleep(300); process.exit() }

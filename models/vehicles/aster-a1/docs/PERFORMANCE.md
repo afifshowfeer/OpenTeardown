@@ -104,3 +104,57 @@ of land is streamed in, mostly in the first second on a road; the forest trail o
 **Phone level: not tuned.** No phone figures have come back yet (Settings, Show performance), so Light stays as it is and
 Auto keeps choosing it on phones, lowering itself if frames stay late for six seconds (3.6). *Provisional* until a real
 phone is measured; the two-second measurement behind the loading screen (phase 8, step 1) waits for those figures too.
+
+## 7. Phase 0 of the physics and performance revamp: tools and baseline (2026-12-23)
+
+`PERF_PHYSICS_REVAMP.md` (next to `TRACKER.md`) phase 0. Nothing in the game changed: the pictures match `main` (see below).
+
+**The tools**
+
+| Tool | Where | What it does |
+|---|---|---|
+| Phone report | Settings, Display & sound, Show performance on, *Phone report*: **Run the lap** or **10 minutes** | `src/ui/phoneLap.ts`: the scripted lap in the page (30 m/s along every road, physics paused, chase camera), then the device, the graphics level and the frame times are posted to the dev server (`apps/explorer/devReports.ts`, local network only) and saved as `docs/performance/phone/<date>-<device>.json`; on a hosted copy, **Share report** sends the same file through the phone's share menu. *10 minutes* repeats the lap for the heat soak, a line a minute. |
+| Bug recorder and watchdog | `src/sim/bugRecorder.ts`, `src/sim/watchdog.ts`, `src/ui/bugReport.ts` | Dev builds and `?debug`: the last 15 to 20 s of the simulation (a snapshot every 5 s and every input since) are kept; a fall (a wheel centre or body point 0.3 m under `height()` for 50 ms), a launch (6 kJ gained in 0.5 s with no engine to give it), a NaN or a reset the player did not ask for saves a recording to `docs/bugs/`; *Report a bug* in the same menu saves one by hand. `tests/bugRecorder.test.ts` plays every saved recording back to the last digit. |
+| Fuzz driver | `docs/physics/fuzz.ts` (+ `fuzzMaps.ts`) | Worker threads drive random smooth paths over the real island (over half of it off the roads), with random steering, braking and handbrake bursts; the watchdog counts each failure, where and how fast. Writes `docs/physics/fuzz/<date>/` (summary, events, one map per kind) and the first recordings of each kind. |
+| Pit and land scan | `docs/physics/landScan.ts` | Each drawn terrain level against `height()` on a 1 m grid, cracks between chunks, and closed hollows a car cannot climb out of. `docs/physics/land/<date>/`. |
+| Collision overlay | `src/scene/CollisionOverlay.tsx` | `F9` or `?debug=collision`: every solid as a wireframe coloured by kind, the car's contact points as dots, lit when touching. `world/draft_collision.py` makes the same as a `Draft_collision` collection in Blender. |
+| Collision audit | `world/collision_audit.py` (+ `docs/collision/solids.ts`) | Headless Blender: each drawn object's footprint in the car's height band against the game's own solids there. `docs/collision/audit.md`. |
+| Network and level switches | `docs/performance/lap.mjs --network fast4g --switches` | Chrome's "Fast 4G", and a count, frame by frame, of chunks in view drawn coarser than their band asks for. |
+| Pixel-exact pictures | `docs/revamp/capture.mjs --still` | The page's clock held, then exactly 300 frames of 1/60 s: two builds give the same picture to the pixel. |
+
+**Phone figures (to come).** Run the dev server with `--host` on this laptop (`npx vite --config apps/explorer/vite.config.ts
+--port 5199 --strictPort --host`), open its Wi-Fi address on the phone (same Wi-Fi; Windows may ask to let Node through
+its firewall), start the test drive, then Settings, Display & sound, **Show performance** on, **Run the lap** (about 4
+minutes; keep the screen on). The figures arrive in `docs/performance/phone/` named after the device. **10 minutes** is the
+heat run. Needed from both phones: the Oppo Reno 14 and the lower-end one.
+
+Away from the laptop, use a hosted copy instead: the Vercel preview of the branch (behind the owner's Vercel login) runs
+the same lap, but no laptop takes the report there, so the box says *Not sent* and shows **Share report**: it hands the
+report to the phone's share menu as `<date>-<device>.json` (send it to yourself, then put it in
+`docs/performance/phone/`). Where there is no share menu (plain http, most desktops) the file is downloaded instead.
+
+**Nothing in the game changed: the pictures.** `capture.mjs --still` on the 35 usual views, production builds of `main`
+(2c6e00f) and this branch, each view in a fresh browser. 26 of the 35 matched `main` to the pixel in at least one run; the
+other 9 (forest, heath, rocks, lane, fields, hairpins, the arch, the bow, the stones) differ in at most 0.006 % of their
+pixels, single leaf-edge pixels, by the same amounts two runs of one build differ from each other. The comparison
+found one real change, now gone: the collision overlay made its three.js objects at start even when off, which moved every
+later object's and material's id, and three.js breaks ties in its drawing order by them (a few leaf pixels in the climb
+view, every time). It now makes nothing until switched on.
+
+**Baseline, production build, 2026-12-23/24**, `lap.mjs --network fast4g --switches` (network slowed as Chrome's "Fast 4G",
+cache off), 60 a second cap off:
+
+| | mean | 99th percentile | worst | chunks in view drawn coarser than their band | level switches in view (late: inside the finer band, by over 5 m / over 20 m) |
+|---|---|---|---|---|---|
+| Full, graphics card (`--chip fast --level full`) | 2.2 ms (2.4 on a second run) | 6.5 ms (5.5) | 150 ms (forest trail, p99 42.5 there) | in 13.8 % of frames (86.2 % clean; target 99.5 %), one level off at most | 3,156; 231 over 5 m, 199 over 20 m, worst 237 m |
+| Built-in chip, Medium (`--chip weak --level medium`) | 8.1 ms | 16.0 ms | 30 ms (forest trail, 12.2 ms mean there) | 12.8 % of frames (87.2 % clean) | 3,146 |
+| Phone emulation (`--phone`, Light, processor slowed 4 times) | 14.3 ms | 26.3 ms | 51 ms (hill climb, switchbacks, ridge) | 11.8 % of frames (88.2 % clean) | 3,169 |
+
+The Medium lap ran to the end this time (it stopped answering twice in December). Against section 6's figures: Full the
+same, phone emulation better (17.8 to 14.3 ms mean; the worst first-second frame was 363 ms, now 78 ms on the trail), but
+these were taken with the network slowed and are not a like-for-like pair. The forest glide (`measure.mjs --chip weak
+--views forest --glide 14 --seconds 5 --capped`): 16.6 ms (60 a second, capped), p95 17.3, worst 18, chip 10.7 ms,
+processor 2.2 ms, 72 draws, 1.03 M triangles, Medium; the same with the network slowed. A "switch" is a chunk in view
+changing level; most happen right at the band's edge, as they should; the ones well inside the band (over 20 m, 199 on
+the lap) are where the fine land came late, the first second on each road among them (the lap jumps from road to road).
+Physics cost and first-load sizes were not measured again (no change to them).
