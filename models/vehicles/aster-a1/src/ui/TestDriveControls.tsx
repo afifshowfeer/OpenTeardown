@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { Dock, Icon, Pedal, Stick, useKeys } from '@openteardown/core/controls'
 import { replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
 import { PipBar, PipTip } from './PipControls.tsx'
@@ -14,6 +14,7 @@ import TouchDrive from './TouchDrive.tsx'
 import TestDriveBar from './TestDriveBar.tsx'
 import BarButton from './BarButton.tsx'
 import { TOUCH } from './touchPrefs.ts'
+import { startBugRecorder } from './bugReport.ts'
 
 const td = () => useTestDrive.getState()
 
@@ -35,6 +36,8 @@ function useMedia(query: string) {
  * pedals, steering, gear lever and handbrake for the mouse.
  */
 export default function TestDriveControls() {
+  // The bug recorder and watchdog (dev builds and ?debug only).
+  useEffect(startBugRecorder, [])
   // Narrow selectors: the readout changes ten times a second and the world's figures twice, and this draws the
   // whole layout (TouchDrive and DesktopDock subscribe to the figures they show themselves).
   const worldMessage = useTestDrive((s) => s.world.message)

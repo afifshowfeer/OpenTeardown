@@ -377,6 +377,14 @@ let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading:
 
 /** The running simulation, once the ground and the model's geometry are in (the rig reads its frame). */
 export const testDrive = () => sim
+/** Called after each step of the simulation, before the store's own guard (the bug recorder's watchdog, dev builds and `?debug`). */
+const simWatchers = new Set<(sim: TestDrive) => void>()
+export function watchSim(fn: (sim: TestDrive) => void) {
+  simWatchers.add(fn)
+  return () => { simWatchers.delete(fn) }
+}
+/** The ground the simulation drives on, once loaded (the island's terrain in the browser): for the phone report and the bug recorder. */
+export const currentGround = () => ground
 
 /** For tests: replaces the ground loader (and drops any loaded ground and simulation). */
 export function setGroundLoader(loader: GroundLoader) {
@@ -865,6 +873,7 @@ export function tick(dt: number): TestDriveFrame | null {
   sim.paused = state.paused
   const t0 = performance.now()
   sim.update(dt)
+  for (const w of simWatchers) w(sim)
   guardNumbers(sim)
   const ms = performance.now() - t0
   live.physicsMs += (ms - live.physicsMs) * 0.05

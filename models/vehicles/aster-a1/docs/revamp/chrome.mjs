@@ -10,9 +10,32 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
  * A new Chrome with one page: `send` a protocol command, run `js`, `open` a test-drive address and wait for the island.
  * `chip`: on a laptop with two graphics chips, 'fast' or 'weak' (the one built into the processor, which browsers on Windows
  * use unless told otherwise). `uncapped`: frames as fast as they come, not 60 a second, so a frame's time is what it costs.
- * `size`: the window, CSS pixels and pixel ratio.
+ * `size`: the window, CSS pixels and pixel ratio. `network`: 'fast4g' slows the network as Chrome's "Fast 4G" preset
+ * (9 Mbit/s down, 1.5 Mbit/s up, 165 ms, each scaled as Chrome scales its presets; provisional), and turns off the cache.
  */
-export async function openChrome({ phone = false, chip = 'fast', uncapped = false, size } = {}) {
+export const NETWORKS = {
+  fast4g: { offline: false, latency: 60 * 2.75, downloadThroughput: (9e6 / 8) * 0.9, uploadThroughput: (1.5e6 / 8) * 0.9 },
+}
+/**
+ * For pictures that must match to the pixel (capture.mjs --still): the page's clock stands still while it loads, runs
+ * `__still.run` frames of exactly 1/60 s when asked, then stands still again; Math.random is seeded. Animation (wind,
+ * sea, grass) is then at the same instant in both builds.
+ */
+const STILL = `(() => {
+  const S = window.__still = { t: 0, run: 0, frames: 0 }
+  let lastReal = -1
+  performance.now = () => S.t
+  const d0 = 1767225600000
+  Date.now = () => d0 + Math.round(S.t)
+  const raf = window.requestAnimationFrame.bind(window)
+  window.requestAnimationFrame = (f) => raf((real) => {
+    if (real !== lastReal) { lastReal = real; if (S.run > 0) { S.t += 1000 / 60; S.run--; S.frames++ } }
+    f(S.t)
+  })
+  let seed = 1
+  Math.random = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
+})()`
+export async function openChrome({ phone = false, chip = 'fast', uncapped = false, size, network, still = false } = {}) {
   const chromePath = [
     process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
@@ -54,9 +77,19 @@ export async function openChrome({ phone = false, chip = 'fast', uncapped = fals
     return r.result.value
   }
   await send('Runtime.enable')
+  if (still) {
+    await send('Page.enable')
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: STILL })
+  }
   await send('Emulation.setDeviceMetricsOverride', phone
     ? { width: 844, height: 390, deviceScaleFactor: 3, mobile: true }
     : { width: size?.[0] ?? 1280, height: size?.[1] ?? 720, deviceScaleFactor: size?.[2] ?? 1, mobile: false })
+  if (network) {
+    if (!NETWORKS[network]) throw new Error(`network: one of ${Object.keys(NETWORKS).join(', ')}`)
+    await send('Network.enable')
+    await send('Network.setCacheDisabled', { cacheDisabled: true })
+    await send('Network.emulateNetworkConditions', NETWORKS[network])
+  }
   if (phone) {
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
     await send('Emulation.setCPUThrottlingRate', { rate: 4 })
