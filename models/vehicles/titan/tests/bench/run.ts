@@ -12,7 +12,11 @@
  *   engine phase 1: full-load torque and power, turbo spool, the governor's droop and a free-revving snap, the engine
  *          brake's stages and its cut, the descents at each stalk position, idle under a load step
  *   clutch phase 1: a laden hill start on 25 % in L, gently and badly
- * Later phases add theirs here (gearbox, driveline, air and brakes, chassis, the whole truck).
+ *   gearbox phase 2: each kind of shift, and the good driver through all 18 gears and back
+ *   driveline phase 3: torque per wheel in each lock position on a split surface (and the climbs), a lifted wheel, an
+ *          axle on ice, the rollers, wind-up in a circle and its release, 60 s with every lock in, lock engagement
+ *          waiting for matching speeds, and the front drive switch
+ * Later phases add theirs here (air and brakes, chassis, the whole truck).
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -21,12 +25,17 @@ import { fileURLToPath } from 'node:url'
 import { handCalc, toMarkdown } from './handCalc.ts'
 import { carRunUp } from './carRunUp.ts'
 import { flat, slope, splitGrip } from './lib/road.ts'
-import { svgPlot } from './lib/plot.ts'
+import { svgBars, svgPlot } from './lib/plot.ts'
 import type { Recorder } from './lib/record.ts'
 import {
   EMPTY, LADEN, brakeCut, brakeStages, descent, droop, fullLoadSweep, hillStart, idleStep, snap, spool,
 } from './engineBench.ts'
 import { allGears, shifts } from './gearboxBench.ts'
+import {
+  COLUMNS as DRIVE_COLUMNS, SPEED_COLUMNS, WHEEL_COLUMNS, allLocksCircle, axleOnIce, frontDrive, lifted, lockWaits, rollers, shares,
+  splitSlope, tailMean, windUp,
+} from './drivelineBench.ts'
+import { LOCK_NAMES, PROP_NAMES } from '../../src/sim/driveline.ts'
 import { ENGINE, ENGINE_BRAKE, TARGETS, CLUTCH } from '../../src/spec.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -281,6 +290,117 @@ const cases: Record<string, () => void> = {
     save('gearbox-driver-log.csv', [head, ...rows].join('\n') + '\n')
     const bad = run.log.filter((l) => !l.ok || l.knocks || l.refusals || l.stuck).length
     console.log(`  all gears: ${run.log.length} shifts, ${bad} with a fault, ${run.rec.last('t').toFixed(1)} s`)
+  },
+
+  driveline() {
+    const wheels = WHEEL_COLUMNS.map((c) => c.slice(1))
+    const position = ['0 open', '1 longitudinal', '2 + rear cross-axle', '3 all']
+    // Split surface: left wheels on ice, 10 %, each lock position.
+    const split = [0, 1, 2, 3].map((p) => splitSlope(p))
+    const means: number[][] = split.map((r) => WHEEL_COLUMNS.map((c) => tailMean(r.rec, c, 2)))
+    split.forEach((r, p) => {
+      saveCsv(`driveline-split-p${p}`, r.rec)
+      const t = r.rec.column('t')
+      save(`driveline-split-p${p}.svg`, svgPlot({
+        title: `Split surface, 10 %, lock switch at ${position[p]}: torque into each wheel`,
+        subtitle: [
+          'Open: every wheel gets what the spinning ice wheels can take, so nothing climbs',
+          'Centre and inter-axle locks: each axle still gets twice its ice wheel\'s torque; it rolls back',
+          'Axles 3 and 4 locked across: their grippy right wheels pull; axles 1 and 2 still spin their left wheels',
+          'Every lock in: the right wheels take most of the torque; it climbs',
+        ][p],
+        xLabel: 'time, s', yLabel: 'torque into the wheel, N·m',
+        series: WHEEL_COLUMNS.map((c, i) => ({ name: wheels[i], x: t, y: r.rec.column(c) })),
+      }))
+    })
+    save('driveline-split-wheel-torque.csv', ['wheel,' + position.join(','), ...wheels.map((w, i) => [w, ...means.map((m) => m[i].toFixed(1))].join(','))].join('\n') + '\n')
+    save('driveline-split-wheel-torque.svg', svgBars({
+      title: 'Torque into each wheel by lock position: left side on ice (grip 0.1), 10 % slope, L, 70 % throttle',
+      subtitle: 'Mean over the last 2 s of each pull-away. L: on ice; R: on asphalt. Positions 0 and 1 roll back; 2 and 3 climb',
+      xLabel: 'wheel (axle and side)', yLabel: 'torque into the wheel, N·m',
+      groups: wheels, series: position.map((name, p) => ({ name: `position ${name.split(' ')[0]}`, label: name.split(' ')[0], values: means[p] })),
+    }))
+    save('driveline-split-climb.svg', svgPlot({
+      title: 'Split surface, 10 %: distance up the slope at each lock position',
+      subtitle: 'Below zero it rolls back. Positions 0 and 1 cannot hold it; 2 climbs slowly, 3 at the gear\'s speed',
+      xLabel: 'time, s', yLabel: 'distance up the slope, m',
+      series: split.map((r, p) => ({ name: position[p], x: r.rec.column('t'), y: r.rec.column('x') })),
+    }))
+    for (const [p, r] of split.entries()) console.log(`  split p${p}: ${r.rec.last('x').toFixed(1)} m, ${r.rig.speedKmh.toFixed(2)} km/h; wheel torque ${means[p].map((x) => x.toFixed(0)).join(' ')} N·m`)
+
+    // One axle on ice both sides.
+    const ice = [0, 1].map((p) => axleOnIce(p))
+    save('driveline-axle-on-ice.svg', svgPlot({
+      title: 'Axle 2 on ice both sides, 10 %: distance up the slope',
+      subtitle: 'Open, the inter-axle and centre differentials give every axle the ice axle\'s little torque; the longitudinal locks let axles 1, 3 and 4 pull',
+      xLabel: 'time, s', yLabel: 'distance up the slope, m',
+      series: ice.map((r, p) => ({ name: position[p], x: r.rec.column('t'), y: r.rec.column('x') })),
+    }))
+    for (const [p, r] of ice.entries()) console.log(`  axle 2 on ice p${p}: ${r.rec.last('x').toFixed(1)} m`)
+
+    // A lifted wheel.
+    const lift = [0, 1, 3].map((p) => lifted(p))
+    save('driveline-lifted-wheel-torque.svg', svgBars({
+      title: 'Wheel 1L lifted, flat, L: torque into each wheel by lock position',
+      subtitle: 'Mean over the last second. Open: every wheel gets what the free wheel takes to spin up. Position 1: axle 1 drives nothing. Position 3: all but 1L',
+      xLabel: 'wheel (axle and side)', yLabel: 'torque into the wheel, N·m',
+      groups: wheels, series: lift.map((r, k) => ({ name: `position ${[0, 1, 3][k]}`, label: `${[0, 1, 3][k]}`, values: WHEEL_COLUMNS.map((c) => tailMean(r.rec, c, 1)) })),
+    }))
+    for (const [k, r] of lift.entries()) console.log(`  lifted p${[0, 1, 3][k]}: ${r.rec.last('x').toFixed(1)} m, 1L at ${r.rig.driveline.wheelSpeed(0).toFixed(1)} rad/s`)
+
+    // Rollers.
+    const roll = [0, 3].map((p) => rollers(p))
+    save('driveline-rollers.svg', svgBars({
+      title: 'On rollers, front rollers loaded three times the rear: each wheel\'s share of the torque',
+      subtitle: 'Open: 10 % to each front wheel and 15 % to each rear whatever their speeds. Every lock in: all turn together and the share follows the load',
+      xLabel: 'wheel (axle and side)', yLabel: 'share of the torque, %',
+      groups: wheels, series: roll.map((r, k) => ({ name: k ? 'every lock in' : 'open', label: k ? 'locked' : 'open', values: shares(r.rec, 1).map((x) => 100 * x) })),
+    }))
+
+    // Wind-up in a circle and its release.
+    const wind = windUp(1)
+    saveCsv('driveline-windup', wind.rec)
+    save('driveline-windup.svg', svgPlot({
+      title: 'Wind-up: a 10 m circle in L with the longitudinal locks in, stopped, switched off, rolled back',
+      subtitle: `Built by ${wind.marks.built.toFixed(0)} s; stopped and brakes off (the tyres keep the twist); switch to 0 at ${wind.marks.held.toFixed(0)} s (held in); rolled back from ${wind.marks.switchedOff.toFixed(0)} s: released`,
+      xLabel: 'time, s', yLabel: 'propshaft torque, N·m',
+      series: PROP_NAMES.map((n, k) => ({ name: n, x: wind.rec.column('t'), y: wind.rec.column(`prop${k + 1}`) })),
+    }))
+    // Every lock in for 60 s.
+    const circle = allLocksCircle(60)
+    saveCsv('driveline-all-locks-60s', circle.rec)
+    save('driveline-all-locks-60s.svg', svgPlot({
+      title: 'Every lock in, 60 s round a 10 m circle at a crawl (hand throttle 1,000 rpm, L)',
+      subtitle: 'The wind-up settles where the tyres scrub, then holds steady: axle 1, on the widest arc, is held back (its shaft negative); the rest push',
+      xLabel: 'time, s', yLabel: 'propshaft torque, N·m',
+      series: PROP_NAMES.map((n, k) => ({ name: n, x: circle.rec.column('t'), y: circle.rec.column(`prop${k + 1}`) })),
+    }))
+    // Lock engagement waiting for matching speeds.
+    const waits = lockWaits()
+    saveCsv('driveline-lock-waits', waits.rec)
+    save('driveline-lock-waits.svg', svgPlot({
+      title: 'Locks asked for while the ice wheels spin: they wait, then go in when the speeds meet',
+      subtitle: `Left side on ice, 10 %. Switch to 3 at ${waits.marks.asked.toFixed(1)} s; lifted (clutch down, brakes) at ${waits.marks.lifted.toFixed(1)} s; all in ${(waits.inAt - waits.marks.lifted).toFixed(2)} s later; away again on the locks`,
+      xLabel: 'time, s', yLabel: 'wheel speed, rad/s',
+      series: ['w3L', 'w3R', 'w1L', 'w1R'].map((c) => ({ name: c.slice(1), x: waits.rec.column('t'), y: waits.rec.column(c) })),
+    }))
+    // Front drive.
+    const fd = frontDrive()
+    saveCsv('driveline-front-drive', fd.rec)
+    const t = fd.rec.column('t')
+    const sumOf = (cols: string[]) => t.map((_, i) => cols.reduce((a, c) => a + fd.rec.column(c)[i], 0))
+    save('driveline-front-drive.svg', svgPlot({
+      title: 'Front drive, 10 % in L: 8x4, asked for 8x8 under load (held), stopped to let it in, then back to 8x4',
+      subtitle: `8x8 in ${(fd.times.in8x8 - fd.marks.stopped).toFixed(2)} s after stopping (the cone matches the side gear); 8x4 in ${(fd.times.in8x4 - fd.marks.stoppedBack).toFixed(2)} s; in 8x8 the front takes 40 %`,
+      xLabel: 'time, s', yLabel: 'torque into the wheels, N·m',
+      series: [
+        { name: 'front axles (1, 2)', x: t, y: sumOf(WHEEL_COLUMNS.slice(0, 4)) },
+        { name: 'rear axles (3, 4)', x: t, y: sumOf(WHEEL_COLUMNS.slice(4)) },
+      ],
+    }))
+    console.log(`  wind-up: built ${wind.rec.column('prop2')[wind.rec.column('t').findIndex((x) => x >= wind.marks.built)].toFixed(0)} N·m on the front prop; lamps at the end ${wind.rig.driveline.lockLamps}`)
+    console.log(`  60 s all locks: ${circle.rig.speedKmh.toFixed(2)} km/h; lock waits: in ${(waits.inAt - waits.marks.lifted).toFixed(2)} s; front drive: 8x8 ${(fd.times.in8x8 - fd.marks.stopped).toFixed(2)} s, 8x4 ${(fd.times.in8x4 - fd.marks.stoppedBack).toFixed(2)} s`)
+    void DRIVE_COLUMNS, SPEED_COLUMNS, LOCK_NAMES
   },
 }
 

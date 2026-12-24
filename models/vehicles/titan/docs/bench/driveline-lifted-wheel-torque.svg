@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<rect width="900" height="440" fill="#ffffff"/>
+<text x="70" y="24" font-size="16" font-weight="600" fill="#191919">Wheel 1L lifted, flat, L: torque into each wheel by lock position</text>
+<text x="70" y="44" font-size="12" fill="#666666">Mean over the last second. Open: every wheel gets what the free wheel takes to spin up. Position 1: axle 1 drives nothing. Position 3: all but 1L</text>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="362.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0</text>
+<line x1="70" x2="876" y1="321.7" y2="321.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="321.7" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">20</text>
+<line x1="70" x2="876" y1="281.4" y2="281.4" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="281.4" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">40</text>
+<line x1="70" x2="876" y1="241.1" y2="241.1" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="241.1" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">60</text>
+<line x1="70" x2="876" y1="200.9" y2="200.9" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="200.9" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">80</text>
+<line x1="70" x2="876" y1="160.6" y2="160.6" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="160.6" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">100</text>
+<line x1="70" x2="876" y1="120.3" y2="120.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="120.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">120</text>
+<line x1="70" x2="876" y1="80.0" y2="80.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="80.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">140</text>
+<text x="120.4" y="380" font-size="11" fill="#666666" text-anchor="middle">1L</text>
+<path d="M82.6,362.0 V328.2 Q82.6,324.2 86.6,324.2 H102.4 Q106.4,324.2 106.4,328.2 V362.0 Z" fill="#257de0"/>
+<text x="94.5" y="318.2" font-size="10" fill="#191919" text-anchor="middle">0</text>
+<text x="221.1" y="380" font-size="11" fill="#666666" text-anchor="middle">1R</text>
+<path d="M183.3,362.0 V326.9 Q183.3,322.9 187.3,322.9 H203.2 Q207.2,322.9 207.2,326.9 V362.0 Z" fill="#257de0"/>
+<path d="M235.1,362.0 V157.3 Q235.1,153.3 239.1,153.3 H254.9 Q258.9,153.3 258.9,157.3 V362.0 Z" fill="#00b894"/>
+<text x="247.0" y="147.3" font-size="10" fill="#191919" text-anchor="middle">3</text>
+<text x="321.9" y="380" font-size="11" fill="#666666" text-anchor="middle">2L</text>
+<path d="M284.1,362.0 V322.9 Q284.1,318.9 288.1,318.9 H303.9 Q307.9,318.9 307.9,322.9 V362.0 Z" fill="#257de0"/>
+<path d="M309.9,362.0 V101.3 Q309.9,97.3 313.9,97.3 H329.8 Q333.8,97.3 333.8,101.3 V362.0 Z" fill="#f47230"/>
+<text x="321.9" y="91.3" font-size="10" fill="#191919" text-anchor="middle">1</text>
+<path d="M335.8,362.0 V157.3 Q335.8,153.3 339.8,153.3 H355.7 Q359.7,153.3 359.7,157.3 V362.0 Z" fill="#00b894"/>
+<text x="422.6" y="380" font-size="11" fill="#666666" text-anchor="middle">2R</text>
+<path d="M384.8,362.0 V322.9 Q384.8,318.9 388.8,318.9 H404.7 Q408.7,318.9 408.7,322.9 V362.0 Z" fill="#257de0"/>
+<path d="M410.7,362.0 V101.3 Q410.7,97.3 414.7,97.3 H430.6 Q434.6,97.3 434.6,101.3 V362.0 Z" fill="#f47230"/>
+<path d="M436.6,362.0 V157.3 Q436.6,153.3 440.6,153.3 H456.4 Q460.4,153.3 460.4,157.3 V362.0 Z" fill="#00b894"/>
+<text x="523.4" y="380" font-size="11" fill="#666666" text-anchor="middle">3L</text>
+<path d="M485.6,362.0 V300.3 Q485.6,296.3 489.6,296.3 H505.4 Q509.4,296.3 509.4,300.3 V362.0 Z" fill="#257de0"/>
+<path d="M511.4,362.0 V251.8 Q511.4,247.8 515.4,247.8 H531.3 Q535.3,247.8 535.3,251.8 V362.0 Z" fill="#f47230"/>
+<path d="M537.3,362.0 V276.0 Q537.3,272.0 541.3,272.0 H557.2 Q561.2,272.0 561.2,276.0 V362.0 Z" fill="#00b894"/>
+<text x="624.1" y="380" font-size="11" fill="#666666" text-anchor="middle">3R</text>
+<path d="M586.3,362.0 V300.3 Q586.3,296.3 590.3,296.3 H606.2 Q610.2,296.3 610.2,300.3 V362.0 Z" fill="#257de0"/>
+<path d="M612.2,362.0 V251.8 Q612.2,247.8 616.2,247.8 H632.1 Q636.1,247.8 636.1,251.8 V362.0 Z" fill="#f47230"/>
+<path d="M638.1,362.0 V276.0 Q638.1,272.0 642.1,272.0 H657.9 Q661.9,272.0 661.9,276.0 V362.0 Z" fill="#00b894"/>
+<text x="724.9" y="380" font-size="11" fill="#666666" text-anchor="middle">4L</text>
+<path d="M687.1,362.0 V300.3 Q687.1,296.3 691.1,296.3 H706.9 Q710.9,296.3 710.9,300.3 V362.0 Z" fill="#257de0"/>
+<path d="M712.9,362.0 V251.8 Q712.9,247.8 716.9,247.8 H732.8 Q736.8,247.8 736.8,251.8 V362.0 Z" fill="#f47230"/>
+<path d="M738.8,362.0 V276.0 Q738.8,272.0 742.8,272.0 H758.7 Q762.7,272.0 762.7,276.0 V362.0 Z" fill="#00b894"/>
+<text x="825.6" y="380" font-size="11" fill="#666666" text-anchor="middle">4R</text>
+<path d="M787.8,362.0 V300.3 Q787.8,296.3 791.8,296.3 H807.7 Q811.7,296.3 811.7,300.3 V362.0 Z" fill="#257de0"/>
+<path d="M813.7,362.0 V251.8 Q813.7,247.8 817.7,247.8 H833.6 Q837.6,247.8 837.6,251.8 V362.0 Z" fill="#f47230"/>
+<path d="M839.6,362.0 V276.0 Q839.6,272.0 843.6,272.0 H859.4 Q863.4,272.0 863.4,276.0 V362.0 Z" fill="#00b894"/>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="473" y="402" font-size="12" fill="#666666" text-anchor="middle">wheel (axle and side)</text>
+<text transform="translate(18 221) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">torque into the wheel, N·m</text>
+<rect x="70" y="415" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="86" y="421" font-size="12" fill="#191919" dominant-baseline="middle">position 0</text>
+<rect x="166" y="415" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="182" y="421" font-size="12" fill="#191919" dominant-baseline="middle">position 1</text>
+<rect x="262" y="415" width="10" height="10" rx="2" fill="#00b894"/>
+<text x="278" y="421" font-size="12" fill="#191919" dominant-baseline="middle">position 3</text>
+</svg>

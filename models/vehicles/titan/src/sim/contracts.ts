@@ -82,17 +82,30 @@ export interface DrivelineOutput {
   /** Each wheel's spin, rad/s, positive rolling forwards. */
   wheelSpeed: Float64Array
   /**
-   * Torque reaction on each axle housing about the axle's own axis (the truck's X), N·m, in the truck's frame: the torque
+   * Torque reaction on each axle housing about the axle's own axis, N·m, as a component about the truck's +X: the torque
    * its crown wheel and hub reductions take, pushing the housing round opposite to the wheels (axle wrap, the bogie's load
-   * shift on a climb). Positive is nose up (about +X). Averaged over the body step by the caller before the chassis uses it.
+   * shift on a climb). +X is the way the wheels roll forwards, and pitches the nose down; so under drive this is negative
+   * (the housing's nose rises), under braking through the driveline positive. (Phase 3 corrected this comment: it said
+   * "positive is nose up (about +X)", which cannot both hold.) Averaged over the body step by the caller.
    */
   housingTorque: Float64Array
-  /** Reaction of the engine and gearbox on the frame about the truck's long axis (Z), N·m: the frame's twist on throttle. */
+  /**
+   * Reaction on each axle housing about the truck's +Z (its long axis), N·m: the propshafts' torque taken by its pinion
+   * (and, in axles 2 and 3, its inter-axle differential), which tries to roll the axle against its springs. Shafts turn as
+   * the crank does, clockwise seen from the front (about −Z), so under drive this is negative. With `engineReaction` it
+   * sums to the driveline's own spin-up: nothing is pushed from nowhere. Added in phase 3.
+   */
+  housingRoll: Float64Array
+  /**
+   * Reaction of the frame-mounted driveline (engine, gearbox, transfer case) on the frame about the truck's +Z, N·m: the
+   * frame's twist on throttle, positive under drive. Phase 3's driveline gives the gearbox's and transfer case's share
+   * (their shafts' spin-up and the front and rear propshafts' torque, less the clutch's); the engine adds its crank's.
+   */
   engineReaction: number
 }
 
 export function newDrivelineOutput(): DrivelineOutput {
-  return { wheelSpeed: new Float64Array(WHEELS), housingTorque: new Float64Array(AXLES), engineReaction: 0 }
+  return { wheelSpeed: new Float64Array(WHEELS), housingTorque: new Float64Array(AXLES), housingRoll: new Float64Array(AXLES), engineReaction: 0 }
 }
 
 /** The driveline as lane A builds it (phase 3; joined in phase 7). */

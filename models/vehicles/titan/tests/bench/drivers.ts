@@ -17,6 +17,9 @@ import { Recorder } from './lib/record.ts'
 
 export type Move = Generator<void, void, void>
 
+/** What a driver needs of a rig: the gearbox bench (lib/geartrain.ts) or the whole driveline's (lib/driverig.ts). */
+export type ShiftRig = Pick<Geartrain, 'controls' | 'gearbox' | 'shifter' | 'step' | 'time' | 'rpm' | 'inputRpm' | 'mainRpm' | 'outputRpm' | 'speedKmh'>
+
 export interface ShiftLog {
   kind: 'double clutch' | 'float' | 'split' | 'pull away'
   from: number
@@ -51,7 +54,7 @@ const CLUTCH_DOWN = 0.9 // past the bite, short of the clutch brake
 const COLUMNS = ['t', 'rpm', 'input', 'mainshaft', 'output', 'gear', 'match', 'throttle', 'clutch', 'kmh', 'event'] as const
 
 export class Driver {
-  readonly rig: Geartrain
+  readonly rig: ShiftRig
   readonly log: ShiftLog[] = []
   readonly rec = new Recorder([...COLUMNS])
   /** Record every this many seconds (0: no recording). */
@@ -59,7 +62,7 @@ export class Driver {
   private next = 0
   private current: ShiftLog | null = null
 
-  constructor(rig: Geartrain, every = 0.002) {
+  constructor(rig: ShiftRig, every = 0.002) {
     this.rig = rig
     this.every = every
   }

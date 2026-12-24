@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<rect width="900" height="440" fill="#ffffff"/>
+<text x="70" y="24" font-size="16" font-weight="600" fill="#191919">Torque into each wheel by lock position: left side on ice (grip 0.1), 10 % slope, L, 70 % throttle</text>
+<text x="70" y="44" font-size="12" fill="#666666">Mean over the last 2 s of each pull-away. L: on ice; R: on asphalt. Positions 0 and 1 roll back; 2 and 3 climb</text>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="362.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0</text>
+<line x1="70" x2="876" y1="315.0" y2="315.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="315.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">500</text>
+<line x1="70" x2="876" y1="268.0" y2="268.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="268.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1,000</text>
+<line x1="70" x2="876" y1="221.0" y2="221.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="221.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1,500</text>
+<line x1="70" x2="876" y1="174.0" y2="174.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="174.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">2,000</text>
+<line x1="70" x2="876" y1="127.0" y2="127.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="127.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">2,500</text>
+<line x1="70" x2="876" y1="80.0" y2="80.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="80.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">3,000</text>
+<text x="120.4" y="380" font-size="11" fill="#666666" text-anchor="middle">1L</text>
+<path d="M82.6,362.0 V338.2 Q82.6,334.2 86.6,334.2 H96.0 Q100.0,334.2 100.0,338.2 V362.0 Z" fill="#257de0"/>
+<text x="91.3" y="328.2" font-size="10" fill="#191919" text-anchor="middle">0</text>
+<path d="M102.0,362.0 V300.5 Q102.0,296.5 106.0,296.5 H115.4 Q119.4,296.5 119.4,300.5 V362.0 Z" fill="#f47230"/>
+<text x="110.7" y="290.5" font-size="10" fill="#191919" text-anchor="middle">1</text>
+<path d="M121.4,362.0 V303.0 Q121.4,299.0 125.4,299.0 H134.8 Q138.8,299.0 138.8,303.0 V362.0 Z" fill="#00b894"/>
+<text x="130.1" y="293.0" font-size="10" fill="#191919" text-anchor="middle">2</text>
+<path d="M140.8,362.0 V340.5 Q140.8,336.5 144.8,336.5 H154.2 Q158.2,336.5 158.2,340.5 V362.0 Z" fill="#f2a600"/>
+<text x="149.5" y="330.5" font-size="10" fill="#191919" text-anchor="middle">3</text>
+<text x="221.1" y="380" font-size="11" fill="#666666" text-anchor="middle">1R</text>
+<path d="M183.3,362.0 V338.2 Q183.3,334.2 187.3,334.2 H196.7 Q200.7,334.2 200.7,338.2 V362.0 Z" fill="#257de0"/>
+<path d="M202.7,362.0 V296.3 Q202.7,292.3 206.7,292.3 H216.1 Q220.1,292.3 220.1,296.3 V362.0 Z" fill="#f47230"/>
+<path d="M222.1,362.0 V303.0 Q222.1,299.0 226.1,299.0 H235.5 Q239.5,299.0 239.5,303.0 V362.0 Z" fill="#00b894"/>
+<path d="M241.5,362.0 V111.5 Q241.5,107.5 245.5,107.5 H254.9 Q258.9,107.5 258.9,111.5 V362.0 Z" fill="#f2a600"/>
+<text x="321.9" y="380" font-size="11" fill="#666666" text-anchor="middle">2L</text>
+<path d="M284.1,362.0 V338.3 Q284.1,334.3 288.1,334.3 H297.5 Q301.5,334.3 301.5,338.3 V362.0 Z" fill="#257de0"/>
+<path d="M303.5,362.0 V300.5 Q303.5,296.5 307.5,296.5 H316.9 Q320.9,296.5 320.9,300.5 V362.0 Z" fill="#f47230"/>
+<path d="M322.9,362.0 V303.0 Q322.9,299.0 326.9,299.0 H336.3 Q340.3,299.0 340.3,303.0 V362.0 Z" fill="#00b894"/>
+<path d="M342.3,362.0 V340.5 Q342.3,336.5 346.3,336.5 H355.7 Q359.7,336.5 359.7,340.5 V362.0 Z" fill="#f2a600"/>
+<text x="422.6" y="380" font-size="11" fill="#666666" text-anchor="middle">2R</text>
+<path d="M384.8,362.0 V338.3 Q384.8,334.3 388.8,334.3 H398.2 Q402.2,334.3 402.2,338.3 V362.0 Z" fill="#257de0"/>
+<path d="M404.2,362.0 V296.3 Q404.2,292.3 408.2,292.3 H417.6 Q421.6,292.3 421.6,296.3 V362.0 Z" fill="#f47230"/>
+<path d="M423.6,362.0 V303.0 Q423.6,299.0 427.6,299.0 H437.0 Q441.0,299.0 441.0,303.0 V362.0 Z" fill="#00b894"/>
+<path d="M443.0,362.0 V111.5 Q443.0,107.5 447.0,107.5 H456.4 Q460.4,107.5 460.4,111.5 V362.0 Z" fill="#f2a600"/>
+<text x="523.4" y="380" font-size="11" fill="#666666" text-anchor="middle">3L</text>
+<path d="M485.6,362.0 V331.0 Q485.6,327.0 489.6,327.0 H499.0 Q503.0,327.0 503.0,331.0 V362.0 Z" fill="#257de0"/>
+<path d="M505.0,362.0 V336.4 Q505.0,332.4 509.0,332.4 H518.4 Q522.4,332.4 522.4,336.4 V362.0 Z" fill="#f47230"/>
+<path d="M524.4,362.0 V340.3 Q524.4,336.3 528.4,336.3 H537.8 Q541.8,336.3 541.8,340.3 V362.0 Z" fill="#00b894"/>
+<path d="M543.8,362.0 V355.0 Q543.8,351.0 547.8,351.0 H557.2 Q561.2,351.0 561.2,355.0 V362.0 Z" fill="#f2a600"/>
+<text x="624.1" y="380" font-size="11" fill="#666666" text-anchor="middle">3R</text>
+<path d="M586.3,362.0 V328.6 Q586.3,324.6 590.3,324.6 H599.7 Q603.7,324.6 603.7,328.6 V362.0 Z" fill="#257de0"/>
+<path d="M605.7,362.0 V334.5 Q605.7,330.5 609.7,330.5 H619.1 Q623.1,330.5 623.1,334.5 V362.0 Z" fill="#f47230"/>
+<path d="M625.1,362.0 V108.8 Q625.1,104.8 629.1,104.8 H638.5 Q642.5,104.8 642.5,108.8 V362.0 Z" fill="#00b894"/>
+<path d="M644.5,362.0 V256.2 Q644.5,252.2 648.5,252.2 H657.9 Q661.9,252.2 661.9,256.2 V362.0 Z" fill="#f2a600"/>
+<text x="724.9" y="380" font-size="11" fill="#666666" text-anchor="middle">4L</text>
+<path d="M687.1,362.0 V331.1 Q687.1,327.1 691.1,327.1 H700.5 Q704.5,327.1 704.5,331.1 V362.0 Z" fill="#257de0"/>
+<path d="M706.5,362.0 V336.4 Q706.5,332.4 710.5,332.4 H719.9 Q723.9,332.4 723.9,336.4 V362.0 Z" fill="#f47230"/>
+<path d="M725.9,362.0 V340.3 Q725.9,336.3 729.9,336.3 H739.3 Q743.3,336.3 743.3,340.3 V362.0 Z" fill="#00b894"/>
+<path d="M745.3,362.0 V355.0 Q745.3,351.0 749.3,351.0 H758.7 Q762.7,351.0 762.7,355.0 V362.0 Z" fill="#f2a600"/>
+<text x="825.6" y="380" font-size="11" fill="#666666" text-anchor="middle">4R</text>
+<path d="M787.8,362.0 V328.7 Q787.8,324.7 791.8,324.7 H801.2 Q805.2,324.7 805.2,328.7 V362.0 Z" fill="#257de0"/>
+<path d="M807.2,362.0 V334.5 Q807.2,330.5 811.2,330.5 H820.6 Q824.6,330.5 824.6,334.5 V362.0 Z" fill="#f47230"/>
+<path d="M826.6,362.0 V108.8 Q826.6,104.8 830.6,104.8 H840.0 Q844.0,104.8 844.0,108.8 V362.0 Z" fill="#00b894"/>
+<path d="M846.0,362.0 V256.2 Q846.0,252.2 850.0,252.2 H859.4 Q863.4,252.2 863.4,256.2 V362.0 Z" fill="#f2a600"/>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="473" y="402" font-size="12" fill="#666666" text-anchor="middle">wheel (axle and side)</text>
+<text transform="translate(18 221) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">torque into the wheel, N·m</text>
+<rect x="70" y="415" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="86" y="421" font-size="12" fill="#191919" dominant-baseline="middle">position 0</text>
+<rect x="166" y="415" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="182" y="421" font-size="12" fill="#191919" dominant-baseline="middle">position 1</text>
+<rect x="262" y="415" width="10" height="10" rx="2" fill="#00b894"/>
+<text x="278" y="421" font-size="12" fill="#191919" dominant-baseline="middle">position 2</text>
+<rect x="358" y="415" width="10" height="10" rx="2" fill="#f2a600"/>
+<text x="374" y="421" font-size="12" fill="#191919" dominant-baseline="middle">position 3</text>
+</svg>
