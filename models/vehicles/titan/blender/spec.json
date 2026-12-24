@@ -44,7 +44,8 @@
   "z": -1,
   "width": 2.3,
   "length": 3,
-  "density": 2400
+  "density": 2400,
+  "bed": 0.46
  },
  "MASS": {
   "total": 14200,
@@ -779,8 +780,8 @@
   "frontBump": 0.12,
   "frontRebound": 0.14,
   "frontDamper": {
-   "bump": 8000,
-   "rebound": 20000
+   "bump": 22500,
+   "rebound": 56000
   },
   "frontBar": 150000,
   "rearSpring": 600000,
@@ -788,11 +789,65 @@
   "rearSeatX": 0.5,
   "rearBump": 0.15,
   "rearRebound": 0.12,
-  "beamTwist": 0.25,
+  "beamTwist": 0.4,
   "rearEndStop": 0.2,
+  "rearDamper": {
+   "bump": 22500,
+   "rebound": 56000
+  },
   "leafFriction": 0.05,
   "leafFrictionSmooth": 0.002,
+  "leafFrictionTime": 0.01,
   "frameTwist": 6000
+ },
+ "CHASSIS": {
+  "kingpinX": 1,
+  "damperX": 0.585,
+  "trunnionY": 0.86,
+  "stop": {
+   "k1": 400000,
+   "d1": 0.01,
+   "k2": 4000000,
+   "d2": 0.03,
+   "damping": 100000
+  },
+  "strap": {
+   "stiffness": 5000000,
+   "damping": 50000
+  },
+  "frontRocker": {
+   "on": 0,
+   "travel": 0.4
+  },
+  "twist": {
+   "on": 1,
+   "cutZ": 0.95,
+   "axisY": 1.09,
+   "dampingRatio": 0.2
+  },
+  "beamPivotDamping": 2000,
+  "tyreStep": 0.5,
+  "contact": {
+   "body": {
+    "stiffness": 20000000,
+    "damping": 400000,
+    "friction": 0.4,
+    "rebound": 0.3
+   },
+   "axle": {
+    "stiffness": 8000000,
+    "damping": 100000,
+    "friction": 0.4,
+    "rebound": 0.3
+   },
+   "solid": {
+    "stiffness": 1200000,
+    "damping": 450000,
+    "friction": 0.4,
+    "rebound": 0.3
+   }
+  },
+  "sampleSpacing": 0.5
  },
  "STEERING": {
   "ratio": 24.4,
@@ -812,7 +867,7 @@
   "wheelInertia": 36,
   "studs": 10,
   "stiffness": 1100000,
-  "damping": 2000,
+  "damping": 6000,
   "pressureBar": 7,
   "gripShare": 0.8,
   "nominalLoad": 24000,

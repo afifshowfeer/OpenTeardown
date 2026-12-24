@@ -145,9 +145,9 @@ Inertia about the centre of mass: roll about Z, pitch about X, yaw about Y; Iyz 
 |  | kg | CG Z, m | CG height, m | roll, kg·m² | pitch, kg·m² | yaw, kg·m² | Iyz, kg·m² |
 |---|---|---|---|---|---|---|---|
 | Sprung body, empty | 10600 | 1.213 | 1.255 | 6680 | 59925 | 59920 | 5883 |
-| Sprung body, full ballast | 26600 | -0.118 | 1.542 | 16441 | 105866 | 110214 | -870 |
+| Sprung body, full ballast | 26600 | -0.118 | 1.819 | 20597 | 110022 | 110214 | -7362 |
 | Whole truck, empty | 14200 | 0.857 | 1.084 | 9192 | 87921 | 87929 | 8429 |
-| Whole truck, full ballast | 30200 | -0.127 | 1.428 | 20666 | 130293 | 132938 | -647 |
+| Whole truck, full ballast | 30200 | -0.127 | 1.671 | 26754 | 136380 | 132938 | -7075 |
 
 ### Static axle and wheel loads, spring and tyre deflections
 
@@ -197,7 +197,7 @@ Grip 0.8 on dry asphalt at 24 kN a wheel, 8 % less per doubling of load; with 8x
 | Empty, 8x8 | 85 % | ∞ | 40 % |
 | Empty, 8x4 | 32 % | ∞ | – |
 | Full ballast, 8x8 | 78 % | 258 % | 25 % |
-| Full ballast, 8x4 | 49 % | 258 % | – |
+| Full ballast, 8x4 | 51 % | 258 % | – |
 | Clutch heat, laden start in L on 25 % | 687 N·m at the clutch | 72 kJ | +4.0 °C |
 
 ### Spring brakes (axles 3 and 4) holding on a grade
@@ -207,7 +207,7 @@ Grip 0.8 on dry asphalt at 24 kN a wheel, 8 % less per doubling of load; with 8x
 |  | brake alone | grip, facing uphill | grip, facing downhill | holds, uphill | holds, downhill | target up / down |
 |---|---|---|---|---|---|---|
 | Empty | 50 % | 33 % | 23 % | 33 % | 23 % | 25 % / 18 % |
-| Full ballast | 21 % | 50 % | 32 % | 21 % | 21 % | 18 % / 18 % |
+| Full ballast | 21 % | 52 % | 31 % | 21 % | 21 % | 18 % / 18 % |
 
 ### Service brakes: 80 to 0 km/h on dry asphalt with ABS
 
@@ -238,7 +238,7 @@ Springs in series with the tyres for the body; tyres and springs in parallel for
 | Body, empty: bounce and pitch (coupled) | 1.54 | 0.010 |
 |  | 2.77 | 0.017 |
 | Body, full ballast | 1.33 | 0.008 |
-|  | 1.64 | 0.010 |
+|  | 1.61 | 0.010 |
 | Front axle hop | 9.00 | 0.057 |
 | Front axle tramp (roll) | 9.84 | 0.062 |
 | Rear axle hop (both together) | 8.64 | 0.054 |
@@ -252,7 +252,7 @@ Rigid: atan(half track / CG height). Estimate: the body rolls on its springs and
 |  | rigid | with body roll (estimate) | target |
 |---|---|---|---|
 | Empty | 43.4° | 42.8° | ≥ 33° |
-| Full ballast | 35.7° | 31.9° | – |
+| Full ballast | 31.5° | 25.5° | – |
 
 ### Angles and turning
 

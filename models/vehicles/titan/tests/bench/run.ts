@@ -19,7 +19,11 @@
  *   air    phase 4: the pressures through a hard stop (ABS, the chambers' lag), the same stop without ABS and laden, ABS
  *          on a split surface, a long descent laden with and without the engine brake (drums and fade), a cold start
  *          (the circuits filling in order, the spring brakes letting go), pumping the brakes down to the warning
- * Later phases add theirs here (chassis, the whole truck).
+ *   chassis phase 6, on free-rolling wheels: the static loads at each ballast against the table, one wheel at a time on a
+ *          block and the bogie on a step, the tilt table, the turning circle, the drops, leaf friction's damping against
+ *          the damper's, a pull at the coupling, a ridge, and the rock crawl's easy line on the real island with pictures
+ *          of the axles at its most twisted
+ * Later phases add theirs here (the whole truck).
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -40,7 +44,15 @@ import {
 } from './drivelineBench.ts'
 import { LOCK_NAMES, PROP_NAMES } from '../../src/sim/driveline.ts'
 import { LEFT_ON_ICE as SPLIT_ICE, coldStart, longDescent, pumpDown, stop } from './brakesBench.ts'
-import { AIR, BRAKES } from '../../src/spec.ts'
+import { AIR, BRAKES, BALLAST, SUSPENSION } from '../../src/spec.ts'
+import { loadTerrainFromDir } from '../../../aster-a1/src/world/terrainNode.ts'
+import {
+  DAMPER_EQUIVALENT, blockLimit, bogieStep, crawl, crawlLines, drop, leafDamping, pull, rampOver, staticLoads, tilt, truckLine,
+  turningCircle, wheelOnBlock, type Attitude,
+} from './chassisBench.ts'
+import { axleLoads } from './handCalc.ts'
+import { svgTruckPicture } from './lib/truckPicture.ts'
+import { Chassis } from '../../src/sim/chassis.ts'
 import { ENGINE, ENGINE_BRAKE, TARGETS, CLUTCH } from '../../src/spec.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -545,6 +557,163 @@ const cases: Record<string, () => void> = {
     console.log(`  descent: service only ${hot.maxDrum.toFixed(0)} °C fade ${hot.fade.toFixed(3)} pedal ${hot.meanPedal.toFixed(3)} max ${hot.maxKmh.toFixed(1)} km/h; engine brake ${cool.maxDrum.toFixed(0)} °C pedal ${cool.meanPedal.toFixed(3)} end ${cool.endKmh.toFixed(1)} km/h`)
     console.log(`  cold start: parking ${cold.at.parkingOpens.toFixed(0)} s, aux ${cold.at.auxOpens.toFixed(0)} s, springs off ${cold.at.released.toFixed(0)} s, cut-out ${cold.at.cutOut.toFixed(0)} s, warning off ${cold.at.warningOff.toFixed(0)} s`)
     console.log(`  pump down: ${pump.apps} applications; after each: ${pump.after.map((p) => p.toFixed(2)).join(' ')}`)
+  },
+
+  chassis() {
+    const WHEEL_NAMES = ['1L', '1R', '2L', '2R', '3L', '3R', '4L', '4R']
+    // ---- Static loads at each ballast setting, against 2.1's table.
+    const settings = BALLAST.mass.map((_, b) => b)
+    const statics = settings.map((b) => staticLoads(b))
+    const tables = settings.map((b) => axleLoads(b))
+    const SETTING = ['empty', 'half ballast', 'full ballast']
+    save('chassis-static-loads.svg', svgBars({
+      title: 'Static axle loads on the flat, parked: the simulation against the spec\'s table (2.1)',
+      subtitle: `Eight wheel loads over the weight: ${statics.map((s) => s.ratio.toFixed(4)).join(', ')}; each axle within ${Math.max(...statics.flatMap((s, b) => s.axles.map((v, a) => (100 * Math.abs(v - tables[b][a])) / tables[b][a]))).toFixed(1)} % of the table (target 2 %)`,
+      xLabel: 'axle', yLabel: 'load, kg', groups: ['axle 1', 'axle 2', 'axle 3', 'axle 4'],
+      series: settings.flatMap((b) => [
+        { name: `${SETTING[b]}, simulated`, values: statics[b].axles },
+        { name: `${SETTING[b]}, table`, values: tables[b] },
+      ]),
+    }))
+
+    // ---- Articulation: one wheel at a time on a 0.5 m block; the bogie on a 0.3 m step.
+    const blocks = WHEEL_NAMES.map((_, i) => wheelOnBlock(i, 0.5))
+    const limits = [0, 1, 2, 3].map((i) => blockLimit(i))
+    save('chassis-articulation.svg', svgBars({
+      title: 'One wheel at a time on a 0.5 m block: the least share of its static load any other wheel keeps',
+      subtitle: `Target 0.30. Rear wheels pass; a front wheel lifts its same-side partner. Front wheels manage ${Math.min(...limits).toFixed(2)} to ${Math.max(...limits).toFixed(2)} m`,
+      xLabel: 'wheel on the block', yLabel: 'least share of static load', groups: WHEEL_NAMES, yRange: [0, 1],
+      series: [{ name: 'least other wheel', values: blocks.map((b) => b.least) }],
+    }))
+    const step = bogieStep(0.3)
+    saveCsv('chassis-bogie-step', step.rec)
+    const st = step.rec.column('t')
+    const pair = (a: number, b: number) => step.rec.column(`share${a}`).map((v, k) => (v + step.rec.column(`share${b}`)[k]) / 2)
+    save('chassis-bogie-step.svg', svgPlot({
+      title: 'Axle 3 driven up a 0.3 m step at 0.1 m/s: the walking beams share the rear load',
+      subtitle: `Held at 0.3 m: axle 3 ${step.axle3.toFixed(0)} kg, axle 4 ${step.axle4.toFixed(0)} kg, ${(100 * step.difference).toFixed(1)} % apart (target within 10 %)`,
+      xLabel: 'time, s', yLabel: 'share of static load',
+      series: [
+        { name: 'axle 3', x: st, y: pair(4, 5) },
+        { name: 'axle 4', x: st, y: pair(6, 7) },
+        { name: 'step height, m', x: st, y: step.rec.column('lift'), dashed: true },
+      ],
+    }))
+
+    // ---- Tilt table.
+    const tl = tilt(0)
+    saveCsv('chassis-tilt', tl.rec)
+    const ta = tl.rec.column('angle')
+    save('chassis-tilt.svg', svgPlot({
+      title: 'Tilt table, empty: the left (uphill) wheels\' share of their static load as the table tilts 1°/s',
+      subtitle: `Every left wheel off the deck at ${tl.angle.toFixed(1)}° (target at least 33°); the tyres slid ${(100 * Math.abs(tl.slid)).toFixed(0)} cm down the deck on the way`,
+      xLabel: 'table angle, °', yLabel: 'share of static load',
+      series: [0, 2, 4, 6].map((i) => ({ name: `wheel ${WHEEL_NAMES[i]}`, x: ta, y: tl.rec.column(`share${i}`) })),
+      marks: [{ y: 0, label: 'lifted' }],
+    }))
+
+    // ---- Turning circle.
+    const left = turningCircle(1), right = turningCircle(-1)
+    saveCsv('chassis-turning', left.rec)
+    const xs = left.rec.column('x'), ys = left.rec.column('y')
+    save('chassis-turning.svg', svgPlot({
+      title: 'Full left lock at 2 m/s on the flat: the path of the centre of mass',
+      subtitle: `Wall to wall ${left.wall.toFixed(2)} m left, ${right.wall.toFixed(2)} m right (target 20 to 23); kerb ${left.kerb.toFixed(2)} m; bogie scrub ${left.scrub.map((a) => a.toFixed(1)).join('° and ')}°`,
+      xLabel: 'east, m', yLabel: 'north, m', width: 700, height: 640,
+      series: [{ name: 'centre of mass', x: xs, y: ys }],
+    }))
+
+    // ---- Drops.
+    const heights = [0.5, 1, 2]
+    const attitudes: Attitude[] = ['flat', 'nose', 'side']
+    const drops = attitudes.map((a) => heights.map((h) => drop(h, a)))
+    save('chassis-drops-bounce.svg', svgBars({
+      title: 'Drops onto flat ground: how high it bounces, as a share of the drop',
+      subtitle: `Target under 15 %. Deepest body or axle point ${(100 * Math.max(...drops.flat().map((d) => d.deepest))).toFixed(1)} cm (target 3); rescues ${drops.flat().reduce((n, d) => n + d.rescues, 0)}`,
+      xLabel: 'drop height', yLabel: 'bounce, % of the drop', groups: heights.map((h) => `${h} m`),
+      series: attitudes.map((a, k) => ({ name: a === 'nose' ? 'nose down' : a === 'side' ? 'on one side' : 'flat', values: drops[k].map((d) => 100 * d.bounce) })),
+    }))
+    save('chassis-drops-settle.svg', svgBars({
+      title: 'Drops onto flat ground: time to settle once every tyre is down',
+      subtitle: 'Target 2 s: within 1 cm of rest and under 5 cm/s from then on',
+      xLabel: 'drop height', yLabel: 'settles in, s', groups: heights.map((h) => `${h} m`),
+      series: attitudes.map((a, k) => ({ name: a === 'nose' ? 'nose down' : a === 'side' ? 'on one side' : 'flat', values: drops[k].map((d) => d.settle) })),
+    }))
+    const d2 = drops[0][2]
+    saveCsv('chassis-drop-2m-flat', d2.rec)
+    save('chassis-drop-2m.svg', svgPlot({
+      title: 'Dropped flat from 2 m: the centre of mass and the axles',
+      subtitle: `Bounce ${(100 * d2.bounce).toFixed(1)} % of the drop, settled ${d2.settle.toFixed(2)} s after every tyre was down`,
+      xLabel: 'time, s', yLabel: 'height, m',
+      series: [
+        { name: 'centre of mass', x: d2.rec.column('t'), y: d2.rec.column('z') },
+        { name: 'lowest tyre', x: d2.rec.column('t'), y: d2.rec.column('lowestTyre') },
+      ],
+    }))
+
+    // ---- Leaf friction against a damper.
+    const c0 = new Chassis()
+    const amps = Array.from({ length: 40 }, (_, k) => 0.0005 * 1.17 ** k).filter((x) => x <= 0.1)
+    const seat = c0.preload[0], trunnion = c0.trunnionPreload[0]
+    const curves = [
+      { name: `front seat ${(seat / 1000).toFixed(1)} kN, 1.5 Hz`, y: leafDamping(seat, 1.5, amps) },
+      { name: `front seat, 10 Hz`, y: leafDamping(seat, 10, amps) },
+      { name: `rear trunnion ${(trunnion / 1000).toFixed(1)} kN, 1.5 Hz`, y: leafDamping(trunnion, 1.5, amps) },
+    ]
+    save('chassis-leaf-damping.svg', svgPlot({
+      title: 'Leaf friction as damping: the damper that would take the same energy per cycle',
+      subtitle: `Seat stroked ±X; friction ${(100 * SUSPENSION.leafFriction).toFixed(0)} % of the load. The leaves hold within 2 mm of give, then fade as 1/X; the damper does most of the work`,
+      xLabel: 'stroke amplitude X, mm', yLabel: 'equivalent damping, kN·s/m', yRange: [0, 50],
+      series: [
+        ...curves.map((cv) => ({ name: cv.name, x: amps.map((a) => 1000 * a), y: cv.y.map((v) => v / 1000) })),
+        { name: 'front damper', x: amps.map((a) => 1000 * a), y: amps.map(() => DAMPER_EQUIVALENT / 1000), dashed: true },
+      ],
+    }))
+
+    // ---- A pull at the coupling (3.12), and a ridge.
+    const pl = pull(10000)
+    const ramp = rampOver(0.5)
+    saveCsv('chassis-ramp', ramp.rec)
+    save('chassis-ramp.svg', svgPlot({
+      title: 'Pushed at 1.5 m/s over a 0.5 m ridge with 1 in 3 sides: each axle\'s heave',
+      subtitle: `Over it: ${ramp.passed ? 'yes' : 'no'}; the most any body point pressed on it ${(ramp.body / 1000).toFixed(1)} kN; deepest ${(100 * ramp.deepest).toFixed(1)} cm`,
+      xLabel: 'north, m', yLabel: 'heave, m',
+      series: [1, 2, 3, 4].map((a) => ({ name: `axle ${a}`, x: ramp.rec.column('y'), y: ramp.rec.column(`heave${a}`) })),
+    }))
+
+    // ---- The rock crawl's easy line, on the real island.
+    const terrainDir = join(pack, '..', 'aster-a1', 'world', 'export')
+    const terrain = loadTerrainFromDir(terrainDir)
+    const line = truckLine(terrain, crawlLines(terrainDir).easy)
+    const cr = crawl(terrain, line.line, Infinity, 240, 4)
+    saveCsv('chassis-crawl', cr.rec)
+    const cs = cr.rec.column('s')
+    save('chassis-crawl.svg', svgPlot({
+      title: 'The rock crawl\'s easy line, pushed by a steady force: each axle\'s roll against the frame',
+      subtitle: `${cr.reached.toFixed(1)} of ${cr.end.toFixed(1)} m in ${cr.time.toFixed(0)} s; at most ${cr.lifted} wheels off at once; deepest ${(100 * cr.deepest).toFixed(1)} cm; rescues ${cr.rescues}. The truck's line (see section 8)`,
+      xLabel: 'along the line, m', yLabel: 'roll to the frame, °',
+      series: [
+        ...[1, 2, 3, 4].map((a) => ({ name: `axle ${a}`, x: cs, y: cr.rec.column(`roll${a}`) })),
+        { name: 'frame twist', x: cs, y: cr.rec.column('twist'), dashed: true },
+      ],
+    }))
+    cr.pictures.forEach((pic, k) => {
+      cr.chassis.restore(pic.state)
+      cr.chassis.contact(terrain)
+      save(`chassis-crawl-${k + 1}.svg`, svgTruckPicture(cr.chassis, terrain, {
+        title: `Rock crawl, easy line: ${pic.s.toFixed(1)} m along, ${pic.t.toFixed(1)} s`,
+        subtitle: `The axles' roll to the frame differs by ${pic.twist.toFixed(1)}° (the most within its 4 m); the frame's rear half twisted ${((cr.chassis.twist[0] * 180) / Math.PI).toFixed(1)}°`,
+      }))
+    })
+
+    console.log(`  static: ${statics.map((s, b) => `${SETTING[b]} ${s.axles.map((v) => v.toFixed(0)).join('/')} (table ${tables[b].map((v) => v.toFixed(0)).join('/')}), sum ${s.ratio.toFixed(5)}`).join('; ')}`)
+    console.log(`  blocks 0.5 m, least other share: ${blocks.map((b, i) => `${WHEEL_NAMES[i]} ${b.least.toFixed(2)}`).join(' ')}; front limits ${limits.map((h) => h.toFixed(2)).join(' ')} m`)
+    console.log(`  bogie step 0.3 m: ${step.axle3.toFixed(0)} / ${step.axle4.toFixed(0)} kg, ${(100 * step.difference).toFixed(1)} %`)
+    console.log(`  tilt ${tl.angle.toFixed(1)}°; turning wall ${left.wall.toFixed(2)} / ${right.wall.toFixed(2)} m, kerb ${left.kerb.toFixed(2)} m, scrub ${left.scrub.map((a) => a.toFixed(1)).join(' ')}°`)
+    for (const row of drops) for (const d of row) console.log(`  drop ${d.height} m ${d.attitude}: bounce ${(100 * d.bounce).toFixed(1)} %, settle ${d.settle.toFixed(2)} s (${d.settleFromTouch.toFixed(2)} from touch), deepest ${(100 * d.deepest).toFixed(1)} cm, rescues ${d.rescues}`)
+    console.log(`  pull 10 kN: ${pl.accel.toFixed(3)} m/s² against ${pl.expected.toFixed(3)}; axle load changes ${pl.change.map((v) => v.toFixed(0)).join(' ')} kg`)
+    console.log(`  ramp 0.5 m: over ${ramp.passed}, body ${ramp.body.toFixed(0)} N, deepest ${ramp.deepest.toFixed(3)}`)
+    console.log(`  crawl: ${cr.reached.toFixed(1)} / ${cr.end.toFixed(1)} m in ${cr.time.toFixed(1)} s, lifted ${cr.lifted}, deepest ${cr.deepest.toFixed(3)}, rescues ${cr.rescues}; pictures at ${cr.pictures.map((p) => `${p.s.toFixed(1)} m (${p.twist.toFixed(1)}°)`).join(', ')}`)
   },
 }
 
