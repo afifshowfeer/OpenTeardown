@@ -62,13 +62,24 @@ async function cacheFirst(request) {
   return response
 }
 
+/**
+ * World files already checked against the network since this worker started: a terrain page asked for again (driving the
+ * same road twice, or its decoded copy let go) comes from the cache alone, instead of being downloaded again in the
+ * background while the pages the car needs next wait (perf revamp phase 5).
+ */
+const checked = new Set()
+
 async function staleWhileRevalidate(event, request) {
   const cache = await caches.open(WORLD_CACHE)
   const hit = await cache.match(request, { ignoreSearch: true })
+  const key = request.url.split('?')[0]
+  if (hit && checked.has(key)) return hit
+  checked.add(key)
   const fresh = fetch(request).then((response) => {
     if (response.ok && response.type === 'basic') return cache.put(request, response.clone()).then(() => response)
     return response
   })
+  fresh.catch(() => checked.delete(key))
   if (hit) {
     event.waitUntil(fresh.catch(() => {}))
     return hit

@@ -13,7 +13,7 @@ import {
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { placementMatrix, type ScatterFile } from './worldData.ts'
 import { GRAPHICS, type Graphics } from './graphics.ts'
-import { impostorGeometry, impostorMaterial } from './worldImpostor.ts'
+import { impostorGeometry, impostorMaterial, type ImpostorSpec } from './worldImpostor.ts'
 import type { WorldTextures } from './worldTextures.ts'
 import { replace } from './shaderPatch.ts'
 import { CABIN_GLSL, cabinPlants, cabinToCar } from './cabinCut.ts'
@@ -41,7 +41,19 @@ const PLAIN_FADE = 2
 /** Kinds whose far end is at most this are small plants (Light brings them in by `plants`). */
 const PLANT_FAR = 100
 
-interface Version { meshes: InstancedMesh[]; fades: Float32Array[] }
+interface Version {
+  meshes: InstancedMesh[]
+  fades: Float32Array[]
+  /** The far pictures: drawn with the other kinds whose pictures are the same size, in one mesh, as layer `layer` of its pictures. */
+  pictures?: Pictures
+  layer?: number
+}
+
+/** The far pictures of several kinds in one instanced mesh (worldImpostor.ts): each kind's placements after the last kind's. */
+interface Pictures { mesh: InstancedMesh; fades: Float32Array; kinds: Float32Array; count: number }
+
+/** A kind's far pictures: the material it shares with the kinds whose pictures are the same size, and its layer there. */
+export interface Picture { material: MeshStandardMaterial; layer: number }
 
 /**
  * The order things are drawn in, nearest first (docs/PERFORMANCE.md 3.1): a pixel that is already covered costs nothing, and
@@ -67,8 +79,13 @@ export function nearestFirst(distance: Float32Array, count: number, out: Int32Ar
   for (let n = 0; n < count; n++) out[bins[bin(distance[n])]++] = n
 }
 
-/** The layer of the shadow-only copies: the sun's shadow camera sees it, the cameras do not (World enables it). */
+/** The layer of the car's shadow casters (carProxy.ts): the sun's shadow camera sees it, the cameras do not. */
 export const SHADOW_LAYER = 1
+/**
+ * The layer of the land's shadow casters: the shadow-only copies here, and the objects' meshes (World enables it on them). The sun
+ * draws them into its cached map (worldShadow.ts); the cameras do not see the copies.
+ */
+export const STATIC_LAYER = 5
 
 /**
  * The sun's shadow box in build axes: centre, the sun's direction `d` (towards the sun), the box's two cross axes
@@ -214,10 +231,13 @@ export interface DrawnGround {
 
 /**
  * How far to move placement `i` (of the whole file) up or down so it stands on the ground drawn at terrain level
- * `level`: coarse levels cut the corners of steep land, and stones there hung a metre in the air.
+ * `level`: coarse levels cut the corners of steep land, and stones there hung a metre in the air. A level between two
+ * (the land blending into the next, worldTerrain.ts levelAt) stands between their offsets.
  */
 export function standOff(s: Standing, i: number, level: number) {
-  return level < 1 ? 0 : s.offsets[i * s.levels + Math.min(level, s.levels) - 1] * s.step
+  const at = (l: number) => (l < 1 ? 0 : s.offsets[i * s.levels + Math.min(l, s.levels) - 1] * s.step)
+  const low = Math.floor(level), share = level - low
+  return share > 0 ? at(low) + (at(low + 1) - at(low)) * share : at(low)
 }
 
 const cellKey = (cx: number, cy: number) => (cx + 1000) * 4096 + (cy + 1000)
@@ -255,27 +275,39 @@ export function drawDistances(
 }
 
 /**
- * Loads the far pictures' textures and makes their materials, by kind, for the Scatter. The fades and the dither are
- * added as to every scatter material.
+ * Loads the far pictures' textures and makes their materials for the Scatter: one for all the kinds whose pictures are the same
+ * size (their pictures the layers of one texture array), so they are one draw call (perf revamp phase 7). The fades and the
+ * dither are added as to every scatter material.
  */
 export async function impostorMaterials(file: ScatterFile, textures: WorldTextures, soft: boolean) {
-  const made = await Promise.all(Object.entries(file.kinds).map(async ([name, spec]) => {
+  const groups = new Map<string, [string, ImpostorSpec][]>()
+  for (const [name, spec] of Object.entries(file.kinds)) {
     const i = spec.far.impostor
-    if (!i) return null
-    const [map, normals] = await Promise.all([textures.load(i.map, true), textures.load(i.normal, false)])
-    const material = impostorMaterial(i, map, normals, (shader) => {
+    if (!i) continue
+    // `?pictures=apart` draws each kind by itself, to compare.
+    const key = JSON.stringify([i.pixels, i.views, i.rows_deg, picturesApart() ? name : ''])
+    groups.set(key, [...(groups.get(key) ?? []), [name, i]])
+  }
+  const out = new Map<string, Picture>()
+  await Promise.all([...groups.values()].map(async (kinds) => {
+    const specs = kinds.map(([, i]) => i)
+    const [maps, normals] = await Promise.all([textures.stack(specs.map((i) => i.map), true), textures.stack(specs.map((i) => i.normal), false)])
+    const material = impostorMaterial(specs, maps, normals, (shader) => {
       patchFade(shader)
       leafLight(shader)
     }, soft)
-    material.name = `impostor_${name}`
-    return [name, material] as const
+    material.name = `impostor_${kinds.map(([name]) => name).join('+')}`
+    kinds.forEach(([name], layer) => out.set(name, { material, layer }))
   }))
-  return new Map(made.filter((m) => m !== null))
+  return out
 }
+
+const picturesApart = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('pictures') === 'apart'
 
 export class Scatter {
   readonly group = new Group()
   private kinds: Kind[] = []
+  private readonly pictures: Pictures[] = []
   private last = { x: Infinity, y: Infinity }
   /** The view the lists were made for; null: all round. */
   private view: View | null = null
@@ -294,8 +326,18 @@ export class Scatter {
   instances = 0
   /** Near placements in the shadow lists (a debug figure). */
   shadowInstances = 0
+  /**
+   * Whether the shadow lists hold every placement that can shadow the box, wherever the camera looks: the sun's map is drawn
+   * once and kept while the camera turns (worldShadow.ts). Otherwise only those whose shadow can fall in the view.
+   */
+  shadowAll = false
+  /** Counts the changes of what the shadow lists hold (which placements, and where across the ground): the cached map is drawn again. */
+  shadowChanges = 0
+  private shadowSeen = NaN
+  /** The shadow box the lists were made for. */
+  private readonly lastBox = { x: NaN, y: NaN, z: NaN, half: NaN }
 
-  constructor(file: ScatterFile, gltf: GLTF, impostors: Map<string, MeshStandardMaterial>, island: IslandMap,
+  constructor(file: ScatterFile, gltf: GLTF, impostors: Map<string, Picture>, island: IslandMap,
     standing: Standing, ground: DrawnGround, soft = true) {
     this.fade = soft ? FADE : PLAIN_FADE
     this.standing = standing
@@ -306,6 +348,34 @@ export class Scatter {
     this.away = new Float32Array(most)
     this.order = new Int32Array(most)
     let first = 0
+    // The far pictures' meshes, one for each material, with room for all its kinds' placements.
+    const rooms = new Map<MeshStandardMaterial, number>()
+    for (const [name, spec] of Object.entries(file.kinds)) {
+      const picture = impostors.get(name)
+      if (picture) rooms.set(picture.material, (rooms.get(picture.material) ?? 0) + spec.placements.length)
+    }
+    const shared = new Map<MeshStandardMaterial, Pictures>()
+    for (const [material, room] of rooms) {
+      const geometry = impostorGeometry(room)
+      const fade = geometry.getAttribute('instanceFade') as InstancedBufferAttribute
+      const kind = geometry.getAttribute('instanceKind') as InstancedBufferAttribute
+      fade.setUsage(DynamicDrawUsage)
+      kind.setUsage(DynamicDrawUsage)
+      const im = new InstancedMesh(geometry, material, room)
+      im.instanceMatrix.setUsage(DynamicDrawUsage)
+      im.count = 0
+      im.visible = false
+      im.frustumCulled = false
+      im.castShadow = false
+      // Always past the shadow box: nothing live falls on them.
+      im.receiveShadow = false
+      im.name = `Scatter:${material.name}`
+      im.renderOrder = DRAW_ORDER.far
+      this.group.add(im)
+      const p: Pictures = { mesh: im, fades: fade.array as Float32Array, kinds: kind.array as Float32Array, count: 0 }
+      shared.set(material, p)
+      this.pictures.push(p)
+    }
     for (const [name, spec] of Object.entries(file.kinds)) {
       const n = spec.placements.length
       const matrices = new Float32Array(n * 16)
@@ -354,16 +424,11 @@ export class Scatter {
         })
         return v
       }
-      const pictures = (material: MeshStandardMaterial): Version => {
-        const v: Version = { meshes: [], fades: [] }
-        // Always past the shadow box: nothing live falls on them.
-        add(v, 'Scatter', impostorGeometry(n), material, false, DRAW_ORDER.far)
-        return v
-      }
       const near = version(spec.near.node, DRAW_ORDER.near)
       const mid = spec.mid ? version(spec.mid.node, DRAW_ORDER.mid) : null
       const picture = impostors.get(name)
-      const far = picture ? pictures(picture) : version(spec.far.node ?? '', DRAW_ORDER.far)
+      const p = picture ? shared.get(picture.material)! : null
+      const far: Version = p ? { meshes: [p.mesh], fades: [p.fades], pictures: p, layer: picture!.layer } : version(spec.far.node ?? '', DRAW_ORDER.far)
       const shadowOf = (v: Version) => v.meshes.map((m) => {
         const s = new InstancedMesh(m.geometry, m.material, n)
         s.instanceMatrix.setUsage(DynamicDrawUsage)
@@ -372,7 +437,7 @@ export class Scatter {
         s.frustumCulled = false
         s.castShadow = true
         s.receiveShadow = false
-        s.layers.set(SHADOW_LAYER)
+        s.layers.set(STATIC_LAYER)
         s.name = `${m.name}:shadow`
         this.group.add(s)
         return s
@@ -429,7 +494,24 @@ export class Scatter {
     const was = this.view
     // Still inside what the lists were made for: turned by less than the margin.
     const turned = was !== null && (view === null || was.x * view.x + was.y * view.y < Math.cos(TURN) || view.sin > was.sin + 0.02)
-    if (!force && !turned && this.ground.changes === this.seen && Math.hypot(x - this.last.x, y - this.last.y) < MOVE) return
+    const b = this.lastBox
+    // The cached shadows' box moves only when the map is drawn again (with live shadows it follows the car every frame).
+    const boxMoved = this.shadowAll && shadow !== undefined && (shadow.x !== b.x || shadow.y !== b.y || shadow.z !== b.z || shadow.half !== b.half)
+    const stay = !force && !turned && this.ground.changes === this.seen && Math.hypot(x - this.last.x, y - this.last.y) < MOVE
+    if (stay && !boxMoved) return
+    if (stay) {
+      // Only the shadow box moved: the lists are made again for it, but from where they were made last, so what is drawn
+      // (and each fade's weight) stays as it was.
+      x = this.last.x
+      y = this.last.y
+      view = was
+    }
+    if (shadow) {
+      b.x = shadow.x
+      b.y = shadow.y
+      b.z = shadow.z
+      b.half = shadow.half
+    }
     this.last = { x, y }
     this.view = view
     this.seen = this.ground.changes
@@ -437,6 +519,11 @@ export class Scatter {
     const g = this.graphics
     let total = 0
     this.shadowInstances = 0
+    // What the shadow lists hold, summed: which placements and where across the ground (not how high: the land under a far one
+    // blends between levels as the camera moves, a few centimetres the cached map need not follow).
+    let held = 0
+    const shadowView = this.shadowAll ? null : view
+    for (const p of this.pictures) p.count = 0
     for (const k of this.kinds) {
       const [nearR, midR, farR] = drawDistances(k.draw, g, k.midTo)
       // Inside a fade both versions draw, each its own share of the pixels (+ the nearer one, − the further one).
@@ -452,6 +539,9 @@ export class Scatter {
       const nearArrays = k.near.meshes.map((m) => m.instanceMatrix.array as Float32Array)
       const midArrays = k.mid ? k.mid.meshes.map((m) => m.instanceMatrix.array as Float32Array) : []
       const farArrays = k.far.meshes.map((m) => m.instanceMatrix.array as Float32Array)
+      // The far pictures go after the kinds before this one in their shared mesh.
+      const pictures = k.far.pictures
+      const farAt = pictures ? pictures.count : 0
       const c0x = Math.floor((x - farR) / CELL)
       const c1x = Math.floor((x + farR) / CELL)
       const c0y = Math.floor((y - farR) / CELL)
@@ -483,7 +573,7 @@ export class Scatter {
         const sc = k.matrices[i * 16 + 5]
         // The placement's height is the matrix's glTF y (build z).
         const shades = casts && d < SHADOW_REACH
-          && (!view || d <= ROUND + k.crown * sc || shadowInView(view, shadow!, dx, dy, k.height * sc, k.crown * sc, MOVE))
+          && (!shadowView || d <= ROUND + k.crown * sc || shadowInView(shadowView, shadow!, dx, dy, k.height * sc, k.crown * sc, MOVE))
           && inShadowBox(shadow!, k.xy[i * 2], k.xy[i * 2 + 1], k.matrices[i * 16 + 13], k.height * sc, k.crown * sc, SHADOW_MARGIN)
         const seen = !view || d <= ROUND + k.crown * sc || inView(view, dx, dy, k.crown * sc + MOVE)
         if (!shades && !seen) continue
@@ -493,6 +583,7 @@ export class Scatter {
         if (shades) {
           for (const a of shadowArrays) a.set(m, nShadow * 16)
           nShadow++
+          held += (k.first + i + 1) * 0.6180339887498949 + m[12] * 1.37 + m[14] * 0.71
         }
         if (!seen) continue
         if (d < nearR + h) {
@@ -508,14 +599,16 @@ export class Scatter {
           nMid++
         }
         if (d > midR - h) {
-          for (const a of farArrays) a.set(m, nFar * 16)
+          for (const a of farArrays) a.set(m, (farAt + nFar) * 16)
           const w = -farWeight(d, midR, this.fade)
-          for (const f of k.far.fades) f[nFar] = w
+          for (const f of k.far.fades) f[farAt + nFar] = w
+          if (pictures) pictures.kinds[farAt + nFar] = k.far.layer!
           nFar++
         }
       }
+      if (pictures) pictures.count += nFar
       for (const [v, count] of [[k.near, nNear], [k.mid, nMid], [k.far, nFar]] as const) {
-        if (!v) continue
+        if (!v || v.pictures) continue
         for (const m of v.meshes) {
           m.count = count
           m.visible = count > 0
@@ -541,8 +634,28 @@ export class Scatter {
       }
       total += nNear + nMid + nFar
       this.shadowInstances += nShadow
+      held += nShadow * (7.3 + k.first)
     }
     this.instances = total
+    for (const p of this.pictures) {
+      const m = p.mesh
+      m.count = p.count
+      m.visible = p.count > 0
+      if (!p.count) continue
+      m.instanceMatrix.clearUpdateRanges()
+      m.instanceMatrix.addUpdateRange(0, p.count * 16)
+      m.instanceMatrix.needsUpdate = true
+      for (const name of ['instanceFade', 'instanceKind']) {
+        const a = m.geometry.getAttribute(name) as InstancedBufferAttribute
+        a.clearUpdateRanges()
+        a.addUpdateRange(0, p.count)
+        a.needsUpdate = true
+      }
+    }
+    if (held !== this.shadowSeen) {
+      this.shadowSeen = held
+      this.shadowChanges++
+    }
   }
 
   dispose() {
