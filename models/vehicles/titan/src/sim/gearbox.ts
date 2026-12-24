@@ -6,10 +6,13 @@
  *   0 input (with the countershafts and every main gear wheel)  ─ main dog (ratio main[k], R negative) ─
  *   1 mainshaft ─ range (synchronised: low 3.73, high 1) ─ 2 range shaft ─ splitter (synchronised dog: lo 1, hi 0.852) ─
  *   3 output (+ the load behind it: the truck on the bench, the driveline in the truck)
- * Each step the shafts joined by engaged collars move as one (their momentum shared, so a collar going in is a perfectly
- * inelastic joining); the clutch's torque acts on the input, the clutch brake and the load's friction implicitly, a moving
- * range or splitter's cone drags its two sides towards the new ratio. The torque each collar carries comes out of the same
- * solve: it decides whether the main collar can be pulled out and whether the splitter may move.
+ * The four are bodies of a `ShaftSystem` (solve.ts): each engaged collar is a gear row, each moving range or splitter's cone
+ * an implicit coupling. Standing alone (the phase 2 bench) the gearbox owns a system of its four shafts with the load at the
+ * output; in the truck (driveline.ts, phase 3) it adds them to the driveline's one system, so the propshafts, differentials
+ * and wheels behind it are solved with it. Shafts joined by engaged collars move as one (a collar going in shares their
+ * momentum: a perfectly inelastic joining); the clutch's torque acts on the input, the clutch brake implicitly. The torque
+ * each collar carries comes out of the same solve: it decides whether the main collar can be pulled out and whether the
+ * splitter may move.
  *
  * **Rules** (3.3): the main collar is refused while the range moves (interlock); L only in low range; reverse only below
  * 2 km/h; the range shifts only with the main box in neutral, the splitter only when the torque through it breaks, both
@@ -21,6 +24,7 @@
 import { AXLE_RATIO, CLUTCH, GEARBOX, TYRE, type MainGear } from '../spec.ts'
 import { HOLD, type StateLayout, type StateSlice } from './contracts.ts'
 import { CollarAction, Dog, DogPhase, SyncCollar } from './dog.ts'
+import { ShaftSystem } from './solve.ts'
 import { RPM } from './table.ts'
 
 /** Main gears by the collar's number: 0 neutral, 1 L, 2 to 5 the lever's 1 to 4 (5 to 8 in high range), 6 R. */
@@ -100,49 +104,69 @@ export interface OutputLoad {
   stiff: number
 }
 
-// State slots.
-const W = 0 // 4 shaft speeds, rad/s: input, mainshaft, range shaft, output
-const T_MAIN = 4 // torque through the main collar, N·m at the input
-const T_SPLIT = 5 // torque through the splitter, N·m at the input
-const EVENT = 6
-const MATCH = 7 // speed across the teeth of the gear the lever heads for, rpm (signed: + the mainshaft side faster)
-const ENGAGED_AT = 8 // speed across the teeth when a collar last went in, rpm (for the tests: never over the clean window)
-const SIZE = 9
+// State slots (the shafts' speeds live in the ShaftSystem's own slice).
+const T_MAIN = 0 // torque through the main collar, N·m at the input
+const T_SPLIT = 1 // torque through the splitter, N·m at the input
+const EVENT = 2
+const MATCH = 3 // speed across the teeth of the gear the lever heads for, rpm (signed: + the mainshaft side faster)
+const ENGAGED_AT = 4 // speed across the teeth when a collar last went in, rpm (for the tests: never over the clean window)
+const SIZE = 5
 
 const J = [CLUTCH.inputInertia, GEARBOX.inertia.mainshaft, GEARBOX.inertia.range, GEARBOX.inertia.output] as const
 const REVERSE_OMEGA = ((GEARBOX.reverseKmh / 3.6) / TYRE.rollingRadius) * AXLE_RATIO // at the output
+
+/** The gearbox's four shafts as bodies of its ShaftSystem. */
+export interface GearboxBodies {
+  input: number
+  main: number
+  range: number
+  output: number
+}
 
 export class Gearbox {
   readonly slice: StateSlice
   readonly main: Dog
   readonly range: SyncCollar
   readonly split: SyncCollar
+  /** The system its shafts are solved in: its own, or the driveline's. */
+  readonly sys: ShaftSystem
+  readonly body: GearboxBodies
+  private readonly own: boolean
+  private readonly rowMain: number
+  private readonly rowRange: number
+  private readonly rowSplit: number
+  private readonly coneRange: number
+  private readonly coneSplit: number
   private s: Float64Array = new Float64Array(SIZE)
-  // Scratch for the solve (fixed size, reused: no allocation in a step).
-  private readonly g = new Float64Array(3)
-  private readonly joined = new Uint8Array(3)
-  private readonly c = new Float64Array(4)
-  private readonly tq = new Float64Array(4)
-  private readonly st = new Float64Array(4)
-  private readonly jj = new Float64Array(4)
-  private readonly old = new Float64Array(4)
-  private readonly lead = new Int8Array(4)
   /** This step's most important event so far (scratch, not state). */
   private ev = 0
-  private readonly row = new Int8Array(4)
-  private readonly A = new Float64Array(16)
-  private readonly rhs = new Float64Array(4)
-  private readonly coneOn = new Uint8Array(2)
-  private readonly coneRatio = new Float64Array(2)
-  private readonly coneT0 = new Float64Array(2)
-  private readonly coneK = new Float64Array(2)
-  private readonly coneRel = new Float64Array(2)
 
-  constructor(layout: StateLayout) {
+  /**
+   * Standing alone, the gearbox makes its own system of four shafts (the load comes in at `step`). Given a system still
+   * being built (the driveline's), it adds its shafts, collars and cones to that one, input first, and the owner seals,
+   * binds and solves it (`prepare` before, `finish` after).
+   */
+  constructor(layout: StateLayout, sys?: ShaftSystem) {
     this.slice = layout.reserve('gearbox', SIZE)
     this.main = new Dog(layout, 'gearbox.main')
     this.range = new SyncCollar(layout, 'gearbox.range', GEARBOX.rangeTime)
     this.split = new SyncCollar(layout, 'gearbox.split', GEARBOX.splitTime)
+    this.own = !sys
+    const y = sys ?? new ShaftSystem('gearbox.shafts')
+    this.sys = y
+    this.body = {
+      input: y.addBody('gearbox input', J[0]),
+      main: y.addBody('mainshaft', J[1]),
+      range: y.addBody('range shaft', J[2]),
+      output: y.addBody('gearbox output', J[3]),
+    }
+    const b = this.body
+    this.rowMain = y.addGear('main collar', b.input, b.main, 1, false)
+    this.rowRange = y.addGear('range', b.main, b.range, RANGE_RATIO[0])
+    this.rowSplit = y.addGear('splitter', b.range, b.output, SPLIT_RATIO[0])
+    this.coneRange = y.addCoupling('range cone', b.main, b.range, RANGE_RATIO[0])
+    this.coneSplit = y.addCoupling('splitter cone', b.range, b.output, SPLIT_RATIO[0])
+    if (this.own) y.seal(layout)
   }
 
   bind(layout: StateLayout, buffer: Float64Array) {
@@ -150,6 +174,7 @@ export class Gearbox {
     this.main.bind(layout, buffer)
     this.range.bind(layout, buffer)
     this.split.bind(layout, buffer)
+    if (this.own) this.sys.bind(layout, buffer)
   }
 
   reset() {
@@ -157,14 +182,17 @@ export class Gearbox {
     this.main.reset()
     this.range.reset()
     this.split.reset()
+    const w = this.sys.omega, b = this.body
+    w[b.input] = w[b.main] = w[b.range] = w[b.output] = 0
+    this.sys.invalidate()
   }
 
   /** Shaft speeds, rad/s. */
-  get input() { return this.s[W] }
-  set input(w: number) { this.s[W] = w }
-  get mainshaft() { return this.s[W + 1] }
-  get rangeShaft() { return this.s[W + 2] }
-  get output() { return this.s[W + 3] }
+  get input() { return this.sys.omega[this.body.input] }
+  set input(w: number) { this.sys.omega[this.body.input] = w }
+  get mainshaft() { return this.sys.omega[this.body.main] }
+  get rangeShaft() { return this.sys.omega[this.body.range] }
+  get output() { return this.sys.omega[this.body.output] }
   /** The main box is in neutral (its collar fully out): the clutch brake may act, the range may shift. */
   get neutral() { return this.main.out }
   /** Gear number 1 to 18, −1 to −4 reverse, 0 when any section is out (neutral, or the range or splitter moving). */
@@ -208,35 +236,50 @@ export class Gearbox {
     this.main.engageNow(main)
     this.range.setNow(range)
     this.split.setNow(split)
-    const s = this.s
-    s[W + 3] = outputOmega
-    s[W + 2] = outputOmega * SPLIT_RATIO[split]
-    s[W + 1] = s[W + 2] * RANGE_RATIO[range]
-    s[W] = main ? s[W + 1] * mainRatio(main) : outputOmega
+    const w = this.sys.omega, b = this.body
+    w[b.output] = outputOmega
+    w[b.range] = outputOmega * SPLIT_RATIO[split]
+    w[b.main] = w[b.range] * RANGE_RATIO[range]
+    w[b.input] = main ? w[b.main] * mainRatio(main) : outputOmega
+    this.setRows()
+    this.sys.invalidate()
   }
 
   /** Speed across the main collar's teeth for a gear, rpm (signed). */
   mainDelta(gear: number) {
     const k = mainRatio(gear)
-    return k === 0 ? 0 : (this.s[W + 1] - this.s[W] / k) * RPM
+    return k === 0 ? 0 : (this.mainshaft - this.input / k) * RPM
   }
 
   /** Speed across the range's teeth for a position, rpm (signed). */
   rangeDelta(position: number) {
-    return (this.s[W + 1] - RANGE_RATIO[position] * this.s[W + 2]) * RPM
+    return (this.mainshaft - RANGE_RATIO[position] * this.rangeShaft) * RPM
   }
 
   /** Speed across the splitter's teeth for a position, rpm (signed). */
   splitDelta(position: number) {
-    return (this.s[W + 2] - SPLIT_RATIO[position] * this.s[W + 3]) * RPM
+    return (this.rangeShaft - SPLIT_RATIO[position] * this.output) * RPM
   }
 
+  /** One step standing alone, with the load behind the output (inertia, torque, and friction as a rate). */
   step(h: number, i: GearboxInputs, load: OutputLoad) {
+    const y = this.sys, o = this.body.output
+    y.clearLoads()
+    y.setInertia(o, J[3] + load.inertia)
+    this.prepare(h, i)
+    y.torque[o] += load.torque - load.stiff * y.omega[o]
+    y.stiff[o] += load.stiff
+    y.solve(h)
+    this.finish()
+  }
+
+  /**
+   * Before the system's solve: the collars' rules and moves (a grinding knock is applied at once), the rows and cones for
+   * this step, the clutch's torque and the clutch brake on the input. The owner has cleared the system's loads.
+   */
+  prepare(h: number, i: GearboxInputs) {
     const s = this.s
     this.ev = GearEvent.none
-    const jj = this.jj
-    for (let b = 0; b < 4; b++) jj[b] = J[b]
-    jj[3] += load.inertia
 
     // The main collar.
     const want = i.want
@@ -246,7 +289,7 @@ export class Gearbox {
     if (want !== 0 && !this.main.engaged) {
       if (rangeMoving && want !== this.main.gear) blockedBy = GearEvent.rangeInterlock
       else if (want === MAIN_L && (this.range.actual === 1 || this.range.shifting)) blockedBy = GearEvent.lowRangeOnly
-      else if (want === MAIN_R && Math.abs(s[W + 3]) > REVERSE_OMEGA) blockedBy = GearEvent.reverseMoving
+      else if (want === MAIN_R && Math.abs(this.output) > REVERSE_OMEGA) blockedBy = GearEvent.reverseMoving
     }
     const delta = want ? Math.abs(this.mainDelta(want)) : 0
     s[MATCH] = i.heading ? this.mainDelta(i.heading) : 0
@@ -283,168 +326,64 @@ export class Gearbox {
     }
     else if (p === CollarAction.waiting) this.raise(splitAir ? GearEvent.splitWaiting : GearEvent.airLow)
 
-    this.solve(h, i, load)
+    this.setRows()
+    // The cones of a moving range or splitter, implicit (they are stiff through the range's 3.73): each a friction torque
+    // t(rel) between its two sides at the new ratio, linearised about now: t = t0 + k·(rel_new − rel0).
+    const y = this.sys, b = this.body
+    if (this.range.shifting) this.cone(this.coneRange, b.main, b.range, RANGE_RATIO[this.range.target], GEARBOX.cone.range)
+    if (this.split.shifting) this.cone(this.coneSplit, b.range, b.output, SPLIT_RATIO[this.split.target], GEARBOX.cone.split)
+    const rate = i.clutchBrake / Math.max(Math.abs(this.input), HOLD)
+    y.torque[b.input] += i.clutchTorque - rate * this.input
+    y.stiff[b.input] += rate
+  }
+
+  /** After the system's solve: the torque each collar carried (for the next step's rules), and the step's event. */
+  finish() {
+    const s = this.s, y = this.sys
+    // The input passes −λ into the main collar; the range shaft passes −λ into the splitter.
+    s[T_MAIN] = this.main.engaged ? -y.lambda[this.rowMain] : 0
+    // The splitter's torque referred to the input through whatever is joined ahead of it.
+    const ahead = Math.abs((this.main.engaged ? mainRatio(this.main.gear) : 1) * (this.range.shifting ? 1 : RANGE_RATIO[this.range.actual]))
+    s[T_SPLIT] = this.split.shifting ? 0 : -y.lambda[this.rowSplit] / Math.max(ahead, 1e-9)
     s[EVENT] = this.ev
+  }
+
+  /** The rows for the collars as they are now: an engaged collar is a gear; a moving range or splitter passes nothing. */
+  private setRows() {
+    const y = this.sys
+    y.setActive(this.rowMain, this.main.engaged)
+    if (this.main.engaged) y.setRatio(this.rowMain, mainRatio(this.main.gear))
+    y.setActive(this.rowRange, !this.range.shifting)
+    y.setRatio(this.rowRange, RANGE_RATIO[this.range.actual])
+    y.setActive(this.rowSplit, !this.split.shifting)
+    y.setRatio(this.rowSplit, SPLIT_RATIO[this.split.actual])
+  }
+
+  private cone(coupling: number, a: number, b: number, r: number, cap: number) {
+    const w = this.sys.omega
+    const scale = GEARBOX.cone.slipScale
+    const rel = w[a] - r * w[b]
+    const th = Math.tanh(rel / scale)
+    const k = (cap / scale) * (1 - th * th)
+    this.sys.setCoupling(coupling, r, cap * th - k * rel, k)
   }
 
   private raise(e: number) {
     if (rank(e) > rank(this.ev)) this.ev = e
   }
 
-  /** A grinding knock: the teeth's tips bring the two sides' speeds `knock` of the way closer, sharing the impulse by inertia. */
-  private knock(gear: number) {
-    const s = this.s
-    const k = mainRatio(gear)
-    this.groups()
-    // The input side's inertia (at the input) and the mainshaft side's (at the mainshaft), each with all it is joined to.
-    const jIn = this.groupInertia(0) / (this.c[0] * this.c[0])
-    const jMain = this.groupInertia(1) / (this.c[1] * this.c[1])
-    const rel = s[W + 1] - s[W] / k
-    const P = (GEARBOX.dog.knock * rel) / (1 / jMain + 1 / (k * k * jIn))
-    this.nudge(1, -P / jMain)
-    this.nudge(0, P / (k * jIn))
-  }
-
-  /** Works out which shafts move together (engaged collars) and each shaft's speed factor to its group's leader. */
-  private groups() {
-    const g = this.g, joined = this.joined, c = this.c, lead = this.lead
-    g[0] = mainRatio(this.main.gear)
-    joined[0] = this.main.engaged ? 1 : 0
-    g[1] = RANGE_RATIO[this.range.actual]
-    joined[1] = this.range.shifting ? 0 : 1
-    g[2] = SPLIT_RATIO[this.split.actual]
-    joined[2] = this.split.shifting ? 0 : 1
-    // Leaders are the shaft nearest the output in each group; ω_i = c_i · ω_leader.
-    for (let b = 3; b >= 0; b--) {
-      if (b === 3 || !joined[b]) {
-        lead[b] = b
-        c[b] = 1
-      } else {
-        lead[b] = lead[b + 1]
-        c[b] = g[b] * c[b + 1]
-      }
-    }
-  }
-
-  private groupInertia(body: number) {
-    let sum = 0
-    for (let i = 0; i < 4; i++) if (this.lead[i] === this.lead[body]) sum += this.jj[i] * this.c[i] * this.c[i]
-    return sum
-  }
-
-  /** Changes a shaft's speed by dw and every shaft joined to it in proportion. */
-  private nudge(body: number, dw: number) {
-    const s = this.s, c = this.c, lead = this.lead
-    const dLead = dw / c[body]
-    for (let i = 0; i < 4; i++) if (lead[i] === lead[body]) s[W + i] += c[i] * dLead
-  }
-
   /**
-   * Adds a cone between shaft a and shaft b (rel = ω_a − r ω_b; torque −t on a, +r t on b) to the implicit system:
-   * t = t0 + k (rel_new − rel0), with t0 = cap tanh(rel0 / scale) and k its slope.
+   * A grinding knock: the teeth's tips bring the two sides' speeds `knock` of the way closer, the impulse shared by the
+   * inertia on each side (with everything joined to it: the truck behind the output, or only the shafts up to a propshaft).
    */
-  private addCone(h: number, a: number, b: number, r: number, cap: number, j: number) {
-    const s = this.s, c = this.c, lead = this.lead, row = this.row, A = this.A, rhs = this.rhs
-    const scale = GEARBOX.cone.slipScale
-    const rel = s[W + a] - r * s[W + b]
-    const th = Math.tanh(rel / scale)
-    const t0 = cap * th
-    const k = (cap / scale) * (1 - th * th)
-    this.coneOn[j] = 1
-    this.coneRatio[j] = r
-    this.coneT0[j] = t0
-    this.coneK[j] = k
-    this.coneRel[j] = rel
-    const ra = row[lead[a]], rb = row[lead[b]]
-    const ca = c[a], cb = r * c[b] // rel_new = ca·w_A − cb·w_B
-    const base = t0 - k * rel
-    // Row A: + h (−ca) t ;  row B: + h (cb) t, with t = base + k (ca w_A − cb w_B).
-    rhs[ra] -= h * ca * base
-    A[ra * 4 + ra] += h * k * ca * ca
-    A[ra * 4 + rb] -= h * k * ca * cb
-    rhs[rb] += h * cb * base
-    A[rb * 4 + ra] -= h * k * cb * ca
-    A[rb * 4 + rb] += h * k * cb * cb
-  }
-
-  private solve(h: number, i: GearboxInputs, load: OutputLoad) {
-    const s = this.s, tq = this.tq, st = this.st, jj = this.jj, old = this.old
-    for (let b = 0; b < 4; b++) {
-      tq[b] = 0
-      st[b] = 0
-      old[b] = s[W + b]
-    }
-    tq[0] = i.clutchTorque
-    st[0] = i.clutchBrake / Math.max(Math.abs(s[W]), HOLD)
-    tq[3] = load.torque
-    st[3] = load.stiff
-    this.groups()
-    this.coneOn.fill(0)
-    const c = this.c, lead = this.lead, row = this.row, A = this.A, rhs = this.rhs
-    // One unknown per group of joined shafts: its leader's speed.
-    let n = 0
-    for (let b = 3; b >= 0; b--) if (lead[b] === b) row[b] = n++
-    A.fill(0)
-    rhs.fill(0)
-    for (let b = 3; b >= 0; b--) {
-      if (lead[b] !== b) continue
-      let Jg = 0, Tg = 0, Sg = 0, Lg = 0
-      for (let k = 0; k < 4; k++) {
-        if (lead[k] !== b) continue
-        Jg += jj[k] * c[k] * c[k]
-        Tg += tq[k] * c[k]
-        Sg += st[k] * c[k] * c[k]
-        Lg += jj[k] * c[k] * s[W + k]
-      }
-      const r = row[b]
-      A[r * 4 + r] = Jg + h * Sg
-      rhs[r] = Lg + h * Tg
-      // Accelerations from the joined speed (a collar just in shares momentum: that impulse is not a carried torque).
-      const w0 = Lg / Jg
-      for (let k = 0; k < 4; k++) if (lead[k] === b) old[k] = c[k] * w0
-    }
-    // The cones of a moving range or splitter, implicit (they are stiff through the range's 3.73): each a friction
-    // torque t(rel) between shaft a and shaft b's side at ratio r, linearised about now.
-    const cone = GEARBOX.cone
-    if (this.range.shifting) this.addCone(h, 1, 2, RANGE_RATIO[this.range.target], cone.range, 0)
-    if (this.split.shifting) this.addCone(h, 2, 3, SPLIT_RATIO[this.split.target], cone.split, 1)
-    // Solve A w = rhs (symmetric, positive definite, at most 4 × 4) in place.
-    for (let p = 0; p < n; p++) {
-      const d = A[p * 4 + p]
-      for (let q = p + 1; q < n; q++) {
-        const f = A[q * 4 + p] / d
-        if (f === 0) continue
-        for (let k = p; k < n; k++) A[q * 4 + k] -= f * A[p * 4 + k]
-        rhs[q] -= f * rhs[p]
-      }
-    }
-    for (let p = n - 1; p >= 0; p--) {
-      let v = rhs[p]
-      for (let k = p + 1; k < n; k++) v -= A[p * 4 + k] * rhs[k]
-      rhs[p] = v / A[p * 4 + p]
-    }
-    for (let k = 0; k < 4; k++) s[W + k] = c[k] * rhs[row[lead[k]]]
-    // The cones' torques at the new speeds, for the joints' accounting.
-    for (let j = 0; j < 2; j++) {
-      if (!this.coneOn[j]) continue
-      const a = j + 1, b = j + 2, r = this.coneRatio[j]
-      const t = this.coneT0[j] + this.coneK[j] * (s[W + a] - r * s[W + b] - this.coneRel[j])
-      tq[a] -= t
-      tq[b] += r * t
-    }
-    // Torque through each joint, from the input end: what each shaft's torques leave over its own acceleration.
-    let acc = 0
-    let tMain = 0, tSplit = 0
-    for (let b = 0; b < 4; b++) {
-      if (b > 0) acc = this.joined[b - 1] ? acc * this.g[b - 1] : 0
-      acc += tq[b] - st[b] * s[W + b] - (jj[b] * (s[W + b] - old[b])) / h
-      if (b === 0) tMain = acc
-      if (b === 2) tSplit = acc
-    }
-    s[T_MAIN] = this.main.engaged ? tMain : 0
-    // The splitter's torque referred to the input through whatever is joined ahead of it.
-    const ahead = Math.abs((this.joined[0] ? this.g[0] : 1) * (this.joined[1] ? this.g[1] : 1))
-    s[T_SPLIT] = this.split.shifting ? 0 : tSplit / Math.max(ahead, 1e-9)
+  private knock(gear: number) {
+    const k = mainRatio(gear)
+    const y = this.sys, b = this.body
+    this.setRows()
+    // u = ω_main − ω_input / k, the speed across the teeth (at the mainshaft).
+    const rel = this.mainshaft - this.input / k
+    const mob = y.mobility(b.main, 1, b.input, -1 / k)
+    y.impulse(b.main, 1, b.input, -1 / k, (-GEARBOX.dog.knock * rel) / mob)
   }
 }
 

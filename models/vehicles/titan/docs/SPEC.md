@@ -80,6 +80,18 @@ precise enough to build from. The changes are provisional, like everything else 
 | Lever | not given | moves at 8 gate units a second; the neutral rail and slots ±0.15 wide; the teeth met halfway along a slot | shifter.ts's gate. |
 | Target: split time | 0.2 ± 0.05 s | **kept, measured from the splitter leaving to going in** | Met with the driver's usual technique: on an up-split the engine brake is left on, so the revs fall quickly once the splitter is out. With a plain lift, up-splits in low range wait 0.3 to 0.4 s for the revs to fall on friction (tested too). |
 
+**Changed or added by phase 3** (provisional):
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Front drive switch | "8x4 / 8x8" | **a two-sided dog on the centre differential's front side gear**: in 8x8 it joins that gear to the front output; in 8x4 it joins it to the differential's carrier, which locks the centre differential while the front axles roll free | With a centre differential the front side cannot just be let go: an open differential with one free side drives nothing. Either way the collar carries torque under drive (40 % of the input in 8x4), so it is held in like a lock and the driver stops with the clutch down to change it. |
+| Front drive cone | not given | **300 N·m** at the side gear, slip scale 3 rad/s | Between its sides the side gear turns free, so a bare dog could never find the other side's speed. |
+| Lock hold | not given | **300 N·m** through a dog | A return spring of about 300 N against teeth of 0.06 m radius and friction 0.12 lets go near 150 N·m; the teeth's back-taper doubles it. Wind-up in a 10 m circle puts 1,700 to 7,000 N·m through the locks. |
+| Lock travel, least air | not given | **0.15 s** to the teeth; **5 bar** | Air-pushed dogs, as the range and splitter. |
+| Propshaft damping | 40 N·m·s/rad | **400** | It lumps the joints', splines' and bearings' drag the shafts leave out. With 40 the clutched-out gearbox rang on its propshaft for seconds (damping ratio 0.01); 400 gives about 0.1. |
+| Driveline inertias | not given | transfer carrier 0.25, side gears 0.04, front output 0.03, inter-axle carrier 0.06 and sides 0.03, pinions 0.04, axle carriers 0.6, half-shafts 0.06 kg·m², each at its own shaft | Scaled from the parts' sizes. |
+| Target: locks | "longitudinal locks, no climb if one axle is on ice both sides" | **read as: on the split surface the longitudinal locks do not climb; with one axle on ice both sides they do** | Physics: an axle on ice both sides limits the others only through the open inter-axle and centre differentials, which the longitudinal locks take out. The split surface needs the cross-axle locks, because each axle's own differential gives its grippy wheel only the ice wheel's torque. |
+
 **Added by phase 0** (provisional; the brief left them open): front dampers 8 / 20 kN·s/m (bump / rebound), front anti-roll
 bars 150 kN·m/rad, Cd·A 6.0 m², spring brake torque 9 kN·m a wheel, the air tanks (60, 60, 20, 20 l), the compressor (600 l/min
 at 1,800 rpm), chamber volumes, protection valve pressures, the engine's friction curve, the engine brake's growth with rpm,
@@ -328,6 +340,32 @@ Each plot shows the engine, input shaft, mainshaft and output through one shift:
 - [All 18 gears and back](bench/gearbox-all-gears-speed.svg) ([rpm](bench/gearbox-all-gears-rpm.svg)): 35 shifts, no
   grind; the driver's log is [gearbox-driver-log.csv](bench/gearbox-driver-log.csv).
 
+**Phase 3: the driveline** (`lib/eightWheels.ts`, `lib/driverig.ts`, `drivelineBench.ts`; `npm run bench -w @openteardown/titan -- driveline`).
+The engine, clutch, lever, gearbox and the whole driveline stand on eight wheels: either each on its own roller (a mass and a
+load), or the truck as a point mass on a straight road or round a circle, on a grade, each wheel with its own grip. The bench
+tyre follows its slip over the relaxation length, so a stopped tyre holds its twist (wind-up stays wound), and its carcass
+is damped as the car's contact patch is. Loads are static: no weight transfer until phase 7.
+
+- [Torque into each wheel by lock position](bench/driveline-split-wheel-torque.svg), left side on ice (grip 0.1), 10 %, and
+  [how far each climbs](bench/driveline-split-climb.svg). Over time: [position 0](bench/driveline-split-p0.svg),
+  [1](bench/driveline-split-p1.svg), [2](bench/driveline-split-p2.svg), [3](bench/driveline-split-p3.svg). Positions 0 and 1
+  roll back; 2 climbs at 2.6 km/h on axles 3 and 4; 3 climbs at 5.5 km/h.
+- [Axle 2 on ice both sides, 10 %](bench/driveline-axle-on-ice.svg): open it stays put; position 1 climbs.
+- [Wheel 1L lifted](bench/driveline-lifted-wheel-torque.svg): open, it spins at 30 times the others' speed and every wheel
+  gets only what it takes to spin up (the truck creeps on that); position 1, axle 1 drives nothing; position 3, all but 1L drive.
+- [On rollers](bench/driveline-rollers.svg), front rollers loaded three times the rear: open, exactly 10 % to each front
+  wheel and 15 % to each rear; every lock in, the share follows the load.
+- [Wind-up in a 10 m circle](bench/driveline-windup.svg) with the longitudinal locks in: the steered axles run on bigger arcs,
+  so the front propshafts wind back against the rear (−2,400 and +3,400 N·m). Stopped, the twist stays; switched to 0, the
+  wound centre and front inter-axle locks stay in (the rear one, between two axles on one arc, carries nothing and comes
+  out); rolled back a third of a metre, they let go.
+- [60 s round the circle with every lock in](bench/driveline-all-locks-60s.svg): the wind-up settles where the tyres scrub
+  and holds steady.
+- [Locks waiting for matching speeds](bench/driveline-lock-waits.svg): asked while the ice wheels spin, the locks across
+  them wait; stopped, they go in within 1.2 s; away again it climbs.
+- [The front drive switch](bench/driveline-front-drive.svg), 10 % in L: held under load both ways; stopped with the clutch
+  down, in within 1.5 to 1.7 s; in 8x8 the front axles take 40 %.
+
 ## 6. Contracts between the lanes
 
 [`src/sim/contracts.ts`](../src/sim/contracts.ts) fixes how lane A (engine, clutch, gearbox, driveline, air, brakes) meets
@@ -336,8 +374,10 @@ lane B (chassis, axles, bogie, steering, tyres), so both can work at once:
 - **Chassis → driveline, every 1/4000 s:** `WheelLoads`, eight wheels' outside torque and its stiffness. This is the car's
   `WheelLoad` widened from two wheels to eight, with the same signs. Brakes and rolling resistance add theirs with
   `addFriction`, which is the car's rule (a damper of capacity / max(|ω|, 1e-4)).
-- **Driveline → chassis:** every wheel's speed, each axle housing's torque reaction (axle wrap, the bogie's load shift), and
-  the engine's reaction on the frame.
+- **Driveline → chassis:** every wheel's speed, each axle housing's torque reaction about the axle (`housingTorque`, about
+  +X: axle wrap, the bogie's load shift; negative under drive) and about the truck's long axis (`housingRoll`, about +Z: the
+  pinion's reaction; negative under drive; added by phase 3), and the gearbox and transfer case's reaction on the frame
+  (`engineReaction`; phase 7 adds the crank's).
 - **Controls:** one flat record of numbers per body step (pedals, the hand on the lever as a position in the gate, range,
   splitter, stalk, locks, front drive, assists), packed for replays and the bug recorder.
 - **State:** one Float64Array for the whole truck. Each module reserves its slices and keeps views, so a snapshot, a replay,

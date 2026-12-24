@@ -156,3 +156,98 @@ export function svgPlot(o: PlotOptions): string {
   out.push('</svg>')
   return out.join('\n')
 }
+
+export interface BarOptions {
+  title: string
+  subtitle?: string
+  xLabel: string
+  yLabel: string
+  /** The groups along the x axis, in order. */
+  groups: string[]
+  /** One series per colour, a value for each group (NaN: no column). */
+  series: { name: string; values: ArrayLike<number>; /** Printed once above the series' first column (default: the name). */ label?: string }[]
+  width?: number
+  height?: number
+  yRange?: [number, number]
+}
+
+/**
+ * Grouped columns: one group per x category, one column per series in the fixed colour order, columns at most 24 px
+ * wide with a 2 px surface gap between neighbours, rounded 4 px at the data end and square at the baseline (zero), a
+ * legend, and each series' short label printed once, above the first column it draws.
+ */
+export function svgBars(o: BarOptions): string {
+  if (o.series.length > SERIES_COLOURS.length) throw new Error(`At most ${SERIES_COLOURS.length} series in one plot; split it`)
+  const W = o.width ?? 900
+  const H = o.height ?? 440
+  const top = (o.subtitle ? 64 : 46) + 16
+  const legendH = o.series.length >= 2 ? 26 : 0
+  const left = 70
+  const right = 24
+  const bottom = 52 + legendH
+  const pw = W - left - right
+  const ph = H - top - bottom
+  let lo = 0, hi = 0
+  for (const s of o.series) for (let i = 0; i < s.values.length; i++) if (Number.isFinite(s.values[i])) { lo = Math.min(lo, s.values[i]); hi = Math.max(hi, s.values[i]) }
+  // A whisker below zero (a column of -0.01) does not open a negative band.
+  if (lo > -0.01 * hi) lo = 0
+  const labelled = new Array<boolean>(o.series.length).fill(false)
+  const [y0, y1, ys] = o.yRange ? [...o.yRange, niceStep(o.yRange[1] - o.yRange[0], 6)] : niceRange(lo, hi, 6)
+  const Y = (y: number) => top + ph - ((y - y0) / (y1 - y0)) * ph
+  const band = pw / o.groups.length
+  const n = o.series.length
+  const gap = 2
+  const bw = Math.min(24, (band * 0.75 - gap * (n - 1)) / n)
+  const groupW = n * bw + (n - 1) * gap
+
+  const out: string[] = []
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${FONT}">`)
+  out.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`)
+  out.push(`<text x="${left}" y="24" font-size="16" font-weight="600" fill="${INK}">${esc(o.title)}</text>`)
+  if (o.subtitle) out.push(`<text x="${left}" y="44" font-size="12" fill="${INK2}">${esc(o.subtitle)}</text>`)
+  for (let v = y0; v <= y1 + ys * 1e-6; v += ys) {
+    const y = Y(v).toFixed(1)
+    out.push(`<line x1="${left}" x2="${left + pw}" y1="${y}" y2="${y}" stroke="${GRID}" stroke-width="1"/>`)
+    out.push(`<text x="${left - 8}" y="${y}" font-size="11" fill="${INK2}" text-anchor="end" dominant-baseline="middle">${fmt(v, ys)}</text>`)
+  }
+  const base = Y(Math.max(y0, Math.min(y1, 0)))
+  o.groups.forEach((g, gi) => {
+    const gx = left + band * gi + (band - groupW) / 2
+    out.push(`<text x="${(left + band * (gi + 0.5)).toFixed(1)}" y="${top + ph + 18}" font-size="11" fill="${INK2}" text-anchor="middle">${esc(g)}</text>`)
+    o.series.forEach((s, k) => {
+      const v = s.values[gi]
+      if (!Number.isFinite(v)) return
+      const x = gx + k * (bw + gap)
+      const yv = Y(v)
+      const h = Math.abs(base - yv)
+      if (h < 0.5) return
+      const r = Math.min(4, h, bw / 2)
+      // A path square at the baseline and rounded at the data end (up for positive values, down for negative).
+      const up = yv < base
+      const yEnd = yv, yBase = base
+      const d = up
+        ? `M${x.toFixed(1)},${yBase.toFixed(1)} V${(yEnd + r).toFixed(1)} Q${x.toFixed(1)},${yEnd.toFixed(1)} ${(x + r).toFixed(1)},${yEnd.toFixed(1)} H${(x + bw - r).toFixed(1)} Q${(x + bw).toFixed(1)},${yEnd.toFixed(1)} ${(x + bw).toFixed(1)},${(yEnd + r).toFixed(1)} V${yBase.toFixed(1)} Z`
+        : `M${x.toFixed(1)},${yBase.toFixed(1)} V${(yEnd - r).toFixed(1)} Q${x.toFixed(1)},${yEnd.toFixed(1)} ${(x + r).toFixed(1)},${yEnd.toFixed(1)} H${(x + bw - r).toFixed(1)} Q${(x + bw).toFixed(1)},${yEnd.toFixed(1)} ${(x + bw).toFixed(1)},${(yEnd - r).toFixed(1)} V${yBase.toFixed(1)} Z`
+      out.push(`<path d="${d}" fill="${SERIES_COLOURS[k]}"/>`)
+      if (!labelled[k]) {
+        labelled[k] = true
+        const ty = up ? yv - 6 : base - 6
+        out.push(`<text x="${(x + bw / 2).toFixed(1)}" y="${ty.toFixed(1)}" font-size="10" fill="${INK}" text-anchor="middle">${esc(s.label ?? s.name)}</text>`)
+      }
+    })
+  })
+  out.push(`<line x1="${left}" x2="${left + pw}" y1="${base.toFixed(1)}" y2="${base.toFixed(1)}" stroke="${AXIS}" stroke-width="1"/>`)
+  out.push(`<text x="${left + pw / 2}" y="${top + ph + 40}" font-size="12" fill="${INK2}" text-anchor="middle">${esc(o.xLabel)}</text>`)
+  out.push(`<text transform="translate(18 ${top + ph / 2}) rotate(-90)" font-size="12" fill="${INK2}" text-anchor="middle">${esc(o.yLabel)}</text>`)
+  if (legendH) {
+    let x = left
+    const y = H - 16
+    o.series.forEach((s, k) => {
+      out.push(`<rect x="${x}" y="${y - 9}" width="10" height="10" rx="2" fill="${SERIES_COLOURS[k]}"/>`)
+      out.push(`<text x="${x + 16}" y="${y - 3}" font-size="12" fill="${INK}" dominant-baseline="middle">${esc(s.name)}</text>`)
+      x += 30 + s.name.length * 6.6
+    })
+  }
+  out.push('</svg>')
+  return out.join('\n')
+}

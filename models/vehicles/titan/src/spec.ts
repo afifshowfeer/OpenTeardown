@@ -327,11 +327,42 @@ export const DRIVELINE = {
   lockPositions: 4,
   /** A lock goes in only when the speed across it is under this, rpm at the lock. provisional */
   lockWindowRpm: 10,
+  /** The locks and the front drive's collar are dogs pushed by air: travel to the teeth, s; least air, bar; and the torque
+   *  through a dog above which its teeth will not slide out (wind-up holds it in), N·m at the dog: a return spring of
+   *  about 300 N at the fork against teeth of 0.06 m mean radius and friction 0.12 lets go near 150 N·m, and the teeth's
+   *  back-taper doubles that. provisional (phase 3) */
+  lockTravel: 0.15,
+  lockMinBar: 5,
+  lockHold: 300,
+  /** The front drive collar's synchroniser cone while it moves: friction capacity, N·m at the centre differential's front
+   *  side gear, and the slip over which it builds, rad/s. provisional (phase 3): between its two sides that gear turns
+   *  free, so a bare dog could never find the other side's speed on the move. */
+  frontCone: { capacity: 300, slipScale: 3 },
+  /** Turning parts behind the gearbox, kg·m² each at its own shaft (a propshaft's own half is added to each end).
+   *  provisional (phase 3) */
+  inertia: {
+    /** Transfer case input with its drop gears and the centre differential's carrier. */
+    transferCarrier: 0.25,
+    /** Each of the centre differential's side gears with its output shaft. */
+    transferSide: 0.04,
+    /** The front output beyond the front drive's collar. */
+    frontOutput: 0.03,
+    /** An inter-axle differential's carrier; each of its side gears (the through shaft, or the side on its own pinion). */
+    interAxleCarrier: 0.06,
+    interAxleSide: 0.03,
+    /** An axle's pinion with its yoke; its crown wheel with the differential's carrier and gears; each half-shaft with
+     *  its hub reduction's sun gear. */
+    pinion: 0.04,
+    axleCarrier: 0.6,
+    halfShaft: 0.06,
+  },
   /** Above this speed with any lock in, a warning shows, km/h. provisional: locks are not dropped by speed. */
   lockWarnKmh: 30,
-  /** Propshafts' torsional give: N·m/rad and N·m·s/rad; each shaft's inertia, kg·m². provisional */
+  /** Propshafts' torsional give: N·m/rad and N·m·s/rad; each shaft's inertia, kg·m². provisional. The damping (phase 3:
+   *  was 40) lumps what the shafts leave out, the joints' and splines' friction and the meshes' and bearings' drag: with
+   *  40 the clutched-out gearbox rang on its propshaft for seconds (damping ratio about 0.01); 400 gives about 0.1. */
   propStiffness: 40000,
-  propDamping: 40,
+  propDamping: 400,
   propInertia: 0.05,
   /** Losses: transfer case meshes, each differential, the crown wheel and the hub reduction's meshes. provisional */
   meshes: { transfer: 2, crown: 1, hub: 2 },
