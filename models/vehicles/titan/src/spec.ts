@@ -402,6 +402,10 @@ export const SUSPENSION = {
   rearBump: 0.15,
   rearRebound: 0.12,
   beamTwist: 0.25,
+  /** Bump stops under the rails over each rear axle's spring seat: an axle's end rises at most this much from static, m.
+   *  The trunnion's bump plus half the beams' difference (0.15 + 0.125) would put the axle 6 cm into the rails, which sit
+   *  0.21 m above the seats. provisional (phase 8, from the model's clearance check; phase 6 makes it a stop) */
+  rearEndStop: 0.2,
   /** Leaf friction, a share of the spring's load, smoothed over this travel speed... over 2 mm of travel. */
   leafFriction: 0.05,
   leafFrictionSmooth: 0.002,

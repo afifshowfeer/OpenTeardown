@@ -1,9 +1,9 @@
 /**
  * The Titan: a fictional 8x8 heavy chassis cab with real mechanics (TRUCK.md, task 12).
  *
- * Not yet a ModelPack and not in the explorer's MODELS: there is no model.glb or data.json until phase 8, and the truck
- * stays hidden from players until phase 9 (its own page and Test drive view). For now the pack is its specification and
- * the simulation's modules, read by the tests and the bench (tests/bench).
+ * Not yet a ModelPack and not in the explorer's MODELS: model.glb and data.json exist (phase 8, from blender/build.py and
+ * blender/exportData.ts) but the truck stays hidden from players until phase 9 (its own page and Test drive view). For now
+ * the pack is its specification, its model and the simulation's modules, read by the tests and the bench (tests/bench).
  */
 
 export { TITAN_SPEC } from './src/spec.ts'

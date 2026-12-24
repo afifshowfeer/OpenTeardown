@@ -108,6 +108,13 @@ precise enough to build from. The changes are provisional, like everything else 
 | Lock and front drive air | 5 bar to work | 5 bar to **start**; once moving or in, held down to **4.5 bar** | With no margin, at 5.0 bar a lock started, took its air, fell below 5 and dropped out, then started again every few milliseconds and emptied the auxiliary tank. |
 | Horn | 2 l/s | **2 l of free air a second** | Read as free air: 2 l/s at 8 bar would empty the 20 l tank by nearly 1 bar a second. |
 
+**Changed or added by phase 8, the model** (provisional):
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Rear bump stops | none: an axle end could rise 0.275 m (trunnion bump 0.15 m plus the beam's twist) | `SUSPENSION.rearEndStop` **0.2 m**: each rear axle's end rises at most 0.2 m from static at its spring seat, against rubber stops under the rails | The model's clearance check: only 0.21 m of room lies between a rear axle housing and the rails above it. Phase 6 makes it a stop in the sim. |
+| Ballast height (drawn only) | on the frame (`massProps.ts`: bottom at 1.25 m) | on a bed **0.46 m** above the rails, bottom at 1.71 m | The 2.3 m wide block overhangs the bogie's tyres, which reach 1.59 m at full articulation and swing in over the rails as the axle rolls. The sim still has the block on the frame: phase 6 decides (raise it, about 0.46 m more laden CG height, or narrow it to fit between the tyres). |
+
 **Added by phase 0** (provisional; the brief left them open): front dampers 8 / 20 kN·s/m (bump / rebound), front anti-roll
 bars 150 kN·m/rad, Cd·A 6.0 m², spring brake torque 9 kN·m a wheel, the air tanks (60, 60, 20, 20 l), the compressor (600 l/min
 at 1,800 rpm), chamber volumes, protection valve pressures, the engine's friction curve, the engine brake's growth with rpm,
