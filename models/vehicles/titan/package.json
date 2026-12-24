@@ -9,5 +9,8 @@
   },
   "scripts": {
     "bench": "node --experimental-strip-types tests/bench/run.ts"
+  },
+  "dependencies": {
+    "@openteardown/core": "*"
   }
 }

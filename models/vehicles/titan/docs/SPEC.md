@@ -108,6 +108,13 @@ precise enough to build from. The changes are provisional, like everything else 
 | Lock and front drive air | 5 bar to work | 5 bar to **start**; once moving or in, held down to **4.5 bar** | With no margin, at 5.0 bar a lock started, took its air, fell below 5 and dropped out, then started again every few milliseconds and emptied the auxiliary tank. |
 | Horn | 2 l/s | **2 l of free air a second** | Read as free air: 2 l/s at 8 bar would empty the 20 l tank by nearly 1 bar a second. |
 
+**Changed or added by phase 8, the model** (provisional):
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Rear bump stops | none: an axle end could rise 0.275 m (trunnion bump 0.15 m plus the beam's twist) | `SUSPENSION.rearEndStop` **0.2 m**: each rear axle's end rises at most 0.2 m from static at its spring seat, against rubber stops under the rails | The model's clearance check: only 0.21 m of room lies between a rear axle housing and the rails above it. Phase 6 makes it a stop in the sim. |
+| Ballast height (drawn only) | on the frame (`massProps.ts`: bottom at 1.25 m) | on a bed **0.46 m** above the rails, bottom at 1.71 m | The 2.3 m wide block overhangs the bogie's tyres, which reach 1.59 m at full articulation and swing in over the rails as the axle rolls. The sim still has the block on the frame: phase 6 decides (raise it, about 0.46 m more laden CG height, or narrow it to fit between the tyres). |
+
 **Added by phase 0** (provisional; the brief left them open): front dampers 8 / 20 kN·s/m (bump / rebound), front anti-roll
 bars 150 kN·m/rad, Cd·A 6.0 m², spring brake torque 9 kN·m a wheel, the air tanks (60, 60, 20, 20 l), the compressor (600 l/min
 at 1,800 rpm), chamber volumes, protection valve pressures, the engine's friction curve, the engine brake's growth with rpm,
@@ -138,9 +145,9 @@ Inertia about the centre of mass: roll about Z, pitch about X, yaw about Y; Iyz 
 |  | kg | CG Z, m | CG height, m | roll, kg·m² | pitch, kg·m² | yaw, kg·m² | Iyz, kg·m² |
 |---|---|---|---|---|---|---|---|
 | Sprung body, empty | 10600 | 1.213 | 1.255 | 6680 | 59925 | 59920 | 5883 |
-| Sprung body, full ballast | 26600 | -0.118 | 1.542 | 16441 | 105866 | 110214 | -870 |
+| Sprung body, full ballast | 26600 | -0.118 | 1.819 | 20597 | 110022 | 110214 | -7362 |
 | Whole truck, empty | 14200 | 0.857 | 1.084 | 9192 | 87921 | 87929 | 8429 |
-| Whole truck, full ballast | 30200 | -0.127 | 1.428 | 20666 | 130293 | 132938 | -647 |
+| Whole truck, full ballast | 30200 | -0.127 | 1.671 | 26754 | 136380 | 132938 | -7075 |
 
 ### Static axle and wheel loads, spring and tyre deflections
 
@@ -190,7 +197,7 @@ Grip 0.8 on dry asphalt at 24 kN a wheel, 8 % less per doubling of load; with 8x
 | Empty, 8x8 | 85 % | ∞ | 40 % |
 | Empty, 8x4 | 32 % | ∞ | – |
 | Full ballast, 8x8 | 78 % | 258 % | 25 % |
-| Full ballast, 8x4 | 49 % | 258 % | – |
+| Full ballast, 8x4 | 51 % | 258 % | – |
 | Clutch heat, laden start in L on 25 % | 687 N·m at the clutch | 72 kJ | +4.0 °C |
 
 ### Spring brakes (axles 3 and 4) holding on a grade
@@ -200,7 +207,7 @@ Grip 0.8 on dry asphalt at 24 kN a wheel, 8 % less per doubling of load; with 8x
 |  | brake alone | grip, facing uphill | grip, facing downhill | holds, uphill | holds, downhill | target up / down |
 |---|---|---|---|---|---|---|
 | Empty | 50 % | 33 % | 23 % | 33 % | 23 % | 25 % / 18 % |
-| Full ballast | 21 % | 50 % | 32 % | 21 % | 21 % | 18 % / 18 % |
+| Full ballast | 21 % | 52 % | 31 % | 21 % | 21 % | 18 % / 18 % |
 
 ### Service brakes: 80 to 0 km/h on dry asphalt with ABS
 
@@ -231,7 +238,7 @@ Springs in series with the tyres for the body; tyres and springs in parallel for
 | Body, empty: bounce and pitch (coupled) | 1.54 | 0.010 |
 |  | 2.77 | 0.017 |
 | Body, full ballast | 1.33 | 0.008 |
-|  | 1.64 | 0.010 |
+|  | 1.61 | 0.010 |
 | Front axle hop | 9.00 | 0.057 |
 | Front axle tramp (roll) | 9.84 | 0.062 |
 | Rear axle hop (both together) | 8.64 | 0.054 |
@@ -245,7 +252,7 @@ Rigid: atan(half track / CG height). Estimate: the body rolls on its springs and
 |  | rigid | with body roll (estimate) | target |
 |---|---|---|---|
 | Empty | 43.4° | 42.8° | ≥ 33° |
-| Full ballast | 35.7° | 31.9° | – |
+| Full ballast | 31.5° | 25.5° | – |
 
 ### Angles and turning
 

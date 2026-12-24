@@ -8,3 +8,6 @@ __pycache__/
 
 # Car texture generator cache (textures/make_textures.mjs)
 models/vehicles/aster-a1/textures/.cache/
+
+# The Titan's Blender file: rebuilt from blender/build.py
+models/vehicles/titan/blender/truck.blend

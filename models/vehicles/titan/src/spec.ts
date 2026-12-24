@@ -67,6 +67,10 @@ export const BALLAST = {
   width: 2.3,
   length: 3.0,
   density: 2400,
+  /** The block sits on a bed this far above the frame's top, m, on posts only where no wheel passes: the bogie's tyres swing
+   *  in over the rails at full articulation (phase 8's clearance check), and on the frame they would go 34 cm into a 2.3 m
+   *  block. provisional (phase 8 drew it, phase 6 put it in the mass model: the laden centre of mass rises with it) */
+  bed: 0.46,
 }
 
 /** Masses (2.1). The axle loads are the design's targets; the parts table below must sum to them (tests/spec.test.ts). */
@@ -389,8 +393,9 @@ export const SUSPENSION = {
   /** Travel from static, m: bump (up) and rebound (down). Rubber bump stops; rebound straps. */
   frontBump: 0.12,
   frontRebound: 0.14,
-  /** Dampers at the wheel, per side, N·s/m: bump and rebound (about 0.2 and 0.5 of critical). provisional */
-  frontDamper: { bump: 8000, rebound: 20000 },
+  /** Dampers at the wheel, per side, N·s/m: bump and rebound. provisional (phase 6 raised them from 8,000 and 20,000, with the
+   *  bogie's own below, so the drops of section 4 settle within 2 s: before, the body still bounced at 3 to 4 s) */
+  frontDamper: { bump: 22500, rebound: 56000 },
   /** Anti-roll bar, each front axle, N·m/rad of axle roll against the frame. provisional */
   frontBar: 150000,
   /** Rear bogie: a walking beam (the leaf spring) on each side, pivoting on a trunnion at the bogie's centre. Rate per
@@ -398,15 +403,81 @@ export const SUSPENSION = {
   rearSpring: 600000,
   rearProgressive: 3,
   rearSeatX: 0.5,
-  /** Trunnion travel from static, m (bump, rebound), and the most one axle's end may be above the other's, m. provisional */
+  /** Trunnion travel from static, m (bump, rebound), and the most one axle's end may be above the other's, m. provisional
+   *  (phase 6 raised beamTwist from 0.25: with axle 3 on section 4's 0.3 m step the free beam tilts 0.35 m against the frame,
+   *  and at 0.25 it lifted axle 4. The model shows the new limit when build.py next runs.) */
   rearBump: 0.15,
   rearRebound: 0.12,
-  beamTwist: 0.25,
+  beamTwist: 0.4,
+  /** Bump stops under the rails over each rear axle's spring seat: an axle's end rises at most this much from static, m.
+   *  The trunnion's bump plus half the beams' difference (0.15 + 0.125) would put the axle 6 cm into the rails, which sit
+   *  0.21 m above the seats. provisional (phase 8, from the model's clearance check; phase 6 makes it a stop) */
+  rearEndStop: 0.2,
+  /** Dampers on the bogie's axles, at each spring seat, N·s/m: bump and rebound. provisional (phase 6: with the leaves' friction
+   *  alone, 5 % of the load, a dropped truck bounced on its bogie for 4 s; many walking-beam bogies have them) */
+  rearDamper: { bump: 22500, rebound: 56000 },
   /** Leaf friction, a share of the spring's load, smoothed over this travel speed... over 2 mm of travel. */
   leafFriction: 0.05,
   leafFrictionSmooth: 0.002,
-  /** Frame twist between front and rear halves, N·m per degree (optional, phase 6). */
+  /** While the leaves hold (within the smoothing travel), the give is damped too: damping = the friction's stiffness there times
+   *  this, s (as the car's carcass, 0.04 s, is damped). Without it a bogie, which has no dampers, rings on its tyres for ever once
+   *  the motion is under 2 mm. provisional (phase 6) */
+  leafFrictionTime: 0.01,
+  /** Frame twist between front and rear halves, N·m per degree (optional, phase 6: chassis.ts, CHASSIS.twist). */
   frameTwist: 6000,
+}
+
+/**
+ * The chassis as the simulation holds it (phase 6, TRUCK.md 3.7): where the drawn model puts what the springs and links act at,
+ * the stops' rubber and steel, and the contact rule's figures for the truck's own body, axles and tyres. All provisional.
+ */
+export const CHASSIS = {
+  /** Steering axes either side of the centre line, m (blender/build.py KINGPIN_X: 25 mm inside the wheel's centre plane). */
+  kingpinX: 1.0,
+  /** Front dampers either side of the centre line, m (drawn 0.11 m outside the spring seats). */
+  damperX: 0.585,
+  /** The trunnion's height on the frame at rest, m (drawn). */
+  trunnionY: 0.86,
+  /**
+   * Rubber bump stops (front seats, the bogie's end stops under the rails, the trunnion's): pressed by p, the force rises as
+   * the car's stops do but ten times as stiff (k1 N/m after d1 m, k2 after d2), and damps by `damping` N·s/m once pressed
+   * past d1 (rubber gives back less than it takes).
+   */
+  stop: { k1: 400_000, d1: 0.01, k2: 4_000_000, d2: 0.03, damping: 100_000 },
+  /** Rebound straps (front axles), the trunnion's rebound and the walking beams' stops: steel, stiff, damped. */
+  strap: { stiffness: 5_000_000, damping: 50_000 },
+  /**
+   * Load sharing between the front axles: on each side a rocker on the frame between axle 1's spring's rear eye and axle 2's
+   * front eye, so both springs on that side carry the same load (as the bogie's beam shares the rear's), free up to `travel` m of
+   * difference between the two seats, then a steel stop. Off (0) the springs are independent. provisional (phase 6: without it a
+   * 0.5 m block under one front wheel lifts the other front wheel on that side off the ground, section 4's articulation row)
+   */
+  frontRocker: { on: 0, travel: 0.4 },
+  /**
+   * Frame twist (3.7, optional; on since phase 6 showed a rigid frame lifting the bogie's wheels on a 0.5 m block under axle 2):
+   * the frame behind `cutZ` (the bogie's trunnions, the ballast, the rear crossmember) rolls against the front half (cab, engine,
+   * front axles) about the rails' middle (`axisY`), on SUSPENSION.frameTwist, damped at `dampingRatio` of critical. provisional
+   */
+  twist: { on: 1, cutZ: 0.95, axisY: 1.09, dampingRatio: 0.2 },
+  /** The walking beam's own pivot friction at the trunnion, N·m per rad/s (a bronze bush, greased): damps bogie hop a little. */
+  beamPivotDamping: 2000,
+  /** A solid no taller than this above the ground under its middle (a stump, a stone, a low block) is ground to the tyres, m: the
+   *  truck's 1.2 m wheels climb it where the car's meet it as a wall (its rings and the patch). The body and axles still meet it.
+   *  PROVISIONAL: the tyre's radius less 0.1 m. */
+  tyreStep: 0.5,
+  /**
+   * The contact rule (contact.ts, task 10's CONTACT) for the truck's points: spring N/m, damper N·s/m, sliding friction,
+   * and the share of the spring given back coming away. Scaled from the car's body (2.5 MN/m, 60 kN·s/m for 1,150 kg) by about
+   * the mass: a frame rail resting on rock gives a few centimetres, not a bounce. Axle housings and the walking beams are
+   * steel castings on a lighter body; solids as the car's, three times as stiff.
+   */
+  contact: {
+    body: { stiffness: 20_000_000, damping: 400_000, friction: 0.4, rebound: 0.3 },
+    axle: { stiffness: 8_000_000, damping: 100_000, friction: 0.4, rebound: 0.3 },
+    solid: { stiffness: 1_200_000, damping: 450_000, friction: 0.4, rebound: 0.3 },
+  },
+  /** Contact points sampled over each drawn part's faces (chassisPoints.ts), m apart: under parts and their outer faces. */
+  sampleSpacing: 0.5,
 }
 
 export const STEERING = {
@@ -435,9 +506,10 @@ export const TYRE = {
   wheelMass: 170,
   wheelInertia: 36,
   studs: 10,
-  /** Vertical stiffness at 7 bar, N/m, and damping, N·s/m. provisional damping */
+  /** Vertical stiffness at 7 bar, N/m, and damping, N·s/m. provisional damping (phase 6: 2,000 was 2 % of critical for a wheel, and
+   *  a dropped truck was thrown back off its tyres; 6,000 is about 14 %) */
   stiffness: 1_100_000,
-  damping: 2000,
+  damping: 6000,
   pressureBar: 7,
   /** Peak grip as a share of the surface's (asphalt peak 1.0, so 0.8 on dry asphalt). Grip falls 8 % per doubling of
    *  load from `nominalLoad` (and rises as much per halving), as tyre.ts does; `nominalLoad` is a front wheel's static load,
@@ -608,7 +680,7 @@ export const TARGETS = {
 /** Everything above in one object, for the Blender build's JSON export (phase 8). */
 export const TITAN_SPEC = {
   AXLE_Z, GEOMETRY, BALLAST, MASS, PARTS, ENGINE, TURBO, ENGINE_BRAKE, CLUTCH, GEARBOX, FORWARD, REVERSE, DRIVELINE, AXLE_RATIO,
-  SUSPENSION, STEERING, TYRE, AIR, BRAKES, ELECTRICS, AERO, TARGETS, G,
+  SUSPENSION, CHASSIS, STEERING, TYRE, AIR, BRAKES, ELECTRICS, AERO, TARGETS, G,
 }
 
 export { G }
