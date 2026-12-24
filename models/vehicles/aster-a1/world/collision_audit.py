@@ -69,6 +69,14 @@ with open(os.path.join(DUMP, 'solids.json'), encoding='utf8') as f:
     FELT = json.load(f)
 GH = FELT['ground']
 GROUND = np.fromfile(os.path.join(DUMP, 'ground.f32'), dtype='<f4').reshape(GH['size'][1], GH['size'][0])
+_fine = FELT.get('fine') or {'step': 0.1, 'windows': []}
+FINE_STEP = _fine['step']
+FINE_W = [(w['origin'], w['size'], w['offset']) for w in _fine['windows']]
+FINE = np.fromfile(os.path.join(DUMP, 'fine.f32'), dtype='<f4') if FINE_W else np.zeros(0, dtype='<f4')
+COVER = np.zeros(GROUND.shape, dtype=bool)  # the 1 m cells some window touches: only points there are looked up again
+for (_x0, _y0), (_nx, _ny), _ in FINE_W:
+    _i0, _j0 = int(_x0 - GH['origin'][0]), int(_y0 - GH['origin'][1])
+    COVER[max(0, _j0):_j0 + int(_ny * FINE_STEP) + 2, max(0, _i0):_i0 + int(_nx * FINE_STEP) + 2] = True
 
 
 def ground(x, y):
@@ -79,7 +87,27 @@ def ground(x, y):
     j = np.floor(v).astype(np.int64)
     fu, fv = u - i, v - j
     g = GROUND
-    return (g[j, i] * (1 - fu) * (1 - fv) + g[j, i + 1] * fu * (1 - fv) + g[j + 1, i] * (1 - fu) * fv + g[j + 1, i + 1] * fu * fv)
+    out = (g[j, i] * (1 - fu) * (1 - fv) + g[j, i + 1] * fu * (1 - fv) + g[j + 1, i] * (1 - fu) * fv + g[j + 1, i + 1] * fu * fv)
+    if not FINE_W:
+        return out
+    # Over the shapes with steps (a ramp's side, a kerb), the highest felt ground within 10 to 20 cm: a drawn step face is the
+    # ground's own, felt by the ground, not a thing standing in the band.
+    shape = np.shape(out)
+    at = np.nonzero(np.broadcast_to(COVER[j, i], shape).reshape(-1))[0]
+    if not len(at):
+        return out
+    xf = np.broadcast_to(np.asarray(x, dtype=np.float64), shape).reshape(-1)[at]
+    yf = np.broadcast_to(np.asarray(y, dtype=np.float64), shape).reshape(-1)[at]
+    of = np.array(out, dtype=np.float64).reshape(-1)
+    for (x0, y0), (nx, ny), off in FINE_W:
+        m = (xf >= x0) & (xf <= x0 + (nx - 1) * FINE_STEP) & (yf >= y0) & (yf <= y0 + (ny - 1) * FINE_STEP)
+        if not m.any():
+            continue
+        ii = np.clip(np.floor((xf[m] - x0) / FINE_STEP).astype(np.int64), 0, nx - 2)
+        jj = np.clip(np.floor((yf[m] - y0) / FINE_STEP).astype(np.int64), 0, ny - 2)
+        w = FINE[off:off + nx * ny].reshape(ny, nx)
+        of[at[m]] = np.max([w[np.clip(jj + b, 0, w.shape[0] - 1), np.clip(ii + a, 0, w.shape[1] - 1)] for a in (-1, 0, 1, 2) for b in (-1, 0, 1, 2)], axis=0)
+    return of.reshape(shape) if shape else float(of[0])
 
 
 # ------------------------------------------------------------------ the drawn side
@@ -217,12 +245,42 @@ def felt_mask(s, x0, y0, cell, w, h, flat=False):
     ys = y0 + (np.arange(h) + 0.5) * cell
     X, Y = np.meshgrid(xs, ys)
     sh = s['shape']
+    if sh == 'hulls':
+        out = None
+        for p in s['pieces']:
+            m = felt_mask(p, x0, y0, cell, w, h, flat)
+            if m is not None:
+                out = m if out is None else out | m
+        return out
     if sh == 'cylinder':
         g = 0.0 if flat else float(ground(s['x'], s['y']))
         top = s['z1'] + (0.3 if s.get('low') else 0)
         if s['z0'] > g + BAND[1] or top < g + BAND[0]:
             return None
         return (X - s['x']) ** 2 + (Y - s['y']) ** 2 < s['radius'] ** 2
+    if sh == 'hull':
+        pts = s['points']
+        # In the band somewhere under it: its top over the lowest ground at its corners (a kerb's top level with the pad behind it
+        # stands over the road before it), its foot under the highest.
+        gc = np.zeros(1) if flat else np.asarray(ground(np.array([p[0] for p in pts]), np.array([p[1] for p in pts])), dtype=np.float64)
+        if s['z0'] > float(gc.max()) + BAND[1] or s['z1'] < float(gc.min()) + BAND[0]:
+            return None
+        inside = np.ones(X.shape, dtype=bool)
+        n = len(pts)
+        area2 = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
+        sgn = 1 if area2 > 0 else -1
+        for i in range(n):
+            ax, ay = pts[i]
+            bx, by = pts[(i + 1) % n]
+            inside &= sgn * ((bx - ax) * (Y - ay) - (by - ay) * (X - ax)) > 0
+        if not flat and inside.any():
+            # Felt in the band cell by cell, over each cell's own ground (a sign's board at roof height dips into the band only
+            # where the ground falls away under it).
+            jj, ii = np.nonzero(inside)
+            gz = np.asarray(ground(X[jj, ii], Y[jj, ii]), dtype=np.float64)
+            out = (s['z0'] > gz + BAND[1]) | (s['z1'] < gz + BAND[0])
+            inside[jj[out], ii[out]] = False
+        return inside
     if sh in ('box', 'ellipsoid'):
         cx, cy, cz = s['centre']
         g = 0.0 if flat else float(ground(cx, cy))
@@ -272,6 +330,13 @@ def felt_box(s):
     if sh == 'cylinder':
         r = s['radius']
         return (s['x'] - r, s['y'] - r, s['x'] + r, s['y'] + r)
+    if sh == 'hulls':
+        bs = [felt_box(p) for p in s['pieces']]
+        return (min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs))
+    if sh == 'hull':
+        xs = [p[0] for p in s['points']]
+        ys = [p[1] for p in s['points']]
+        return (min(xs), min(ys), max(xs), max(ys))
     if sh == 'box':
         r = math.hypot(s['size'][0], s['size'][1]) / 2
     elif sh == 'ellipsoid':
@@ -310,6 +375,18 @@ def measure(drawn, felt, cell):
     uncovered = (drawn & ~felt).sum() / max(1, drawn.sum())
     depth = reach(felt, drawn) if felt.any() else None
     return float(iou), gap, float(uncovered), depth
+
+
+def iou_within(drawn, felt):
+    """Intersection over union with one cell's tolerance (task 10 phase 2, provisional): a cell agrees when the other side
+    has something within one cell of it. On a 4 cm grid a 4 cm board or post cannot reach 0.9 by plain IoU however well it is
+    fitted (2 mm would do it); this is the figure the verdict uses, the plain one stays in the table."""
+    if not drawn.any() and not felt.any():
+        return 1.0
+    dd, df = dilate(drawn, True), dilate(felt, True)
+    agree = (felt & dd).sum() + (drawn & df).sum()
+    disagree = (felt & ~dd).sum() + (drawn & ~df).sum()
+    return float(agree / max(1, agree + disagree))
 
 
 def picture(path, drawn, felt, scale):
@@ -354,8 +431,16 @@ for kind, info in FELT['scatterKinds'].items():
     tree = any('crown' in m.name for m in o.data.materials) and info['solid'] is not None
     band = TRUNK if tree else BAND
     row['band'] = list(band)
+    if tree:
+        # Its trunk only: the needles and leaves (cards) are brushed through (docs/collision/kinds.md, task 10 phase 2).
+        mi = np.empty(len(o.data.loop_triangles), dtype=np.int64)
+        o.data.loop_triangles.foreach_get('material_index', mi)
+        trunk = np.array([not any(w in (m.name if m else '') for w in ('twigs', 'leaves')) for m in o.data.materials])
+        t = t[trunk[mi]]
     xy, _ = band_samples(co, t, flat=True, band=band)
     sol = info['solid']
+    fit = info.get('fit')
+    row['fitted'] = bool(fit)
     if len(xy) == 0:
         row.update(drawn=False, note='nothing drawn in the band')
         rows.append(row)
@@ -370,7 +455,13 @@ for kind, info in FELT['scatterKinds'].items():
     felt = np.zeros_like(drawn)
     if sol:
         s = dict(sol)
-        if s['shape'] == 'cylinder':
+        if fit and fit['shape'] == 'cylinder':
+            s = dict(shape='cylinder', x=fit['offset'][0], y=fit['offset'][1], radius=fit['radius'], z0=0, z1=fit['height'], low=fit['height'] < 1)
+        elif fit and fit['shape'] == 'ellipsoid':
+            s = dict(shape='ellipsoid', centre=[fit['offset'][0], fit['offset'][1], 0], radii=fit['radii'], yaw=fit['yaw'])
+        elif fit and fit['shape'] == 'hull':
+            s = dict(shape='hulls', pieces=[dict(shape='hull', points=p, z0=fit['z0'], z1=fit['height']) for p in fit['pieces']])
+        elif s['shape'] == 'cylinder':
             s.update(x=0, y=0, z0=0, z1=s['height'], low=s['height'] < 1)
         elif s['shape'] == 'box':
             s.update(centre=[0, 0, 0], yaw=0)
@@ -390,7 +481,7 @@ for kind, info in FELT['scatterKinds'].items():
         fm = felt_mask(s, x0, y0, CELL, W, H, flat=True)
         felt = fm if fm is not None else np.zeros_like(drawn)
     iou, gap, unc, depth = measure(drawn, felt, CELL)
-    row.update(drawn=True, iou=iou, gap=gap, uncovered=unc, depth=depth, at=[0, 0], solids=1 if sol else 0)
+    row.update(drawn=True, iou=iou, iou1=iou_within(drawn, felt), gap=gap, uncovered=unc, depth=depth, at=[0, 0], solids=1 if sol else 0)
     rows.append(row)
     pictures[row['object']] = (drawn, felt)
     picture(os.path.join(OUT, 'worst', f'scatter_{kind}.png'), drawn[::-1], felt[::-1], max(1, min(8, 600 // max(drawn.shape))))
@@ -541,6 +632,7 @@ with open(os.path.join(EXPORT, 'features.json'), encoding='utf8') as f:
 movables = FELT['movables']
 
 drawn_cover = {}  # solid index -> share of its felt slice with something drawn within GAP_MAX
+shells = []  # each drawn object's footprint, closed shells filled: (x0, y0, cell, mask, box), for solids inside one
 for gi, members in groups.items():
     box = pboxes[members]
     x0, y0 = box[:, 0].min(), box[:, 1].min()
@@ -595,10 +687,12 @@ for gi, members in groups.items():
     name = ('sight ' + ' + '.join(sights_here)) if sights_here else ' + '.join(sorted({lb.split('|')[0] for lb in labels}))
     rows.append({'object': name, 'near': best, 'source': 'sights_near.glb' if labels[0].startswith('sight') else 'objects.glb',
                  'at': [round(float(cx), 1), round(float(cy), 1)], 'size': [round(float(x1 - x0), 1), round(float(y1 - y0), 1)], 'written': written,
-                 'drawn': True, 'cell': cell, 'iou': iou, 'gap': gap, 'uncovered': unc, 'depth': depth,
+                 'drawn': True, 'cell': cell, 'iou': iou, 'iou1': iou_within(drawn, felt), 'gap': gap, 'uncovered': unc, 'depth': depth,
                  'solids': len(froms), 'from': sorted(set(froms))[:6], 'parts': len(members)})
     rows[-1]['key'] = f"{name} @ {round(cx)},{round(cy)}"
     pictures[rows[-1]['key']] = (drawn, felt)
+    if drawn.any():
+        shells.append((i0 * cell, j0 * cell, cell, drawn, (x0, y0, x1, y1)))
 log('objects measured')
 
 # Solids with nothing drawn.
@@ -606,6 +700,15 @@ nothing = []
 for k, s in enumerate(solids):
     if drawn_cover.get(k, 0.0) < 0.5:
         b = sboxes[k]
+        # A piece inside a closed building (its walls far off) is drawn round, not nothing: measured against the building's
+        # footprint with its inside filled, as the building's own row is.
+        for sx0, sy0, sc, sm, sb in shells:
+            if sb[0] <= b[0] and sb[1] <= b[1] and sb[2] >= b[2] and sb[3] >= b[3]:
+                fm = felt_mask(s, sx0, sy0, sc, sm.shape[1], sm.shape[0])
+                if fm is not None and fm.any():
+                    drawn_cover[k] = max(drawn_cover.get(k, 0.0), float((fm & sm).sum() / fm.sum()))
+        if drawn_cover.get(k, 0.0) >= 0.5:
+            continue
         cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
         fm = felt_mask(s, b[0] - 0.1, b[1] - 0.1, 0.05, int((b[2] - b[0]) / 0.05) + 5, int((b[3] - b[1]) / 0.05) + 5)
         if fm is None or not fm.any():
@@ -621,9 +724,12 @@ def verdict(r):
     if not r.get('drawn'):
         return 'ground'
     if r['written'] != 'solid':
+        # Plants the recipe writes as drive-through (docs/collision/kinds.md) are meant to be felt by nothing.
+        if r['written'] == 'drive-through' and r['source'] == 'scatter.glb':
+            return 'drive-through'
         return 'nothing felt' if r['written'] == 'drive-through' else r['written']
     bad = []
-    if r['iou'] < IOU_MIN:
+    if r.get('iou1', r['iou']) < IOU_MIN:
         bad.append('IoU')
     if r['gap'] is None or r['gap'] > GAP_MAX:
         bad.append('gap')
@@ -650,6 +756,16 @@ for i, r in enumerate(worst):
     scale = max(1, min(8, 600 // max(d.shape)))
     r['picture'] = f'worst/{i + 1:02d}.png'
     picture(os.path.join(OUT, r['picture']), d[::-1], fe[::-1], scale)  # north up
+if OPT.get('pictures') in ('fails', 'all'):
+    # Every failing object's picture, for fitting (`--pictures fails`; `all`: every solid object's, for before and after),
+    # named by where it is.
+    os.makedirs(os.path.join(OUT, 'fails'), exist_ok=True)
+    for r in solid_rows:
+        if (OPT['pictures'] == 'all' or r['verdict'].startswith('fails')) and not r['object'].startswith('scatter'):
+            d, fe = pictures[r.get('key', r['object'])]
+            at = r.get('at', [0, 0])
+            picture(os.path.join(OUT, 'fails', f"{'sight' if r['object'].startswith('sight') else 'obj'}_{at[0]:.0f}_{at[1]:.0f}.png"),
+                    d[::-1], fe[::-1], max(1, min(8, 600 // max(d.shape))))
 
 
 def fm(v, unit=' m', none='> 2 m'):
@@ -675,8 +791,8 @@ L.append('# Collision audit\n')
 L.append(f"Made by `world/collision_audit.py` on {summary['date']} from `world/export` (objects.glb, sights_near.glb, scatter.glb) "
          'against the game\'s own solids (`docs/collision/solids.ts`, from `src/world/terrain.ts`). Headless; the open world.blend is not touched.\n')
 L.append(f'Band: {BAND[0]} to {BAND[1]} m above the felt ground (provisional), seen from above; grid {CELL * 100:.0f} cm (coarser for objects over 100 m, '
-         'given per row). Criteria (PERF_PHYSICS_REVAMP.md section 3): a solid passes with intersection over union ≥ 0.9 and no felt '
-         'edge more than 10 cm outside the drawn one. Distances are within about 8 % plus one cell.\n')
+         'given per row). Criteria (PERF_PHYSICS_REVAMP.md section 3): a solid passes with intersection over union ≥ 0.9 (counted '
+         'with one cell\'s tolerance, "IoU ±1 cell": provisional, task 10 phase 2) and no felt edge more than 10 cm outside the drawn one. Distances are within about 8 % plus one cell.\n')
 L.append('**Written kinds:** solid (something is felt there), movable (a cone or prop knocked over), drive-through (drawn in the band, '
          'nothing felt), ground (nothing drawn in the band: flat things, kerbs, paint, low stones and logs, which the ground height carries).\n')
 L.append('## Summary\n')
@@ -689,12 +805,12 @@ L.append(f"| drawn ground (WB_ground meshes) standing {BAND[0]} m or more above 
          f"{', '.join(str([round((p.box[0] + p.box[2]) / 2), round((p.box[1] + p.box[3]) / 2)]) for p in raised_top[:5])} |")
 L.append(f"| meshes with nothing in the band (ground), by material | {', '.join(f'{k} {v}' for k, v in sorted(flat_parts.items()))} |\n")
 L.append('## The scatter, kind by kind (at scale 1; every placement is the same shape turned and scaled)\n')
-L.append('| kind | placements | written | IoU | worst gap | uncovered drawn | how deep | verdict |\n|---|---|---|---|---|---|---|---|')
+L.append('| kind | placements | written | IoU | IoU ±1 cell | worst gap | uncovered drawn | how deep | verdict |\n|---|---|---|---|---|---|---|---|---|')
 for r in rows:
     if r['object'].startswith('scatter'):
-        L.append(f"| {r['object'][8:]} | {r.get('count', '')} | {r['written']} | {r.get('iou', 0):.2f} | {fm(r.get('gap'))} | "
+        L.append(f"| {r['object'][8:]} | {r.get('count', '')} | {r['written']} | {r.get('iou', 0):.2f} | {r.get('iou1', 0):.2f} | {fm(r.get('gap'))} | "
                  f"{r.get('uncovered', 0) * 100:.0f} % | {fm(r.get('depth'))} | {r['verdict']} |" if r.get('drawn') else
-                 f"| {r['object'][8:]} | {r.get('count', '')} | {r['written']} | | | | | {r['verdict']} ({r.get('note', '')}) |")
+                 f"| {r['object'][8:]} | {r.get('count', '')} | {r['written']} | | | | | | {r['verdict']} ({r.get('note', '')}) |")
 L.append('\n## The ten worst\n')
 for i, r in enumerate(worst):
     L.append(f"{i + 1}. **{r['object']}** {('near ' + r['near']) if r.get('near') else ''} at {r.get('at')}: IoU {r['iou']:.2f}, "
@@ -702,13 +818,13 @@ for i, r in enumerate(worst):
              f"![]({r['picture']})")
 L.append('\nPictures: north up, grey drawn only (the car goes into it), red felt only (an invisible wall), green both.\n')
 L.append('## Every drawn object\n')
-L.append('| object | near | at | written | IoU | worst gap | uncovered drawn | how deep | solids | verdict |\n|---|---|---|---|---|---|---|---|---|---|')
+L.append('| object | near | at | written | IoU | IoU ±1 cell | worst gap | uncovered drawn | how deep | solids | verdict |\n|---|---|---|---|---|---|---|---|---|---|---|')
 for r in sorted([r for r in rows if not r['object'].startswith('scatter') and r.get('drawn')], key=lambda r: (r['verdict'] == 'passes', -badness(r))):
     if r['written'] == 'solid':
-        L.append(f"| {r['object']} | {r.get('near', '')} | {r['at']} | solid | {r['iou']:.2f} | {fm(r['gap'])} | {r['uncovered'] * 100:.0f} % | "
+        L.append(f"| {r['object']} | {r.get('near', '')} | {r['at']} | solid | {r['iou']:.2f} | {r.get('iou1', r['iou']):.2f} | {fm(r['gap'])} | {r['uncovered'] * 100:.0f} % | "
                  f"{fm(r['depth'])} | {r['solids']} | {r['verdict']} |")
     else:
-        L.append(f"| {r['object']} | {r.get('near', '')} | {r['at']} | {r['written']} | | | 100 % | | 0 | {r['verdict']} |")
+        L.append(f"| {r['object']} | {r.get('near', '')} | {r['at']} | {r['written']} | | | | 100 % | | 0 | {r['verdict']} |")
 L.append('\n## Solids with nothing drawn\n')
 L.append('| solid | from | at | share with something drawn within 10 cm | felt area |\n|---|---|---|---|---|')
 for s in sorted(nothing, key=lambda s: -s['area']):

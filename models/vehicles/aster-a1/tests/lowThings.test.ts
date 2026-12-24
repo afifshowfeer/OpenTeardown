@@ -60,24 +60,28 @@ test('low things: what the tyre climbs is what is drawn, within 1 cm up or, on t
   assert.deepEqual(Object.keys(n).sort(), ['Scatter_driftwood', 'Scatter_rock_s', 'Scatter_stump'])
 })
 
-test('low things: everything under 0.45 m is ground and no solid, everything larger a solid, a boulder as an ellipsoid', { skip }, (t) => {
+test('low things: everything under 0.45 m is ground and no solid, everything larger solid (its pieces fitted to the model)', { skip }, (t) => {
   const { data, T, bare } = world()
-  let low = 0, high = 0
+  let low = 0, high = 0, rocks = 0
   for (const [name, kind] of Object.entries(data.scatter!.kinds)) {
     if (!kind.solid) continue
+    // Task 10 phase 2: a kind fitted to its model as hull pieces is that many solids a placement.
+    const each = kind.fit?.shape === 'hull' ? kind.fit.pieces.length : 1
     for (const [x, y, , , scale] of kind.placements) {
       const ground: boolean = solidHeight(kind.solid, scale) < LOW
       const here = T.lowThings.some((k) => k.x === x && k.y === y)
       assert.equal(here, ground, `${name} at (${x}, ${y})`)
       if (ground) low++
-      else high++
+      else {
+        high += each
+        if (/rock|outcrop/.test(name)) rocks++
+      }
     }
   }
   assert.equal(T.solids.length, bare.solids.length + high)
   assert.equal(T.lowThings.length, low)
-  const round = T.solids.filter((s) => s.shape === 'ellipsoid').length
-  t.diagnostic(`${low} low things to climb, ${high} solids, ${round} of them boulders`)
-  assert.ok(low > 2000 && round > 1000)
+  t.diagnostic(`${low} low things to climb, ${high} scatter solids, ${rocks} rocks among them`)
+  assert.ok(low > 2000 && rocks > 1000)
 })
 
 /** A stone on nearly level, clear land: rising at least `least` above it, the nearest such to the yard. */

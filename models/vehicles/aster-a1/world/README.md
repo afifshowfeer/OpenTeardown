@@ -20,7 +20,7 @@ path = r"C:\Users\AFIF\Downloads\openteardown\mod 2\OpenTeardown\models\vehicles
 exec(open(path, encoding="utf-8").read(), {"__file__": path, "__name__": "__main__", "WB_ARGS": ["--save"]})
 ```
 
-The modules in `wb/` are reloaded on every run. It takes about 20 s. Options: `--save` (write `world.blend`),
+The modules in `wb/` are reloaded on every run. It takes about 20 s (plus about 3.5 min for the collision stage when it exports). Options: `--save` (write `world.blend`),
 `--no-export`, `--no-car`, `--res 1k|2k|4k` (texture size), `--zones yard,town` (build only those zone modules; the
 rest of the island is always built), `--out DIR` (export somewhere else, for trial runs), `--blend FILE` (save the
 .blend somewhere else; implies `--save`), `--sights` (only the sights along the roads, into an export that is already there:
@@ -76,6 +76,9 @@ ground poking through roads, level areas, and that the export files match their 
 | `wb/impostor.py` | Trees and the bush: rounded crown normals, shade inside the crown, the far pictures (colour and normals, 8 directions, 2 heights), and how well each version matches the near one |
 | `bake_textures.mjs` | Every exported texture as KTX2 (Basis), whole and at half size for phones |
 | `wb/scene.py` | Blender helpers (collections named `WB_*`, fast mesh building) |
+| `wb/collision.py` | Task 10 phase 2: every solid object's collision worked out from its drawn mesh (the build's `collision` stage, after the export, about 3.5 min), by the kinds in `docs/collision/kinds.md`; writes the pieces to `collision.bin`, leaves out the hand-written solids they cover, fits each solid scatter kind (`fit` in `scatter.json`), writes `collision.json` (counts) and keeps `world.json`'s sizes right |
+| `wb/footprint.py` | The footprint arithmetic behind it (numpy): a mesh's cells in a height band on a 4 cm grid, things of touching cells, convex hulls, cutting a thing into convex pieces that fill their hulls and stand nowhere more than 8 cm past what is drawn, thin pieces made 12 cm thick |
+| `collision_run.py` | `wb/collision.py` alone on a world already built (headless, into an export folder): for trying the fit without a rebuild |
 
 ## Progress, steps 4 to 7
 
@@ -330,6 +333,16 @@ Merge to-do (shared files):
   0.25 m along its length (the lighthouse's top, the ships) cut into pieces along it, each as high as the thing is there
   (`PIECE_FALL`). Test: `tests/worldSights.test.ts` (no sight's solid over the ground anywhere under it). Fitting each sight's
   collision to its drawing is task 10 phase 3.
+- [x] Collision for everything (2026-12-25, task 10 phase 2): the build's `collision` stage (`wb/collision.py`, after the export)
+  works out every solid drawn object's collision from its mesh, by the kinds in `docs/collision/kinds.md` (an object no row
+  matches stops the build): what it draws 0.2 to 1.4 m over the felt ground (and 1.4 to 1.9 m where that reaches further), on a
+  4 cm grid, cut into convex pieces that fill their hulls and stand nowhere more than 8 cm past the drawing, each from 0.3 m
+  under the ground to the top of what is drawn over it (`wb/footprint.py`). 7,393 pieces from 60 objects, written to
+  `export/collision.bin` (zlib, 99 KB; the game reads it in `terrain.ts addFitted`); the 329 hand-written solids they cover are
+  left out of `features.json`, and two gantry beams 5.1 m up (out of the car's reach) are switched off. Each solid scatter kind
+  is fitted to its model the same way (`fit` in `scatter.json`: trees a post round the trunk, the forked broadleaf and every
+  rock and log as pieces). `collision_run.py` runs the stage alone on a built world. The audit (`collision_audit.py`) passes
+  every object and scatter row outside the sights (phase 3's); `check.py` checks the pieces. First load 29.77 MB, phones 17.94.
 
 ## Things learned the hard way
 
@@ -381,3 +394,10 @@ Merge to-do (shared files):
 - Merged meshes can still have moving parts: rewrite a thing's own vertices in place (`worldMovables.ts`), with no draw call and no second material.
 - `Math.hypot` is several times dearer than a square root, and it fills the memory with boxed numbers. Not in the physics' inner loops.
 - Never edit `src/` while `capture.mjs` runs: the page reloads under it.
+- Fitting a drawn object's collision: limit how far a piece may stand past the drawing, not how full its hull is. A cap on the number of
+  pieces left a dotted row of bolts as one long strip (an invisible wall 36 cm off a barrier rail); small pieces must pass the depth
+  test too. Measure "how far" the way the audit does (its octagonal steps), or a piece that passes here fails there by one cell.
+- A ramp's or kerb's side is a step in `height()`: judged against a 1 m grid of the ground it looks like a wall standing in the
+  band. Over the shapes with steps the audit and the fit both take the highest ground within 10 to 20 cm (10 cm windows from
+  `docs/collision/solids.ts`).
+- Collision data counts against the first load: 7,393 pieces were 1.8 MB as JSON and 99 KB as 2 cm integers, deflated.

@@ -237,6 +237,32 @@ def game_reads(out):
     else:
         print("  skip  scatter.json against scatter.plan() (only with every zone, and a scatter export)")
 
+    # Collision from the drawn model (task 10 phase 2, wb/collision.py, docs/collision/kinds.md).
+    col_path = os.path.join(out, "collision.json")
+    check(os.path.exists(col_path), "collision.json: the world build worked out collision from the drawn model")
+    if os.path.exists(col_path):
+        col = json.load(open(col_path, encoding="utf-8"))
+        feats = json.load(open(os.path.join(out, "features.json"), encoding="utf-8"))["features"]
+        from wb import collision as wbc
+        fitted = wbc.read_bin(out)
+
+        def sound(f):
+            pts = np.array(f["points"], dtype=float)
+            return len(pts) >= 3 and np.isfinite(pts).all() and np.isfinite([f["z0"], f["z1"]]).all() and f["z1"] > f["z0"] + 0.1
+        bad = [f.get("from") for f in fitted if not sound(f)]
+        check(len(fitted) == col["pieces"] and not bad, f"collision: {len(fitted)} pieces in collision.bin from {col['objects'].get('solid', 0)} "
+              f"solid objects, every one a sound shape" + (f" ({bad[:3]})" if bad else ""))
+        # Sights' own solids wait for phase 3; signs are solid only when they say so.
+        live_hand = [f.get("name") or f["kind"] for f in feats if not f.get("fitted") and not str(f.get("name", "")).startswith("sight_")
+                     and ((f["kind"] in ("solid", "wall", "barrier") and f.get("solid", True) is not False)
+                          or (f["kind"] == "sign" and f.get("solid")))]
+        check(not live_hand, f"collision: no hand-written solid left beside the fitted ones ({len(col['replaced'])} replaced, "
+              f"{len(col['undrawn'])} with nothing drawn switched off)" + (f": {live_hand[:5]}" if live_hand else ""))
+        if os.path.exists(sc_path):
+            sj = json.load(open(sc_path, encoding="utf-8"))["kinds"]
+            unfit = [k for k, v in sj.items() if v.get("solid") and "fit" not in v]
+            check(not unfit, f"collision: every solid scatter kind fitted to its model {unfit}")
+
 
 if os.path.isdir(out) and os.path.exists(os.path.join(out, "height.json")):
     game_reads(out)

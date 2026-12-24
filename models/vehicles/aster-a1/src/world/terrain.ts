@@ -18,7 +18,7 @@
  * No 3D code: runs under node (tests) and in the browser (loadTerrain).
  */
 
-import { movable, type Ground, type MovableSpec, type Solid, type SurfaceGrip } from './ground.ts'
+import { hull, movable, type Ground, type MovableSpec, type Solid, type SurfaceGrip } from './ground.ts'
 import { decodeGreyPngAsync, inflateAsync, unpackHeights } from './terrainPng.ts'
 import { RockField, type RockFieldHeader } from './rockField.ts'
 import {
@@ -203,6 +203,10 @@ export class Terrain implements Ground {
   readonly roads: RoadModel[]
   readonly features: Feature[]
   readonly solids: Solid[] = []
+  /** Where each scatter kind's solids start in `solids` (index, kind), for the collision audit's labels. */
+  readonly scatterRuns: [number, string][] = []
+  /** The pieces from collision.bin: where they start in `solids`, and each one's drawn object (for the collision audit). */
+  fitted: { start: number; objects: string[]; index: Uint16Array } | null = null
   /** Grips by surface id. */
   readonly grips: SurfaceGrip[] = []
   readonly surfaceIds: Record<string, number>
@@ -307,7 +311,7 @@ export class Terrain implements Ground {
     this.buildLowThings(data.scatter ?? null)
     this.grid.finish()
     this.nearGrid.finish()
-    this.buildSolids(data.features, data.scatter ?? null)
+    this.buildSolids(data.features, data.scatter ?? null, data.collision ?? null)
     this.buildFeatureIndex(data.features)
   }
 
@@ -980,6 +984,8 @@ export class Terrain implements Ground {
       const ca = Math.abs(Math.cos(s.yaw)), sa = Math.abs(Math.sin(s.yaw))
       const hx = (s.size[0] * ca + s.size[1] * sa) / 2, hy = (s.size[0] * sa + s.size[1] * ca) / 2
       b = { x0: s.centre[0] - hx, y0: s.centre[1] - hy, x1: s.centre[0] + hx, y1: s.centre[1] + hy }
+    } else if (s.shape === 'hull') {
+      b = { x0: s.x - s.r, y0: s.y - s.r, x1: s.x + s.r, y1: s.y + s.r }
     } else {
       b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
       for (const p of s.points) {
@@ -1012,14 +1018,20 @@ export class Terrain implements Ground {
     }
   }
 
-  private buildSolids(features: Feature[], scatter: ScatterJson | null): void {
+  private buildSolids(features: Feature[], scatter: ScatterJson | null, pieces: TerrainData['collision']): void {
+    if (pieces) this.addFitted(pieces.header, pieces.bytes)
     for (const f of features) {
+      // Hand solids the world build has replaced with ones fitted to the drawn mesh, or that stand where nothing is drawn.
+      if ((f.kind === 'solid' || f.kind === 'wall') && f.solid === false) continue
       if (f.kind === 'solid') {
         if (f.shape === 'cylinder') {
           const h = f.height ?? 2
           this.addSolid({ shape: 'cylinder', x: f.centre[0], y: f.centre[1], radius: f.radius, z0: f.centre[2] - h / 2, z1: f.centre[2] + h / 2 })
         } else if (f.shape === 'box') {
           this.addSolid({ shape: 'box', centre: [f.centre[0], f.centre[1], f.centre[2]], size: [f.size[0], f.size[1], f.size[2]], yaw: f.yaw ?? 0 })
+        } else if (f.shape === 'hull') {
+          // A piece of a drawn object, worked out by the world build (wb/collision.py).
+          this.addSolid(hull(f.points, f.z0, f.z1))
         }
       } else if (f.kind === 'wall') {
         this.addWall(f.points, null, f.height, f.thickness ?? 0.1)
@@ -1047,11 +1059,28 @@ export class Terrain implements Ground {
       }
     }
     if (scatter) {
-      for (const kind of Object.values(scatter.kinds)) {
+      for (const [name, kind] of Object.entries(scatter.kinds)) {
         const sol = kind.solid
         if (!sol) continue
+        this.scatterRuns.push([this.solids.length, name])
+        const fit = kind.fit
         for (const [x, y, z, yaw, sc] of kind.placements) {
           if (kind.top && solidHeight(sol, sc) < LOW) continue // ground, not a solid: buildLowThings
+          if (fit) {
+            // Fitted to the model by the world build: its own axes turned by yaw and scaled.
+            const c = Math.cos(yaw), s = Math.sin(yaw)
+            const at = (u: number, v: number): [number, number] => [x + sc * (c * u - s * v), y + sc * (s * u + c * v)]
+            if (fit.shape === 'cylinder') {
+              const [px, py] = at(fit.offset[0], fit.offset[1])
+              this.addSolid({ shape: 'cylinder', x: px, y: py, radius: fit.radius * sc, z0: z, z1: z + fit.height * sc, low: fit.height * sc < 1 })
+            } else if (fit.shape === 'ellipsoid') {
+              const [px, py] = at(fit.offset[0], fit.offset[1])
+              this.addSolid({ shape: 'ellipsoid', centre: [px, py, z], radii: [fit.radii[0] * sc, fit.radii[1] * sc, fit.radii[2] * sc], yaw: yaw + fit.yaw })
+            } else {
+              for (const piece of fit.pieces) this.addSolid(hull(piece.map((p) => at(p[0], p[1])), z + fit.z0 * sc, z + fit.height * sc))
+            }
+            continue
+          }
           if (sol.shape === 'cylinder') this.addSolid({ shape: 'cylinder', x, y, radius: sol.radius * sc, z0: z, z1: z + sol.height * sc, low: sol.height * sc < 1 })
           else if (sol.shape === 'box') {
             this.addSolid({ shape: 'box', centre: [x, y, z], size: [sol.size[0] * sc, sol.size[1] * sc, sol.size[2] * sc], yaw })
@@ -1064,6 +1093,31 @@ export class Terrain implements Ground {
     }
     this.solidGrid.finish()
     this.solidStamp = new Int32Array(this.solids.length)
+  }
+
+  /** collision.bin (wb/collision.py `write_bin`): every solid drawn object cut into convex pieces at build time. */
+  private addFitted(head: Feature, bytes: Uint8Array): void {
+    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    const xy: number = head.unit_xy, uz: number = head.unit_z
+    const n = v.getInt32(0, true)
+    const objects = new Uint16Array(n)
+    this.fitted = { start: this.solids.length, objects: head.objects as string[], index: objects }
+    let o = 4
+    for (let i = 0; i < n; i++) {
+      objects[i] = v.getUint16(o, true)
+      const k = v.getUint8(o + 2)
+      const z0 = v.getInt16(o + 3, true) * uz, z1 = v.getInt16(o + 5, true) * uz
+      let x = v.getInt16(o + 7, true), y = v.getInt16(o + 9, true)
+      o += 11
+      const pts: [number, number][] = [[x * xy, y * xy]]
+      for (let j = 1; j < k; j++) {
+        x += v.getInt16(o, true)
+        y += v.getInt16(o + 2, true)
+        o += 4
+        pts.push([x * xy, y * xy])
+      }
+      this.addSolid(hull(pts, z0, z1))
+    }
   }
 
   private buildFeatureIndex(features: Feature[]): void {
@@ -1123,10 +1177,13 @@ export async function loadTerrain(base: string, fetchFn: typeof fetch = fetch): 
     json<ScatterJson>('scatter.json').catch(() => null),
   ])
   const field = features.features.find((f) => f.kind === 'rock_field')
-  const [img, inflated, fieldBytes] = await Promise.all([decodeGreyPngAsync(png), inflateAsync(heightBytes),
-    field ? bytes(field.file).then(inflateAsync) : Promise.resolve(null)])
+  const pieces = features.features.find((f) => f.kind === 'collision')
+  const [img, inflated, fieldBytes, pieceBytes] = await Promise.all([decodeGreyPngAsync(png), inflateAsync(heightBytes),
+    field ? bytes(field.file).then(inflateAsync) : Promise.resolve(null),
+    pieces ? bytes(pieces.file).then(inflateAsync) : Promise.resolve(null)])
   return new Terrain({
     heightHeader, heights: unpackHeights(inflated, heightHeader.size[0], heightHeader.size[1]), surfaceHeader, surfaceIds: img.pixels, roads,
     features: features.features, scatter, rockField: field && fieldBytes ? { header: field, bytes: fieldBytes } : null,
+    collision: pieces && pieceBytes ? { header: pieces, bytes: pieceBytes } : null,
   })
 }

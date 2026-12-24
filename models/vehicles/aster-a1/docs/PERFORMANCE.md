@@ -183,3 +183,34 @@ everywhere.
 corner's own motion, the wheels' spin and the engine's flywheel; the engine's work is the drivetrain's own sum, every step
 (on the rev limiter the frame's last step alone counted nothing). New recordings saved before a change to the simulation's
 state go to `docs/bugs/fixed/`, where `tests/void.test.ts` plays them and wants no event.
+
+### Phase 2: collision for everything (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 2, lane A, branch `feature/perf-collision`. Findings in that file's section 7.
+
+**Collision audit** (`docs/collision/audit.md`, `world/collision_audit.py`: felt against drawn, 0.2 to 1.4 m over the ground,
+4 cm cells; a row passes at IoU within one cell ≥ 0.9 and no felt edge more than 10 cm outside the drawn one):
+
+| | Phase 1's world | Phase 2 |
+|---|---|---|
+| Objects passing (of 320, besides 28 movables) | 169 | **320** |
+| Objects with nothing felt | 44 | **0** |
+| Solid scatter kinds passing (of 12) | 3 | **12** |
+| Sights passing (of 71, phase 3's; 6 more lie flat) | 5 | 5 |
+
+| Fuzz | Phase 1 (501.9 km, seed 15) | Phase 2 (505.0 km, seeds 16 and 17) |
+|---|---|---|
+| Falls, launches, NaN, safety-net resets | 0, 0, 0, 0 | **0, 0, 0, 0** |
+| Rightings (after a roll) | 59 | 40 |
+| Episodes ending stuck / blocked | 1,165 / 2,604 | 1,062 / 2,746 |
+
+`docs/physics/fuzz/2026-12-25-phase2-a/` and `-b/`.
+
+**What the build makes:** 7,393 convex pieces from 60 objects in `world/export/collision.bin` (2 cm integers, deflated:
+99 KB; as JSON 1.8 MB, which broke the first-load budget), replacing 329 hand-written solids. First load 29.77 MB (Full),
+17.94 MB (Light). The build's `collision` stage takes about 3.5 minutes.
+
+**Physics a frame** (this PC, best of 8 goes of 15 frames, `tests/cost.test.ts`): forest trail 1.08 ms, rock garden 0.83,
+long straight 0.51, ridge descent beside its barriers 0.61; 105 to 120 ground lookups a millisecond. The PC was slower that
+night: phase 1's own code on phase 1's world took 1.02 to 1.03 ms on the trail in the same lock hold (0.49 when phase 1 was
+measured), so the pieces add nothing measurable. To be timed again on a quiet PC.

@@ -23,7 +23,7 @@ import { geometryFrom, type SteeringGeometry } from './steering.ts'
 import { ACROSS, ANGLES, COS, LINES, press, Pressed, SIN } from './contactPatch.ts'
 import { patchyGrip } from './looseGround.ts'
 import { isLoose, TYRE } from './tyre.ts'
-import type { Ground, Solid, SurfaceGrip } from '../world/ground.ts'
+import type { Ground, HullSolid, Solid, SurfaceGrip } from '../world/ground.ts'
 import { ASPHALT } from '../world/ground.ts'
 import { length2, length3 } from '../world/lengths.ts'
 
@@ -751,6 +751,7 @@ export class Vehicle {
       if (s.shape === 'cylinder') { x = s.x; y = s.y; r = s.radius }
       else if (s.shape === 'ellipsoid') { x = s.centre[0]; y = s.centre[1]; r = Math.max(s.radii[0], s.radii[1]) }
       else if (s.shape === 'box') { x = s.centre[0]; y = s.centre[1]; r = 0.5 * Math.hypot(s.size[0], s.size[1]) }
+      else if (s.shape === 'hull') { x = s.x; y = s.y; r = s.r }
       else { near.push(s); continue }
       if (length2(x - cx, y - cy) < r + 2.6) near.push(s)
     }
@@ -765,6 +766,7 @@ export class Vehicle {
     if (s.shape === 'cylinder') { x = s.x; y = s.y; z = 0.5 * (s.z0 + s.z1); r = length2(s.radius, 0.5 * (s.z1 - s.z0)) }
     else if (s.shape === 'ellipsoid') { x = s.centre[0]; y = s.centre[1]; z = s.centre[2]; r = Math.max(s.radii[0], s.radii[1], s.radii[2]) }
     else if (s.shape === 'box') { x = s.centre[0]; y = s.centre[1]; z = s.centre[2]; r = 0.5 * Math.hypot(s.size[0], s.size[1], s.size[2]) }
+    else if (s.shape === 'hull') { x = s.x; y = s.y; z = 0.5 * (s.z0 + s.z1); r = length2(s.r, 0.5 * (s.z1 - s.z0)) }
     else return false
     const R = this.R, dx = x - this.pos[0], dy = y - this.pos[1], dz = z - this.pos[2]
     const bx = R[0] * dx + R[3] * dy + R[6] * dz + this.cg[0], bz = R[2] * dx + R[5] * dy + R[8] * dz + this.cg[2]
@@ -796,6 +798,11 @@ export class Vehicle {
     }
     for (let a = 0; a < 24; a++) tryWay(Math.cos((a * Math.PI) / 12), Math.sin((a * Math.PI) / 12))
     for (const solid of solids) {
+      if (solid.shape === 'hull') {
+        const pl = solid.planes
+        for (let i = 0; i < pl.length; i += 3) tryWay(pl[i], pl[i + 1])
+        continue
+      }
       if (solid.shape !== 'box' && solid.shape !== 'ellipsoid') continue
       const c = Math.cos(solid.yaw), sn = Math.sin(solid.yaw)
       tryWay(c, sn); tryWay(-c, -sn); tryWay(-sn, c); tryWay(sn, -c)
@@ -1196,8 +1203,8 @@ export class Vehicle {
           if (floor && i < nUnder && !UNDER[i]) continue
           const solid = near[i]
           // A point still in the solid it was in last step goes out the way it came in.
-          const kx = solid.shape === 'cylinder' ? solid.x : solid.shape === 'wall' ? solid.points[0][0] : solid.centre[0]
-          const ky = solid.shape === 'cylinder' ? solid.y : solid.shape === 'wall' ? solid.points[0][1] : solid.centre[1]
+          const kx = solid.shape === 'cylinder' || solid.shape === 'hull' ? solid.x : solid.shape === 'wall' ? solid.points[0][0] : solid.centre[0]
+          const ky = solid.shape === 'cylinder' || solid.shape === 'hull' ? solid.y : solid.shape === 'wall' ? solid.points[0][1] : solid.centre[1]
           if (this.faceStep[k] === this.stepCount - 1 && this.faceKey[2 * k] === kx && this.faceKey[2 * k + 1] === ky) {
             solidWay = this.faceWhich[k]
             solidWas = this.faceDepth[k]
@@ -1241,9 +1248,9 @@ export class Vehicle {
       // the body's side reaching down from them as from the points.
       sideZ = side
       for (const solid of near) {
-        if (solid.shape !== 'cylinder' && solid.shape !== 'ellipsoid') continue
-        const sx = (solid.shape === 'cylinder' ? solid.x : solid.centre[0]) - this.pos[0]
-        const sy = (solid.shape === 'cylinder' ? solid.y : solid.centre[1]) - this.pos[1]
+        if (solid.shape !== 'cylinder' && solid.shape !== 'ellipsoid' && !(solid.shape === 'hull' && solid.r < EDGE_SMALL)) continue
+        const sx = (solid.shape === 'cylinder' || solid.shape === 'hull' ? solid.x : solid.centre[0]) - this.pos[0]
+        const sy = (solid.shape === 'cylinder' || solid.shape === 'hull' ? solid.y : solid.centre[1]) - this.pos[1]
         for (let e = 0; e < HULL_EDGES.length; e++) {
           if (n >= most) break
           const i = 3 * HULL_EDGES[e][0], j = 3 * HULL_EDGES[e][1]
@@ -1266,6 +1273,14 @@ export class Vehicle {
             if (atZ < solid.z0 || atZ - sideZ > solid.z1) continue
             if (length2(x0 - sx, y0 - sy) < solid.radius || length2(x1 - sx, y1 - sy) < solid.radius) continue
             half = solid.radius
+            top = solid.z1
+          } else if (solid.shape === 'hull') {
+            if (atZ < solid.z0 || atZ - sideZ > solid.z1) continue
+            const X = this.pos[0], Y = this.pos[1]
+            if (inHull(solid, X + x0, Y + y0) || inHull(solid, X + x1, Y + y1)) continue
+            // How far it reaches back across the edge's line from its middle: its corner furthest that way.
+            half = 0
+            for (const v of solid.points) half = Math.max(half, (solid.x - v[0]) * nx + (solid.y - v[1]) * ny)
             top = solid.z1
           } else {
             const [ex0, ey0, ez0] = solid.centre
@@ -1800,6 +1815,7 @@ function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy:
     }
     return true
   }
+  if (s.shape === 'hull') return hullPush(s, px, py, pz, cx, cy)
   // Wall: a polyline with a thickness.
   const pts = s.points
   const half = s.thickness / 2
@@ -1858,6 +1874,65 @@ function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy:
   if (found) sideOrTop(bestTop, 16 + bestSeg)
   return found
 }
+
+/**
+ * A hull (a piece the world build worked out from a drawn object): as a box with any number of sides. A point coming in goes out
+ * by the nearer of the sides facing the car's centre (all of them when its centre is over the piece), or up through the top
+ * when that is nearer; while it stays in, the way it came (`solidWay`: 16 + i for side i, 4 the top), with the nearest other
+ * facing side offered in push[4..6] for `findContacts` as a box's other side is. Fills `push`; false if outside.
+ */
+function hullPush(s: HullSolid, px: number, py: number, pz: number, cx: number, cy: number): boolean {
+  if (pz < s.z0 || pz - sideZ > s.z1) return false
+  if ((px - s.x) * (px - s.x) + (py - s.y) * (py - s.y) > s.r * s.r) return false
+  const pl = s.planes, n = pl.length / 3
+  const ox = cx - s.x, oy = cy - s.y
+  let anyFacing = false
+  for (let i = 0; i < n; i++) {
+    if (pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py <= 0) return false
+    if (pl[3 * i] * ox + pl[3 * i + 1] * oy > 0) anyFacing = true
+  }
+  const top = s.z1 - pz + sideZ
+  // The nearest and the next nearest facing side.
+  let face = -1, faceD = Infinity, other = -1, otherD = Infinity
+  for (let i = 0; i < n; i++) {
+    if (anyFacing && pl[3 * i] * ox + pl[3 * i + 1] * oy <= 0) continue
+    const d = pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py
+    if (d < faceD) { other = face; otherD = faceD; face = i; faceD = d }
+    else if (d < otherD) { other = i; otherD = d }
+  }
+  push[3] = 0
+  push[6] = -1
+  if (solidWay === 4) {
+    push[0] = 0; push[1] = 0; push[2] = top; push[3] = 1; push[7] = 4
+    return true
+  }
+  if (solidWay >= 16 && solidWay - 16 < n) {
+    // Still in: the side it came in by, the nearest other facing side offered when much shallower.
+    const i = solidWay - 16
+    push[0] = pl[3 * i]; push[1] = pl[3 * i + 1]; push[2] = pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py; push[7] = solidWay
+    const alt = face === i ? other : face, altD = face === i ? otherD : faceD
+    if (alt >= 0 && altD < 0.5 * push[2]) { push[4] = pl[3 * alt]; push[5] = pl[3 * alt + 1]; push[6] = altD; push[8] = 16 + alt }
+    return true
+  }
+  if (face < 0) return false
+  if (top < faceD) {
+    push[0] = 0; push[1] = 0; push[2] = top; push[3] = 1; push[7] = 4
+    return true
+  }
+  push[0] = pl[3 * face]; push[1] = pl[3 * face + 1]; push[2] = faceD; push[7] = 16 + face
+  if (other >= 0) { push[4] = pl[3 * other]; push[5] = pl[3 * other + 1]; push[6] = otherD; push[8] = 16 + other }
+  return true
+}
+
+/** Whether (x, y) is inside the hull's footprint. */
+function inHull(s: HullSolid, x: number, y: number): boolean {
+  const pl = s.planes
+  for (let i = 0; i < pl.length; i += 3) if (pl[i] * x + pl[i + 1] * y >= pl[i + 2]) return false
+  return true
+}
+
+/** A hull narrower than this round its middle is met along the outline's edges too, as a post is (it could slip between points). */
+const EDGE_SMALL = 0.9
 
 /** The way out of a box through side `f` (as `solidWay`), for the point at (lx, ly) in its own axes, into `push`. */
 function boxSide(f: number, c: number, sn: number, lx: number, ly: number, hx: number, hy: number, top: number, pz: number) {
