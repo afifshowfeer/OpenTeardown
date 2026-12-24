@@ -6,6 +6,7 @@
   "type": "module",
   "dependencies": {
     "@openteardown/core": "*",
-    "@openteardown/aster-a1": "*"
+    "@openteardown/aster-a1": "*",
+    "@openteardown/titan": "*"
   }
 }
