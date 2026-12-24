@@ -48,7 +48,7 @@ import { Terrain } from './worldTerrain.ts'
 import { WorldTextures } from './worldTextures.ts'
 import { groundMaterials } from './worldGround.ts'
 import { impostorMaterials, Scatter, SHADOW_LAYER, shadowBox, viewOf, type ShadowBox, type View } from './worldScatter.ts'
-import { setUpObjects, showSky, skyDome, skyEnvironment, skyPicture, useLook } from './worldSky.ts'
+import { horizonDip, setUpObjects, showSky, skyDome, skyEnvironment, skyPicture, useLook } from './worldSky.ts'
 import { Air, useAir } from './worldAir.ts'
 import { IslandMap } from './worldIsland.ts'
 import { Grass } from './worldGrass.ts'
@@ -107,8 +107,10 @@ interface Loaded {
   air: Air
   /** The street lamps' and the yard lamp's glow and pools by night (worldLamps.ts). */
   lamps: Lamps
-  /** The warm-up (see warmUp): waiting, compiling the shaders, uploading, done. */
-  warm: 'wait' | 'compiling' | 'upload' | 'done'
+  /** The warm-up (see warmUp): the start's land coming in, waiting, compiling the shaders, uploading, done. */
+  warm: 'land' | 'wait' | 'compiling' | 'upload' | 'done'
+  /** When the island was ready to draw (performance.now()): the start's land is waited for at most START_LAND_MS. */
+  since: number
 }
 
 export default function World() {
@@ -311,7 +313,7 @@ export default function World() {
         }
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
         const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
-        loaded.current = { terrain, scatter, grass, sights, stones, effects, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, lamps, warm: 'wait' }
+        loaded.current = { terrain, scatter, grass, sights, stones, effects, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, lamps, warm: 'land', since: performance.now() }
         worldEffects.now = effects
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
@@ -402,6 +404,14 @@ export default function World() {
 
     const l = loaded.current
     if (!l) return screenRate.frame(delta * 1000)
+    if (l.warm === 'land') {
+      // The fine land round the start is in before the loading screen goes, so it is not seen building (perf revamp phase 5).
+      island.worldToLocal(cam.copy(camera.position))
+      l.terrain.update(cam.x, -cam.z)
+      l.terrain.tick(12)
+      if (!l.terrain.startReady(cam.x, -cam.z) && performance.now() - l.since < START_LAND_MS) return
+      l.warm = 'wait'
+    }
     if (l.warm !== 'done') {
       // Warmed up by night with the headlamps on, so the first time they are wanted nothing is new.
       beam.warm()
@@ -435,8 +445,11 @@ export default function World() {
     const bx = cam.x
     const by = -cam.z
     l.air.update(sun.position, cam.y)
+    // From up high the horizon lies a little below level: the sky reaches down to it.
+    if (sky.current) (sky.current.material as ShaderMaterial).uniforms.dip.value = horizonDip(cam.y)
     const t0 = performance.now()
     l.terrain.update(bx, by)
+    l.terrain.tick()
     l.shadow.x = car.x
     l.shadow.y = car.y
     l.shadow.z = car.z
@@ -628,6 +641,9 @@ function setShadowSize(sun: DirectionalLight, across: number) {
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 400 })
   sun.shadow.camera.updateProjectionMatrix()
 }
+
+/** The loading screen waits at most this long for the fine land round the start, ms (a slow network: the rest streams in). */
+const START_LAND_MS = 15_000
 
 const REAL = new Layers()
 REAL.set(REAL_LAYER)

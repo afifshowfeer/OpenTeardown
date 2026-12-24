@@ -214,10 +214,13 @@ export interface DrawnGround {
 
 /**
  * How far to move placement `i` (of the whole file) up or down so it stands on the ground drawn at terrain level
- * `level`: coarse levels cut the corners of steep land, and stones there hung a metre in the air.
+ * `level`: coarse levels cut the corners of steep land, and stones there hung a metre in the air. A level between two
+ * (the land blending into the next, worldTerrain.ts levelAt) stands between their offsets.
  */
 export function standOff(s: Standing, i: number, level: number) {
-  return level < 1 ? 0 : s.offsets[i * s.levels + Math.min(level, s.levels) - 1] * s.step
+  const at = (l: number) => (l < 1 ? 0 : s.offsets[i * s.levels + Math.min(l, s.levels) - 1] * s.step)
+  const low = Math.floor(level), share = level - low
+  return share > 0 ? at(low) + (at(low + 1) - at(low)) * share : at(low)
 }
 
 const cellKey = (cx: number, cy: number) => (cx + 1000) * 4096 + (cy + 1000)

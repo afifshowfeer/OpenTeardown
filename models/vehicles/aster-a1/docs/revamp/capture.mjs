@@ -10,7 +10,7 @@
  *     [--still]          (the page's clock held: 300 frames of exactly 1/60 s, then the picture; for pictures that must
  *                         match another build's to the pixel. The draw counts' frame time means nothing then.)
  *
- * Writes <view>.jpg and stats.json. `--phone` is an 844 x 390 touch screen at 3x with the processor slowed 4 times:
+ * Writes <view>.jpg (.png with --still) and stats.json. `--phone` is an 844 x 390 touch screen at 3x with the processor slowed 4 times:
  * it shows main-thread cost (physics, draw calls), NOT a phone's graphics chip. Only a real phone shows that.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -88,8 +88,9 @@ for (const [name, query] of VIEWS) {
     for (let i = 0; i < 200 && (await js(`__still.run`)) > 0; i++) await sleep(100)
     await sleep(1500)
   } else await sleep(5000)
-  const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })
-  writeFileSync(join(out, `${phone ? 'phone-' : ''}${name}.jpg`), Buffer.from(shot.result.data, 'base64'))
+  // Still pictures are PNG, so two builds can be compared to the pixel (diff.mjs); the others JPEG.
+  const shot = await send('Page.captureScreenshot', still ? { format: 'png' } : { format: 'jpeg', quality: 88 })
+  writeFileSync(join(out, `${phone ? 'phone-' : ''}${name}.${still ? 'png' : 'jpg'}`), Buffer.from(shot.result.data, 'base64'))
   stats[name] = JSON.parse(await js(COUNTS))
   console.log(name, JSON.stringify(stats[name]))
   // A shader that does not compile leaves its meshes out of the picture without stopping anything.

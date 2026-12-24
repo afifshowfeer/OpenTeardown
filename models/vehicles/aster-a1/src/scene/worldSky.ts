@@ -43,7 +43,7 @@ void main() {
 
 const skyFragment = (a: Atmosphere) => `
 uniform vec3 horizon, low, zenith, ground, sun;
-uniform float blend, shown, disc, trees, night;
+uniform float blend, shown, disc, trees, night, dip;
 uniform sampler2D picture;
 varying vec3 vDir;
 void main() {
@@ -52,14 +52,15 @@ void main() {
   float toSun = dot( dir.xz, sun.xz ) / max( length( dir.xz ) * length( sun.xz ), 1e-4 );
   // Under the horizon the haze goes on, as the fog does over the sea.
   vec3 c = ground.r < 0.0 ? ${haze(a.fog)} : ground;
-  if ( s > 0.0 ) {
-    float e = degrees( asin( min( s, 1.0 ) ) );
+  // Height over the horizon, which from up high lies below level by \`dip\` degrees: the sky reaches down to it.
+  float e = degrees( asin( clamp( s, -1.0, 1.0 ) ) ) + dip;
+  if ( e > 0.0 ) {
     float sb = sin( radians( blend ) );
     if ( e < blend ) c = mix( horizon, low, smoothstep( 0.0, blend, e ) );
-    else c = mix( low, zenith, pow( clamp( ( s - sb ) / ( 1.0 - sb ), 0.0, 1.0 ), 0.5 ) );
+    else c = mix( low, zenith, pow( clamp( ( sin( radians( min( e, 90.0 ) ) ) - sb ) / ( 1.0 - sb ), 0.0, 1.0 ), 0.5 ) );
     if ( shown > 0.0 ) {
       // Bearing across (0 = north, -z; clockwise), height up; no mip levels, so the seam does not show.
-      vec2 at = vec2( atan( dir.x, -dir.z ) / 6.28318531, e / 90.0 );
+      vec2 at = vec2( atan( dir.x, -dir.z ) / 6.28318531, min( e, 90.0 ) / 90.0 );
       c = mix( c, ${a.sky.range.toFixed(3)} * pow( texture2D( picture, at ).rgb, vec3( ${a.sky.gamma.toFixed(3)} ) ), shown );
     }
     if ( night > 0.0 ) {
@@ -130,6 +131,7 @@ export function skyDome(atmosphere: Atmosphere, picture: Texture | null, { groun
       disc: { value: disc ? 1 : 0 },
       trees: { value: trees ? 1 : 0 },
       night: { value: 0 },
+      dip: { value: 0 },
       picture: { value: picture },
       shown: { value: picture ? 1 : 0 },
     },
@@ -145,6 +147,17 @@ export function skyDome(atmosphere: Atmosphere, picture: Texture | null, { groun
   dome.renderOrder = -1000
   return dome
 }
+
+/** The Earth's radius, m: how far the horizon sinks below level for an eye `height` m above the sea. */
+const EARTH = 6_371_000
+export const horizonDip = (height: number) => (Math.acos(EARTH / (EARTH + Math.max(0, height))) * 180) / Math.PI
+
+/**
+ * The sea is drawn this far round the middle, m, and the camera sees as far (views.ts `far`): from the summit the air has
+ * hidden it all by 8 to 10 km (worldAir.ts `hidden`), so it melts into the haze under the sky. objects.glb's sea is 8 km
+ * across; at that size, and with the camera's 2.5 km reach, it ended in a line 4 degrees below the sky.
+ */
+export const SEA_REACH = 20_000
 
 /** Puts the picture on a dome that was made without it. */
 export function showSky(dome: Mesh, picture: Texture) {
@@ -222,6 +235,7 @@ export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: 
       facadeMaterial(material, shift)
     }
     if (material.name === 'WB_water') {
+      growSea(mesh)
       mesh.material = sea
       mesh.receiveShadow = false
       material.dispose()
@@ -257,4 +271,19 @@ export function setUpObjects(root: Object3D, env: Texture, turn: Euler, island: 
       material.envMapIntensity = BOUNCE
     }
   })
+}
+
+/** Moves the sea's outer corners out to SEA_REACH (a flat quad of a few vertices; inner ones, if any, stay). */
+function growSea(mesh: Mesh) {
+  const p = mesh.geometry.getAttribute('position')
+  let most = 0
+  for (let i = 0; i < p.count; i++) most = Math.max(most, Math.abs(p.getX(i)), Math.abs(p.getZ(i)))
+  if (most >= SEA_REACH) return
+  for (let i = 0; i < p.count; i++) {
+    if (Math.abs(p.getX(i)) === most) p.setX(i, Math.sign(p.getX(i)) * SEA_REACH)
+    if (Math.abs(p.getZ(i)) === most) p.setZ(i, Math.sign(p.getZ(i)) * SEA_REACH)
+  }
+  p.needsUpdate = true
+  mesh.geometry.computeBoundingBox()
+  mesh.geometry.computeBoundingSphere()
 }
