@@ -92,6 +92,22 @@ precise enough to build from. The changes are provisional, like everything else 
 | Driveline inertias | not given | transfer carrier 0.25, side gears 0.04, front output 0.03, inter-axle carrier 0.06 and sides 0.03, pinions 0.04, axle carriers 0.6, half-shafts 0.06 kg·m², each at its own shaft | Scaled from the parts' sizes. |
 | Target: locks | "longitudinal locks, no climb if one axle is on ice both sides" | **read as: on the split surface the longitudinal locks do not climb; with one axle on ice both sides they do** | Physics: an axle on ice both sides limits the others only through the open inter-axle and centre differentials, which the longitudinal locks take out. The split surface needs the cross-axle locks, because each axle's own differential gives its grippy wheel only the ice wheel's torque. |
 
+**Changed or added by phase 4** (provisional):
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Protection valve | parking opens at 6.0 bar, auxiliary at 6.5 | the same, on the pressure in a **2 l gallery** behind the dryer's check valve, each valve opening over 0.2 bar, **20 bar·l a second per bar** across it; air flows back out of a circuit only above **7.0 bar** | Above 7 bar the four tanks share one store, as a real four-circuit valve's open valves let them; below it each keeps its own, so a burst circuit is fed only down to its valve's closing pressure. The governor senses the gallery, so any circuit used brings the compressor in. |
+| Air per full application from 8.5 bar | 0.53 bar (each service circuit alone) | **0.43 bar** | Above 7 bar the 162 l share what the eight chambers take. Below 7 the circuits part and each application takes 0.38 to 0.33 bar, as phase 0's. **10** applications to the warning (phase 0: 9). |
+| Spring brakes off, from empty at idle | 6.9 min | **4.8 min** (cut-out 8.0 min, phase 0: 7.7) | Once parking's valve opens, its empty 20 l tank takes most of the flow (the flow follows the pressure difference), where phase 0 shared it by volume. |
+| Foot valve | not given | **pedal × 8.5 bar**, never above the circuit's tank; the chambers' return springs take **0.3 bar** | A floored pedal gives the tank's pressure. |
+| ABS | "as the car's" | the car's rule per wheel: release above **20 %** slip, hold, reapply below **8 %**, standing down under **1.5 m/s**; the modulator vents with a **0.03 s** time constant and reapplies at most **25 bar/s** | The car's thresholds; the bench tyre peaks near 12 % slip. |
+| Spring chambers | "on when empty, released above 5.5 bar" | full torque below **0.5 bar**, none above **5.5**, linear between; the relay valve fills them with a **0.3 s** time constant and vents them with **0.15 s**; the hand valve grades between released and applied | The spring is fully extended in an empty chamber and fully compressed at the release pressure. |
+| Anti-compounding | not given | on axles 3 and 4 the **larger** of service and spring torque acts, not their sum | As real anti-compounding valves do, so a parked truck's drums are not overloaded when the pedal is pressed too. |
+| Blending | "with the brake pedal's first travel" | over the first **15 %** the engine brake comes in stage by stage (exhaust brake from 2 %, three cylinders from 5 %, six from 10 %); the service brakes answer only the travel past it, **unless the engine brake cannot act** (clutch down, accelerator touched, under 900 rpm, engine off), when they answer the pedal from the start | A light touch on a descent then costs no drum heat, and a hard stop is never short of service brake. It can be switched off (a setting). |
+| Clutch assist | "only changes how far a touch pedal travels" | below **5 bar** in the auxiliary circuit the pedal reaches less of its travel, down to **90 %** with no air; one use of air (0.4 l) per press | Without air the clutch still frees (at 85 %) but the clutch brake (from 95 %) is out of reach. |
+| Lock and front drive air | 5 bar to work | 5 bar to **start**; once moving or in, held down to **4.5 bar** | With no margin, at 5.0 bar a lock started, took its air, fell below 5 and dropped out, then started again every few milliseconds and emptied the auxiliary tank. |
+| Horn | 2 l/s | **2 l of free air a second** | Read as free air: 2 l/s at 8 bar would empty the 20 l tank by nearly 1 bar a second. |
+
 **Added by phase 0** (provisional; the brief left them open): front dampers 8 / 20 kN·s/m (bump / rebound), front anti-roll
 bars 150 kN·m/rad, Cd·A 6.0 m², spring brake torque 9 kN·m a wheel, the air tanks (60, 60, 20, 20 l), the compressor (600 l/min
 at 1,800 rpm), chamber volumes, protection valve pressures, the engine's friction curve, the engine brake's growth with rpm,
@@ -365,6 +381,31 @@ is damped as the car's contact patch is. Loads are static: no weight transfer un
   them wait; stopped, they go in within 1.2 s; away again it climbs.
 - [The front drive switch](bench/driveline-front-drive.svg), 10 % in L: held under load both ways; stopped with the clutch
   down, in within 1.5 to 1.7 s; in 8x8 the front axles take 40 %.
+
+**Phase 4: air and brakes** (`brakesBench.ts`; `npm run bench -w @openteardown/titan -- air`). Phase 3's rig with
+`{ airBrakes: true }`: the air system and the brakes join, the pedal is 0 to 1, the compressor turns with the crank, and the
+gearbox, locks and clutch assist work on the auxiliary circuit. The bench tyre then sticks when a slide ends (a locked wheel
+coming to rest): its slide past the force's peak becomes the stretch that gives the same force, so a stopped truck rocks
+back a few centimetres instead of being pushed backwards by a slide that has ended. Phase 3's runs keep the old tyre.
+
+- A hard stop from 80 km/h on dry asphalt, pedal floored at 0.2 s: [speed](bench/air-stop80-speed.svg): empty with ABS
+  **38.2 m** in 3.3 s (target 45 m), empty with the wheels locked 44.4 m, full ballast with ABS 34.5 m. [The foot valve and
+  the chambers](bench/air-stop80-chambers.svg): each chamber chases the valve with a 0.1 s lag, then ABS vents and reapplies
+  each wheel on its own (72 releases). [Slip](bench/air-stop80-slip.svg): ABS keeps each wheel between 8 and 20 %, until it
+  stands down under 1.5 m/s. [The service tanks](bench/air-stop80-tanks.svg) fall from 8.5 to 7.2 (front) and 6.9 (rear)
+  and the compressor brings them back.
+- [ABS on a split surface](bench/air-split-slip.svg), left wheels on ice, from 60 km/h: 39.5 m with ABS, the ice wheels
+  turning (mean slip 0.16, against 0.98 locked); 46.5 m locked. The brakes' yaw moment peaks at 55 kN·m: the chassis steers against it in phase 7,
+  where the straight line (within 0.5 m) is checked.
+- A long descent, full ballast, 12 km of 10 % held at 60 km/h by the pedal: [drum temperatures](bench/air-descent-drums.svg)
+  and [the pedal](bench/air-descent-pedal.svg). Service brakes alone, the drums reach **349 °C** and fade to 93 % friction,
+  and the pedal creeps down from 0.118 to 0.125. With the engine brake on stage 2 the drums stay at 20 °C and the pedal is
+  never touched (the truck settles at 57 km/h).
+- A cold start at idle, every tank empty: [the tanks](bench/air-cold-start.svg) and [the spring brakes](bench/air-cold-start-springs.svg).
+  The service circuits reach 6.0 bar at 3.9 min and parking opens, auxiliary at 5.2 min; the low air lamp goes out at 3.4 min,
+  the spring brakes are off at **4.8 min**, cut-out at 8.0 min.
+- [Pumping the brakes, engine off](bench/air-pump-down.svg), full applications from cut-out: 8.50, 8.07, 7.68, 7.32, 6.98,
+  6.60, 6.20, 5.81, 5.46, 5.12, 4.81 bar: the low air warning after **10** applications.
 
 ## 6. Contracts between the lanes
 

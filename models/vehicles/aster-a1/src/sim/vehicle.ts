@@ -146,7 +146,7 @@ export const BODY: UnderbodyPoint[] = (() => {
 })()
 
 /** Points round the body's outline, car frame, checked against solids: bumper corners, bumper middles, doors. */
-const HULL: [number, number, number][] = [
+export const HULL: [number, number, number][] = [
   [0.8, 0.5, 2.0], [-0.8, 0.5, 2.0], [0, 0.5, 2.05],
   [0.8, 0.5, -1.98], [-0.8, 0.5, -1.98], [0, 0.5, -2.02],
   [0.86, 0.55, 0.9], [-0.86, 0.55, 0.9], [0.86, 0.55, -0.9], [-0.86, 0.55, -0.9],

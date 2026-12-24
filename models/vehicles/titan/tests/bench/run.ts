@@ -16,7 +16,10 @@
  *   driveline phase 3: torque per wheel in each lock position on a split surface (and the climbs), a lifted wheel, an
  *          axle on ice, the rollers, wind-up in a circle and its release, 60 s with every lock in, lock engagement
  *          waiting for matching speeds, and the front drive switch
- * Later phases add theirs here (air and brakes, chassis, the whole truck).
+ *   air    phase 4: the pressures through a hard stop (ABS, the chambers' lag), the same stop without ABS and laden, ABS
+ *          on a split surface, a long descent laden with and without the engine brake (drums and fade), a cold start
+ *          (the circuits filling in order, the spring brakes letting go), pumping the brakes down to the warning
+ * Later phases add theirs here (chassis, the whole truck).
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -36,6 +39,8 @@ import {
   splitSlope, tailMean, windUp,
 } from './drivelineBench.ts'
 import { LOCK_NAMES, PROP_NAMES } from '../../src/sim/driveline.ts'
+import { LEFT_ON_ICE as SPLIT_ICE, coldStart, longDescent, pumpDown, stop } from './brakesBench.ts'
+import { AIR, BRAKES } from '../../src/spec.ts'
 import { ENGINE, ENGINE_BRAKE, TARGETS, CLUTCH } from '../../src/spec.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -401,6 +406,145 @@ const cases: Record<string, () => void> = {
     console.log(`  wind-up: built ${wind.rec.column('prop2')[wind.rec.column('t').findIndex((x) => x >= wind.marks.built)].toFixed(0)} N·m on the front prop; lamps at the end ${wind.rig.driveline.lockLamps}`)
     console.log(`  60 s all locks: ${circle.rig.speedKmh.toFixed(2)} km/h; lock waits: in ${(waits.inAt - waits.marks.lifted).toFixed(2)} s; front drive: 8x8 ${(fd.times.in8x8 - fd.marks.stopped).toFixed(2)} s, 8x4 ${(fd.times.in8x4 - fd.marks.stoppedBack).toFixed(2)} s`)
     void DRIVE_COLUMNS, SPEED_COLUMNS, LOCK_NAMES
+  },
+
+  air() {
+    // A hard stop from 80 km/h, empty, dry asphalt, with ABS; the same without ABS; laden.
+    const hard = stop({ kmh: 80, abs: true })
+    const locked = stop({ kmh: 80, abs: false })
+    const laden = stop({ kmh: 80, abs: true, ballast: 2 })
+    saveCsv('air-stop80-abs', hard.rec)
+    saveCsv('air-stop80-noabs', locked.rec)
+    saveCsv('air-stop80-laden', laden.rec)
+    const ht = hard.rec.column('t')
+    const until = (r: Recorder, s: number) => r.column('t').findIndex((x) => x > s)
+    const n2 = until(hard.rec, 2.2)
+    // The slip and speed plots end a second after the slowest stop (the runs go on to show the tanks refilling).
+    const stopEnd = Math.ceil(0.2 + Math.max(hard.time, locked.time, laden.time) + 1)
+    const cut = (a: number[], n: number) => a.slice(0, n)
+    save('air-stop80-chambers.svg', svgPlot({
+      title: 'Hard stop from 80 km/h, empty, ABS: the foot valve and the chambers',
+      subtitle: `Pedal floored at 0.2 s. Each chamber chases the valve with a 0.1 s lag (95 % in 0.3 s); ABS vents and reapplies each wheel on its own (${hard.rig.brakes!.absCycles} releases in all)`,
+      xLabel: 'time, s', yLabel: 'pressure, bar',
+      series: [
+        { name: 'foot valve, front', x: cut(ht, n2), y: cut(hard.rec.column('demandF'), n2), dashed: true },
+        { name: 'chamber, wheel 1L', x: cut(ht, n2), y: cut(hard.rec.column('chFront'), n2) },
+        { name: 'chamber, wheel 3L', x: cut(ht, n2), y: cut(hard.rec.column('chRear'), n2) },
+      ],
+    }))
+    save('air-stop80-speed.svg', svgPlot({
+      title: 'Hard stop from 80 km/h on dry asphalt: speed',
+      subtitle: `Empty with ABS ${hard.distance.toFixed(1)} m (target ≤ ${TARGETS.stop80} m); empty, wheels locked ${locked.distance.toFixed(1)} m; full ballast with ABS ${laden.distance.toFixed(1)} m`,
+      xLabel: 'time, s', yLabel: 'speed, km/h', xRange: [0, stopEnd],
+      series: [
+        { name: 'empty, ABS', x: ht, y: hard.rec.column('kmh') },
+        { name: 'empty, no ABS', x: locked.rec.column('t'), y: locked.rec.column('kmh') },
+        { name: 'full ballast, ABS', x: laden.rec.column('t'), y: laden.rec.column('kmh') },
+      ],
+    }))
+    save('air-stop80-slip.svg', svgPlot({
+      title: 'Hard stop from 80 km/h, empty: wheel slip with and without ABS',
+      subtitle: `ABS lets a chamber go above ${BRAKES.abs.slipRelease * 100} % slip and builds again below ${BRAKES.abs.slipReapply * 100} %; it stands down under ${BRAKES.abs.minSpeed} m/s so the truck can stop`,
+      xLabel: 'time, s', yLabel: 'slip', yRange: [0, 1], xRange: [0, stopEnd],
+      series: [
+        { name: '1L, ABS', x: ht, y: hard.rec.column('slip0') },
+        { name: '3L, ABS', x: ht, y: hard.rec.column('slip4') },
+        { name: '3L, no ABS', x: locked.rec.column('t'), y: locked.rec.column('slip4'), dashed: true },
+      ],
+    }))
+    save('air-stop80-tanks.svg', svgPlot({
+      title: 'Hard stop from 80 km/h, empty, ABS: the service tanks',
+      subtitle: 'Each chamber filled takes its litre times the pressure it rises by; every ABS reapply takes more. The compressor, loaded at 7.2 bar, refills',
+      xLabel: 'time, s', yLabel: 'pressure, bar',
+      series: [{ name: 'front service', x: ht, y: hard.rec.column('pFront') }, { name: 'rear service', x: ht, y: hard.rec.column('pRear') }],
+      marks: [{ y: AIR.cutIn, label: 'cut-in' }],
+    }))
+
+    // ABS on a split surface.
+    const split = stop({ kmh: 60, grip: SPLIT_ICE, abs: true })
+    const splitLocked = stop({ kmh: 60, grip: SPLIT_ICE, abs: false })
+    saveCsv('air-split-abs', split.rec)
+    saveCsv('air-split-noabs', splitLocked.rec)
+    save('air-split-slip.svg', svgPlot({
+      title: 'Stop from 60 km/h with the left wheels on ice (grip 0.1), right on asphalt: slip',
+      subtitle: `ABS ${split.distance.toFixed(1)} m, each wheel near its peak; locked ${splitLocked.distance.toFixed(1)} m. Brakes' yaw moment up to ${(Math.abs(split.yawPeak) / 1000).toFixed(0)} kN·m (steered against in phase 7)`,
+      xLabel: 'time, s', yLabel: 'slip', yRange: [0, 1], xRange: [0, Math.ceil(0.2 + Math.max(split.time, splitLocked.time) + 1)],
+      series: [
+        { name: '1L on ice, ABS', x: split.rec.column('t'), y: split.rec.column('slip0') },
+        { name: '1R on asphalt, ABS', x: split.rec.column('t'), y: split.rec.column('slip1') },
+        { name: '1L on ice, no ABS', x: splitLocked.rec.column('t'), y: splitLocked.rec.column('slip0'), dashed: true },
+      ],
+    }))
+
+    // A long descent, laden, with and without the engine brake.
+    const hot = longDescent(false)
+    const cool = longDescent(true)
+    saveCsv('air-descent-service-only', hot.rec)
+    saveCsv('air-descent-engine-brake', cool.rec)
+    const km = (r: Recorder) => r.column('x').map((x) => x / 1000)
+    save('air-descent-drums.svg', svgPlot({
+      title: 'Long descent, full ballast, 12 km of 10 % at 60 km/h: drum temperatures',
+      subtitle: `Service brakes alone: up to ${hot.maxDrum.toFixed(0)} °C, friction down to ${(hot.fade * 100).toFixed(0)} % (fade from ${BRAKES.fadeStart} °C). Engine brake stage 2: ${cool.maxDrum.toFixed(0)} °C`,
+      xLabel: 'distance, km', yLabel: 'drum temperature, °C',
+      series: [
+        { name: 'service only, axle 1', x: km(hot.rec), y: hot.rec.column('drumFront') },
+        { name: 'service only, axle 3', x: km(hot.rec), y: hot.rec.column('drumRear') },
+        { name: 'engine brake, axle 1', x: km(cool.rec), y: cool.rec.column('drumFront'), dashed: true },
+      ],
+      marks: [{ y: BRAKES.fadeStart, label: 'fade starts' }, { y: BRAKES.fadeEnd, label: '70 % friction' }],
+    }))
+    save('air-descent-pedal.svg', svgPlot({
+      title: 'Long descent, full ballast, 10 %: the pedal the driver needs to hold 60 km/h',
+      subtitle: 'Service only: as the drums pass 300 °C the same pressure stops less, so the pedal goes further down. With the engine brake the pedal stays up',
+      xLabel: 'distance, km', yLabel: 'pedal, 0 to 1',
+      series: [
+        { name: 'service only', x: km(hot.rec), y: hot.rec.column('pedal') },
+        { name: 'engine brake stage 2', x: km(cool.rec), y: cool.rec.column('pedal') },
+      ],
+    }))
+
+    // A cold start at idle.
+    const cold = coldStart(600, 600)
+    saveCsv('air-cold-start', cold.rec)
+    const min = cold.rec.column('t').map((x) => x / 60)
+    save('air-cold-start.svg', svgPlot({
+      title: 'Cold start at idle: every tank empty, the compressor filling them',
+      subtitle: `The service circuits fill first; parking opens at ${AIR.parkingOpen} bar (${(cold.at.parkingOpens / 60).toFixed(1)} min), auxiliary at ${AIR.auxOpen} (${(cold.at.auxOpens / 60).toFixed(1)} min); spring brakes off at ${(cold.at.released / 60).toFixed(1)} min; cut-out at ${(cold.at.cutOut / 60).toFixed(1)} min`,
+      xLabel: 'time, min', yLabel: 'pressure, bar',
+      series: [
+        { name: 'service (front and rear)', x: min, y: cold.rec.column('pFront') },
+        { name: 'parking', x: min, y: cold.rec.column('pPark') },
+        { name: 'auxiliary', x: min, y: cold.rec.column('pAux') },
+        { name: 'spring chamber', x: min, y: cold.rec.column('springCh'), dashed: true },
+      ],
+      marks: [{ y: BRAKES.releaseBar, label: 'springs off' }, { y: AIR.lowWarning, label: 'low air' }, { y: AIR.cutOut, label: 'cut-out' }],
+    }))
+    save('air-cold-start-springs.svg', svgPlot({
+      title: 'Cold start at idle: the spring brakes\' torque on each rear wheel',
+      subtitle: `All of it (${BRAKES.springTorque / 1000} kN·m) until the parking circuit opens; it falls as the chambers fill and is gone above ${BRAKES.releaseBar} bar`,
+      xLabel: 'time, min', yLabel: 'torque, N·m',
+      series: [{ name: 'spring brake, wheel 3L', x: min, y: cold.rec.column('springT') }],
+    }))
+
+    // Pumping the brakes down, engine off.
+    const pump = pumpDown()
+    saveCsv('air-pump-down', pump.rec)
+    save('air-pump-down.svg', svgPlot({
+      title: 'Pumping the brakes, engine off: full applications from cut-out',
+      subtitle: `Each takes four 1 l chambers' worth from each 60 l service tank (the first ${(pump.after[0] - pump.after[1]).toFixed(2)} bar, all four tanks sharing above ${AIR.protection.shareAbove}); the low air warning after ${pump.apps} applications`,
+      xLabel: 'time, s', yLabel: 'pressure, bar',
+      series: [
+        { name: 'front service', x: pump.rec.column('t'), y: pump.rec.column('pFront') },
+        { name: 'chamber, wheel 1L', x: pump.rec.column('t'), y: pump.rec.column('chFront'), dashed: true },
+      ],
+      marks: [{ y: AIR.lowWarning, label: 'low air' }],
+    }))
+
+    console.log(`  stop 80: empty ABS ${hard.distance.toFixed(1)} m in ${hard.time.toFixed(2)} s, no ABS ${locked.distance.toFixed(1)} m, laden ${laden.distance.toFixed(1)} m`)
+    console.log(`  split: ABS ${split.distance.toFixed(1)} m, no ABS ${splitLocked.distance.toFixed(1)} m, yaw ${(split.yawPeak / 1000).toFixed(1)} kN·m`)
+    console.log(`  descent: service only ${hot.maxDrum.toFixed(0)} °C fade ${hot.fade.toFixed(3)} pedal ${hot.meanPedal.toFixed(3)} max ${hot.maxKmh.toFixed(1)} km/h; engine brake ${cool.maxDrum.toFixed(0)} °C pedal ${cool.meanPedal.toFixed(3)} end ${cool.endKmh.toFixed(1)} km/h`)
+    console.log(`  cold start: parking ${cold.at.parkingOpens.toFixed(0)} s, aux ${cold.at.auxOpens.toFixed(0)} s, springs off ${cold.at.released.toFixed(0)} s, cut-out ${cold.at.cutOut.toFixed(0)} s, warning off ${cold.at.warningOff.toFixed(0)} s`)
+    console.log(`  pump down: ${pump.apps} applications; after each: ${pump.after.map((p) => p.toFixed(2)).join(' ')}`)
   },
 }
 

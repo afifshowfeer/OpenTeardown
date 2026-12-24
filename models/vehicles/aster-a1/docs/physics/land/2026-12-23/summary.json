@@ -1,0 +1,205 @@
+{
+  "date": "2026-12-23T16:08:53.838Z",
+  "climb": 0.6,
+  "grid": {
+    "n": 1241,
+    "origin": -620,
+    "cell": 1
+  },
+  "missingNodes": 0,
+  "missing": [],
+  "drawn": [
+    {
+      "level": 0,
+      "step": 1,
+      "landCells": 1044299,
+      "over10cm": 0,
+      "over50cm": 0,
+      "drawnAbove": 0,
+      "drawnBelow": 0,
+      "uncoveredLandCells": 0,
+      "share10": 0,
+      "worst": 0
+    },
+    {
+      "level": 1,
+      "step": 2,
+      "landCells": 1044299,
+      "over10cm": 147783,
+      "over50cm": 29048,
+      "drawnAbove": 58947,
+      "drawnBelow": 88836,
+      "uncoveredLandCells": 0,
+      "share10": 14.15,
+      "worst": -5.385
+    },
+    {
+      "level": 2,
+      "step": 4,
+      "landCells": 1044299,
+      "over10cm": 405932,
+      "over50cm": 96626,
+      "drawnAbove": 166309,
+      "drawnBelow": 239623,
+      "uncoveredLandCells": 0,
+      "share10": 38.87,
+      "worst": -10.46
+    },
+    {
+      "level": 3,
+      "step": 8,
+      "landCells": 1044299,
+      "over10cm": 700393,
+      "over50cm": 263509,
+      "drawnAbove": 277729,
+      "drawnBelow": 422664,
+      "uncoveredLandCells": 0,
+      "share10": 67.07,
+      "worst": -15.175
+    },
+    {
+      "level": 4,
+      "step": 16,
+      "landCells": 1044299,
+      "over10cm": 885567,
+      "over50cm": 518462,
+      "drawnAbove": 315991,
+      "drawnBelow": 569576,
+      "uncoveredLandCells": 0,
+      "share10": 84.8,
+      "worst": -25.132
+    }
+  ],
+  "seamsOverSkirt": 0,
+  "hollows": {
+    "count": 211,
+    "trapCells": 38899,
+    "reachableCells": 1249304,
+    "shore": 135,
+    "shoreCells": 37529
+  },
+  "pits": {
+    "count": 76,
+    "cells": 1370,
+    "over20cells": 11,
+    "deeper1m": 75,
+    "bySurface": {
+      "rock": 39,
+      "grass": 32,
+      "forest": 5
+    },
+    "largest": [
+      {
+        "id": 191,
+        "cells": 233,
+        "x": -428,
+        "y": 427,
+        "floor": 91.46,
+        "rim": 122.04,
+        "depth": 30.57,
+        "steepest": 3.2,
+        "surface": "rock"
+      },
+      {
+        "id": 200,
+        "cells": 165,
+        "x": -235,
+        "y": 511,
+        "floor": 97.32,
+        "rim": 109.94,
+        "depth": 12.63,
+        "steepest": 3.2,
+        "surface": "rock"
+      },
+      {
+        "id": 130,
+        "cells": 157,
+        "x": -156,
+        "y": 102,
+        "floor": 51.48,
+        "rim": 59.67,
+        "depth": 8.19,
+        "steepest": 2.82,
+        "surface": "rock"
+      },
+      {
+        "id": 179,
+        "cells": 89,
+        "x": -441,
+        "y": 323,
+        "floor": 98.18,
+        "rim": 108.92,
+        "depth": 10.74,
+        "steepest": 3.2,
+        "surface": "rock"
+      },
+      {
+        "id": 166,
+        "cells": 88,
+        "x": -480,
+        "y": 223,
+        "floor": 65.46,
+        "rim": 74.01,
+        "depth": 8.56,
+        "steepest": 3.2,
+        "surface": "grass"
+      },
+      {
+        "id": 134,
+        "cells": 67,
+        "x": -74,
+        "y": 113,
+        "floor": 20.3,
+        "rim": 26.47,
+        "depth": 6.16,
+        "steepest": 3.2,
+        "surface": "rock"
+      },
+      {
+        "id": 202,
+        "cells": 67,
+        "x": 73,
+        "y": 518,
+        "floor": 7,
+        "rim": 17.17,
+        "depth": 10.18,
+        "steepest": 3.2,
+        "surface": "forest"
+      },
+      {
+        "id": 136,
+        "cells": 64,
+        "x": -193,
+        "y": 127,
+        "floor": 78.79,
+        "rim": 86.07,
+        "depth": 7.29,
+        "steepest": 2.95,
+        "surface": "rock"
+      },
+      {
+        "id": 183,
+        "cells": 39,
+        "x": -461,
+        "y": 357,
+        "floor": 78.83,
+        "rim": 84.42,
+        "depth": 5.59,
+        "steepest": 3.2,
+        "surface": "grass"
+      },
+      {
+        "id": 126,
+        "cells": 24,
+        "x": -368,
+        "y": 81,
+        "floor": 29.47,
+        "rim": 37.61,
+        "depth": 8.14,
+        "steepest": 3.2,
+        "surface": "rock"
+      }
+    ]
+  },
+  "seconds": 9
+}

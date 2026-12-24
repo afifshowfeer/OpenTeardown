@@ -333,6 +333,10 @@ export const DRIVELINE = {
    *  back-taper doubles that. provisional (phase 3) */
   lockTravel: 0.15,
   lockMinBar: 5,
+  /** Once a fork is moving or in, its cylinder holds it with this much less, bar: the air it takes as it starts must not
+   *  drop it out again (with none, at 5.0 bar a lock started, took its air, fell out and started again every few steps,
+   *  emptying the auxiliary tank). provisional (phase 4) */
+  lockAirHysteresis: 0.5,
   lockHold: 300,
   /** The front drive collar's synchroniser cone while it moves: friction capacity, N·m at the centre differential's front
    *  side gear, and the slip over which it builds, rad/s. provisional (phase 3): between its two sides that gear turns
@@ -473,12 +477,35 @@ export const AIR = {
   parkingOpen: 6.0,
   auxOpen: 6.5,
   /** Air each user takes, l of its own volume at the pressure it works at: a service chamber at full stroke, a spring
-   *  brake chamber, a range shift, a splitter shift, the clutch assist per press, a lock; the horn, l/s. provisional */
+   *  brake chamber, a range shift, a splitter shift, the clutch assist per press, a lock (or the front drive's collar);
+   *  the horn, l of free air a second. provisional */
   use: { serviceChamber: 1.0, springChamber: 1.6, range: 0.15, splitter: 0.1, clutch: 0.4, lock: 0.2, hornPerS: 2 },
-  /** Low air warning (lamp and buzzer), bar. */
+  /** Low air warning (lamp and buzzer), bar: the lower service circuit below this. */
   lowWarning: 5.0,
   /** Start of a drive: tanks full, spring brakes on. "Start cold" starts them empty. */
   startFull: true,
+  /** The air's pressure, bar absolute: free air from the compressor at this. */
+  atm: 1.01325,
+  /**
+   * The four-circuit protection valve (phase 4, provisional). Behind the dryer's check valve a small gallery feeds each
+   * circuit through its own valve: the service circuits' valves always let air in; parking's opens when the gallery reaches
+   * `parkingOpen`, auxiliary's at `auxOpen` (each over `ramp` bar). Air flows back out of a circuit into the gallery only
+   * above `shareAbove`, so above it all the circuits share one store and below it each keeps its own (a burst circuit
+   * cannot empty the others). `conductance`: air through an open valve, bar·l a second per bar across it; `gallery`, l.
+   * The governor senses the gallery.
+   */
+  protection: { shareAbove: 7.0, conductance: 20, gallery: 2, ramp: 0.2 },
+  /** The dryer purges its cartridge at each cut-out, s of hiss (sound and an event; its air is not the tanks'). */
+  purgeTime: 2,
+  /**
+   * Clutch assist (phase 4, provisional): the air lightens the pedal; with less than `clutchAssistBar` in the auxiliary
+   * circuit the same foot travels the pedal less, down to `clutchNoAir` of its travel with none (so the clutch still frees,
+   * at 85 %, but the clutch brake in the last 5 % cannot be reached). The pedal counts as pressed (one use of air) past
+   * `clutchPress`.
+   */
+  clutchAssistBar: 5.0,
+  clutchNoAir: 0.9,
+  clutchPress: 0.5,
 }
 
 export const BRAKES = {
@@ -500,9 +527,26 @@ export const BRAKES = {
   /** Spring brakes on axles 3 and 4: torque per wheel with the chamber empty, N·m, gone above `releaseBar`. provisional */
   springTorque: 9000,
   releaseBar: 5.5,
-  /** Endurance brake stalk positions: off, stage 0 (exhaust), 1, 2. Blended with the brake pedal's first travel. */
+  /** Endurance brake stalk positions: off, stage 0 (exhaust), 1, 2. Blended with the brake pedal's first travel: over the
+   *  first `blendPedal` of it the engine brake comes in, stage by stage, and only past it the service brakes (when the
+   *  engine brake can act; when it cannot, the service brakes answer the pedal from the start). provisional */
   stalk: 4,
   blendPedal: 0.15,
+  /** The foot valve: chamber pressure asked for = pedal × `valveFull`, never above the circuit's tank. The chambers' return
+   *  springs take `pushout` before the shoes touch, bar. provisional (phase 4) */
+  valveFull: 8.5,
+  pushout: 0.3,
+  /** ABS per wheel (as the car's: release above `slipRelease`, hold, reapply below `slipReapply`), standing down below
+   *  `minSpeed`, m/s. The modulator vents with time constant `releaseTau`, s, and reapplies at most `reapplyRate` bar/s
+   *  (pulses). provisional (phase 4) */
+  abs: { slipRelease: 0.2, slipReapply: 0.08, minSpeed: 1.5, releaseTau: 0.03, reapplyRate: 25 },
+  /** Spring brake chambers: the relay valve fills them (releasing) with time constant `springFillTau` and vents them
+   *  (applying) with `springVentTau`, s; full spring torque with the chamber below `springFullBar` (the spring is
+   *  fully extended), none above `releaseBar`. Anti-compounding: service and spring force on one drum do not add (the
+   *  larger wins), so a parked truck's brakes are not overloaded when the pedal is pressed. provisional (phase 4) */
+  springFillTau: 0.3,
+  springVentTau: 0.15,
+  springFullBar: 0.5,
 }
 
 export const ELECTRICS = {

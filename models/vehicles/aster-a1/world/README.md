@@ -311,6 +311,14 @@ Merge to-do (shared files):
   `probes.ZONE_SURFACES`, 5135 probes within 6.5 mm). Spot `suspension` in the game. One-side humps were 7 cm: the
   right rear met its bump stop for a frame at 30 km/h; now 6 cm.
 
+- [x] Collision tools (2026-12-23, task 10 phase 0, `PERF_PHYSICS_REVAMP.md`): `collision_audit.py` (headless, never on the
+  open file: imports `export/objects.glb`, `sights_near.glb` and `scatter.glb` into an empty scene) compares each drawn
+  object's footprint 0.2 to 1.4 m above the felt ground with the game's own solids there (`docs/collision/solids.ts` dumps
+  them from `terrain.ts`), and writes `docs/collision/audit.md`; `draft_collision.py`, run inside the open Blender, shows
+  the same solids as a `Draft_collision` collection (not saved: save by hand). First audit: 34 of 356 solid objects pass
+  (all the town's buildings), 55 drawn things have nothing felt, 21 solids have little or nothing drawn (the rock
+  garden's three cairns among them), 116 m2 of `WB_ground` stands 0.2 m or more above the felt ground. Phase 2 fixes it.
+
 ## Things learned the hard way
 
 - Axes: Blender X east, Y north, Z up, metres. glTF turns these into X east, Y up, Z south.

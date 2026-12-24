@@ -344,7 +344,10 @@ export class Driveline {
   /** The locks' and front drive collar's moves, and the rows they make for this step. */
   private collars(h: number, i: DriveInputs) {
     const s = this.s
+    // A fork needs lockMinBar to start moving; once moving or in, its cylinder holds on a little less (the air it takes
+    // as it starts must not drop it back out: phase 4).
     const air = i.air >= DRIVELINE.lockMinBar
+    const airHeld = i.air >= DRIVELINE.lockMinBar - DRIVELINE.lockAirHysteresis
     const travel = DRIVELINE.lockTravel, hold = DRIVELINE.lockHold, win = DRIVELINE.lockWindowRpm
 
     // The front drive's collar.
@@ -363,18 +366,18 @@ export class Driveline {
     if (s[F_SHIFT]) {
       s[F_TARGET] = want
       s[F_TIMER] += h
-      if (air) {
+      if (airHeld) {
         const b = this.body
         if (want) this.cone(this.cone8x8, b.transferFront, b.frontOutput)
         else this.cone(this.cone8x4, b.transferCarrier, b.transferFront)
       }
       if (s[F_TIMER] >= travel) {
-        if (air && Math.abs(this.frontDelta(want)) < win) {
+        if (airHeld && Math.abs(this.frontDelta(want)) < win) {
           s[F_POS] = want
           s[F_SHIFT] = 0
           s[F_SAID] = 0
           this.raise(DriveEvent.frontIn, -1)
-        } else this.once(F_SAID, air ? DriveEvent.frontWaiting : DriveEvent.airLow, -1)
+        } else this.once(F_SAID, airHeld ? DriveEvent.frontWaiting : DriveEvent.airLow, -1)
       }
     }
 
@@ -382,8 +385,8 @@ export class Driveline {
     const position = Math.round(i.locks)
     for (let k = 0; k < LOCKS; k++) {
       const asked = lockAsked(position, k)
-      const pushed = asked && air
       const ph = s[L_PHASE + k]
+      const pushed = asked && (ph === LockPhase.out ? air : airHeld)
       if (ph === LockPhase.in) {
         if (pushed) s[L_SAID + k] = 0
         else if (Math.abs(s[L_T + k]) > hold) this.once(L_SAID + k, DriveEvent.lockHeld, k)

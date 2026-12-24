@@ -7,6 +7,8 @@
  *     [--lap]          (instead of the usual views: every road, a picture each 150 m)
  *     [--views arch=ridge_descent@760,bow=straight_link_W@40]   (these instead: a name and an address, or road@metres)
  *     [--port 5198]      (another dev server, e.g. one started with WORLD_EXPORT=<trial export folder>)
+ *     [--still]          (the page's clock held: 300 frames of exactly 1/60 s, then the picture; for pictures that must
+ *                         match another build's to the pixel. The draw counts' frame time means nothing then.)
  *
  * Writes <view>.jpg and stats.json. `--phone` is an 844 x 390 touch screen at 3x with the processor slowed 4 times:
  * it shows main-thread cost (physics, draw calls), NOT a phone's graphics chip. Only a real phone shows that.
@@ -53,7 +55,8 @@ async function roads() {
   return (network ??= await roadsOf(site))
 }
 
-const { send, js, open, close, log } = await openChrome({ phone })
+const still = args.includes('--still')
+const { send, js, open, close, log } = await openChrome({ phone, still })
 
 /** Draw calls and triangles of one full frame, shadow pass included, with and without each part. */
 const COUNTS = `(() => {
@@ -80,7 +83,11 @@ for (const [name, query] of VIEWS) {
   await open(`http://localhost:${site}/?testdrive=${addressOf(await roads(), query)}${extra}`, name)
   // The picture without the controls.
   await js(`(() => { const s = document.createElement('style'); s.textContent = 'body *:not(:has(canvas)):not(canvas){visibility:hidden!important}'; document.head.append(s) })()`)
-  await sleep(5000)
+  if (still) {
+    await js(`__still.run = 300`)
+    for (let i = 0; i < 200 && (await js(`__still.run`)) > 0; i++) await sleep(100)
+    await sleep(1500)
+  } else await sleep(5000)
   const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 })
   writeFileSync(join(out, `${phone ? 'phone-' : ''}${name}.jpg`), Buffer.from(shot.result.data, 'base64'))
   stats[name] = JSON.parse(await js(COUNTS))
