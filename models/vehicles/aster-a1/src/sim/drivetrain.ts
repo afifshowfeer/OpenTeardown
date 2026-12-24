@@ -140,6 +140,8 @@ export class Drivetrain {
   engineTorque = 0
   /** Torque from burning fuel, before friction, N·m. */
   combustionTorque = 0
+  /** The work burning fuel has done so far, J, summed every step (what the watchdog takes the engine to have given). */
+  combustionWork = 0
   brakeTorque = 0
   /** 0 = cold, 1 = glowing. */
   brakeHeat = 0
@@ -224,9 +226,20 @@ export class Drivetrain {
       return false
     }
     this.gear = gear
-    // The synchroniser brings the input shaft to the speed of the gear it is locking.
+    // The synchroniser brings the input shaft to the speed of the gear it is locking. In the test drive it does so by
+    // friction against the front wheels, so the turning they and the shaft have together is kept (it slows or speeds the
+    // wheels, and the tyres pass that on to the car). Before, the shaft was simply set to its new speed: a change down with the
+    // wheels spinning in the air made 21 kJ from nothing, which the clutch then put into the engine.
     const reduction = this.reduction
-    if (reduction !== null) this.input = this.wheel * reduction
+    if (reduction !== null) {
+      if (this.differential) {
+        const w = (2 * J_WHEEL * this.wheel + J_INPUT * reduction * this.input) / (2 * J_WHEEL + J_INPUT * reduction * reduction)
+        this.wheelL += w - this.wheel
+        this.wheelR += w - this.wheel
+        this.wheel = w
+      }
+      this.input = this.wheel * reduction
+    }
     return true
   }
 
@@ -270,6 +283,7 @@ export class Drivetrain {
       friction += this.pumpingTorque
     }
     this.combustionTorque = combustion
+    this.combustionWork += Math.max(0, combustion * this.engine) * h
     this.engineTorque = combustion + starter - friction
 
     // Clutch: friction torque grows with slip up to what the springs allow.

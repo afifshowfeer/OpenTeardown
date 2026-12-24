@@ -18,10 +18,10 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
-import { vehicleGeometry } from '../../src/sim/vehicle.ts'
+import { vehicleGeometry, type VehicleGeometry } from '../../src/sim/vehicle.ts'
 import { TestDrive } from '../../src/sim/testDrive.ts'
 import { AutoDrive, makePath, nearestS, roadPath, type Path } from '../../src/sim/autodrive.ts'
 import { Recorder } from '../../src/sim/bugRecorder.ts'
@@ -35,7 +35,7 @@ const DT = 1 / 60
 const TRACE = !!process.env.FUZZ_TRACE
 const TRACE2 = !!process.env.FUZZ_TRACE2
 
-type Mode = 'land' | 'road' | 'sight' | 'sea'
+export type Mode = 'land' | 'road' | 'sight' | 'sea'
 export interface FuzzEvent extends Omit<WatchEvent, 'kind'> {
   kind: WatchEvent['kind'] | 'stuck' | 'blocked'
   seed: number
@@ -71,10 +71,12 @@ export function random(seed: number) {
   }
 }
 
-function geometry() {
+let geometryRead: VehicleGeometry | undefined
+function geometry(): VehicleGeometry {
+  if (geometryRead) return geometryRead
   const buffer = readFileSync(join(PACK, 'model.glb'))
   const nodes: { name: string; extras?: Record<string, unknown> }[] = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12))).nodes
-  return vehicleGeometry((name) => nodes.find((n) => n.name === name)?.extras)
+  return (geometryRead = vehicleGeometry((name) => nodes.find((n) => n.name === name)?.extras))
 }
 
 /** A smooth line through the points, a point every metre (Catmull-Rom). */
@@ -144,6 +146,8 @@ interface Run {
   out: WorkerResult
   saved: Set<string>
   verbose: boolean
+  /** Stop the episode here, s (a test playing a fuzz seed up to its event). */
+  until?: number
 }
 
 /** One episode: a start, a few legs, the chaos in between; ends after `km` or when stuck. */
@@ -248,7 +252,10 @@ function episode(run: Run, seed: number, mode: Mode, km: number) {
           out.events.push(ev)
           if (run.verbose) console.log(JSON.stringify(ev))
           // Back from the sea: the game then takes the car to the nearest road (the store's recover); the episode ends here.
+          // So it does after the car is set on its wheels on ground too steep to stand on (the store's `standable`): before
+          // (phase 1), the fuzz went on, and counted the car tipping over again on the same slope, 12 times at (-370, 296).
           if (e.kind === 'reset' && e.what === 'sea') rescued = true
+          if (e.kind === 'reset' && e.what === 'righted' && !standable(T, f.position[0], f.position[1])) rescued = true
           const key = `${e.kind}:${e.kind === 'reset' ? e.what : ''}`
           if (!run.saved.has(key)) {
             run.saved.add(key)
@@ -289,6 +296,7 @@ function episode(run: Run, seed: number, mode: Mode, km: number) {
         }
       }
       if (driven / 1000 > km) return driven
+      if (run.until !== undefined && t > run.until) return driven
       if (Math.abs(f.position[0]) > 640 || Math.abs(f.position[1]) > 640) return driven
     }
   }
@@ -296,6 +304,29 @@ function episode(run: Run, seed: number, mode: Mode, km: number) {
 }
 
 let SIGHTS: [number, number][] = []
+
+/** Ground the game sets a car down on after righting it (testDriveStore's `standable`, RESET_STEEPEST 0.35 over ±2 m). */
+function standable(T: Terrain, x: number, y: number) {
+  if (T.inSea(x, y) || T.surface(x, y).peak <= 0) return false
+  const gx = (T.height(x + 2, y) - T.height(x - 2, y)) / 4, gy = (T.height(x, y + 2) - T.height(x, y - 2)) / 4
+  return Math.hypot(gx, gy) <= 0.35
+}
+
+/**
+ * One fuzz episode, played again from its seed and mode (as `--only`) up to `until` seconds: the watchdog's events and the
+ * safety net's count. For tests made from the fuzz's own findings (task 10 phase 1).
+ */
+export function playEpisode(seed: number, mode: Mode, until: number) {
+  const T = loadTerrainFromDir(EXPORT)
+  SIGHTS = sightPlaces()
+  const td = new TestDrive(geometry(), T, { x: 0, y: -60, heading: 0 })
+  const run: Run = {
+    T, td, dog: new Watchdog(td), rec: new Recorder(td), saved: new Set(), verbose: false, until,
+    out: { km: 0, offRoadKm: 0, simSeconds: 0, cpuSeconds: 0, episodes: 0, byMode: { land: 0, road: 0, sight: 0, sea: 0 }, events: [], recordings: [], trail: [] },
+  }
+  episode(run, seed, mode, 1.5 + 3 * random(seed ^ 0x51ed270b)())
+  return { events: run.out.events, rescues: run.td.vehicle.rescues, time: run.td.time }
+}
 
 function work(data: { seed: number; km: number; save: number; verbose: boolean; only?: number; mode?: Mode }): WorkerResult {
   const T = loadTerrainFromDir(EXPORT)
@@ -306,7 +337,7 @@ function work(data: { seed: number; km: number; save: number; verbose: boolean; 
     out: { km: 0, offRoadKm: 0, simSeconds: 0, cpuSeconds: 0, episodes: 0, byMode: { land: 0, road: 0, sight: 0, sea: 0 }, events: [], recordings: [], trail: [] },
   }
   const cpu0 = process.cpuUsage()
-  const rnd = random(data.seed)
+  let simSeconds = 0
   for (let n = 0; data.only !== undefined ? n < 1 : run.out.km < data.km; n++) {
     const seed = data.only ?? (data.seed * 100003 + n) >>> 0
     // Land most of the time, and more when the off-road share falls behind half.
@@ -314,21 +345,29 @@ function work(data: { seed: number; km: number; save: number; verbose: boolean; 
     const behind = run.out.offRoadKm < 0.55 * run.out.km
     const mode: Mode = data.mode ?? (r < (behind ? 0.75 : 0.5) ? 'land' : r < 0.85 ? 'road' : r < 0.96 ? 'sight' : 'sea')
     if (data.only !== undefined) console.log(`seed ${seed}: ${mode}`)
-    episode(run, seed, mode, 1.5 + 3 * rnd())
+    // Each episode a fresh car, and all of it from its own seed, so `--only <seed>` drives it again exactly (task 10 phase 1:
+    // before, the car, its engine and gear came on from the episode before, and the length from the worker's own draw).
+    if (n > 0) {
+      simSeconds += run.td.time
+      run.td = new TestDrive(geometry(), T, { x: 0, y: -60, heading: 0 })
+      run.dog = new Watchdog(run.td)
+      run.rec = new Recorder(run.td)
+    }
+    episode(run, seed, mode, 1.5 + 3 * random(seed ^ 0x51ed270b)())
     run.out.episodes++
     run.out.byMode[mode]++
     if (run.saved.size > data.save * 8) run.saved.clear()
   }
   const cpu = process.cpuUsage(cpu0)
   run.out.cpuSeconds = (cpu.user + cpu.system) / 1e6
-  run.out.simSeconds = td.time
+  run.out.simSeconds = simSeconds + run.td.time
   run.out.recordings = run.out.recordings.filter((r) => r.json)
   return run.out
 }
 
 if (!isMainThread) {
   parentPort!.postMessage(work(workerData))
-} else {
+} else if (process.argv[1] && fileURLToPath(import.meta.url).toLowerCase() === resolve(process.argv[1]).toLowerCase()) {
   const args = process.argv.slice(2)
   const opt = (name: string, or: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : or)
   const km = Number(opt('--km', '2000'))
@@ -353,7 +392,9 @@ if (!isMainThread) {
   }
   console.log(`fuzz: ${km} km over ${workers} workers, seed ${seed}`)
   const results = await Promise.all(Array.from({ length: workers }, (_, w) => new Promise<WorkerResult>((done, fail) => {
-    const worker = new Worker(fileURLToPath(import.meta.url), { workerData: { seed: seed * 1000 + w, km: km / workers, save, verbose: false }, execArgv: ['--experimental-strip-types', '--no-warnings'] })
+    // The workers get this process's own flags too (an --import used to look inside the physics, for instance).
+    const execArgv = [...new Set(['--experimental-strip-types', '--no-warnings', ...process.execArgv])]
+    const worker = new Worker(fileURLToPath(import.meta.url), { workerData: { seed: seed * 1000 + w, km: km / workers, save, verbose: false }, execArgv })
     worker.on('message', done)
     worker.on('error', fail)
   })))
@@ -375,6 +416,7 @@ if (!isMainThread) {
       resetSea: all.filter((e) => e.kind === 'reset' && e.what === 'sea').length,
       resetSeaNotAimed: all.filter((e) => e.kind === 'reset' && e.what === 'sea' && e.mode !== 'sea').length,
       resetRighted: all.filter((e) => e.kind === 'reset' && e.what === 'righted').length,
+      resetNet: all.filter((e) => e.kind === 'reset' && e.what === 'net').length,
       stuck: count('stuck'),
       blocked: count('blocked'),
     },

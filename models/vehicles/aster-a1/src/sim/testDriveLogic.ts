@@ -6,7 +6,7 @@
  */
 
 import type { TestDriveEvent } from './testDrive.ts'
-import { BODY } from './vehicle.ts'
+import { BODY, UPPER } from './vehicle.ts'
 
 const TAU = 2 * Math.PI
 
@@ -345,17 +345,26 @@ export function followHeight(f: HeightFollow, z: number, vz: number, dt: number,
 
 const CORNER_NAMES = ['Front left', 'Front right', 'Rear left', 'Rear right']
 const UNDERBODY_NAMES = ['Sump', 'Gearbox', 'Rear beam', 'Rear beam', 'Left sill', 'Right sill']
+const BODY_NAMES = [...BODY, ...UPPER].map((p) => p.name)
 
-/** What touched the ground (the six underbody points, then vehicle.ts BODY), and what it says about the car's angles. */
+/** What touched the ground (the six underbody points, then vehicle.ts BODY and UPPER), and what it says about the car's angles. */
 function bodyMessage(index: number) {
   if (index < UNDERBODY_NAMES.length) return `${UNDERBODY_NAMES[index]} touched the ground: mind the ground clearance.`
-  switch (BODY[index - UNDERBODY_NAMES.length]?.name) {
+  switch (BODY_NAMES[index - UNDERBODY_NAMES.length]) {
     case 'front bumper': return 'The front bumper touched: the ground rose more steeply than the approach angle.'
     case 'front underside': return 'The underside of the nose touched: mind the approach angle.'
     case 'rear bumper': return 'The rear bumper touched: the ground fell away more steeply than the departure angle.'
     case 'exhaust': return 'The exhaust touched the ground: mind the departure angle.'
     case 'fuel tank': return 'The fuel tank touched the ground: the car hung up on a crest (breakover).'
     case 'sill': return 'A sill touched the ground: the car hung up on a crest (breakover).'
+    case 'roof': return 'The roof touched the ground: the car is over.'
+    case 'windscreen': return 'The windscreen touched the ground: the car is over.'
+    case 'side': return 'The side of the body touched the ground: the car is on its side.'
+    case 'lower side': return 'The side of the body touched the ground: the car is on its side.'
+    case 'bonnet': return 'The bonnet touched the ground: the car went in nose first.'
+    case 'front': return 'The front of the car hit the ground: the car went in nose first.'
+    case 'rear': return 'The rear of the car hit the ground: the car went in tail first.'
+    case 'tailgate': return 'The tailgate touched the ground: the car went in tail first.'
     default: return 'The floor touched the ground: the car hung up on a crest (breakover).'
   }
 }

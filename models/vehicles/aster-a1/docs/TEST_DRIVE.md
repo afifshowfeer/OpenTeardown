@@ -307,7 +307,9 @@ Seven moving things:
 
 - **The body** (sprung mass): 1150 kg less the four corners' 140 kg = 1010 kg, centre of mass 0.55 m above the
   ground at rest, 62 % of the weight on the front axle. Moments of inertia (illustrative): roll 380 kg·m², pitch
-  1500 kg·m², yaw 1650 kg·m². It moves in all six directions.
+  1500 kg·m², yaw 1650 kg·m². It moves in all six directions. Its turning is stepped so that, with nothing pushing on it,
+  it keeps its turning energy: spun fast about two axes at once (a nose strike off a cliff), it used to gain energy in the
+  air as the spin squared, 8 kJ in 17 ms at 21 rad/s (task 10 phase 1).
 - **Four corners** (unsprung mass): wheel, tyre, hub, brake, knuckle and part of the arm, 38 kg at the front and
   32 kg at the rear. Each one moves only up and down relative to the body, along its suspension path, which comes
   from the existing `cornerPose()` (so camber change and scrub are the real geometry's).
@@ -320,7 +322,10 @@ Each tyre is a circle of 0.31 m radius in its wheel plane. The ground is sampled
 the circle (from −35° to +35° about the lowest point) and at **3 points** across the tread width. Every bit of ground
 between them that lies inside the circle presses towards the hub, harder the deeper it is (world revamp 6.1,
 `src/sim/contactPatch.ts`; until then the highest point alone pushed). So the tyre wraps round a stone, rides over a sharp
-pothole edge as a real one does, and does not fall into gaps narrower than its footprint. The middle of all that pressure
+pothole edge as a real one does, and does not fall into gaps narrower than its footprint. Ground found above the rim
+is taken as level between the rays; that correction is held for rays closer to level than 30° (a wheel pitched far over
+against a cliff face), where it stood the patch out of the face and the tyre pushed harder than its squeeze (task 10
+phase 1: 10.5 kJ in 75 ms falling down the north-west cliffs). The middle of all that pressure
 gives the contact normal: hitting the far wall of a pothole pushes the wheel backwards as well as up, which is what makes
 a pothole jolt.
 
@@ -397,22 +402,50 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
 - **Walls, trees, the workshop, boulders:** simple shapes (boxes, cylinders; boulders over 0.45 m are ellipsoids) the body
   cannot pass through. Contact pushes
   the body back with a soft spring and lots of damping and takes away its speed into the wall: the car stops, it does
-  not bounce, nothing breaks.
+  not bounce, nothing breaks. They are met at ten points round the body's outline and, for posts, trunks, stumps and
+  boulders, anywhere along the edges between them, with the body's side reaching 0.3 m down from them when the car is on
+  its wheels (task 10 phase 1: a post or a small boulder used to slip through the 1.8 m between the side points), and at
+  the upper body's points (below). A point goes out of a solid the way it came in, by the nearer side, or up onto its top
+  when that is nearer: a car come down onto a house, a sheepfold, a stump or a boulder is held up by it (a boulder's top
+  pushes square to its dome), one driven into its side is pushed back out of the side. A point that came into a boulder or
+  a trunk from beyond its middle (a boulder under the car's rear half, met by the tail) goes back out that way, and one on a
+  wall belongs to the length of wall it met, not to the next length round a corner.
 - **The body against the ground** (world revamp 8B, `src/sim/vehicle.ts` `BODY_OUTLINE`, `tests/bodyContact.test.ts`): the
   six underbody points (the sump, the gearbox, the rear beam, the sills) and about 90 more on the body's lower outline as
   measured from `model.glb` (bumpers and their faces, the front underside and arch liners, the floor and its rails, the
   fuel tank, the exhaust), each looking over a small patch of body. A point on the floor is pushed up and out; one on a
   bumper's face meeting a ledge is pushed back along the ground's slope, so the nose stops at a step it cannot climb
-  (about 19° approach, 11.6° breakover, a 15 cm step under both front wheels or 20 cm under one). The floor together
-  carries at most 80 kN and the faces 200 kN, so a stump under the car does not throw it. A point only looks at the
-  ground when it could reach it within the next steps, which keeps the cost down (`tests/cost.test.ts`). When one touches,
+  (about 19° approach, 11.6° breakover, a 15 cm step under both front wheels or 20 cm under one). A face is told from
+  ground under the body by looking round the point, on the car's side, for where the ground drops below it, and its way
+  out is square to the face, so a car scraping along a step's side is pushed off it (task 10 phase 1). A point only looks
+  at the ground when it could reach it within the next steps, which keeps the cost down (`tests/cost.test.ts`). These lower
+  outline points meet solids too, when a post, a trunk, a boulder or a box could be under the car (task 10 phase 1): a car
+  come down onto a post under its middle rests on its floor (before, only the outline met solids, and a 1 m post rose 0.77 m
+  into the body from below at (29, -42)); a stump lower than the floor still passes under it untouched.
+- **The upper body** (task 10 phase 1, `UPPER` in `src/sim/vehicle.ts`): 106 points about 0.4 m apart on the roof and its
+  edges, the windscreen, the bonnet, the faces above the bumpers, the tailgate and the sides (shoulders and glass, and a row
+  along the sills below the hull, not over the wheel arches), on the skin of `model.glb`. They meet the ground as the lower
+  outline does and solids as the hull does, so a car on its roof lies on its roof and one on its side on its side, on the
+  ground or on a boulder (before, nothing above 0.55 m met anything: a car on its roof sank 1.3 m into the ground, and a
+  boulder came up 0.6 m into a car on its side). The body reaches down from each of them as from the hull, but never below
+  the sills' bottom (0.2 m). The message says what touched: the roof, the windscreen, the side, the bonnet, the front or
+  rear, the tailgate.
+- **One contact rule** (task 10 phase 1, `CONTACT` in `src/sim/vehicle.ts`; *provisional* figures): every body point and
+  hull point pushes with a spring and a damper that never pull, with no cap on the force (before, the floor's 80 kN and
+  the faces' 200 kN caps let a nose landing from a drop sink 0.5 m into the ground: the car fell into the void). What
+  keeps it calm is that all the contacts together can do no more in one step than the step can hold (damping and
+  stiffness budgets), a point is eased out no faster than 1 m/s, and gives back at most 0.3 of its squeeze. A body point
+  at rest holds still by friction up to its grip (it is no longer slid off a slope by the tyres). Should a point ever be
+  found more than 0.5 m inside the ground or a solid, a safety net moves the car out and counts it; the tests and the fuzz
+  drive show it is never needed. When one touches,
   the touching part flashes and the message says which (approach, departure, breakover): grounding out is a lesson about
   ground clearance, not a crash.
 - **Cones and photocell stands** (world revamp 6.6, `src/sim/movables.ts`): 28 light things on the skid pad and the slalom that the
   car knocks over. Each is one simple body (3 to 4 kg) pushed by the bumper and the wheels, at most 16 moving at once. The car
   feels nothing of them, so no challenge changes. Any reset of the car stands them up; a replay shows them as they were.
-- **Rolling over:** if the body tips past 60° for a second, it is turned gently back upright on its wheels (the
-  message says so).
+- **Rolling over:** if the body, at rest, tips past 60° from the ground under it for a second, it is turned gently back
+  upright on its wheels (the message says so). The tilt is from the ground, not the world, so a car on its wheels on a
+  steep rock face is left to slide down it (task 10 phase 1; before, it was set upright again and again).
 - **Water:** the sea is a hard edge; driving into the shallows stops the car and puts it back at the last road it was on.
 
 ### 4.8 Cooling and fuel
