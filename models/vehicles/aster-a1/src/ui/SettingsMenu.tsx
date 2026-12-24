@@ -9,6 +9,8 @@ import PadPanel from './PadPanel.tsx'
 import { Row, SCALE_NAMES, Segmented, Switch } from './settingsParts.tsx'
 import { askForTilt, centreTilt } from './tilt.ts'
 import { CAN_BUZZ, useTouchPrefs } from './touchPrefs.ts'
+import { runLap, useLap } from './phoneLap.ts'
+import { BUG_RECORDER, save as saveBug, useBugs } from './bugReport.ts'
 
 const td = () => useTestDrive.getState()
 
@@ -95,7 +97,7 @@ export default function SettingsMenu({ tab, onTab, onClose, touch, keys, onHelp 
           {tab === 'driving' && <DrivingPage touch={touch} k={k} />}
           {tab === 'camera' && <CameraPage k={k} />}
           {tab === 'world' && <WorldPage k={k} />}
-          {tab === 'display' && <DisplayPage touch={touch} k={k} />}
+          {tab === 'display' && <DisplayPage touch={touch} k={k} onClose={onClose} />}
           {tab === 'controls' && <ControlsPage keys={keys} onHelp={onHelp} />}
         </div>
       </div>
@@ -248,10 +250,12 @@ function WorldPage({ k }: { k: Hint }) {
   )
 }
 
-function DisplayPage({ touch, k }: { touch?: boolean; k: Hint }) {
+function DisplayPage({ touch, k, onClose }: { touch?: boolean; k: Hint; onClose: () => void }) {
   const graphics = useGraphicsPrefs((s) => s.graphics)
   useGraphicsPrefs((s) => s.learned) // a level Auto has gone down to shows here as well
   const showPerformance = useGraphicsPrefs((s) => s.showPerformance)
+  const lapRunning = useLap((s) => s.running)
+  const bugs = useBugs()
   const sound = useTestDrive((s) => s.sound)
   const buzz = useTouchPrefs((s) => s.buzz)
   const engineBuzz = useTouchPrefs((s) => s.engineBuzz)
@@ -268,6 +272,20 @@ function DisplayPage({ touch, k }: { touch?: boolean; k: Hint }) {
         <Row label="Show performance" hint="What each frame costs, in the corner">
           <Switch label="Show performance" checked={showPerformance} onChange={(v) => useGraphicsPrefs.getState().setShowPerformance(v)} />
         </Row>
+        {showPerformance && (
+          <Row label="Phone report" wide hint={<>Drives every road by itself (about 4 minutes) and sends the figures to the computer this page
+            came from. The 10 minute run shows whether the device slows as it warms.</>}>
+            <div className="td-menu-buttons">
+              <button disabled={lapRunning} onClick={() => { onClose(); void runLap() }}>Run the lap</button>
+              <button disabled={lapRunning} onClick={() => { onClose(); void runLap(10) }}>10 minutes</button>
+            </div>
+          </Row>
+        )}
+        {BUG_RECORDER && (
+          <Row label="Report a bug" hint={<>Saves the last 15 to 20 seconds of the drive on the computer, to be played back exactly{bugs.last && <><br />{bugs.last}</>}</>}>
+            <button onClick={() => void saveBug('report')}>Report a bug</button>
+          </Row>
+        )}
         {chip() && <p className="td-menu-note">Drawn by {plainName(chip())}{!touch && builtIn && ', built into the processor'}.</p>}
         {!touch && builtIn && (
           <details className="td-menu-note">

@@ -4,6 +4,7 @@
  *   npx vite build --config apps/explorer/vite.config.ts && npx vite preview --config apps/explorer/vite.config.ts --port 5197
  *   node measure.mjs [--chip weak|fast] [--level full|medium|light|auto] [--views yard,town] [--parts] [--port 5197] [--phone]
  *                    [--seconds 3] [--size 1536,730,1.25] [--dpr 1] [--glide 14] [--capped] [--night] [--camera bonnet]
+ *                    [--network fast4g]   (Chrome's "Fast 4G", docs/revamp/chrome.mjs)
  *
  * --against 5198 measures another build served there in turn with this one, twice over (WORLD_REVAMP.md, section 3, says how to serve one).
  * --parts leaves out one part of the scene at a time and says what each one costs. --dpr holds the sharpness still (it
@@ -65,7 +66,7 @@ const PARTS = {
   } : {}),
 }
 
-const { send, js, open, close, log } = await openChrome({ phone: args.includes('--phone'), chip, uncapped: !args.includes('--capped'), size })
+const { send, js, open, close, log } = await openChrome({ phone: args.includes('--phone'), chip, uncapped: !args.includes('--capped'), size, network: opt('--network', undefined) })
 try {
   if (args.includes('--phone')) await send('Emulation.setCPUThrottlingRate', { rate: Number(opt('--slow', 4)) })
   const network = await roadsOf(port)

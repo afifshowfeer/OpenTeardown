@@ -64,6 +64,7 @@ import { dusk, exposureFor, moveDusk, NIGHT, useMoonlight } from './worldNight.t
 import { facadeUniforms } from './worldFacade.ts'
 import { setUpLamps, type Lamps } from './worldLamps.ts'
 import WorldBoards from './WorldBoards.tsx'
+import CollisionOverlay from './CollisionOverlay.tsx'
 import { chip, currentGraphics, currentLeaves, DynamicResolution, levelBelow, Lowering, plainName, ScreenRate, seeChip, useGraphicsPrefs } from './graphics.ts'
 
 /**
@@ -517,6 +518,8 @@ export default function World() {
       }
       // For scripts that measure the drawing (performance checks): the renderer, scene and camera.
       ;(window as { __three?: unknown }).__three = { gl, scene, camera }
+      // For the level-switch counter (docs/performance/lap.mjs --switches): the terrain's chunks and the island they move with.
+      ;(window as { __terrain?: unknown }).__terrain = { terrain: l.terrain, island }
     }
   })
 
@@ -531,6 +534,7 @@ export default function World() {
       <primitive object={beam.rear.target} />
       <primitive object={island} />
       <WorldBoards island={island} />
+      <CollisionOverlay island={island} />
     </>
   )
 }
