@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-24T12:39:48.568Z",
+  "seed": 15,
+  "workers": 14,
+  "kmAsked": 500,
+  "km": 501.9,
+  "offRoadKm": 273.7,
+  "simHours": 77.44,
+  "cpuMinutes": 2572.9,
+  "wallMinutes": 16.8,
+  "episodes": 4385,
+  "byMode": {
+    "land": 2924,
+    "road": 811,
+    "sight": 491,
+    "sea": 159
+  },
+  "counts": {
+    "fall": 0,
+    "launch": 0,
+    "nan": 0,
+    "resetSea": 365,
+    "resetSeaNotAimed": 360,
+    "resetRighted": 59,
+    "resetNet": 0,
+    "stuck": 1165,
+    "blocked": 2604
+  },
+  "offRoad": {
+    "fall": 0,
+    "launch": 0,
+    "nan": 0,
+    "stuck": 1071
+  }
+}

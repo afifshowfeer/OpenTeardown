@@ -158,3 +158,28 @@ processor 2.2 ms, 72 draws, 1.03 M triangles, Medium; the same with the network 
 changing level; most happen right at the band's edge, as they should; the ones well inside the band (over 20 m, 199 on
 the lap) are where the fine land came late, the first second on each road among them (the lap jumps from road to road).
 Physics cost and first-load sizes were not measured again (no change to them).
+
+### Phase 1: the car never leaves the world (2026-12-24)
+
+`PERF_PHYSICS_REVAMP.md` phase 1, lane A, branch `feature/perf-void`. Findings, cause by cause, in that file's section 7.
+
+| | Phase 0 (2,003 km) | Phase 1 (501.9 km, seed 15) |
+|---|---|---|
+| Falls through the ground | 748 | **0** |
+| Launches | 840 | **0** |
+| NaN | 0 | **0** |
+| Safety-net resets (new in phase 1) | | **0** |
+| Rightings (after a roll) | 3,387 | 59 (at most 2 an episode; phase 4 replaces the lift) |
+| Land pits a car cannot climb out of | 76 | **0** |
+
+`docs/physics/fuzz/2026-12-24-final/` (the runs on the way beside it). Fuzz runs are 500 km now (about 15 minutes on 14 threads).
+
+**Physics a frame** (this PC, best of 8 goes of 15 frames; `tests/cost.test.ts` for the open roads): town north 0.43 ms,
+town east 0.36, town link 0.56, forest trail 0.49 to 0.52 (106 ground lookups a millisecond), rock garden 0.43, long straight
+0.29 to 0.35. Phase 1 adds 106 upper-body points and lets the lower outline meet solids, but only near solids; under 1 ms
+everywhere.
+
+**The watchdog, changed:** a fall is measured sideways from open air too, not straight down only; the energy counts each
+corner's own motion, the wheels' spin and the engine's flywheel; the engine's work is the drivetrain's own sum, every step
+(on the rev limiter the frame's last step alone counted nothing). New recordings saved before a change to the simulation's
+state go to `docs/bugs/fixed/`, where `tests/void.test.ts` plays them and wants no event.

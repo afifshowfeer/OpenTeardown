@@ -10,7 +10,8 @@ loose stones, standing water) are left out, so a ray finds the top drivable surf
 
 Samples (about twenty thousand): along every road (centre, lanes, carriageway edges, shoulder edges) every few metres,
 densely over every pothole, rock, rut, speed bump and table, the washboard, puddles, the ramp, kerbs, pads,
-junctions, the arrester bed; random points on the land, and points on and across the terrain chunks' edges.
+junctions, the arrester bed; random points on the land, a 10 m grid over the open land away from the roads, and points
+on and across the terrain chunks' edges.
 
 probes.json: {"header": {...}, "probes": [{"x", "y", "z", "object", "what"}, ...]} in build axes (X east, Y north,
 Z up, metres). `what` names the category the point was chosen for (road, road_edge, shoulder, junction, pothole,
@@ -235,6 +236,23 @@ def samples(roads_json, features_json, rng=None):
 
     # The land: random points over the island, and on and across the terrain chunks' 64 m edges.
     add(rng.uniform(-600, 600, 1200), rng.uniform(-600, 600, 1200), "land")
+    # The open land off the roads (performance revamp phase 1, where the car fell into the void): a jittered 10 m grid,
+    # kept only 10 m or more beyond every road's shoulder, so the hollows the build fills (terrain.way_out) and their
+    # funnels are tested too.
+    X, Y = np.meshgrid(np.arange(-595.0, 600.0, 10.0), np.arange(-595.0, 600.0, 10.0))
+    X, Y = X.ravel() + rng.uniform(-4, 4, X.size), Y.ravel() + rng.uniform(-4, 4, X.size)
+    near = np.zeros((240, 240), bool)  # 5 m cells over -600..600 that lie within shoulder + 10 m of a road
+    for r in roads_json["roads"]:
+        p = np.asarray(r["points"], float)
+        reach = int(math.ceil((float(p[:, 3].max()) / 2 + float(r["shoulder"]) + 10.0) / 5.0)) + 1
+        ix = np.clip(((p[:, 0] + 600) // 5).astype(int), 0, 239)
+        iy = np.clip(((p[:, 1] + 600) // 5).astype(int), 0, 239)
+        for dy in range(-reach, reach + 1):
+            for dx in range(-reach, reach + 1):
+                if dx * dx + dy * dy <= reach * reach:
+                    near[np.clip(iy + dy, 0, 239), np.clip(ix + dx, 0, 239)] = True
+    far = ~near[np.clip(((Y + 600) // 5).astype(int), 0, 239), np.clip(((X + 600) // 5).astype(int), 0, 239)]
+    add(X[far], Y[far], "open_land")
     edges = -768.0 + 64.0 * np.arange(3, 22)
     for e in edges:
         y = rng.uniform(-560, 560, 8)
@@ -334,7 +352,10 @@ def write(out_dir, objs=None):
             missed += 1
             continue
         # A small stone, log or stump may lie there, which a wheel climbs.
-        z, name = lying.over(x, y, loc.z) or (loc.z, objs[int(owner[idx])].name)
+        on = lying.over(x, y, loc.z)
+        if on and what == "open_land":
+            continue  # the low things have their own probes and rule (tests/lowThings.test.ts: steep sides, twigs)
+        z, name = on or (loc.z, objs[int(owner[idx])].name)
         probes.append({"x": round(x, 4), "y": round(y, 4), "z": round(z, 4), "object": name, "what": what})
     # And points on many of those themselves.
     low = []
