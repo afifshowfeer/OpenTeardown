@@ -212,10 +212,39 @@ async function makeReport(all: number[], busy: number[], perRoad: Map<string, { 
 async function send(report: LapReport) {
   try {
     const r = await fetch(new URL('__report/phone', location.href), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report) })
-    if (!r.ok) throw new Error(r.status === 404 ? 'this site does not take reports (open the laptop\u2019s address instead)' : `the laptop answered ${r.status}`)
-    const { saved } = await r.json() as { saved: string }
+    if (!r.ok) throw new Error(r.status === 404 || r.status === 405 ? 'this site keeps no reports, share it instead' : `the laptop answered ${r.status}`)
+    const { saved } = await r.json().catch(() => { throw new Error('this site keeps no reports, share it instead') }) as { saved: string }
     useLap.setState({ saved })
   } catch (e) {
     useLap.setState({ error: e instanceof Error ? e.message : String(e) })
   }
+}
+
+/**
+ * Hands the report to the phone's share menu as a JSON file (WhatsApp, email, Drive...), for a site with no laptop
+ * behind it, such as the Vercel preview: named as the dev server would save it, so it can go straight into
+ * `docs/performance/phone/`. Without a share menu (plain http, most desktops) the file is downloaded instead.
+ */
+export async function shareReport() {
+  const report = useLap.getState().report
+  if (!report) return
+  const stamp = report.date.replace(/[:]/g, '-').replace(/\..+/, '')
+  const name = `${stamp}-${report.device.name.replace(/[^a-z0-9._-]+/gi, '-')}.json`
+  const file = new File([JSON.stringify(report, null, 2)], name, { type: 'application/json' })
+  const nav = navigator as Navigator & { canShare?(data: ShareData): boolean }
+  try {
+    if (nav.share && nav.canShare?.({ files: [file] })) {
+      await nav.share({ files: [file], title: 'Phone report', text: `Phone report: ${report.device.name}` })
+      useLap.setState({ saved: 'shared', error: null })
+      return
+    }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return // closed the share menu
+  }
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(file)
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+  useLap.setState({ saved: 'downloaded', error: null })
 }

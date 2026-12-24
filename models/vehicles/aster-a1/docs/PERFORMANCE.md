@@ -113,7 +113,7 @@ phone is measured; the two-second measurement behind the loading screen (phase 8
 
 | Tool | Where | What it does |
 |---|---|---|
-| Phone report | Settings, Display & sound, Show performance on, *Phone report*: **Run the lap** or **10 minutes** | `src/ui/phoneLap.ts`: the scripted lap in the page (30 m/s along every road, physics paused, chase camera), then the device, the graphics level and the frame times are posted to the dev server (`apps/explorer/devReports.ts`, local network only) and saved as `docs/performance/phone/<date>-<device>.json`. *10 minutes* repeats the lap for the heat soak, a line a minute. |
+| Phone report | Settings, Display & sound, Show performance on, *Phone report*: **Run the lap** or **10 minutes** | `src/ui/phoneLap.ts`: the scripted lap in the page (30 m/s along every road, physics paused, chase camera), then the device, the graphics level and the frame times are posted to the dev server (`apps/explorer/devReports.ts`, local network only) and saved as `docs/performance/phone/<date>-<device>.json`; on a hosted copy, **Share report** sends the same file through the phone's share menu. *10 minutes* repeats the lap for the heat soak, a line a minute. |
 | Bug recorder and watchdog | `src/sim/bugRecorder.ts`, `src/sim/watchdog.ts`, `src/ui/bugReport.ts` | Dev builds and `?debug`: the last 15 to 20 s of the simulation (a snapshot every 5 s and every input since) are kept; a fall (a wheel centre or body point 0.3 m under `height()` for 50 ms), a launch (6 kJ gained in 0.5 s with no engine to give it), a NaN or a reset the player did not ask for saves a recording to `docs/bugs/`; *Report a bug* in the same menu saves one by hand. `tests/bugRecorder.test.ts` plays every saved recording back to the last digit. |
 | Fuzz driver | `docs/physics/fuzz.ts` (+ `fuzzMaps.ts`) | Worker threads drive random smooth paths over the real island (over half of it off the roads), with random steering, braking and handbrake bursts; the watchdog counts each failure, where and how fast. Writes `docs/physics/fuzz/<date>/` (summary, events, one map per kind) and the first recordings of each kind. |
 | Pit and land scan | `docs/physics/landScan.ts` | Each drawn terrain level against `height()` on a 1 m grid, cracks between chunks, and closed hollows a car cannot climb out of. `docs/physics/land/<date>/`. |
@@ -127,6 +127,11 @@ phone is measured; the two-second measurement behind the loading screen (phase 8
 its firewall), start the test drive, then Settings, Display & sound, **Show performance** on, **Run the lap** (about 4
 minutes; keep the screen on). The figures arrive in `docs/performance/phone/` named after the device. **10 minutes** is the
 heat run. Needed from both phones: the Oppo Reno 14 and the lower-end one.
+
+Away from the laptop, use a hosted copy instead: the Vercel preview of the branch (behind the owner's Vercel login) runs
+the same lap, but no laptop takes the report there, so the box says *Not sent* and shows **Share report**: it hands the
+report to the phone's share menu as `<date>-<device>.json` (send it to yourself, then put it in
+`docs/performance/phone/`). Where there is no share menu (plain http, most desktops) the file is downloaded instead.
 
 **Nothing in the game changed: the pictures.** `capture.mjs --still` on the 35 usual views, production builds of `main`
 (2c6e00f) and this branch, each view in a fresh browser. 26 of the 35 matched `main` to the pixel in at least one run; the
