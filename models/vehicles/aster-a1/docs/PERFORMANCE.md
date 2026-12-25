@@ -508,3 +508,16 @@ every road, this one forest trail, rock garden and town link, so the means lean 
   them); not yet looked into. A change of rung should cost no more than a normal frame: worth a look before release.
 - The level-switch figure is lower than phase 5's on the whole lap most likely because this run is short and starts on the forest trail, the heaviest streaming, in a cold page (not looked into); the
   slow-motion recording (phase 5) was not run again.
+
+**Fixes after the phones (2026-12-25, branch `feature/perf-mobile-fixes`).** On the user's phone the test drive sometimes stayed on the
+loading screen, the view shook while driving and the picture flickered now and then:
+- *Loading screen:* nothing listened for the physics worker failing while it started (no error handler, no time limit), so a worker
+  whose script failed, or which the phone dropped while it loaded the island a second time, left the page waiting for ever. Now a
+  worker that errs, fails to load or has not answered within 15 s is stopped and the physics run on the page; one that fails or goes
+  quiet for 3 s while driving is given up the same way (`carLink.ts`, `testDriveStore.ts`, `tests/carLinkStart.test.ts`).
+- *Shaking:* the page read the newest answer from the worker. An answer takes about a frame (13 ms and more), so some frames had no
+  new place for the car and the next had two: the car and the chase camera moved in uneven steps. The page now reads the answer two
+  frames back, the same every frame (one frame more lag, *provisional*).
+- *Flicker:* each of Auto's steps put sharpness back to its top; on a phone held up by its graphics chip the picture sharpened, frames
+  went late and it blurred again, the canvas resized each time (a resize can show a blank frame on phones). A step of Auto's now keeps
+  sharpness where it was, inside the new rung's range (`World.tsx`).

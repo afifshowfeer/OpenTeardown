@@ -108,6 +108,8 @@ export class FramePacker {
         const n = Math.min(a.length, s.max)
         out[at] = n
         for (let i = 0; i < n; i++) s.item.pack(a[i], out, at + 1 + i * s.item.size)
+        // The unused items cleared, so a buffer holds the same numbers whatever it held before (buffers go round).
+        out.fill(0, at + 1 + n * s.item.size, at + 1 + s.max * s.item.size)
       }
     }
   }

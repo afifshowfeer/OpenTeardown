@@ -425,8 +425,25 @@ let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading:
  * `?physics=main`; on the page in the tests (no `Worker` in Node) and where the worker would not start.
  */
 function physicsInWorker() {
-  if (typeof Worker === 'undefined' || typeof location === 'undefined') return false
+  if (workerGaveUp || typeof Worker === 'undefined' || typeof location === 'undefined') return false
   return new URLSearchParams(location.search).get('physics') !== 'main'
+}
+/** The worker failed or went quiet this visit: the physics run on the page from then on. */
+let workerGaveUp = false
+/** A worker that has not answered a frame for this long is given up, ms (*provisional*: a phone may drop a worker unannounced). */
+const WORKER_QUIET_MS = 3000
+/**
+ * A worker that failed or went quiet after it started: the physics go on on the page, the car put back where it was
+ * last seen (its speed is lost), rather than the car standing still for ever. True when it was given up.
+ */
+function giveUpQuietWorker(s: CarSim) {
+  if (!(s instanceof CarLink) || (!s.failed && s.waitedMs < WORKER_QUIET_MS)) return false
+  console.warn('The physics worker stopped answering; the physics run on the page from now on.')
+  workerGaveUp = true
+  s.close()
+  sim = null
+  void build()
+  return true
 }
 /** The bug recorder's flag (ui/bugReport.ts): a dev build or `?debug`. */
 const bugsRecorded = () => Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
@@ -950,6 +967,7 @@ export const replayRecording = () => recording
 export function tick(dt: number): TestDriveFrame | null {
   const state = useTestDrive.getState()
   if (!sim || !state.active) return null
+  if (giveUpQuietWorker(sim)) return null
   if (state.replay) return replayTick(dt, state)
   for (const k of HELD_KEYS) anyHeld[k] = state.held[k] || padHeld[k]
   rampKeys(keys, anyHeld, dt, letClutchUp)
