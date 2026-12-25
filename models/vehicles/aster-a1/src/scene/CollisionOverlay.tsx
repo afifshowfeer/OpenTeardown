@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import {
   BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Points, PointsMaterial,
 } from 'three'
-import { currentGround, testDrive, useTestDrive } from '../sim/testDriveStore.ts'
+import { currentGround, pageSim, useTestDrive } from '../sim/testDriveStore.ts'
 import { HULL } from '../sim/vehicle.ts'
 import type { Solid } from '../world/ground.ts'
 
@@ -186,7 +186,8 @@ export default function CollisionOverlay({ island }: { island: Group }) {
   useFrame(() => {
     const d = dots.current
     if (!on || !d) return
-    const sim = testDrive()
+    // The contact dots need the simulation's insides: shown with the physics on the page (`?physics=main`).
+    const sim = pageSim()
     if (!sim) return
     const v = sim.vehicle
     const pts = v.points

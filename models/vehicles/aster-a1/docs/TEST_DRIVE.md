@@ -491,6 +491,17 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
   time; at 60 frames a second that is one a frame, so up to 24 s are held. Shaft and wheel angles are accumulated, so
   they interpolate linearly; the body's rotation as a quaternion. `Z` replays everything held (again to drive on);
   during a replay `P` and `T` work its playback and a bar scrubs it. Any jump or reset clears the recording.
+- **Where the physics run** (perf revamp phase 6, 2026-12-25): in a Web Worker of their own wherever the browser has
+  workers (`src/sim/carWorker.ts`, `carWorkerCore.ts`), so the page's processor is left to draw. Each frame the page
+  sends the inputs and the frame's time, and the worker sends back the car's frame (the contact points, the movables
+  and the drivetrain's figures with it) packed into one reused buffer (`framePack.ts`, `carLink.ts`); what the page
+  reads is the newest frame answered, normally the previous one: one frame more between a key and the picture than
+  with the physics on the page. Events from every answered frame are kept, so moments, effects, sound, replay and the
+  corner camera read what they read before. The same drive gives the same numbers to the last digit in the worker as on
+  the page (`tests/physicsWorker.test.ts`). `?physics=main` keeps them on the page (as do the tests, and any browser
+  where the worker does not start); the collision overlay's contact dots need that. The worker loads the island's
+  ground itself, so the ground is held twice. The bug recorder and its watchdog run in the worker beside the simulation
+  and hand their recordings to the page.
 
 ## 5. Cameras
 

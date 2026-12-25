@@ -1,6 +1,9 @@
 import { create } from 'zustand'
 import { releaseClutch, GEARS, type Gear } from './drivetrain.ts'
 import type { TestDrive, TestDriveFrame } from './testDrive.ts'
+import { CarLink, type CarSim, type Port } from './carLink.ts'
+import type { Recording } from './bugRecorder.ts'
+import type { WatchEvent } from './watchdog.ts'
 import { Challenges, challengeSpecs, type ChallengeResult, type ChallengeSpec, type ChallengeStatus } from './challenges.ts'
 import type { Feature } from '../world/terrainTypes.ts'
 import type { VehicleGeometry } from './vehicle.ts'
@@ -328,7 +331,7 @@ const atSpot = (id: string) => {
 let geometry: VehicleGeometry | null = null
 let ground: (Ground & { nearestRoad?: (x: number, y: number) => RoadPlace | null; road?: (name: string) => RoadLike | undefined;
   startPosition?: [number, number, number] | null; waterLevel?: (x: number, y: number, reach?: number) => number }) | null = null
-let sim: TestDrive | null = null
+let sim: CarSim | null = null
 let challenges: Challenges | null = null
 let loading: Promise<void> | null = null
 let simClock = 0
@@ -358,8 +361,15 @@ const beforeReplay = { camera: null as CameraState | null, timeScale: 1, paused:
 const visit = { zone: null as number | null, id: 0 }
 const live = { cardAt: Infinity, runKey: '', jumps: 0, resets: 0, physicsMs: 0, poseMs: 0, published: -1, lastRoad: null as string | null, driving: 'chase' as DrivingCamera, parked: false,
   offRoadFor: 0, stuckFor: 0, braked: 0, handbrakeLatchHint: 0,
+  /** With the physics in the worker: the count of its moves the camera waits for (0: none). */
+  moveAwaited: 0,
   /** The last place the simulation's numbers were all sound, for the guard in `tick`. */
   good: { x: 0, y: 0, heading: 0 } }
+/**
+ * A scripted driver for timing runs (`__testDrive.autodrive`, docs/performance/mainthread.mjs): sets the inputs and runs
+ * the simulation for the frame in place of the player's controls; null for the player.
+ */
+let driver: ((dt: number) => void) | null = null
 /** The handbrake switch: when it was last pressed, whether it was on then, and whether it is pressed now. */
 const handbrakeSwitch = { pressed: false, at: 0, before: false }
 /** This drive, for the Readouts panel. */
@@ -390,13 +400,59 @@ const loadSights = async () => {
   return doc
 }
 /** The simulation class, loaded with the ground (it is only needed once the view opens). */
-let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading: number) => Promise<TestDrive> = async (g, gr, x, y, heading) => {
+let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading: number) => Promise<CarSim> = async (g, gr, x, y, heading) => {
+  if (physicsInWorker()) {
+    try {
+      const { WORLD_URL } = await import('../scene/worldData.ts')
+      const worker = new Worker(new URL('./carWorker.ts', import.meta.url), { type: 'module' })
+      const link = await CarLink.open(worker as unknown as Port, g, { x, y, heading, load: useTestDrive.getState().carLoad, bugs: bugsRecorded() },
+        new URL(WORLD_URL, location.href).href)
+      link.onBug = (rec, event, asked) => bugSink?.(rec, event, asked)
+      link.onError = (message) => console.error('The physics worker stopped:', message)
+      return link
+    } catch (e) {
+      console.warn('The physics run on the page this visit:', e)
+    }
+  }
   const { TestDrive } = await import('./testDrive.ts')
   return new TestDrive(g, gr, { x, y, heading })
 }
 
+/**
+ * The physics run in a worker (perf revamp phase 6) wherever the browser has workers, unless the address says
+ * `?physics=main`; on the page in the tests (no `Worker` in Node) and where the worker would not start.
+ */
+function physicsInWorker() {
+  if (typeof Worker === 'undefined' || typeof location === 'undefined') return false
+  return new URLSearchParams(location.search).get('physics') !== 'main'
+}
+/** The bug recorder's flag (ui/bugReport.ts): a dev build or `?debug`. */
+const bugsRecorded = () => Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
+  (typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'))
+/** Where the worker's bug recordings go (ui/bugReport.ts sends them to the dev server). */
+let bugSink: ((rec: Recording, event: WatchEvent | undefined, asked: boolean) => void) | null = null
+export function setBugSink(fn: typeof bugSink) { bugSink = fn }
+/** "Report a bug" with the physics in the worker: asks its recorder (the recording comes to the sink); false on the page. */
+export function askWorkerBug(kind: string, extra: Record<string, unknown>) {
+  if (!(sim instanceof CarLink)) return false
+  sim.takeBug(kind, extra)
+  return true
+}
+/**
+ * With the physics in the worker, the frames after the store put the car somewhere new (afterReset) still show the old
+ * place until the worker's frame from the new one is in (carLink.ts): the chase camera then starts again behind it.
+ */
+function cameraAfterWorkerMove() {
+  if (!(sim instanceof CarLink) || live.moveAwaited === 0 || sim.movesSeen < live.moveAwaited) return
+  live.moveAwaited = 0
+  follow.ready = false
+  live.jumps++
+}
+
 /** The running simulation, once the ground and the model's geometry are in (the rig reads its frame). */
-export const testDrive = () => sim
+export const testDrive = (): CarSim | null => sim
+/** The simulation when it runs on the page (the collision overlay's contact dots, tests); null while it is in the worker. */
+export const pageSim = (): TestDrive | null => (sim instanceof CarLink ? null : (sim as TestDrive | null))
 /** Called after each step of the simulation, before the store's own guard (the bug recorder's watchdog, dev builds and `?debug`). */
 const simWatchers = new Set<(sim: TestDrive) => void>()
 export function watchSim(fn: (sim: TestDrive) => void) {
@@ -714,6 +770,7 @@ function workLights(f: TestDriveFrame) {
 
 /** After the simulation was put somewhere new: the floating origin and the chase camera jump with it. */
 function afterReset() {
+  if (sim instanceof CarLink) live.moveAwaited = sim.movesSent
   live.resets++
   lights.moved()
   follow.ready = false
@@ -898,8 +955,10 @@ export function tick(dt: number): TestDriveFrame | null {
   sim.timeScale = state.timeScale
   sim.paused = state.paused
   const t0 = performance.now()
-  sim.update(dt)
-  for (const w of simWatchers) w(sim)
+  if (driver) driver(dt)
+  else sim.update(dt)
+  cameraAfterWorkerMove()
+  if (!(sim instanceof CarLink)) for (const w of simWatchers) w(sim as TestDrive)
   guardNumbers(sim)
   const ms = performance.now() - t0
   live.physicsMs += (ms - live.physicsMs) * 0.05
@@ -988,7 +1047,7 @@ function setChallenge(part: Partial<ChallengeView>) {
 }
 
 /** Feeds the frame to the challenges; a result shows in the HUD for `CARD_PAUSE`, its card from the Readouts panel. */
-function watchChallenges(c: Challenges, f: TestDriveFrame, s: TestDrive) {
+function watchChallenges(c: Challenges, f: TestDriveFrame, s: CarSim) {
   const done = c.update(f, s.vehicle.contactPoint)
   if (done.length) {
     const last = done[done.length - 1]
@@ -1197,7 +1256,7 @@ function resetHere(x: number, y: number, simHeading: number): { x: number; y: nu
  * The simulation's numbers gone bad (NaN or infinite, as the shore's zero grip once made them): the car is put back
  * where they were last sound, then onto the course, instead of vanishing with the sound failing.
  */
-function guardNumbers(s: TestDrive) {
+function guardNumbers(s: CarSim) {
   const p = s.frame.position
   if (Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]) && Number.isFinite(s.frame.heading)) {
     live.good.x = p[0]
@@ -1295,15 +1354,18 @@ export function roadAt(x: number, y: number, simHeading: number) {
 }
 
 /** For tests: replaces how the simulation is made (the real one is imported when the view opens). */
-export function setSimFactory(factory: typeof makeSim) {
+export function setSimFactory(factory: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading: number) => Promise<CarSim>) {
   makeSim = factory
 }
 
-/** Resolves when the simulation is ready (or failed to load): for tests and scripts. */
+/**
+ * Resolves when the simulation is ready (or failed to load), with the page's `TestDrive`: for tests, where the physics
+ * always run on the page (null when they run in the worker).
+ */
 export async function whenReady() {
   await loading
   if (!sim) await build()
-  return sim
+  return pageSim()
 }
 
 /**
@@ -1311,6 +1373,29 @@ export async function whenReady() {
  * screenshots (`nocar` hides the car, to count the island's own draws). Read once by the rig after the model has
  * loaded; the store is then also on `globalThis.__testDrive` for scripts.
  */
+/**
+ * For timing runs: the scripted driver along the line through (xs, ys) (build axes, m), keeping to the right-hand lane,
+ * at `kmh`, from a rolling start at its beginning; null stops it. Loaded only when asked for (its own chunk).
+ */
+async function autodrive(xs: number[] | null, ys: number[] = [], kmh = 50) {
+  if (sim instanceof CarLink) {
+    sim.autodrive(xs, ys, kmh)
+    if (xs) afterReset()
+    return () => null
+  }
+  if (!xs) { driver = null; return }
+  const { AutoDrive, makePath } = await import('./autodrive.ts')
+  if (!sim) return
+  const d = new AutoDrive(sim as TestDrive, makePath(xs, ys, -1.5), { speedKmh: kmh })
+  d.rollingStart(0, Math.min(kmh, 30), kmh > 40 ? 2 : 1)
+  afterReset()
+  driver = (dt) => {
+    d.td.inputs.handbrake = 0
+    d.step(dt)
+  }
+  return () => ({ s: d.s, length: d.path.length, off: d.offPath })
+}
+
 /** The moment's Replay button: slow, from the moment's camera. */
 export function replayMoment(m: Message) {
   if (!m.replay) return
@@ -1322,7 +1407,7 @@ export function openFromUrl(search: string) {
   const spot = params.get('testdrive')
   if (spot === null) return
   // For scripted screenshots and timing runs.
-  ;(globalThis as { __testDrive?: unknown }).__testDrive = Object.assign(useTestDrive, { sim: testDrive, physicsMs, poseMs, ground: () => ground })
+  ;(globalThis as { __testDrive?: unknown }).__testDrive = Object.assign(useTestDrive, { sim: testDrive, physicsMs, poseMs, ground: () => ground, autodrive })
   const state = useTestDrive.getState()
   state.open()
   // Anywhere: at=x,y,heading (build axes, m; compass degrees), as testdrive=at&at=-40,180,30.

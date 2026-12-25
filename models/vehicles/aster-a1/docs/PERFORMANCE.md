@@ -269,6 +269,38 @@ lookups added.
 straight 0.34-0.35, ridge descent 0.37-0.39; ground lookups 106/105/120/108 a millisecond, as phase 3 (the PC was quieter than
 in phase 3's runs, so the lower times are not a gain).
 
+### Phase 6: the phone's processor (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 6, lane A, branch `feature/perf-main-thread` (`origin/main` with phase 4 merged). Findings in that
+file's section 7. *Provisional*: the phase's target is not met (below).
+
+**New tool:** `docs/performance/mainthread.mjs`: the scripted driver (`__testDrive.autodrive`) drives roads with the physics
+running, phone emulation (processor slowed 4 times) with the 60 a second cap on; Chrome's counters give the main thread's busy
+time, and `--profile` samples it and lists the costs by file, function and caller. `--main` puts the physics back on the page.
+
+**Profile at the start** (physics on the page, driving 50 km/h, Light): main thread busy 86 %, 15.8 ms a frame; the physics
+24 % of the main thread's work (their ground lookups 14 %), three.js drawing 39 % (setting uniforms for each material,
+`setProgram`, 23.5 %), the world's frame 12 %, React 2 %, garbage collection 0.2 %.
+
+**What changed:** the physics run in a Web Worker (`src/sim/carWorker.ts`, `carWorkerCore.ts`, `carLink.ts`, `framePack.ts`;
+see `TEST_DRIVE.md` 4.9). Same numbers to the last digit as on the page (`tests/physicsWorker.test.ts`); inputs to the answer
+13-14 ms, so one frame more between a key and the picture.
+
+| Same build, page (`--main`) against worker, 3 roads x 25 s | Page | Worker |
+|---|---|---|
+| Physics on the main thread, a frame | 3.0 ms (weak chip), 7.7 ms (fast chip: slow frames take more steps, which slow the frame) | 0.16 ms |
+| Frame time, mean / 99th percentile (weak chip) | 17.9 / 32.9 ms | 16.9 / 29.6 ms |
+| Frame time, mean / 99th percentile (fast chip) | 18.8 / 49.1 ms | 17.4 / 32.0 ms |
+| Main thread busy, a frame (weak chip) | 17.1 ms (95.6 %) | 14.4 ms (85.4 %) |
+| Main thread busy, a frame (fast chip) | 15.2 ms (81 %) | 15.7 ms (90.5 %) |
+
+The processor's time freed by the physics goes into drawing every frame at 60 and into waiting on the chip inside three.js's
+calls (counted as busy): the busy share falls 10 points on the weak chip and none on the fast one, against the 40 % asked. On
+the lap (physics paused) the worker changes nothing. What is left is drawing: about 56 draws and 40 shader programs a frame,
+each with its whole uniform list uploaded (three.js `WebGLUniforms.upload`, 2.2 ms a frame on the emulated phone), and the world
+turning under the car, so every object's matrix is worked out each frame. Fewer materials (shared ones in the world export) is
+the way to the rest; garbage (0.2 %) and React (2 %, 18 store updates a second while a challenge's clock runs) are already small.
+
 ## 8. Phase 5 of the physics and performance revamp: nothing seen building (2026-12-24)
 
 `PERF_PHYSICS_REVAMP.md` phase 5, lane B, branch `feature/perf-streaming`. All of it is drawing: the map, the roads, the

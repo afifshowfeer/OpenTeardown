@@ -82,7 +82,7 @@ const STOP_PRESS = 6
  * `stopping` (brake on, accelerator off) is a driver coming to a stop in gear: once the revs fall towards idle the
  * foot presses the clutch quickly and keeps it down, as it does when the clutch is fully up and the revs sag.
  */
-export function releaseClutch(car: Drivetrain, pedal: number, rate: number, dt: number, antiStall: boolean, stopping = false) {
+export function releaseClutch(car: Pick<Drivetrain, 'state' | 'gear' | 'rpm' | 'input'>, pedal: number, rate: number, dt: number, antiStall: boolean, stopping = false) {
   const up = Math.max(0, pedal - rate * dt)
   if (!antiStall || car.state !== 'running' || car.gear === 'N') return up
   if (stopping && car.rpm < HOLD_RPM + 150) return Math.min(1, pedal + STOP_PRESS * dt)
