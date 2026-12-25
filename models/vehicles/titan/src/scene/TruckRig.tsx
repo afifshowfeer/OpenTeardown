@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Quaternion, Vector3 } from 'three'
+import { Quaternion, Vector3, type Object3D } from 'three'
 import type { RigProps } from '@openteardown/core/views'
 import { currentGround, currentSounds, currentTruck, openFromUrl, tick, useDrive } from '../sim/driveStore.ts'
 import { poseQuaternion } from '../sim/pose.ts'
@@ -27,6 +27,12 @@ export default function TruckRig({ root, pose }: RigProps) {
   const [poser, setPoser] = useState<TruckPoser | null>(null)
   const lastTime = useRef(NaN)
   const sound = useRef<TruckSound | null>(null)
+  // The parts the viewer places itself (their `home`), for the frame guard below.
+  const placed = useMemo(() => {
+    const list: Object3D[] = []
+    root.traverse((o) => { if (o.userData.home) list.push(o) })
+    return list
+  }, [root])
 
   // Sound is made as the view opens (suspended, so the engine's worklet loads meanwhile) and starts on the first key, touch
   // or click (browsers allow audio only after one; the car's rule, TruckSound). The listeners capture, so a control that
@@ -60,6 +66,8 @@ export default function TruckRig({ root, pose }: RigProps) {
   useEffect(() => {
     if (!active) return
     const p = new TruckPoser(root)
+    // The truck's model where a script can see it (the drive scripts' checks): the dev server only.
+    if (import.meta.env.DEV) (globalThis as { __truckRoot?: unknown }).__truckRoot = root
     setPoser(p)
     chaseLag.heading = NaN
     chaseLag.yaw = 0
@@ -120,6 +128,10 @@ export default function TruckRig({ root, pose }: RigProps) {
 
   useFrame((_, delta) => {
     if (!active || !poser) return
+    // The viewer eases each part to its place by the frame's time, and the island's frame pacer can hand it one frame that
+    // goes back (as it takes the loop over): the part is then left nowhere (NaN) and vanishes for good. Such a part goes
+    // home. (Provisional: the viewer's own easing wants clamping, a fix for packages/ once task 10 is merged.)
+    for (const o of placed) if (!Number.isFinite(o.position.x + o.position.y + o.position.z)) o.position.copy(o.userData.home as Vector3)
     pollPad()
     tick(delta)
     const t = currentTruck()
@@ -139,7 +151,7 @@ export default function TruckRig({ root, pose }: RigProps) {
     pose.updateMatrixWorld()
     const s = useDrive.getState()
     poser.pose(t, dt, s.ballast)
-    placeCamera({ camera, root, pose, poser, state: s.camera, place: s.place, ground: currentGround(), dt: Math.min(0.1, delta) })
+    placeCamera({ camera, root, pose, poser, state: s.camera, place: s.place, ground: currentGround(), dt: delta > 0 ? Math.min(0.1, delta) : 0 })
     const snd = sound.current
     if (snd) {
       // Where the camera listens from: in the cab, or its distance from the engine and its side (the exhaust is on the left).

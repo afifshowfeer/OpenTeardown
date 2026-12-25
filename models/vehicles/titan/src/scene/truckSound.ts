@@ -28,6 +28,8 @@ const VOICE_GAIN = 2.6
 const sent = new WeakMap<AudioParam, number>()
 /** Glides a parameter to `value` unless it is on its way there already (the car's rule: few calls a frame). */
 function glide(p: AudioParam, value: number, t: number, smooth: number) {
+  // Before the truck is ready its figures may not be numbers yet: a throw here would stop the frame (and the island's load).
+  if (!Number.isFinite(value)) return
   const last = sent.get(p)
   if (last !== undefined && Math.abs(value - last) <= Math.abs(last) * 0.002) return
   sent.set(p, value)
