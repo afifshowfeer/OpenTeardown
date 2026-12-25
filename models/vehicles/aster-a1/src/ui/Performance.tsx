@@ -21,7 +21,8 @@ export function Performance() {
         <b>{s.frameMs.toFixed(1)} ms</b> ({Math.round(1000 / s.frameMs)} a second), worst {s.worstMs} ms<br />
         processor {s.busyMs} ms{physics !== undefined && `, physics ${physics.toFixed(1)} ms`}<br />
         {s.calls} draws, {(s.triangles / 1e6).toFixed(2)} M triangles<br />
-        {s.pixels?.join(' × ')} pixels, {s.level}{s.chip && <><br />{s.chip}</>}
+        {s.pixels?.join(' × ')} pixels, {s.rung ?? s.level}{s.chip && <><br />{s.chip}</>}
+        {s.auto && <><br />{s.auto}</>}
         {lap.running && <><br /><b>Lap: {Math.round(lap.progress * 100)} %</b> {lap.road.replace(/_/g, ' ')}</>}
         {!lap.running && r && (
           <><br /><b>Lap: {r.whole.mean.toFixed(1)} ms</b>, 99 % within {r.whole.p99.toFixed(0)}, worst {r.whole.worst.toFixed(0)}

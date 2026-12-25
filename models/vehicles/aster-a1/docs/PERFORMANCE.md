@@ -301,6 +301,35 @@ each with its whole uniform list uploaded (three.js `WebGLUniforms.upload`, 2.2 
 turning under the car, so every object's matrix is worked out each frame. Fewer materials (shared ones in the world export) is
 the way to the rest; garbage (0.2 %) and React (2 %, 18 store updates a second while a challenge's clock runs) are already small.
 
+### Phase 7b: Auto that fits each device (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 7b, done by lane A after phase 6 (branch `feature/perf-auto` on `feature/perf-main-thread`).
+*Provisional* throughout: the user's phones have not reported on it yet.
+
+**What changed:** Auto no longer puts every phone on Light and leaves it there. `src/scene/quality.ts` sets the levels out as a
+ladder of rungs, `floor` (below Light: sharpness to 1x, shadows 512 over 30 m, fewer trees and less grass, for phones that cannot
+hold 30 at Light), `light`, `light, shadows` (Medium's shadow map), `light, shadows, trees` (Medium's trees too), `medium`, `full`.
+The governor climbs a rung after 2 s on time at first (the start-up test), 8 s later on, with sharpness at its top and the main
+thread under 60 % of the frame; a try that makes frames late within 4 s is undone and that rung waits twice as long (to 160 s);
+6 s of late frames with nothing left to give step down a rung; never two changes within a second. The rung is remembered per
+chip, and the next visit starts there. What a rung changes is live (pixel ratio range, shadow map, scatter distances, grass, small
+things); textures and leaves' edges stay as chosen when the island opened. The frame pacer gives a steady 40 on 120 Hz screens
+before 30, and halves only at the floor. Show performance says what Auto chose and why ("Auto: light, 60 a second; the processor
+is busy: no room to climb; shadows 1024, grass 12,000"), and the phone report carries it. New weak-phone emulation
+(`chrome.mjs` `phone: 'weak'`, `mainthread.mjs --weak-phone`: 720 x 1600 at 2x, processor slowed 6 times, the built-in chip).
+Rules tested with made-up frame times (`tests/quality.test.ts`).
+
+| Device (driving, 2 roads x 30 s) | Auto chose | Why |
+|---|---|---|
+| Laptop, graphics card | Full, 60 | the top rung (as before) |
+| Laptop, built-in chip | Full, 60 (was Medium) | climbed: on time with room to spare |
+| Phone emulation (processor 4x slower) | Light, 60 | the processor is busy: no room to climb |
+| Weak phone emulation (6x, 720 x 1600) | floor, a steady 30 | frames late: stepped down, then the pacer halved |
+
+The cost of each setting alone (step 2's table) was not measured this session (runs kept short at the user's word); the ladder's
+order is judged from phase 7's figures. The Reno 14's own report is what tells whether it climbs above Light (it is held up by its
+graphics chip, where the emulation is held up by the processor).
+
 ## 8. Phase 5 of the physics and performance revamp: nothing seen building (2026-12-24)
 
 `PERF_PHYSICS_REVAMP.md` phase 5, lane B, branch `feature/perf-streaming`. All of it is drawing: the map, the roads, the

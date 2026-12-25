@@ -68,8 +68,9 @@ import { setUpLamps, type Lamps } from './worldLamps.ts'
 import WorldBoards from './WorldBoards.tsx'
 import CollisionOverlay from './CollisionOverlay.tsx'
 import {
-  chip, currentGraphics, currentLeaves, DynamicResolution, FramePacer, levelBelow, Lowering, pacing, plainName, ScreenRate, seeChip, useGraphicsPrefs,
+  chip, currentGraphics, currentLeaves, DynamicResolution, FramePacer, pacing, plainName, ScreenRate, seeChip, useGraphicsPrefs,
 } from './graphics.ts'
+import { currentRung, describe, Governor, RUNGS, rungIndex } from './quality.ts'
 
 /**
  * The test drive's island (docs/TEST_DRIVE.md 3.5): terrain with levels of detail, roads and zones, trees and
@@ -128,10 +129,12 @@ export default function World() {
   const learned = useGraphicsPrefs((s) => s.learned)
   seeChip(gl)
   // What was learned is read inside.
-  const graphics = useMemo(() => currentGraphics(choice), [choice, learned])
+  const graphics = useMemo(() => currentRung(choice, learned, chip()), [choice, learned])
   const resolution = useMemo(() => new DynamicResolution(1, 2), [])
   const screenRate = useMemo(() => new ScreenRate(), [])
-  const lowering = useMemo(() => new Lowering(), [])
+  // Auto's governor (quality.ts, perf revamp phase 7b): from the rung drawn when the view opened.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const governor = useMemo(() => new Governor(rungIndex(graphics.name)), [choice])
   const pacer = useMemo(() => new FramePacer(), [])
   const island = useMemo(() => {
     const g = new Group()
@@ -452,13 +455,17 @@ export default function World() {
     const b = busy.current
     const cpuMs = b.end > 0 ? Math.max(0, b.end - lastStart.current) : 0
     if (resolution.frame(delta * 1000, cpuMs)) setDpr(resolution.dpr)
-    // Still late with no sharpness left to give: on Auto, a level down, and remembered for this chip.
-    if (lowering.frame(delta * 1000, choice === 'auto' && resolution.struggling)) {
-      const level = levelBelow(graphics.level)
-      if (level) useGraphicsPrefs.getState().setLearned({ chip: chip(), level, on: Date.now() })
+    // On Auto, the governor climbs and descends the rungs one at a time, and the rung is remembered for this chip.
+    if (choice === 'auto') {
+      // The screen's rate as seen while the island loaded (a busy processor makes the screen itself look slower).
+      const r = governor.frame({ ms: delta * 1000, cpuMs, aim: pacer.every * Math.min(pacer.screenMs, resolution.aim), sharpAtTop: resolution.dpr >= resolution.max - 1e-6, struggling: resolution.struggling })
+      if (r !== null) useGraphicsPrefs.getState().setLearned({ chip: chip(), level: RUNGS[r].level, rung: RUNGS[r].name, on: Date.now() })
     }
-    // Still late on the last level, or one chosen: a steady 30 rather than an uneven 40-something (and 60 tried now and then).
-    if (pacer.drawn(delta * 1000, resolution.struggling, choice !== 'auto' || levelBelow(graphics.level) === null)) resolution.restart()
+    // Still late on the floor, or a level chosen: a steady 40 or 30 rather than an uneven 40-something (and 60 tried now and then).
+    if (pacer.drawn(delta * 1000, resolution.struggling, choice !== 'auto' || governor.rung === 0)) {
+      resolution.restart()
+      governor.restart(pacer.every * Math.min(pacer.screenMs, resolution.aim))
+    }
     lastStart.current = b.start
     // The sun's direction turns with the island; its shadow box stays round the car, the cached map where it was drawn.
     shadows.follow(car.x, car.y, car.z)
@@ -550,6 +557,8 @@ export default function World() {
         busyMs: Math.round(t.busy * 10) / 10,
         dpr: resolution.dpr,
         level: graphics.level,
+        rung: graphics.name,
+        auto: choice === 'auto' ? describe(graphics, 1000 / (pacer.every * Math.min(pacer.screenMs, resolution.aim)), governor.why) : null,
         chip: plainName(chip()),
         pixels: [gl.domElement.width, gl.domElement.height] as [number, number],
         chunksPerLevel: ts.chunksPerLevel,

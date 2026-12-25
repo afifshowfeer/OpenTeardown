@@ -9,6 +9,10 @@
  *   npx vite build --config apps/explorer/vite.config.ts && npx vite preview --config apps/explorer/vite.config.ts --port 5196
  *   node mainthread.mjs [--port 5196] [--desktop] [--chip weak|fast] [--level light|medium|full|auto]
  *        [--roads forest_trail,long_straight] [--kmh 50] [--seconds 30] [--settle 4] [--profile run.cpuprofile] [--top 30] [--main]
+ *        [--weak-phone] [--auto]
+ *
+ * `--weak-phone`: a lower-end phone (chrome.mjs: 720 x 1600 at 2x, the processor slowed 6 times). `--auto` prints, per road,
+ * where Auto's governor stands and why (quality.ts).
  *
  * By default a phone is emulated (844 x 390 at 3x, touch, the processor slowed 4 times) with the 60 a second cap on, so
  * the busy share is the part of each frame's 16.7 ms the main thread works: the figure phase 6 is judged by.
@@ -23,7 +27,7 @@ const level = opt('--level', 'auto')
 const kmh = Number(opt('--kmh', 50))
 const seconds = Number(opt('--seconds', 30))
 const settle = Number(opt('--settle', 4))
-const phone = !args.includes('--desktop')
+const phone = args.includes('--desktop') ? false : args.includes('--weak-phone') ? 'weak' : true
 const profileTo = opt('--profile')
 const top = Number(opt('--top', 30))
 const ROADS = (opt('--roads', 'forest_trail,long_straight,hill_climb,town_link')).split(',')
@@ -76,14 +80,14 @@ try {
     const f = stat(frames), p = stat(phys)
     console.log(`${name.padEnd(16)} main thread busy ${pct(busy / wall).padStart(7)} (${((1000 * busy) / Math.max(1, frames.length)).toFixed(2)} ms a frame), ` +
       `scripts ${pct(script / wall).padStart(7)}; frames ${f.mean.toFixed(1)} ms mean, p99 ${f.p99.toFixed(1)}, worst ${f.worst.toFixed(0)} (${f.n}); ` +
-      `physics ${p.mean.toFixed(2)} ms a frame; at ${where ? `${Math.round(where.s)} of ${Math.round(where.length)} m, ${where.off.toFixed(1)} m off the line` : '?'}`)
+      `physics ${p.mean.toFixed(2)} ms a frame;${args.includes('--auto') ? ` ${await js('window.__worldStats?.auto ?? window.__worldStats?.rung')};` : ''} at ${where ? `${Math.round(where.s)} of ${Math.round(where.length)} m, ${where.off.toFixed(1)} m off the line` : '?'}`)
   }
   await js('__testDrive.autodrive(null); globalThis.__frames.on = false')
   const f = stat(totals.frames), p = stat(totals.physics)
   console.log(`${'ALL'.padEnd(16)} main thread busy ${pct(totals.busy / totals.wall).padStart(7)} (${((1000 * totals.busy) / Math.max(1, f.n)).toFixed(2)} ms a frame), ` +
     `scripts ${pct(totals.script / totals.wall).padStart(7)}; frames ${f.mean.toFixed(1)} ms mean, p99 ${f.p99.toFixed(1)}, worst ${f.worst.toFixed(0)}; physics ${p.mean.toFixed(2)} ms a frame`)
   const trip = await js(`__testDrive.sim().roundTripMs ?? null`)
-  console.log('physics', trip !== null ? `in the worker (inputs to answer ${trip.toFixed(1)} ms)` : 'on the page', '| graphics level', await js('window.__worldStats?.level'), phone ? '(phone emulation, processor slowed 4 times)' : '', `${kmh} km/h`)
+  console.log(phone === 'weak' ? 'weak phone' : '', 'physics', trip !== null ? `in the worker (inputs to answer ${trip.toFixed(1)} ms)` : 'on the page', '| graphics level', await js('window.__worldStats?.level'), phone ? `(phone emulation, processor slowed ${phone === 'weak' ? 6 : 4} times)` : '', `${kmh} km/h`)
   if (profileTo) {
     const { profile } = (await send('Profiler.stop')).result
     writeFileSync(profileTo, JSON.stringify(profile))

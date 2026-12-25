@@ -98,6 +98,8 @@ export interface WorldStatus {
   /** Draw calls, triangles and frame time of the last frame, and the terrain's share. */
   stats: { calls: number; triangles: number; terrainTriangles: number; terrainDraws: number; frameMs: number;
     chunksPerLevel: number[]; pagesLoaded: number; dpr?: number; level?: string;
+    /** The rung drawn (quality.ts) and, on Auto, what it chose and why. */
+    rung?: string; auto?: string | null;
     /** The worst frame of the last 3 s and the main thread's share of a frame, ms; the canvas's own pixels. */
     worstMs?: number; busyMs?: number; pixels?: [number, number];
     /** What draws it (graphics.ts, plainName). */
