@@ -91,3 +91,5 @@ The same drives with the V6, the linkage as drawn, the new brakes, body and guar
   into the posts beyond it. The same with the guards off, so it isn't the new body; most likely the island's newer collision shapes. A driver would
   turn there.
 - **The rock garden** still does not fit the truck.
+- **Driven again after the chassis was put right** (2026-12-26, `TRUCK_REVAMP.md` section 8, phase 12): the same drives done and not done, every time
+  within 1 s of the table, still no stall, rescue, sea or righting.
