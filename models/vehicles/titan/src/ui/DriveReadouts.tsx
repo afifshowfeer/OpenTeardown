@@ -55,7 +55,7 @@ export default function DriveReadouts() {
 }
 
 /** The match meter: a needle from −2× to +2× the grinding limit, the clean window in green and the grinding band in amber. */
-function MatchMeter({ r }: { r: Readout }) {
+export function MatchMeter({ r }: { r: Readout }) {
   const span = 2 * MATCH_GRIND
   const x = (v: number) => 50 + (Math.max(-span, Math.min(span, v)) / span) * 48
   const state = Math.abs(r.match) < MATCH_WINDOW ? 'clean' : Math.abs(r.match) < MATCH_GRIND ? 'grind' : 'far'
@@ -76,7 +76,7 @@ function MatchMeter({ r }: { r: Readout }) {
  * The driveline from above: the gearbox's output into the transfer case, its centre differential splitting to axles 1-2
  * and 3-4, the inter-axle differentials, each axle. Each shaft's line is as thick as its torque; a lock that is in is lit.
  */
-function Driveline({ r }: { r: Readout }) {
+export function Driveline({ r }: { r: Readout }) {
   const w = (t: number) => 1 + Math.min(7, Math.abs(t) / 3000)
   const lit = (k: number) => (r.lockLamps & (1 << k)) !== 0
   const axleY = [14, 30, 62, 78]
@@ -110,7 +110,7 @@ function Driveline({ r }: { r: Readout }) {
 }
 
 /** Eight wheels from above (axle 1 at the top, left on the left), each with its figure. */
-function Wheels({ values, unit, warn }: { values: number[]; unit: string; warn: (v: number) => boolean }) {
+export function Wheels({ values, unit, warn }: { values: number[]; unit: string; warn: (v: number) => boolean }) {
   return (
     <div className="tk-wheels" role="table" aria-label={`Each wheel, ${unit}`}>
       {[0, 1, 2, 3].map((a) => (
