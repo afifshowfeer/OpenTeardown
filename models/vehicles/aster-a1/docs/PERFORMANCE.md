@@ -518,6 +518,12 @@ loading screen, the view shook while driving and the picture flickered now and t
 - *Shaking:* the page read the newest answer from the worker. An answer takes about a frame (13 ms and more), so some frames had no
   new place for the car and the next had two: the car and the chase camera moved in uneven steps. The page now reads the answer two
   frames back, the same every frame (one frame more lag, *provisional*).
+  Measured on the weak-phone emulation (processor 6 times slower, Auto, 70 km/h on the long straight; the car's step each frame it
+  moved against its speed times the time since its last step; runs in turn, one each, so rough): the worker as it was 23.7 % of steps
+  under half or over 1.5 times what they should be (82 % in an earlier run, round trip 35 ms), spread 0.44; fixed 12.3 %, spread
+  0.32; the physics on the page 2.4 %, spread 0.21. Better, not yet as smooth as on the page: what is left is that the step shown
+  is the one made two frames earlier, with that frame's time. *Open:* drawing the car where it will be (from its speed) or the
+  physics on the page on phones whose round trip is long.
 - *Flicker:* each of Auto's steps put sharpness back to its top; on a phone held up by its graphics chip the picture sharpened, frames
   went late and it blurred again, the canvas resized each time (a resize can show a blank frame on phones). A step of Auto's now keeps
   sharpness where it was, inside the new rung's range (`World.tsx`).
