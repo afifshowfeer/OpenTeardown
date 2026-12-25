@@ -15,6 +15,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Ground } from '@openteardown/drive/world/ground.ts'
+import type { WorldStatus } from '@openteardown/drive/drive/driveVehicle.ts'
+import { PLACES } from '@openteardown/drive/drive/places.ts'
+import { nextTimeScale, TIME_SCALES } from '@openteardown/drive/drive/timeScale.ts'
 import { Truck } from './truck.ts'
 import { BODY_STEP } from './contracts.ts'
 import { Assist, ASSIST_NAMES } from './assists.ts'
@@ -31,18 +34,12 @@ export const WORLD_URL = 'worlds/aster-a1/'
 
 export const compass = (simHeading: number) => Math.PI / 2 - simHeading
 export const simHeading = (compassHeading: number) => Math.PI / 2 - compassHeading
-const deg = (d: number) => (d * Math.PI) / 180
 
-/** Places to start from (the car's SPOTS where the truck fits, aster-a1 testDriveStore.ts), build axes, compass heading. */
+/** Places to start from: the island's (packages/drive places.ts) where the truck fits; build axes, compass heading. */
 export interface Spot { label: string; x: number; y: number; heading: number }
 export const SPOTS: Record<string, Spot> = {
-  yard: { label: 'Yard', x: 0, y: -60, heading: 0 },
-  straight: { label: 'Long straight', x: -401, y: -480, heading: deg(90) },
-  town: { label: 'Town', x: -380, y: -270, heading: deg(90) },
-  rocks: { label: 'Rock garden', x: -492.269, y: -17.017, heading: deg(104.6) },
-  forest: { label: 'Forest trail', x: 411.923, y: 328.744, heading: deg(146) },
-  summit: { label: 'Summit lookout', x: -330, y: 400, heading: deg(140) },
-  beach: { label: 'Beach', x: 0, y: -535, heading: deg(200) },
+  yard: PLACES.yard, straight: PLACES.straight, town: PLACES.town, rocks: PLACES.rocks, forest: PLACES.forest,
+  summit: PLACES.summit, beach: PLACES.beach,
 }
 
 /** The cameras (TRUCK.md phase 9 step 5): driving ones, then the truck's systems. */
@@ -65,11 +62,7 @@ export interface CameraState {
   zoom: number
 }
 
-export interface WorldStatus {
-  state: 'idle' | 'loading' | 'ready' | 'missing' | 'error'
-  message: string
-  stats?: unknown
-}
+export type { WorldStatus }
 
 export interface SimStatus {
   state: 'idle' | 'loading' | 'ready' | 'error'
@@ -161,8 +154,8 @@ export interface DriveState {
   say: (text: string, seconds?: number) => void
 }
 
-/** The time scales the slow-motion key steps through. */
-export const SCALES = [1, 0.25, 0.1]
+/** The time scales the slow-motion key steps through (packages/drive timeScale.ts). */
+export const SCALES = TIME_SCALES
 /** Messages stay this long, s (real time). */
 const MESSAGE_SECONDS = 4.5
 /** The match meter's windows, rpm (spec GEARBOX.dog): under `clean` a collar slides in; up to `grind` it grinds; above it is refused. */
@@ -230,7 +223,7 @@ export const useDrive = create<DriveState>()(
         liveState = null
       },
 
-      world: { state: 'idle', message: '' },
+      world: { state: 'idle', message: '', stats: null },
       sim: { state: 'idle', message: '' },
       place: { x: SPOTS.yard.x, y: SPOTS.yard.y, z: 10, heading: SPOTS.yard.heading },
       camera: { mode: 'chase', yaw: 0, pitch: 0, zoom: 1 },
@@ -288,7 +281,7 @@ export const useDrive = create<DriveState>()(
         putAt({ label: '', x: p[0], y: p[1], heading: compass(ch.heading) })
       },
       togglePause: () => set((s) => ({ paused: !s.paused })),
-      cycleTimeScale: () => set((s) => ({ timeScale: SCALES[(SCALES.indexOf(s.timeScale) + 1) % SCALES.length] })),
+      cycleTimeScale: () => set((s) => ({ timeScale: nextTimeScale(s.timeScale) })),
       startReplay: () => {
         if (!truck || !recording || !ground) return
         // Every frame the worker has answered read in first: the replay takes the page's truck from where it stands.

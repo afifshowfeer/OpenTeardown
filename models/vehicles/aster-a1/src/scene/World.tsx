@@ -28,12 +28,12 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {
   bodyLift,
   isSystemCamera,
-  lampOutput,
   movablePlaces,
   testDrive,
   useTestDrive,
-  type WorldStatus,
 } from '../sim/testDriveStore.ts'
+import type { DriveVehicle } from '@openteardown/drive/drive/driveVehicle.ts'
+import { carVehicle } from './carVehicle.ts'
 import type { LampOutput } from '../sim/lights.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
 import {
@@ -122,16 +122,12 @@ interface Loaded {
 }
 
 /**
- * The one seam for another vehicle (TRUCK.md phase 9, section 8): the place it is drawn round (build axes, compass heading,
- * read each frame), its headlamps, and where the island's loading is told. Left out, the car's test drive.
+ * The vehicle drawn round (TRUCK.md phase 5: the seam of phase 9 made for any vehicle, packages/drive driveVehicle.ts):
+ * the place it is drawn at, its headlamps, and where the island's loading is told. Left out, the car's test drive.
  */
-export interface Follow {
-  place: { x: number; y: number; z: number; heading: number }
-  lamps?: () => LampOutput
-  setWorld?: (world: Partial<WorldStatus>) => void
-}
+export type Follow = DriveVehicle<LampOutput>
 
-export default function World({ follow }: { follow?: Follow } = {}) {
+export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {}) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   // The canvas takes its pixel ratio from the store (Viewer): set through R3F, every re-render of the viewer (each pointer
@@ -231,7 +227,7 @@ export default function World({ follow }: { follow?: Follow } = {}) {
 
   useEffect(() => {
     let gone = false
-    const setWorld = follow?.setWorld ?? useTestDrive.getState().setWorld
+    const setWorld = vehicle.setWorld
     const anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
     const made: { dispose: () => void }[] = []
     let ownFog: (() => void) | null = null
@@ -394,7 +390,7 @@ export default function World({ follow }: { follow?: Follow } = {}) {
       ;(window as { __worldStats?: unknown }).__worldStats = undefined
       ;(window as { __three?: unknown }).__three = undefined
     }
-  }, [gl, scene, island, sun, hemi, shadows, follow])
+  }, [gl, scene, island, sun, hemi, shadows, vehicle])
 
   // The main thread's time in each frame, for the dynamic resolution: from the first frame callback to the end of the
   // render call (the draw calls are submitted by then; the graphics chip's own work is not in it).
@@ -429,8 +425,8 @@ export default function World({ follow }: { follow?: Follow } = {}) {
   const lastStart = useRef(0)
 
   useFrame(({ camera }, delta) => {
-    const { car: own, setWorld: ownSet, night, camera: shown } = useTestDrive.getState()
-    const car = follow?.place ?? own, setWorld = follow?.setWorld ?? ownSet
+    const { night, camera: shown } = useTestDrive.getState()
+    const car = vehicle.place, setWorld = vehicle.setWorld
     // Night falls over a second and a half; a view that opens by night is dark from the start.
     moveDusk(night, delta, loaded.current?.warm !== 'done')
     gl.toneMappingExposure = (atmosphere.current?.tone_mapping.exposure ?? 1) * exposureFor(shown.mode)
@@ -491,7 +487,7 @@ export default function World({ follow }: { follow?: Follow } = {}) {
     shadows.place(q, towards.copy(l.sun).applyQuaternion(q), car)
     l.turn.set(0, car.heading - Math.PI, 0)
     l.seaTime.value = performance.now() / 1000
-    beam.update(follow?.lamps?.() ?? lampOutput(), dusk.beam, dusk.rear)
+    beam.update(vehicle.lamps(), dusk.beam, dusk.rear)
 
     // The camera in build axes, for the levels of detail and the scatter.
     island.worldToLocal(cam.copy(camera.position))

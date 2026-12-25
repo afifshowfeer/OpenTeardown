@@ -6,6 +6,7 @@
  */
 
 import type { TestDriveEvent } from './testDrive.ts'
+import { nextTimeScale, TIME_SCALES } from '@openteardown/drive/drive/timeScale.ts'
 import { BODY, UPPER } from './vehicle.ts'
 
 const TAU = 2 * Math.PI
@@ -469,5 +470,4 @@ export function updateMessages(list: Message[], now: number,
 }
 
 /** Slow-motion steps the time scale goes through (TEST_DRIVE 4.9): 1 → ¼ → 1/10 → 1. */
-export const TIME_SCALES = [1, 0.25, 0.1]
-export const nextTimeScale = (now: number) => TIME_SCALES[(TIME_SCALES.indexOf(now) + 1) % TIME_SCALES.length]
+export { nextTimeScale, TIME_SCALES }
