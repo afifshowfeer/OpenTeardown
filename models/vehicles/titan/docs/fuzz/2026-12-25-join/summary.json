@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-25T09:35:08.404Z",
+  "seed": 1,
+  "workers": 14,
+  "kmAsked": 10000,
+  "minutesAsked": 8,
+  "km": 28.9,
+  "offRoadKm": 14.4,
+  "simHours": 4.6,
+  "cpuMinutes": 107.9,
+  "wallMinutes": 8,
+  "episodes": 351,
+  "byMode": {
+    "land": 218,
+    "road": 77,
+    "sight": 40,
+    "sea": 16
+  },
+  "chaos": {
+    "floor it": 224,
+    "brake": 327,
+    "hand valve": 203,
+    "front drive": 101,
+    "driver: drive and locks": 564,
+    "gear": 246,
+    "split": 166,
+    "range": 146,
+    "stalk": 109,
+    "steer": 406,
+    "locks": 143,
+    "driver: backs away": 611
+  },
+  "counts": {
+    "fall": 0,
+    "launch": 0,
+    "nan": 0,
+    "rescue": 0,
+    "solid": 4,
+    "resetSea": 8,
+    "resetSeaNotAimed": 8,
+    "resetRighted": 18,
+    "stuck": 232,
+    "blocked": 76
+  },
+  "offRoad": {
+    "fall": 0,
+    "launch": 0,
+    "nan": 0,
+    "stuck": 194
+  }
+}

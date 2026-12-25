@@ -786,7 +786,7 @@ the bogie (6), or the car-unchanged proof (5).
 | 2 18-speed gearbox | A | **done 2026-12-23, committed cfb07f5, pushed**, pull request #38 into `truck` | 389 tests pass (369 + 20 new), typecheck and build pass; good driver 1 to 18 and back, 35 shifts, no grind; double clutch 1.00 to 1.73 s; range 0.40 s; split 0.20 to 0.22 s; every collar went in under 40 rpm (fuzzed) | branch `feature/truck-gearbox` from `feature/truck-engine` (#37 since merged into `truck`). See "Phase 2 notes" below |
 | 3 Driveline and differentials | A | **done 2026-12-24, committed 1cdfd23 on `feature/truck-driveline`, PR #39 into `truck` open** | 416 tests pass (389 + 27 new), typecheck and build pass; solver gives the car's `stepWheels` to 1e-9 a step; open split exactly 40:60 and 50:50; split surface 10 %: positions 0 and 1 roll back, 2 climbs at 2.6 km/h, 3 at 5.5; axle on ice: open holds, 1 climbs; wind-up −2,400 / +3,400 N·m, held when switched off, let go after 0.34 m rolled back; 60 s every lock in steady; front drive in 1.5 to 1.7 s after stopping; 3.7 µs a driveline step (0.25 ms a 60 Hz frame) | branch `feature/truck-driveline` from `origin/truck` 7a14bc2 (#38 merged). See "Phase 3 notes" below |
 | 4 Air and brakes | A | **done 2026-12-24, committed 6636e75 on `feature/truck-air`** (origin/truck and origin/main merged in, 4915772; 441 tests pass after), **pushed, PR #41 merged into `truck`** (d44f1e1) | 436 tests pass (416 + 20 new), typecheck and build pass; 80 to 0 km/h empty with ABS 38.2 m (target 45), locked 44.4 m, laden 34.5 m; split surface 39.5 m with ABS, 46.5 m locked; cold start at idle: parking opens 3.9 min, spring brakes off 4.8 min, cut-out 8.0 min; pumping down: warning after 10 applications (0.43 bar the first); spring brakes hold empty 25 % up, 18 % down, laden 18 % both ways; 12 km of 10 % laden: service only 349 °C and 93 % friction, engine brake 20 °C; range, splitter, locks, front drive and clutch assist refuse without air | branch `feature/truck-air` from `feature/truck-driveline` (PR #39 not merged yet). Bench run under `perf.lock` after task 10's fuzz run freed it. See "Phase 4 notes" below |
-| 5 Shared drive core (the join) | B | not started; **unblocked 2026-12-25** (task 10's phase 8 merged into `main`, PR #52) | | **moved to last** (the user, 2026-12-24): after phase 12 and after task 10 is merged. Copies to share then (section 0, "What the truck borrows from the car"): the truck's watchdog and fuzz (phase 7); the test drive's store, replay, pad bindings, key actions, rig, cameras and capture script (phase 9 notes) |
+| 5 Shared drive core (the join) | B | **done 2026-12-25** on `feature/drive-core` (seven commits, pushed; PR into `truck` after #54), notes below the table | 652 tests, typecheck, build; car recordings exact, pictures identical; truck in the worker to the last digit; fuzz zeros | **moved to last** (the user, 2026-12-24): after phase 12 and after task 10 is merged. Copies to share then (section 0, "What the truck borrows from the car"): the truck's watchdog and fuzz (phase 7); the test drive's store, replay, pad bindings, key actions, rig, cameras and capture script (phase 9 notes) |
 | 6 Chassis | B | **done 2026-12-24, committed 9384f50 on `feature/truck-chassis`, pushed, PR #43 into `truck` open** (merge after #42) in `mod 2/OpenTeardown-truck-chassis` (new worktree; `truck-core` holds the uncommitted looks pass), branch `feature/truck-chassis` from `origin/feature/truck-model` (d4b3f06, PR #42 not merged yet) | 19 new tests pass (`chassis.test.ts`); static loads within 0.9 % of the table at every ballast; rear wheels on a 0.5 m block keep 0.52, bogie step 1.8 %; **front wheels on the 0.5 m block lift a neighbour (open: they manage 0.22 m)**; tilt 41.4°; turning circle 22.2 m wall to wall, the bogie scrubs; drops bounce ≤ 14.8 %, settle ≤ 1.96 s, nothing deeper than 0 cm; 10 kN pull 0.593 m/s² (0.609 expected); the crawl's easy line done, 116.7 m, no rescues; frame twist built and on; central tyre inflation not done | See "Phase 6 notes" below. 467 tests pass (448 + 19 new), typecheck and build pass |
 | 7 Whole truck, headless | A | **done 2026-12-24, committed b64ad3e on `feature/truck-whole` (origin/main merged in, c49291b; 540 tests pass), pushed, PR #45 merged into `truck`** in `mod 2/OpenTeardown-truck`, branch `feature/truck-whole` from `origin/truck` (547863a, PRs #41, #42, #43 merged) | 480 tests pass (467 + 13 new), typecheck and build pass; crawl 1.591 km/h; **0 to 60 km/h 16.5 s Helped (target 20 to 30: too quick, open)**, 16.3 Automatic; top 89.15 km/h; hill starts 40 % empty and 25 % laden climb, no roll-back; spring brakes hold (≤ 2.1 mm); stop 80 km/h 33.1 m, 7 cm off line; engine brake holds 60.1 km/h laden and empty; split slope: positions 0 and 1 slide back, 2 and 3 climb; same drive twice and resumed: identical; island drives all done (long straight, hill climb empty and laden, rock crawl, forest mud, switchbacks both ways, slalom, town lap); fuzz 31.9 km (16.6 off road): fall, launch, nan, rescue 0, `solid` 4; **cost 0.86 ms a frame flat, 1.69 on the hill climb (budget 1.5: miss)** | See "Phase 7 notes" below. Fuzz cut to 8 minutes at the user's word (2,000 km is 5 to 7 hours). chassis.ts changed minimally (results unchanged to the bit). No ford on the island; misfits listed |
 | 8 Plain model | B | **done 2026-12-24, committed d4b3f06 on `feature/truck-model`, pushed, PR #42 into `truck` open** from `origin/truck` (d44f1e1, #41 merged), worktree `mod 2/OpenTeardown-truck-core`. Started before task 10 finished, at the user's word (section 0 says phases 5 onwards wait for task 10; the model needs only spec.ts) | 448 tests pass (441 + 7 new), typecheck and build pass; headless build and check exit 0; 47,820 triangles, 215 meshes (budget 300,000 / 400); model.glb 1.66 MB, 319 nodes; clearance at full lock and full articulation: no part through another, tyre grazes up to 5.7 mm (allowed 10), rear housings meet their bump stops; nearest gaps 41 mm (bogie mudguard to ballast), 49 mm (axle 2 to gearbox), 51 mm (axle 3 tyre to battery box), 64 mm (axle 1 to sump); outline 287 points, worst 0.5 µm off its drawn part (allowed 1 cm); locks 45 / 36.2° and 34.6 / 26.8° | built live in the user's Blender, piece by piece. One spec change (`SUSPENSION.rearEndStop`). Previews in `blender/previews`. See "Phase 8 notes" below |
@@ -1744,6 +1744,61 @@ Helped and Automatic as before but **town_east, now NOT DONE** at 116.9 m of the
 round the square at its end as hulls of 0.18 m down to the ground (cylinders of 0.10 m from 0.3 m up before), and the truck's right
 front corner meets one as the pilot brakes for the line's end (the same without the assist fix). It stops as it should; the hit at
 10 km/h leaves it 6 cm in, more than the bench's 3 cm on a slow push. *Open:* end the line short of the posts or steer round them.
+
+**Phase 5, the join** (2026-12-25, lane B, `mod 2/OpenTeardown-truck-core`, branch `feature/drive-core` from `origin/feature/truck-front`
+(PR #54) with `origin/main` merged in at 0844b5e; seven commits, pushed; the pull request goes into `truck`, never `main`). The proof was
+taken first: three car drives recorded with task 10's bug recorder (`aster-a1/docs/bugs/2026-12-25-join-{road,crawl,wall}.json`: the hill
+climb at 50 km/h, the rock crawl's easy line at 5 km/h, a drive from town_north into a building at 40 km/h) and the car's 13 pictures (chase
+on car, yard, town, rocks and straight; bonnet, driver, orbit and trackside on yard and town; `capture.mjs --still`, a repeat run 0.000 %).
+
+**What moved to `packages/drive`** (`@openteardown/drive`, imports `@openteardown/drive/<folder>/<file>.ts`):
+- `world/`: the island's terrain reader and everything under it (ground, lengths, lowThings, rockField, roughness, terrain, terrainNode,
+  terrainPng, terrainRoads, terrainTypes), from the car's `src/world`.
+- `sim/looseGround.ts`; `sim/contact.ts` (task 10's contact rule, one copy: the truck's copy replaced it; the shared contact state is
+  `SOLID {sideZ, way, was}`, set by each vehicle at the start of its search); `sim/tyre.ts` (the tyre forces with the vehicle's
+  `TyreFigures`: the car passes its `TYRE` through wrappers with the old signatures, the truck `TRUCK_TYRE`); `sim/contactPatch.ts`
+  (`tyrePatch(radius, across, dMax)`: the car's 0.075 m lines and 0.2 m, the truck's 0.14 m and 0.3 m); `sim/watch.ts` (the watchdogs'
+  rule figures and event kinds); `sim/framePack.ts` and `sim/workerPort.ts` (task 10's worker's packing and port).
+- `drive/`: `driveVehicle.ts` (`DriveVehicle`, `DrivePlace`, `WorldStatus`), `places.ts` (the island's named places), `timeScale.ts`.
+
+**The truck in task 10's worker:** `truckProtocol.ts`, `truckWorkerCore.ts`, `truckWorker.ts`, `truckLink.ts`, `truckFrame.ts`,
+`truckMessages.ts`. The worker runs the body steps, the sounds and the messages; each answered frame is copied into the page's truck
+(its state buffer and the 816 figures a step leaves outside it: wheel loads, contact points, slip, surfaces, the controls as the
+assists left them; the contact solver's arrays and the solids near it stay in the worker), read two frames behind as the car's is.
+The replay is recorded on the page from the frames as read. The test drive runs the truck in the worker where there are workers,
+on the page with `?truckWorker=0` or if the worker fails or is quiet 3 s (*provisional*). The page's driver reads the page's truck,
+two frames old (*provisional*; the assists that work the clutch and lever run in the worker, inside the steps).
+`tests/truckWorker.test.ts`: an island drive (hill climb on Automatic, the rock crawl on Helped, a new truck with full ballast on the
+long straight, the key off and on) the same to the last digit on the page, in the core and in a worker thread, frame by frame;
+the page's truck reads as the worker's in every field outside the working arrays; the replay recorded from the worker's frames
+plays back exactly. Driven in a headless Chrome: physics in the worker, 45 km/h in 10 s on the long straight at Automatic as on the
+page (45.3), the replay and drive on work, no errors.
+
+**`DriveVehicle`:** the world drawing (`aster-a1 src/scene/World.tsx`) draws round one: the car's (`carVehicle.ts`, the default) or the
+truck's (`TruckWorld.tsx`). The car's `SPOTS` are a copy of the island's places, the truck's those it fits at.
+
+**Decisions (*provisional*):** kept per vehicle, each its own: the stores (settings, messages, the camera lists), the replays (the car
+records drawn places, the truck re-runs its steps), the rigs and cameras (each follows its own model's parts), the pad bindings and key
+actions (different controls), the rigid bodies (the truck's has the axles' inertia, the frame's twist joint, per-axle rest heights,
+ring points), `pose.ts`, the bug recorder (tied to the car's `TestDrive` and its pack's list of skipped fields; the truck keeps
+`driveRecord`), the watchdogs and fuzz drivers (sharing `watch.ts`). The world drawing and the world export stay in the car's pack,
+reached through `DriveVehicle`. **No re-export files at old paths** (every importer was rewritten).
+
+**Proof:**
+- The car: the three recordings play back to the last digit after every step; 652 tests pass; typecheck and build; the 13 pictures
+  match after step 1 and after step 7 (0.000 %, largest 0 to 7, as a repeat run of the same code); task 10's worker runs the car
+  (`physicsWorker.test.ts`). Cost, ms a 60 Hz frame (the drives of `cost.test.ts`, 900 frames, best of 3, the code
+  before the move (0844b5e) and after it run in turn three times under `perf.lock`; means): forest trail 0.512 before, 0.531 after;
+  rock garden 0.487, 0.487; long straight 0.357, 0.363; ridge descent 0.690, 0.702. Within noise: the before runs alone differ by up
+  to 3 %, and the third round after is as quick or quicker on three roads of four (0.502, 0.474, 0.363, 0.689 against 0.503, 0.481,
+  0.357, 0.694).
+- The truck: the state hashes after four island drives identical across steps 2 and 4 to 7; step 3 (the shared tyre) changed them by
+  rounding only (`hypot` against `length2`: largest 1.13e-5, 175 to 234 of 27,335 numbers, places equal to 6 decimals; hill climb
+  0500e2d4ff255881, rock crawl a3dfd22527ed3e3f, town_east 9aed9a2de7c9c0cc, rock_garden 432c94bf15615728). Its fuzz on the shared
+  core (8 minutes under `perf.lock`, the user's rule, not 2,000 km; `docs/fuzz/2026-12-25-join/`): 28.9 km, 14.4 off the roads, 351
+  episodes; fall, launch, NaN and rescue 0 (righted 18, sea 8, solid 4).
+- *Found, not fixed (pre-existing on main):* the car's capture without `--still` stalls in headless Chrome: the listener's gain and
+  cutoff come out NaN from the frame pacer, `setTargetAtTime` throws, the island never loads.
 
 ## 9. Open questions (assumed answers, provisional)
 
