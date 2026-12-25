@@ -7,6 +7,8 @@
 .tk-minimatch .needle { stroke: #fff; stroke-width: 2.2; }
 .tk-minimatch .needle.grind { stroke: #ffb020; }
 .tk-minimatch .needle.far { stroke: #ff5a4a; }
+.tk-readouts .tk-fires th, .tk-readouts .tk-fires td { color: #ffb27a; }
+.tk-table thead td { color: #9fb0c4; }
 .tk-bench-warn { color: #ff6a55; font-weight: 700; }
 .tk-bench-ok { opacity: 0.7; }
 .tk-bench-restart {
@@ -29,4 +31,12 @@
 /* A phone held sideways: the lever stands above the bar, which would cover the gate's lower slots. */
 @media (max-width: 900px) and (orientation: landscape) {
   .vb-aside > div:has(> .tk-bench-left) { margin-bottom: 2.9rem; }
+}
+/* The smallest phones held sideways: the lever a size smaller, clear of the toolbar; the Steering view's bar on one line. */
+@media (max-height: 360px) and (orientation: landscape) {
+  .tk-bench-left { transform: scale(0.74); transform-origin: bottom left; }
+}
+@media (max-width: 700px) {
+  .tk-steer-slider ~ .tk-speed { display: none; }
+  .tk-steer-slider { --track: 5rem; }
 }

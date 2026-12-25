@@ -611,9 +611,10 @@ export class Chassis implements ChassisModule {
   // Steering
   // -------------------------------------------------------------------------------------------------------------------
 
-  /** Moves the handwheel towards `want` (−1 full right to 1 full left) by one step of h and sets the wheels' angles. */
-  steer(h: number, want: number) {
-    this.scalars[0] = moveHandwheel(this.scalars[0], want, h)
+  /** Moves the handwheel towards `want` (−1 full right to 1 full left) by one step of h, at most `rate` turns a second, and sets
+   *  the wheels' angles. */
+  steer(h: number, want: number, rate?: number) {
+    this.scalars[0] = moveHandwheel(this.scalars[0], want, h, rate)
     this.turnRadius = wheelAngles(this.scalars[0] / LOCK_TURNS, this.steerAngle)
   }
 

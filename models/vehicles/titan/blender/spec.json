@@ -1142,7 +1142,19 @@
    45,
    34.6
   ],
-  "maxTurnsPerSecond": 1.5
+  "maxTurnsPerSecond": 1.5,
+  "hydraulics": {
+   "pump": 6,
+   "pumpTurns": 1.1428571428571428,
+   "flowLimit": 5.6,
+   "piston": 0.043,
+   "bore": 0.0105,
+   "sector": 0.046,
+   "relief": 180,
+   "idle": 6,
+   "byArm": 0.3,
+   "scrub": 0.05
+  }
  },
  "LINKAGE": {
   "pitman": [

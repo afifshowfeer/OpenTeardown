@@ -427,7 +427,6 @@ def arc_solid(at, r0, r1, width, a0, a1, steps):
 
 # ---- Steering box ---------------------------------------------------------------------------------------------------------------
 
-SECTOR_R = 0.046
 
 
 def steering_insides(B):
@@ -438,6 +437,8 @@ def steering_insides(B):
     px, py, pz = B.LINKAGE["pitman"]
     fr = B.node("Frame")
     x = 0.455
+    HY = B.SPEC["STEERING"]["hydraulics"]
+    SECTOR_R, LAND = HY["sector"], HY["piston"]
     ya = py + SECTOR_R + 0.021  # the worm's line, along the truck
     sector = bmesh.new()
     teeth = 5
@@ -455,6 +456,9 @@ def steering_insides(B):
     b.mesh_object("SteeringSector", sector, m["gear"], B.node("PitmanArm"), at=mv, smooth=30, note="on the pitman arm's shaft")
     L = 0.115
     nut = S.revolve([(0.0165, -L / 2), (0.032, -L / 2), (0.034, -L / 2 + 0.004), (0.034, L / 2 - 0.004), (0.032, L / 2), (0.0165, L / 2), (0.0165, -L / 2)], 28, S.axis_matrix((x, ya, pz), (0, 0, 1)))
+    for e in (1, -1):  # the piston's two lands, each with its seal: oil pushes on one end or the other
+        S.revolve([(0.0165, 0.0), (LAND - 0.001, 0.0), (LAND, 0.001), (LAND, 0.005), (LAND - 0.002, 0.0055), (LAND - 0.002, 0.0075), (LAND, 0.008), (LAND, 0.012), (LAND - 0.001, 0.013), (0.0165, 0.013), (0.0165, 0.0)],
+                  32, S.axis_matrix((x, ya, pz + e * (L / 2 - 0.0135)), (0, 0, e)), nut)
     rack = []
     for k in range(6):
         c = (k - 2.5) * pitch
@@ -465,7 +469,7 @@ def steering_insides(B):
     S.join(nut, S.set_material(S.tube_path([(x + 0.03, ya + 0.02, pz - 0.03), (x + 0.02, ya + 0.036, pz - 0.02), (x + 0.02, ya + 0.036, pz + 0.02), (x + 0.03, ya + 0.02, pz + 0.03)], 0.005, 8), 1))  # the balls' return
     moving(B, b, "SteeringPiston", nut, [m["steel"], m["brass"]], fr, (x, ya, pz), rig="slide", axis=Z, note="the ball nut and power piston; its rack turns the sector")
     worm = G.shaft([(pz - 0.09, 0.0105), (pz + 0.09, 0.0105), (pz + 0.092, 0.015), (pz + 0.12, 0.015), (pz + 0.122, 0.011), (pz + 0.15, 0.011)], at=(x, ya, 0))
-    G.helix((x, ya, pz - 0.085), (x, ya, pz + 0.085), 0.0115, 0.0028, 11, 14, 6, worm)
+    G.helix((x, ya, pz - 0.085), (x, ya, pz + 0.085), 0.0115, 0.0028, 15, 14, 6, worm)  # 11 mm a turn, right-handed: turned left, the nut goes back
     for k in range(6):  # the rotary valve's lands on the input
         a = TAU * k / 6
         S.box(0.004, 0.004, 0.02, (x + 0.0155 * math.cos(a), ya + 0.0155 * math.sin(a), pz + 0.106), worm)

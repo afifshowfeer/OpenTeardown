@@ -1280,7 +1280,7 @@ def steering():
         b.mesh_object(f"{name}Body", bma, m["steel"], o, smooth=True)
 
     # The box on top of the left rail, its bracket down the rail's outer face.
-    bmb = bm_box(0.1, 0.15, 0.2, (0.46, RAIL_TOP + 0.095, pivot[2]))
+    bmb = bm_box(0.1, 0.2, 0.2, (0.46, RAIL_TOP + 0.115, pivot[2]))
     bm_box(0.08, 0.02, 0.24, (0.46, RAIL_TOP + 0.01, pivot[2]), bmb)
     shapes.join(bmb, shapes.cylinder((0.5, *pivot[1:]), tuple(pivot), 0.028, 16))  # the sector shaft
     b.mesh_object("SteeringBox", bmb, m["casing"], fr)
@@ -1295,8 +1295,19 @@ def steering():
     link_between(b, "DragLink_2", "RelayLow", "DragBall_2", fr, 0.022, m["steel"])
     link_between(b, "TieRod_1", "TieArm_1L", "TieArm_1R", node("Axle_1"), 0.02, m["steel"])
     link_between(b, "TieRod_2", "TieArm_2L", "TieArm_2R", node("Axle_2"), 0.02, m["steel"])
-    b.mesh_object("IntermediateShaft", bm_cyl((DRIVER_X, CAB_FLOOR + 0.05, 4.0), (0.46, RAIL_TOP + 0.165, pivot[2] + 0.05), 0.02, 8), m["dark"], fr,
-                  note="from the column through the cab floor to the box")
+    # From the column's foot to the box's input, which looks forward: a joint at each end, turning as the handwheel does.
+    hy = SPEC["STEERING"]["hydraulics"]
+    foot, inlet = (DRIVER_X, CAB_FLOOR + 0.05, 4.03), (0.455, pivot[1] + hy["sector"] + 0.021, pivot[2] + 0.17)
+    up = Vector(foot) - Vector(inlet)
+    d = tuple(up.normalized())
+    ish = shapes.cylinder(tuple(Vector(inlet) + up * 0.12), tuple(Vector(inlet) + up * 0.88), 0.014, 12)
+    shapes.cylinder(tuple(Vector(inlet) + up * 0.4), tuple(Vector(inlet) + up * 0.88), 0.019, 12, ish)
+    for p, q in ((inlet, 0.13), (foot, 0.87)):
+        shapes.cylinder(tuple(Vector(inlet) + up * q), tuple(Vector(inlet) + up * (0.03 if q < 0.5 else 0.97)), 0.021, 10, ish)
+        bm_sphere(p, 0.017, ish, 10, 6)
+    mv = about(ish, inlet)
+    b.mesh_object("IntermediateShaft", ish, m["steel"], fr, at=mv, smooth=30, rig="spin", axis=[round(v, 6) for v in d], by=[["wheel", 1]],
+                  note="from the column through the cab floor to the box, a joint at each end")
     return b
 
 

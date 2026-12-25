@@ -3,7 +3,8 @@
  * relay lever and a second drag link turn axle 2's by less. No 3D code; nothing here allocates.
  *
  * - **The handwheel** goes where the driver wants it (`Controls.steer`, −1 full right to 1 full left, 2.75 turns each way), but no
- *   faster than the power steering's pump lets it (spec STEERING.maxTurnsPerSecond). The assist is not felt (no force feedback).
+ *   faster than the power steering's pump lets it at the engine's speed (hydraulics.ts): a little slower at idle, slow and heavy
+ *   with the engine stopped. The assist's force is not felt (no force feedback).
  * - **The wheels:** axle 1's inside wheel turns in proportion to the handwheel, to 45° at full lock; every steered wheel then
  *   aims at one turning centre level with the bogie's middle (Ackermann about it, through the kingpins at ±1.0 m), so the
  *   inside wheels turn more than the outside and axle 2 less than axle 1 (34.6° inside at full lock). The bogie's axles are not
@@ -48,11 +49,11 @@ export function wheelAngles(sigma: number, out: Float64Array): number {
 
 /**
  * The handwheel, turns from the middle (positive to the left), moved towards `want` (−1..1 of full lock) by one step of h,
- * no faster than the pump allows. Returns the new position.
+ * no faster than the pump allows (`rate`, turns a second: hydraulics.ts `turnRate`). Returns the new position.
  */
-export function moveHandwheel(turns: number, want: number, h: number): number {
+export function moveHandwheel(turns: number, want: number, h: number, rate = STEERING.maxTurnsPerSecond): number {
   const target = Math.max(-1, Math.min(1, want)) * LOCK_TURNS
-  const most = STEERING.maxTurnsPerSecond * h
+  const most = rate * h
   const d = target - turns
   return turns + (d > most ? most : d < -most ? -most : d)
 }

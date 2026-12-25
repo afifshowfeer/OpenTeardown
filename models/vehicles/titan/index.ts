@@ -24,7 +24,7 @@ export const titan: ModelPack = {
   summary: `${titanInfo.summary} Drive it round the island: Real, Helped or Automatic.`,
   dataUrl,
   modelUrl,
-  insides: { url: insidesUrl, views: ['gearbox', 'driveline', 'air'], components: ['engine', 'gearbox', 'transfer', 'axle_1', 'axle_2', 'axle_3', 'axle_4', 'steering', 'air_system'] },
+  insides: { url: insidesUrl, views: ['engine', 'gearbox', 'driveline', 'steering', 'air'], components: ['engine', 'gearbox', 'transfer', 'axle_1', 'axle_2', 'axle_3', 'axle_4', 'steering', 'air_system'] },
   views,
 }
 

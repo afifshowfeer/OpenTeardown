@@ -141,6 +141,8 @@ export class Bench {
   readonly start0 = new Float64Array(3)
   setup!: BenchSetup
   private readonly carry = { t: 0 }
+  /** How fast the handwheel turned over the last frame, turns a second (positive to the left). */
+  handRate = 0
   /** Each part's last event since `takeEvents` (0 none): the views' words come from these, as the test drive's do. */
   readonly events = { gear: 0, air: 0, brake: 0, drive: 0, engine: 0 }
 
@@ -162,6 +164,7 @@ export class Bench {
     this.driver.takeFrom(this.truck)
     this.start0.set(this.truck.chassis.pos)
     this.carry.t = 0
+    this.handRate = 0
   }
 
   /** Runs `seconds` of simulated time (whole body steps, the rest carried); the number of steps. */
@@ -170,7 +173,7 @@ export class Bench {
     const n = Math.min(MOST_STEPS, stepsFor(seconds, this.carry))
     if (n === 0) return 0
     this.driver.write(n * BODY_STEP, t, t.controls)
-    const e = this.events
+    const e = this.events, hand = t.chassis.handwheel
     for (let k = 0; k < n; k++) {
       t.step(this.ground)
       const g = t.gearbox.event
@@ -181,6 +184,7 @@ export class Bench {
       if (t.driveline.event) e.drive = t.driveline.event
       if (t.engine.event) e.engine = t.engine.event
     }
+    this.handRate = (t.chassis.handwheel - hand) / (n * BODY_STEP)
     return n
   }
 

@@ -19,16 +19,16 @@ import { MATCH_GRIND, MATCH_WINDOW } from '../sim/driveStore.ts'
 type AnyView = BenchView<any>
 
 /** The lock switch's positions (spec DRIVELINE.lockPositions). */
-const LOCK_POSITIONS = ['No locks', 'Longitudinal: centre and both inter-axle', 'Plus the rear cross-axle locks', 'Plus the front cross-axle locks']
+export const LOCK_POSITIONS = ['No locks', 'Longitudinal: centre and both inter-axle', 'Plus the rear cross-axle locks', 'Plus the front cross-axle locks']
 
 const SCALE_OPTIONS: [number, string][] = BENCH_SCALES.map((s) => [s, s === 1 ? 'off' : `${Math.round(1 / s)}× slower`])
 
-function driverOf(view: AnyView) {
+export function driverOf(view: AnyView) {
   return view.bench()?.driver ?? null
 }
 
 /** The test drive's keys for the parts a view works (`which`). */
-function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boolean; locks?: boolean; key?: boolean; park?: boolean }): Action[] {
+export function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boolean; steer?: boolean; locks?: boolean; engineBrake?: boolean; key?: boolean; park?: boolean }): Action[] {
   const dr = () => driverOf(view)
   const truck = () => view.bench()?.truck ?? null
   const hold = (k: 'throttle' | 'brake' | 'clutch') => (down: boolean) => { const d = dr(); if (d) d.keys[k] = down }
@@ -39,6 +39,24 @@ function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boolean; loc
     out.push(
       { id: 'throttle', label: 'Accelerator', keys: ['KeyW', 'ArrowUp'], hold: hold('throttle') },
       { id: 'brake', label: 'Brake', keys: ['KeyS', 'ArrowDown'], hold: hold('brake') },
+    )
+  }
+  if (which.steer) {
+    const turn = (side: 'left' | 'right') => (down: boolean) => {
+      const d = dr()
+      if (!d) return
+      d.touch.steer = null
+      d.keys[side] = down
+    }
+    out.push(
+      { id: 'left', label: 'Steer left', keys: ['KeyA', 'ArrowLeft'], hold: turn('left') },
+      { id: 'right', label: 'Steer right', keys: ['KeyD', 'ArrowRight'], hold: turn('right') },
+    )
+  }
+  if (which.engineBrake) {
+    out.push(
+      { id: 'ebUp', label: 'Engine brake: next stage', keys: ['KeyB'], press: () => dr()?.stalk(1) },
+      { id: 'ebDown', label: 'Engine brake: back a stage', keys: ['KeyV'], press: () => dr()?.stalk(-1) },
     )
   }
   if (which.lever) {
@@ -78,7 +96,7 @@ function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boolean; loc
 
 /** The options every view has: slow motion, see-through casings, start again. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function CommonSettings({ s, children }: { s: BenchState<any>; children?: React.ReactNode }) {
+export function CommonSettings({ s, children }: { s: BenchState<any>; children?: React.ReactNode }) {
   return (
     <>
       <Select label="Slow motion" value={s.scale} onChange={s.setScale} options={SCALE_OPTIONS} />
@@ -90,7 +108,7 @@ function CommonSettings({ s, children }: { s: BenchState<any>; children?: React.
 }
 
 /** The engine's key: held to start, tapped to stop. */
-function KeyButton({ view, hotkey }: { view: AnyView; hotkey?: string }) {
+export function KeyButton({ view, hotkey }: { view: AnyView; hotkey?: string }) {
   const mode = view.useStore((s) => s.readout?.mode ?? 0)
   return (
     <ViewButton icon="power" tone="green" pressed={mode === 2} hotkey={hotkey}
@@ -99,7 +117,7 @@ function KeyButton({ view, hotkey }: { view: AnyView; hotkey?: string }) {
   )
 }
 
-function ParkButton({ view, hotkey }: { view: AnyView; hotkey?: string }) {
+export function ParkButton({ view, hotkey }: { view: AnyView; hotkey?: string }) {
   const park = view.useStore((s) => s.readout?.park ?? 1)
   const spring = view.useStore((s) => s.readout?.springOn ?? true)
   return (
@@ -109,7 +127,7 @@ function ParkButton({ view, hotkey }: { view: AnyView; hotkey?: string }) {
 }
 
 /** The accelerator and brake on one stick, through the bench driver's touch input. */
-function FeetStick({ view }: { view: AnyView }) {
+export function FeetStick({ view }: { view: AnyView }) {
   const throttle = view.useStore((s) => s.readout?.throttle ?? 0)
   const brake = view.useStore((s) => s.readout?.brake ?? 0)
   return (
@@ -137,16 +155,40 @@ function MiniMatch({ match }: { match: number }) {
   )
 }
 
-function Gauges({ view, children }: { view: AnyView; children?: React.ReactNode }) {
+export function Gauges({ view, children }: { view: AnyView; children?: React.ReactNode }) {
   const kmh = view.useStore((s) => Math.abs(s.readout?.kmh ?? 0))
   const rpm = view.useStore((s) => Math.round((s.readout?.rpm ?? 0) / 10) * 10)
   return (
-    <Pill label="Gauges" className="vb-gauges">
+    <Pill label="Gauges" className="vb-gauges tk-speed">
       <span><strong>{kmh.toFixed(kmh < 10 ? 1 : 0)}</strong> km/h</span>
       <span><strong>{rpm}</strong> rpm</span>
       {children}
     </Pill>
   )
+}
+
+/** The left hand and foot: the clutch pedal, the gate with its range and splitter, − and +. */
+export function Lever({ view, keys, source }: { view: AnyView; keys: { name: (id: string) => string }; source: LeverSource }) {
+  const clutch = view.useStore((s) => s.readout?.clutch ?? 0)
+  return (
+    <div className="tk-bench-left">
+      <Pedal label="Clutch" hotkey={keys.name('clutch')} tone="clutch" value={clutch}
+        set={(v) => { const d = driverOf(view); if (d) d.touch.clutch = v }} onDown={() => {}} onDoubleClick={() => {}} />
+      <div className="tk-bench-gate">
+        <div className="tk-gatebox">
+          <RangeSplit source={source} rangeKey={keys.name('range')} splitKey={keys.name('split')} />
+          <HGate source={source} />
+        </div>
+        <PlusMinus source={source} />
+      </div>
+    </div>
+  )
+}
+
+/** The lights on the parts that carry torque: what the colours mean, and their switch. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function TorqueLightToggle({ s }: { s: BenchState<any> }) {
+  return <Toggle label="Light the parts that carry torque (orange: engine to wheels; blue: wheels to engine)" checked={s.options.torqueLight} onChange={(v) => s.setOption('torqueLight', v)} />
 }
 
 // ---- Gearbox ---------------------------------------------------------------------------------------------------------
@@ -158,19 +200,7 @@ export function GearboxControls() {
   const keys = useKeys('titan-gearbox', GEARBOX_ACTIONS)
   const r = s.readout
   const source: LeverSource = { truck: () => gearboxView.bench()?.truck ?? null, driver: () => driverOf(gearboxView), assist: s.options.assist }
-  const left = (
-    <div className="tk-bench-left">
-      <Pedal label="Clutch" hotkey={keys.name('clutch')} tone="clutch" value={r?.clutch ?? 0}
-        set={(v) => { const d = driverOf(gearboxView); if (d) d.touch.clutch = v }} onDown={() => {}} onDoubleClick={() => {}} />
-      <div className="tk-bench-gate">
-        <div className="tk-gatebox">
-          <RangeSplit source={source} rangeKey={keys.name('range')} splitKey={keys.name('split')} />
-          <HGate source={source} />
-        </div>
-        <PlusMinus source={source} />
-      </div>
-    </div>
-  )
+  const left = <Lever view={gearboxView} keys={keys} source={source} />
   return (
     <ViewBar looks={{ looks: GEARBOX_LOOKS, value: s.look, onChange: s.setLook }} keys={keys} aside={[left, <FeetStick key="feet" view={gearboxView} />]}
       status={s.note || undefined}
@@ -235,6 +265,7 @@ export function DrivelineControls() {
       settings={
         <CommonSettings s={s}>
           <Select label="Load" value={s.options.ballast} onChange={(v) => s.setOption('ballast', v)} options={[[0, 'Empty'], [1, 'Half ballast'], [2, 'Full ballast']]} />
+          <TorqueLightToggle s={s} />
         </CommonSettings>
       }>
       <Pill label="Engine"><KeyButton view={drivelineView} hotkey={keys.name('key')} /><ParkButton view={drivelineView} hotkey={keys.name('park')} /></Pill>

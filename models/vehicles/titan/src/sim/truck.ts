@@ -47,6 +47,7 @@ import { Engine } from './engine.ts'
 import { quatToMat } from './pose.ts'
 import { AXLE_Z, GEOMETRY } from '../spec.ts'
 import { Shifter, selection } from './shifter.ts'
+import { turnRate } from './hydraulics.ts'
 
 /** Tipped past this (rad) for `RIGHT_AFTER` s, the truck is set back on its wheels over `RIGHT_TIME` s (the car's figures). */
 export const RIGHT_ANGLE = (60 * Math.PI) / 180
@@ -247,7 +248,7 @@ export class Truck {
     // 1. The assists: what the parts feel.
     const c = this.assists.step(h, this.controls, this)
     // 2. Steering and contacts.
-    ch.steer(h, c.steer)
+    ch.steer(h, c.steer, turnRate(e.rpm, e.running))
     ch.contact(ground)
     // 3. Brakes and air, once a body step.
     const pedal = air.clutchPedal(c.clutch)
