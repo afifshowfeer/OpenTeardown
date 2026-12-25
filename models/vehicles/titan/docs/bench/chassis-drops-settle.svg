@@ -4,29 +4,39 @@
 <text x="70" y="44" font-size="12" fill="#666666">Target 2 s: within 1 cm of rest and under 5 cm/s from then on</text>
 <line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#e7e7e7" stroke-width="1"/>
 <text x="62" y="362.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.0</text>
-<line x1="70" x2="876" y1="291.5" y2="291.5" stroke="#e7e7e7" stroke-width="1"/>
-<text x="62" y="291.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.5</text>
-<line x1="70" x2="876" y1="221.0" y2="221.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="62" y="221.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.0</text>
-<line x1="70" x2="876" y1="150.5" y2="150.5" stroke="#e7e7e7" stroke-width="1"/>
-<text x="62" y="150.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.5</text>
+<line x1="70" x2="876" y1="330.7" y2="330.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="330.7" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.2</text>
+<line x1="70" x2="876" y1="299.3" y2="299.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="299.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.4</text>
+<line x1="70" x2="876" y1="268.0" y2="268.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="268.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.6</text>
+<line x1="70" x2="876" y1="236.7" y2="236.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="236.7" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.8</text>
+<line x1="70" x2="876" y1="205.3" y2="205.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="205.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.0</text>
+<line x1="70" x2="876" y1="174.0" y2="174.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="174.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.2</text>
+<line x1="70" x2="876" y1="142.7" y2="142.7" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="142.7" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.4</text>
+<line x1="70" x2="876" y1="111.3" y2="111.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="111.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.6</text>
 <line x1="70" x2="876" y1="80.0" y2="80.0" stroke="#e7e7e7" stroke-width="1"/>
-<text x="62" y="80.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">2.0</text>
+<text x="62" y="80.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.8</text>
 <text x="204.3" y="380" font-size="11" fill="#666666" text-anchor="middle">0.5 m</text>
-<path d="M166.3,362.0 V287.5 Q166.3,283.5 170.3,283.5 H186.3 Q190.3,283.5 190.3,287.5 V362.0 Z" fill="#257de0"/>
-<text x="178.3" y="277.5" font-size="10" fill="#191919" text-anchor="middle">flat</text>
-<path d="M192.3,362.0 V236.7 Q192.3,232.7 196.3,232.7 H212.3 Q216.3,232.7 216.3,236.7 V362.0 Z" fill="#f47230"/>
-<text x="204.3" y="226.7" font-size="10" fill="#191919" text-anchor="middle">nose down</text>
-<path d="M218.3,362.0 V262.4 Q218.3,258.4 222.3,258.4 H238.3 Q242.3,258.4 242.3,262.4 V362.0 Z" fill="#00b894"/>
-<text x="230.3" y="252.4" font-size="10" fill="#191919" text-anchor="middle">on one side</text>
+<path d="M166.3,362.0 V275.0 Q166.3,271.0 170.3,271.0 H186.3 Q190.3,271.0 190.3,275.0 V362.0 Z" fill="#257de0"/>
+<text x="178.3" y="265.0" font-size="10" fill="#191919" text-anchor="middle">flat</text>
+<path d="M192.3,362.0 V228.6 Q192.3,224.6 196.3,224.6 H212.3 Q216.3,224.6 216.3,228.6 V362.0 Z" fill="#f47230"/>
+<text x="204.3" y="218.6" font-size="10" fill="#191919" text-anchor="middle">nose down</text>
+<path d="M218.3,362.0 V257.4 Q218.3,253.4 222.3,253.4 H238.3 Q242.3,253.4 242.3,257.4 V362.0 Z" fill="#00b894"/>
+<text x="230.3" y="247.4" font-size="10" fill="#191919" text-anchor="middle">on one side</text>
 <text x="473.0" y="380" font-size="11" fill="#666666" text-anchor="middle">1 m</text>
-<path d="M435.0,362.0 V271.0 Q435.0,267.0 439.0,267.0 H455.0 Q459.0,267.0 459.0,271.0 V362.0 Z" fill="#257de0"/>
-<path d="M461.0,362.0 V192.0 Q461.0,188.0 465.0,188.0 H481.0 Q485.0,188.0 485.0,192.0 V362.0 Z" fill="#f47230"/>
-<path d="M487.0,362.0 V201.9 Q487.0,197.9 491.0,197.9 H507.0 Q511.0,197.9 511.0,201.9 V362.0 Z" fill="#00b894"/>
+<path d="M435.0,362.0 V261.2 Q435.0,257.2 439.0,257.2 H455.0 Q459.0,257.2 459.0,261.2 V362.0 Z" fill="#257de0"/>
+<path d="M461.0,362.0 V177.7 Q461.0,173.7 465.0,173.7 H481.0 Q485.0,173.7 485.0,177.7 V362.0 Z" fill="#f47230"/>
+<path d="M487.0,362.0 V209.0 Q487.0,205.0 491.0,205.0 H507.0 Q511.0,205.0 511.0,209.0 V362.0 Z" fill="#00b894"/>
 <text x="741.7" y="380" font-size="11" fill="#666666" text-anchor="middle">2 m</text>
-<path d="M703.7,362.0 V195.4 Q703.7,191.4 707.7,191.4 H723.7 Q727.7,191.4 727.7,195.4 V362.0 Z" fill="#257de0"/>
-<path d="M729.7,362.0 V91.1 Q729.7,87.1 733.7,87.1 H749.7 Q753.7,87.1 753.7,91.1 V362.0 Z" fill="#f47230"/>
-<path d="M755.7,362.0 V89.2 Q755.7,85.2 759.7,85.2 H775.7 Q779.7,85.2 779.7,89.2 V362.0 Z" fill="#00b894"/>
+<path d="M703.7,362.0 V186.5 Q703.7,182.5 707.7,182.5 H723.7 Q727.7,182.5 727.7,186.5 V362.0 Z" fill="#257de0"/>
+<path d="M729.7,362.0 V88.9 Q729.7,84.9 733.7,84.9 H749.7 Q753.7,84.9 753.7,88.9 V362.0 Z" fill="#f47230"/>
+<path d="M755.7,362.0 V144.2 Q755.7,140.2 759.7,140.2 H775.7 Q779.7,140.2 779.7,144.2 V362.0 Z" fill="#00b894"/>
 <line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#c2c2c2" stroke-width="1"/>
 <text x="473" y="402" font-size="12" fill="#666666" text-anchor="middle">drop height</text>
 <text transform="translate(18 221) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">settles in, s</text>

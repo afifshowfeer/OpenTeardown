@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import {
   BufferAttribute, BufferGeometry, Color, Group, LineBasicMaterial, LineSegments, Points, PointsMaterial,
 } from 'three'
-import { currentGround, testDrive, useTestDrive } from '../sim/testDriveStore.ts'
+import { currentGround, pageSim, useTestDrive } from '../sim/testDriveStore.ts'
 import { HULL } from '../sim/vehicle.ts'
 import type { Solid } from '../world/ground.ts'
 
@@ -27,7 +27,7 @@ export const useDebugView = create<{ collision: boolean; toggle: () => void }>((
 }))
 
 export const KIND_COLOURS = {
-  cylinder: 0x3fcf5a, low: 0xa8f0a0, box: 0xff9a2e, ellipsoid: 0xffe23a, wall: 0xff3030, movable: 0x30e0ff,
+  cylinder: 0x3fcf5a, low: 0xa8f0a0, box: 0xff9a2e, ellipsoid: 0xffe23a, wall: 0xff3030, hull: 0xd060ff, movable: 0x30e0ff,
 }
 
 const RING = 12
@@ -59,7 +59,7 @@ function boxEdges(out: number[], corners: [number, number, number][]) {
 
 /** Line segments for each kind of solid. */
 export function solidLines(solids: readonly Solid[]): Record<string, number[]> {
-  const out: Record<string, number[]> = { cylinder: [], low: [], box: [], ellipsoid: [], wall: [] }
+  const out: Record<string, number[]> = { cylinder: [], low: [], box: [], ellipsoid: [], wall: [], hull: [] }
   for (const s of solids) {
     if (s.shape === 'cylinder') {
       const o = s.low ? out.low : out.cylinder
@@ -87,6 +87,15 @@ export function solidLines(solids: readonly Solid[]): Record<string, number[]> {
           put(out.ellipsoid, ex + ux * r * Math.cos(a0), ey + uy * r * Math.cos(a0), ez + c * Math.sin(a0))
           put(out.ellipsoid, ex + ux * r * Math.cos(a1), ey + uy * r * Math.cos(a1), ez + c * Math.sin(a1))
         }
+      }
+    } else if (s.shape === 'hull') {
+      // Bottom and top outlines, and an upright at each corner.
+      const n = s.points.length
+      for (let i = 0; i < n; i++) {
+        const [x0, y0] = s.points[i], [x1, y1] = s.points[(i + 1) % n]
+        put(out.hull, x0, y0, s.z0); put(out.hull, x1, y1, s.z0)
+        put(out.hull, x0, y0, s.z1); put(out.hull, x1, y1, s.z1)
+        put(out.hull, x0, y0, s.z0); put(out.hull, x0, y0, s.z1)
       }
     } else {
       const half = s.thickness / 2
@@ -177,7 +186,8 @@ export default function CollisionOverlay({ island }: { island: Group }) {
   useFrame(() => {
     const d = dots.current
     if (!on || !d) return
-    const sim = testDrive()
+    // The contact dots need the simulation's insides: shown with the physics on the page (`?physics=main`).
+    const sim = pageSim()
     if (!sim) return
     const v = sim.vehicle
     const pts = v.points

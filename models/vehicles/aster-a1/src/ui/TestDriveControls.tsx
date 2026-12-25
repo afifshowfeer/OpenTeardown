@@ -3,6 +3,7 @@ import { Dock, Icon, Pedal, Stick, useKeys } from '@openteardown/core/controls'
 import { replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
 import { PipBar, PipTip } from './PipControls.tsx'
 import { OffCourse } from './OffCourse.tsx'
+import { FoundCard } from './FoundCard.tsx'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import { Performance } from './Performance.tsx'
@@ -67,6 +68,7 @@ export default function TestDriveControls() {
         <ChallengeHud />
         {status && <p className="warn">{status}</p>}
         <OffCourse />
+        <FoundCard />
         {readoutMessage && <p>{readoutMessage}</p>}
         {!replay && messages.map((m) => (
           <p key={m.id} className={m.replay ? 'moment' : undefined}>

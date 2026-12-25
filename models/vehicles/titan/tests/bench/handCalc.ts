@@ -8,7 +8,7 @@
  */
 
 import {
-  AERO, AIR, AXLE_RATIO, AXLE_Z, BALLAST, BRAKES, CLUTCH, DRIVELINE, ENGINE, ENGINE_BRAKE, FORWARD, G, GEARBOX, GEOMETRY,
+  AERO, AIR, AXLE_RATIO, AXLE_Z, BALLAST, BRAKES, CHASSIS, CLUTCH, DRIVELINE, ENGINE, ENGINE_BRAKE, FORWARD, G, GEARBOX, GEOMETRY,
   MASS, REVERSE, STEERING, SUSPENSION, TARGETS, TURBO, TYRE, gearboxRatio, type MainGear, type Range, type Split,
 } from '../../src/spec.ts'
 import { ballastPart, sprungProps, wholeProps, type MassProps } from '../../src/sim/massProps.ts'
@@ -91,10 +91,12 @@ function ballastShare(mass: number, zb: number): [number, number, number, number
   let kb = 2 * rearSideAt(SUSPENSION.rearSpring)
   let share: [number, number, number, number] = [0, 0, 0, 0]
   for (let it = 0; it < 30; it++) {
-    const k = [2 * frontSide, 2 * frontSide, kb]
-    const z = [AXLE_Z[0], AXLE_Z[1], zBogie]
+    // With the load-sharing rockers (CHASSIS.frontRocker) the front pair is one spring midway between its axles, split evenly.
+    const pair = CHASSIS.frontRocker.on !== 0
+    const k = pair ? [4 * frontSide, kb] : [2 * frontSide, 2 * frontSide, kb]
+    const z = pair ? [(AXLE_Z[0] + AXLE_Z[1]) / 2, zBogie] : [AXLE_Z[0], AXLE_Z[1], zBogie]
     let s0 = 0, s1 = 0, s2 = 0
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < k.length; i++) {
       s0 += k[i]
       s1 += k[i] * z[i]
       s2 += k[i] * z[i] * z[i]
@@ -103,7 +105,8 @@ function ballastShare(mass: number, zb: number): [number, number, number, number
     const det = s0 * s2 - s1 * s1
     const w = (P * s2 - s1 * P * zb) / det
     const th = (s0 * P * zb - s1 * P) / det
-    const F = z.map((zi, i) => k[i] * (w + th * zi))
+    const Fz = z.map((zi, i) => k[i] * (w + th * zi))
+    const F = pair ? [Fz[0] / 2, Fz[0] / 2, Fz[1]] : Fz
     share = [F[0] / G, F[1] / G, F[2] / 2 / G, F[2] / 2 / G]
     // Secant rate of the progressive spring over the extra deflection at the trunnion (per side).
     const springDefl = F[2] / 2 / SUSPENSION.rearSpring

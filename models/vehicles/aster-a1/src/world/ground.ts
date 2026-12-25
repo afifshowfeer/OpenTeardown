@@ -28,6 +28,49 @@ export type Solid =
   | { shape: 'ellipsoid'; centre: [number, number, number]; radii: [number, number, number]; yaw: number }
   /** A thin wall, barrier or railing along a polyline of [x, y, z_base] points. */
   | { shape: 'wall'; points: [number, number, number][]; height: number; thickness: number }
+  /**
+   * A piece of a drawn object worked out by the world build (world/wb/collision.py, task 10 phase 2): an upright prism over a
+   * convex footprint, from `z0` up to its top `z1`. Make one with `hull()`: `points` anticlockwise seen from above; `x`, `y`
+   * its middle and `r` the circle round it from there; `planes` (nx, ny, d) per side i, from points[i] to points[i + 1], the
+   * outward normal and its distance, so a point is inside when nx·x + ny·y < d for every side.
+   */
+  | HullSolid
+
+export interface HullSolid {
+  shape: 'hull'
+  points: [number, number][]
+  z0: number
+  z1: number
+  x: number
+  y: number
+  r: number
+  planes: Float64Array
+}
+
+/** A hull solid from its footprint's corners (either way round; made anticlockwise) and its bottom and top. */
+export function hull(points: readonly (readonly number[])[], z0: number, z1: number): HullSolid {
+  const pts = points.map((p) => [p[0], p[1]] as [number, number])
+  let area = 0
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    area += a[0] * b[1] - b[0] * a[1]
+  }
+  if (area < 0) pts.reverse()
+  let x = 0, y = 0
+  for (const p of pts) { x += p[0]; y += p[1] }
+  x /= pts.length
+  y /= pts.length
+  let r = 0
+  const planes = new Float64Array(3 * pts.length)
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length]
+    r = Math.max(r, Math.sqrt((a[0] - x) ** 2 + (a[1] - y) ** 2))
+    const ex = b[0] - a[0], ey = b[1] - a[1], l = Math.sqrt(ex * ex + ey * ey) || 1
+    const nx = ey / l, ny = -ex / l
+    planes[3 * i] = nx; planes[3 * i + 1] = ny; planes[3 * i + 2] = nx * a[0] + ny * a[1]
+  }
+  return { shape: 'hull', points: pts, z0, z1, x, y, r, planes }
+}
 
 /** Something light the car can knock over (`movable` below makes one from its sizes; src/sim/movables.ts moves it). Its own axes: Z up from the middle of its foot. */
 export interface MovableSpec {

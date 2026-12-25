@@ -62,7 +62,7 @@ test('the eight wheels share their meshes', () => {
 })
 
 test('every moving part carries its rig', () => {
-  const kinds = new Set(['axle', 'steer', 'spin', 'leaf', 'beam', 'prop', 'link', 'damper', 'slide', 'hinge', 'lever', 'positions', 'needle', 'crank', 'ballast', 'fixed'])
+  const kinds = new Set(['axle', 'steer', 'spin', 'leaf', 'beam', 'prop', 'link', 'damper', 'slide', 'hinge', 'lever', 'positions', 'needle', 'crank', 'ballast', 'fixed', 'rocker'])
   for (const n of model.nodes) {
     const rig = n.extras?.rig
     if (rig !== undefined) assert.ok(kinds.has(rig), `${n.name}: unknown rig ${rig}`)

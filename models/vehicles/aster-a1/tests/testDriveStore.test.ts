@@ -154,7 +154,7 @@ test('store: opens on flat ground, drives north from the yard, jumps and recover
   store.open()
   store.setAntiStall(true) // the anti-stall's foot (off by default since 2026-12-16)
   const sim = await whenReady()
-  assert.ok(sim && testDrive() === sim)
+  assert.ok(sim && testDrive() === sim, 'the page runs the physics in Node')
   assert.equal(useTestDrive.getState().sim.state, 'ready')
   const car = useTestDrive.getState().car
   assert.ok(near(car.x, SPOTS.yard.x, 0.01) && near(car.y, SPOTS.yard.y, 0.01), `car at ${car.x}, ${car.y}`)

@@ -119,8 +119,16 @@ def write(out_dir, ctx):
         if t["move"]:
             row["move"] = _move(t["move"])
         placed.append(row)
-    head = {"note": "The sights along the roads (wb/bake_sights.py). m: a turn, column by column; p: the place; both in glTF axes. move: zones/sights.py",
-            "files": {"near": FILES[0], "mid": FILES[1], "far": FILES[2]}, "geometries": geometries, "things": placed}
+    # Each sight once, for being found (task 10 phase 3, step 4): its line, where it is (build axes) and how near counts.
+    found = []
+    for s in sights.PLAN:
+        x, y, _ = sights.spot(ctx, s)
+        found.append({"name": s["name"], "view": s.get("view", ""), "large": bool(s.get("large")), "at": [round(x, 1), round(y, 1)],
+                      "reach": 60.0 if s.get("fall") else round(float(s["pond"][0]) + 12, 1) if s.get("pond") else
+                      round(float(s.get("keep", 3)) + (12 if s.get("large") else 8), 1)})  # the waterfall is seen from below
+    head = {"note": "The sights along the roads (wb/bake_sights.py). m: a turn, column by column; p: the place; both in glTF axes. move: zones/sights.py. "
+                    "sights: each one's line, place (build axes) and the distance within which the car finds it",
+            "files": {"near": FILES[0], "mid": FILES[1], "far": FILES[2]}, "geometries": geometries, "things": placed, "sights": found}
     with open(os.path.join(out_dir, "sights.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(head, f, separators=(",", ":"))
     tri = [sum(g["triangles"][q] for g in geometries.values()) for q in range(3)]

@@ -13,7 +13,8 @@ import { flatGround } from '../../aster-a1/src/world/ground.ts'
 import { BODY_STEP } from '../src/sim/contracts.ts'
 import { Assist } from '../src/sim/assists.ts'
 import { Truck } from '../src/sim/truck.ts'
-import { MAIN_L, MAIN_R } from '../src/sim/gearbox.ts'
+import { GearEvent, MAIN_L, MAIN_R } from '../src/sim/gearbox.ts'
+import { DOWNHILL, slopeGround } from './bench/lib/truckGround.ts'
 import { selection, slotTarget } from '../src/sim/shifter.ts'
 import { Driver, HAND_THROTTLE, LAMP, RATES, stepsFor } from '../src/sim/driveHand.ts'
 import { Recording } from '../src/sim/driveRecord.ts'
@@ -151,6 +152,38 @@ test('a drive at Helped pulls away: spring brakes off, + for a gear, the acceler
   drive(truck, driver, 5, carry)
   assert.ok(truck.gearbox.gear > 0, 'in gear')
   assert.ok(truck.speedKmh > 5, `moving (${truck.speedKmh.toFixed(1)} km/h)`)
+})
+
+test('a gear asked for while rolling slowly down a slope in neutral goes in, never refused again and again', () => {
+  // After phase 12: on the rock garden's slope, brakes off and + pressed at 3.7 km/h, the assist stopped the shafts and pushed
+  // the lever into a gear whose mainshaft turned 600 rpm: refused, and again, for as long as the truck rolled.
+  for (const assist of [Assist.helped, Assist.automatic]) {
+    const ground = slopeGround(0.08)
+    const truck = new Truck()
+    truck.reset(ground, 0, 0, DOWNHILL, { gear: 0, running: true, parked: true, assist })
+    const driver = new Driver(assist)
+    driver.takeFrom(truck)
+    const carry = { t: 0 }
+    let refused = 0
+    const run = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds * 60); i++) {
+        const n = stepsFor(1 / 60, carry)
+        driver.write(n * BODY_STEP, truck, truck.controls)
+        for (let k = 0; k < n; k++) {
+          truck.step(ground)
+          if (truck.gearbox.event === GearEvent.refused) refused++
+        }
+      }
+    }
+    driver.togglePark()
+    while (Math.abs(truck.speed) < 0.8) run(0.05)
+    if (assist === Assist.automatic) driver.slot(2, truck)
+    else driver.shift(1, truck)
+    run(8)
+    const name = assist === Assist.helped ? 'Helped' : 'Automatic'
+    assert.ok(truck.gearbox.gear > 0 && truck.gearbox.main.engaged, `${name}: in gear (${truck.gearbox.gear})`)
+    assert.ok(refused <= 1, `${name}: refused ${refused} times`)
+  }
 })
 
 test('the replay puts the truck back exactly where it was, and drives on to the same place', () => {

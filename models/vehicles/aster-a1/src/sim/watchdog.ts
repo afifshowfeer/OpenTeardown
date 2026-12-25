@@ -19,7 +19,6 @@
  */
 
 import type { TestDrive } from './testDrive.ts'
-import { VEHICLE } from './vehicle.ts'
 import type { Ground } from '../world/ground.ts'
 
 export const FALL_DEPTH = 0.3
@@ -79,12 +78,15 @@ export class Watchdog {
   private lastTime = 0
   private resets = 0
   private wasRighting = false
+  /** The car's mass when last looked at: fuel burnt or a load changed makes the energy a new count, not a gain. */
+  private mass = NaN
   private readonly cg: Float64Array
 
   constructor(td: TestDrive) {
     this.td = td
     this.cg = td.vehicle.cg
     this.resets = td.vehicle.resets
+    this.mass = td.vehicle.mass
     this.lastTime = td.time
   }
 
@@ -92,11 +94,11 @@ export class Watchdog {
   energy() {
     const v = this.td.vehicle
     const d = this.td.drivetrain
-    const { pitch, yaw, roll } = VEHICLE.inertia
+    const { pitch, yaw, roll } = v.inertia
     const o = v.omega
-    let e = 0.5 * VEHICLE.mass * (v.vel[0] ** 2 + v.vel[1] ** 2 + v.vel[2] ** 2)
+    let e = 0.5 * v.mass * (v.vel[0] ** 2 + v.vel[1] ** 2 + v.vel[2] ** 2)
     e += 0.5 * (pitch * o[0] * o[0] + yaw * o[1] * o[1] + roll * o[2] * o[2])
-    e += VEHICLE.mass * G * v.pos[2]
+    e += v.mass * G * v.pos[2]
     // Each corner is a mass of its own along the body's up axis (vehicle.ts): its motion there is the body's plus its travel's,
     // and its height the body's plus its travel. Before (phase 1), counted as moving with the body: a car that fell 70 m off
     // the sea cliff and struck the face below nose first at 31 m/s ((-579, 380), fuzz seed 1101133930) was stopped while its
@@ -135,7 +137,8 @@ export class Watchdog {
       else if (ev.kind === 'righted') this.raise('reset', 2, 'righted', true)
       else if (ev.kind === 'rescue') this.raise('reset', 3, 'net', true)
     }
-    const jumped = v.resets !== this.resets || v.isRighting || this.wasRighting
+    const jumped = v.resets !== this.resets || v.isRighting || this.wasRighting || v.mass !== this.mass
+    this.mass = v.mass
     this.resets = v.resets
     this.wasRighting = v.isRighting
     if (jumped) {

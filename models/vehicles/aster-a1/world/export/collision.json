@@ -1,0 +1,415 @@
+{
+ "note": "wb/collision.py: solids worked out from the drawn model (task 10 phase 2); the hand-written ones they cover are switched off",
+ "objects": {
+  "sight": 60,
+  "sight-moving": 25,
+  "solid": 69,
+  "ground": 122,
+  "sight-animal": 12,
+  "scatter": 60,
+  "movable": 1
+ },
+ "pieces": 12566,
+ "shapes": {
+  "hull": 12544,
+  "cylinder": 22
+ },
+ "per_object": {
+  "ammonite_80": 78,
+  "anchor_93": 30,
+  "arches_41": 98,
+  "beacon_51": 432,
+  "bellcote_71": 32,
+  "boat_shed_90": 51,
+  "boats_94": 1,
+  "cairn_53": 73,
+  "cargo_91": 50,
+  "carved_stones_46": 1,
+  "carved_stones_47": 1,
+  "carved_stones_48": 1,
+  "Challenge_10_Board": 21,
+  "Challenge_1_Board": 20,
+  "Challenge_2_Board": 21,
+  "Challenge_3_Board": 12,
+  "Challenge_3_Gantries": 4,
+  "Challenge_4_Board": 29,
+  "Challenge_4_Gantries": 4,
+  "Challenge_5_Board": 15,
+  "Challenge_5_Gantries": 7,
+  "Challenge_6_Board": 17,
+  "Challenge_6_Gantries": 4,
+  "Challenge_7_Board": 35,
+  "Challenge_7_Gantries": 15,
+  "Challenge_8_Board": 31,
+  "Challenge_8_Gantries": 10,
+  "Challenge_9_Board": 11,
+  "chapel_39": 99,
+  "croft_40": 90,
+  "dolmen_45": 10,
+  "field_wall_96": 64,
+  "gateway_43": 34,
+  "headstones_61": 32,
+  "high_cross_59": 1,
+  "hives_68": 72,
+  "hollow_trunk_62": 125,
+  "hut_81": 5,
+  "keep_0": 299,
+  "keepers_door_69": 11,
+  "leaning_stone_52": 1,
+  "lighthouse_10": 194,
+  "lighthouse_9": 197,
+  "lime_kiln_63": 57,
+  "millstones_88": 40,
+  "Mountain_Barriers_mt_galvanised": 4696,
+  "Mountain_EscapeLane_mt_concrete_edge": 0,
+  "Mountain_EscapeLane_mt_marker_white": 63,
+  "Mountain_EscapeLane_mt_post_grey": 2,
+  "Mountain_EscapeLane_mt_sign_back": 14,
+  "Mountain_EscapeLane_mt_sign_red": 83,
+  "Mountain_EscapeLane_mt_sign_white": 27,
+  "Mountain_Lookout_mt_concrete_edge": 0,
+  "Mountain_Lookout_mt_galvanised": 105,
+  "Mountain_Lookout_mt_post_grey": 11,
+  "Mountain_Lookout_mt_sign_back": 1,
+  "Mountain_Lookout_mt_sign_black": 8,
+  "Mountain_Lookout_mt_sign_blue": 13,
+  "Mountain_Lookout_mt_sign_white": 43,
+  "Mountain_Lookout_mt_wood": 58,
+  "Mountain_Signs_mt_post_grey": 78,
+  "Mountain_Signs_mt_sign_back": 253,
+  "Mountain_Signs_mt_sign_black": 27,
+  "Mountain_Signs_mt_sign_blue": 46,
+  "Mountain_Signs_mt_sign_red": 302,
+  "Mountain_Signs_mt_sign_white": 128,
+  "old_boat_92": 180,
+  "Potholes_signs": 12,
+  "RockGarden_cairns": 3,
+  "RockGarden_gauge": 16,
+  "RockGarden_key": 12,
+  "rocking_stone_50": 144,
+  "scarecrow_89": 6,
+  "sea_arch_20": 759,
+  "sea_arch_21": 93,
+  "seven_crosses_73": 28,
+  "seven_crosses_74": 24,
+  "seven_crosses_75": 22,
+  "seven_crosses_76": 21,
+  "seven_crosses_77": 20,
+  "seven_crosses_78": 22,
+  "seven_crosses_79": 25,
+  "sheepfold_54": 35,
+  "ship_bow_12": 407,
+  "ship_stern_32": 361,
+  "stair_60": 32,
+  "standing_stones_1": 9,
+  "standing_stones_2": 1,
+  "standing_stones_3": 20,
+  "standing_stones_4": 12,
+  "standing_stones_5": 1,
+  "standing_stones_6": 6,
+  "standing_stones_7": 13,
+  "standing_stones_8": 12,
+  "Straight_Boards_mt_post_grey": 36,
+  "Straight_Boards_mt_sign_back": 18,
+  "Straight_Boards_mt_sign_black": 40,
+  "Straight_Boards_mt_sign_red": 0,
+  "Straight_Boards_mt_sign_white": 18,
+  "Straight_Gantries_mt_display_amber": 0,
+  "Straight_Gantries_mt_gantry_grey": 4,
+  "Straight_Gantries_mt_sign_back": 4,
+  "Straight_Gantries_mt_sign_black": 0,
+  "Straight_Gantries_mt_sign_blue": 0,
+  "Straight_Gantries_mt_sign_white": 0,
+  "tall_stone_95": 13,
+  "Town_Bins": 13,
+  "Town_Bollards": 33,
+  "Town_Buildings": 418,
+  "Town_Glass": 4,
+  "Town_LampHeads": 0,
+  "Town_Metal": 92,
+  "Town_Signs": 0,
+  "Town_Wood": 9,
+  "watch_corner_58": 32,
+  "well_44": 1,
+  "whale_42": 609,
+  "wind_thorn_49": 30,
+  "windmill_37": 46,
+  "window_wall_64": 10,
+  "Zone_SkidPad_Board": 27,
+  "Zone_SkidPad_TimingGates": 45,
+  "Zone_Yard_Fence": 42,
+  "Zone_Yard_Fingerposts": 124,
+  "Zone_Yard_Gate_Board": 6,
+  "Zone_Yard_Ramp_Barrier": 179,
+  "Zone_Yard_Ramp_Sign": 7,
+  "Zone_Yard_Tyres": 12,
+  "Zone_Yard_Workshop": 5
+ },
+ "tops": {
+  "arches_41": [
+   2,
+   2,
+   3
+  ],
+  "bellcote_71": [
+   77,
+   34,
+   52
+  ],
+  "boats_94": [
+   105,
+   123,
+   916
+  ],
+  "cairn_53": [
+   83,
+   80,
+   160
+  ],
+  "cargo_91": [
+   184,
+   158,
+   1801
+  ],
+  "chapel_39": [
+   345,
+   226,
+   3694
+  ],
+  "croft_40": [
+   128,
+   103,
+   146
+  ],
+  "field_wall_96": [
+   124,
+   172,
+   386
+  ],
+  "gateway_43": [
+   5,
+   6,
+   20
+  ],
+  "hollow_trunk_62": [
+   147,
+   20,
+   146
+  ],
+  "hut_81": [
+   97,
+   31,
+   235
+  ],
+  "keep_0": [
+   148,
+   141,
+   3382
+  ],
+  "keepers_door_69": [
+   28,
+   162,
+   1091
+  ],
+  "lighthouse_10": [
+   358,
+   107,
+   4063
+  ],
+  "lighthouse_9": [
+   345,
+   144,
+   2706
+  ],
+  "old_boat_92": [
+   161,
+   136,
+   221
+  ],
+  "rocking_stone_50": [
+   168,
+   222,
+   2654
+  ],
+  "sea_arch_20": [
+   403,
+   809,
+   886
+  ],
+  "seven_crosses_73": [
+   18,
+   23,
+   53
+  ],
+  "seven_crosses_74": [
+   21,
+   17,
+   64
+  ],
+  "seven_crosses_75": [
+   27,
+   15,
+   80
+  ],
+  "seven_crosses_76": [
+   27,
+   20,
+   60
+  ],
+  "seven_crosses_77": [
+   18,
+   19,
+   52
+  ],
+  "seven_crosses_78": [
+   24,
+   9,
+   43
+  ],
+  "seven_crosses_79": [
+   7,
+   6,
+   30
+  ],
+  "sheepfold_54": [
+   30,
+   82,
+   612
+  ],
+  "ship_bow_12": [
+   343,
+   656,
+   129
+  ],
+  "ship_stern_32": [
+   247,
+   236,
+   557
+  ],
+  "stair_60": [
+   40,
+   65,
+   501
+  ],
+  "watch_corner_58": [
+   42,
+   40,
+   355
+  ],
+  "whale_42": [
+   690,
+   214,
+   12125
+  ],
+  "windmill_37": [
+   27,
+   133,
+   41
+  ],
+  "window_wall_64": [
+   15,
+   81,
+   76
+  ]
+ },
+ "replaced": [
+  "braking_marker",
+  "braking_marker",
+  "braking_marker",
+  "braking_marker",
+  "braking_marker",
+  "braking_marker",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "distance",
+  "escape_lane",
+  "escape_lane",
+  "escape_lane",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "gradient",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons",
+  "hairpin_chevrons"
+ ],
+ "undrawn": [
+  "timing_gantry_E_beam",
+  "timing_gantry_W_beam"
+ ],
+ "kept_hand": [
+  "sight_deer",
+  "sight_deer",
+  "sight_deer",
+  "sight_sheepfold",
+  "sight_sheepfold",
+  "sight_sheepfold",
+  "sight_west_flock",
+  "sight_west_flock",
+  "sight_west_flock",
+  "sight_west_flock",
+  "sight_west_flock",
+  "sight_west_flock"
+ ],
+ "scatter": {
+  "wall": "hull",
+  "outcrop": "hull",
+  "fir": "cylinder",
+  "fir_young": "cylinder",
+  "broadleaf": "hull",
+  "broadleaf_b": "hull",
+  "rock_l": "hull",
+  "beach_rock": "hull",
+  "fallen_trunk": "hull",
+  "rock_m": "hull",
+  "rock_s": "hull",
+  "driftwood": "hull",
+  "stump": "hull"
+ }
+}

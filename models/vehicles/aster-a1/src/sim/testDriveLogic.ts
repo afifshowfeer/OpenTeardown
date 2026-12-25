@@ -379,7 +379,7 @@ export function eventMessage(e: Pick<TestDriveEvent, 'kind' | 'index' | 'speedKm
     case 'underbody': return bodyMessage(e.index)
     case 'solid': return `Hit something solid at ${kmh} km/h.`
     case 'sea': return 'Into the sea: put back on the last road.'
-    case 'righted': return 'The car tipped over and was set back on its wheels.'
+    case 'righted': return 'The car tipped over and was pushed back onto its wheels.'
     case 'stall': return Math.abs(e.value) >= 3
       ? `Stalled on a ${Math.round(Math.abs(e.value))} % slope: hold the brake, clutch down, then start the engine again.`
       : 'Stalled: clutch down, then start the engine again.'

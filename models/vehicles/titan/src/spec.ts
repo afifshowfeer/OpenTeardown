@@ -390,14 +390,21 @@ export const SUSPENSION = {
   /** Front axles 1 and 2: parabolic leaf springs, rate per side, N/m; their seats either side of the centre line, m. */
   frontSpring: 260000,
   frontSeatX: 0.475,
-  /** Travel from static, m: bump (up) and rebound (down). Rubber bump stops; rebound straps. */
-  frontBump: 0.12,
-  frontRebound: 0.14,
+  /** Travel from static, m: bump (up) and rebound (down). Rubber bump stops; rebound straps. provisional (the looks task raised
+   *  them from 0.12 and 0.14 with the load-sharing rockers, so a front wheel takes section 4's 0.5 m block) */
+  frontBump: 0.15,
+  frontRebound: 0.2,
   /** Dampers at the wheel, per side, N·s/m: bump and rebound. provisional (phase 6 raised them from 8,000 and 20,000, with the
    *  bogie's own below, so the drops of section 4 settle within 2 s: before, the body still bounced at 3 to 4 s) */
   frontDamper: { bump: 22500, rebound: 56000 },
-  /** Anti-roll bar, each front axle, N·m/rad of axle roll against the frame. provisional */
-  frontBar: 150000,
+  /** Anti-roll bar, each front axle, N·m/rad of axle roll against the frame. provisional (the looks task: 50,000, was 150,000;
+   *  the stiffer bar lifted the other front wheel off a 0.5 m block) */
+  frontBar: 50000,
+  /** Each front axle's roll against the frame stops here, degrees: rubber stops on the bar's drop links (the stop law of CHASSIS.stop
+   *  at the seats). provisional (the looks task: with the softer bar and the longer travel an axle could roll 20°, one seat in
+   *  bump and the other in rebound, and the tyres at full lock reached the rails, the engine and the exhaust; the 0.5 m block
+   *  needs 7.8°) */
+  frontRollStop: 9,
   /** Rear bogie: a walking beam (the leaf spring) on each side, pivoting on a trunnion at the bogie's centre. Rate per
    *  side at the trunnion, N/m, rising by `progressive` per metre of deflection past the static (empty). */
   rearSpring: 600000,
@@ -450,9 +457,12 @@ export const CHASSIS = {
    * Load sharing between the front axles: on each side a rocker on the frame between axle 1's spring's rear eye and axle 2's
    * front eye, so both springs on that side carry the same load (as the bogie's beam shares the rear's), free up to `travel` m of
    * difference between the two seats, then a steel stop. Off (0) the springs are independent. provisional (phase 6: without it a
-   * 0.5 m block under one front wheel lifts the other front wheel on that side off the ground, section 4's articulation row)
+   * 0.5 m block under one front wheel lifts the other front wheel on that side off the ground, section 4's articulation row;
+   * on since the looks task, with the front travel and bar above: the block's worst wheel keeps 0.36 of its load). The model
+   * draws the rocker as a stand-in: it rocks up to `drawnAngle` degrees at `travel` (the springs' eyes would have to move by the
+   * whole difference, which no rocker in the 0.3 m between them can)
    */
-  frontRocker: { on: 0, travel: 0.4 },
+  frontRocker: { on: 1, travel: 0.4, drawnAngle: 20 },
   /**
    * Frame twist (3.7, optional; on since phase 6 showed a rigid frame lifting the bogie's wheels on a 0.5 m block under axle 2):
    * the frame behind `cutZ` (the bogie's trunnions, the ballast, the rear crossmember) rolls against the front half (cab, engine,

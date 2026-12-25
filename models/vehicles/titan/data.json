@@ -18,6 +18,12 @@
   "components": [
     {
       "parentId": null,
+      "id": "frame",
+      "name": "Frame",
+      "category": "chassis",
+      "meshName": "Frame",
+      "group": "Chassis",
+      "description": "Two steel ladder rails with bolted crossmembers, running the length of the truck. Everything else hangs off it; it flexes a little in twist, which helps keep all eight wheels on uneven ground.",
       "specs": [
         {
           "label": "Overall length",
@@ -40,13 +46,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "frame",
-      "name": "Frame",
-      "category": "chassis",
-      "meshName": "Frame",
-      "group": "Chassis",
-      "description": "Two steel ladder rails with bolted crossmembers, running the length of the truck. Everything else hangs off it; it flexes a little in twist, which helps keep all eight wheels on uneven ground."
+      ]
     },
     {
       "id": "rail_left",
@@ -135,6 +135,12 @@
     },
     {
       "parentId": null,
+      "id": "cab",
+      "name": "Cab",
+      "category": "cab",
+      "meshName": "Cab",
+      "group": "Cab",
+      "description": "A cab-over: the driver sits above the engine and the first axle, which keeps the truck short and lets the driver see the ground close in front.",
       "specs": [
         {
           "label": "Mass",
@@ -150,13 +156,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "cab",
-      "name": "Cab",
-      "category": "cab",
-      "meshName": "Cab",
-      "group": "Cab",
-      "description": "A cab-over: the driver sits above the engine and the first axle, which keeps the truck short and lets the driver see the ground close in front."
+      ]
     },
     {
       "id": "cab_shell",
@@ -264,6 +264,12 @@
     },
     {
       "parentId": null,
+      "id": "engine",
+      "name": "Engine",
+      "category": "powertrain",
+      "meshName": "Engine",
+      "group": "Powertrain",
+      "description": "A straight-six turbo diesel under the cab, mounted lengthways.",
       "specs": [
         {
           "label": "Mass",
@@ -306,13 +312,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "engine",
-      "name": "Engine",
-      "category": "powertrain",
-      "meshName": "Engine",
-      "group": "Powertrain",
-      "description": "A straight-six turbo diesel under the cab, mounted lengthways."
+      ]
     },
     {
       "id": "engine_block",
@@ -360,6 +360,12 @@
     },
     {
       "parentId": null,
+      "id": "gearbox",
+      "name": "Gearbox",
+      "category": "powertrain",
+      "meshName": "Gearbox",
+      "group": "Powertrain",
+      "description": "An 18-speed range-splitter gearbox, drawn cut open: a splitter at the front, a six-position main box, a planetary range at the back. Sliding dog collars (orange) pick each gear.",
       "specs": [
         {
           "label": "Mass",
@@ -388,13 +394,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "gearbox",
-      "name": "Gearbox",
-      "category": "powertrain",
-      "meshName": "Gearbox",
-      "group": "Powertrain",
-      "description": "An 18-speed range-splitter gearbox, drawn cut open: a splitter at the front, a six-position main box, a planetary range at the back. Sliding dog collars (orange) pick each gear."
+      ]
     },
     {
       "id": "clutch",
@@ -517,6 +517,12 @@
     },
     {
       "parentId": null,
+      "id": "transfer",
+      "name": "Transfer case",
+      "category": "driveline",
+      "meshName": "TransferCase",
+      "group": "Driveline",
+      "description": "Splits the drive between the front and rear axle pairs through a lockable centre differential, and can disconnect the front axles.",
       "specs": [
         {
           "label": "Mass",
@@ -532,13 +538,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "transfer",
-      "name": "Transfer case",
-      "category": "driveline",
-      "meshName": "TransferCase",
-      "group": "Driveline",
-      "description": "Splits the drive between the front and rear axle pairs through a lockable centre differential, and can disconnect the front axles."
+      ]
     },
     {
       "id": "drop_gears",
@@ -578,6 +578,11 @@
     },
     {
       "parentId": null,
+      "id": "propshafts",
+      "name": "Propshafts",
+      "category": "driveline",
+      "group": "Driveline",
+      "description": "Five shafts with a universal joint at each end and a sliding spline, so they follow the axles up and down.",
       "specs": [
         {
           "label": "Mass",
@@ -586,12 +591,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "propshafts",
-      "name": "Propshafts",
-      "category": "driveline",
-      "group": "Driveline",
-      "description": "Five shafts with a universal joint at each end and a sliding spline, so they follow the axles up and down."
+      ]
     },
     {
       "id": "prop_1",
@@ -640,6 +640,12 @@
     },
     {
       "parentId": null,
+      "id": "axle_1",
+      "name": "Axle 1",
+      "category": "axles",
+      "meshName": "Axle_1",
+      "group": "Axles and wheels",
+      "description": "A solid driven axle that steers, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque.",
       "specs": [
         {
           "label": "Unsprung mass",
@@ -676,13 +682,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "axle_1",
-      "name": "Axle 1",
-      "category": "axles",
-      "meshName": "Axle_1",
-      "group": "Axles and wheels",
-      "description": "A solid driven axle that steers, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque."
+      ]
     },
     {
       "id": "axle_housing_1",
@@ -803,6 +803,12 @@
     },
     {
       "parentId": null,
+      "id": "axle_2",
+      "name": "Axle 2",
+      "category": "axles",
+      "meshName": "Axle_2",
+      "group": "Axles and wheels",
+      "description": "A solid driven axle that steers, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque. A through-drive passes power on to the next axle.",
       "specs": [
         {
           "label": "Unsprung mass",
@@ -839,13 +845,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "axle_2",
-      "name": "Axle 2",
-      "category": "axles",
-      "meshName": "Axle_2",
-      "group": "Axles and wheels",
-      "description": "A solid driven axle that steers, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque. A through-drive passes power on to the next axle."
+      ]
     },
     {
       "id": "axle_housing_2",
@@ -966,6 +966,12 @@
     },
     {
       "parentId": null,
+      "id": "axle_3",
+      "name": "Axle 3",
+      "category": "axles",
+      "meshName": "Axle_3",
+      "group": "Axles and wheels",
+      "description": "A solid driven axle, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque. A through-drive passes power on to the next axle.",
       "specs": [
         {
           "label": "Unsprung mass",
@@ -1002,13 +1008,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "axle_3",
-      "name": "Axle 3",
-      "category": "axles",
-      "meshName": "Axle_3",
-      "group": "Axles and wheels",
-      "description": "A solid driven axle, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque. A through-drive passes power on to the next axle."
+      ]
     },
     {
       "id": "axle_housing_3",
@@ -1095,6 +1095,12 @@
     },
     {
       "parentId": null,
+      "id": "axle_4",
+      "name": "Axle 4",
+      "category": "axles",
+      "meshName": "Axle_4",
+      "group": "Axles and wheels",
+      "description": "A solid driven axle, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque.",
       "specs": [
         {
           "label": "Unsprung mass",
@@ -1131,13 +1137,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "axle_4",
-      "name": "Axle 4",
-      "category": "axles",
-      "meshName": "Axle_4",
-      "group": "Axles and wheels",
-      "description": "A solid driven axle, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque."
+      ]
     },
     {
       "id": "axle_housing_4",
@@ -1224,12 +1224,12 @@
     },
     {
       "parentId": null,
-      "specs": [],
       "id": "suspension",
       "name": "Suspension",
       "category": "suspension",
       "group": "Suspension",
-      "description": "Leaf springs at the front; at the back, a walking-beam bogie that pivots in the middle, so the two rear axles share the load over bumps."
+      "description": "Leaf springs at the front; at the back, a walking-beam bogie that pivots in the middle, so the two rear axles share the load over bumps.",
+      "specs": []
     },
     {
       "id": "spring_1l",
@@ -1241,14 +1241,14 @@
       "specs": [
         {
           "label": "Bump travel",
-          "value": 120,
+          "value": 150,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Rebound travel",
-          "value": 140,
+          "value": 200,
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
@@ -1336,6 +1336,12 @@
     },
     {
       "parentId": null,
+      "id": "steering",
+      "name": "Steering",
+      "category": "steering",
+      "meshName": "SteeringBox",
+      "group": "Steering",
+      "description": "A power-assisted box turns the pitman arm; a drag link steers axle 1 and a relay lever passes the motion on to axle 2, which turns less, so all four wheels roll round the same centre.",
       "specs": [
         {
           "label": "Mass",
@@ -1358,13 +1364,7 @@
           "sourceId": "design",
           "status": "illustrative"
         }
-      ],
-      "id": "steering",
-      "name": "Steering",
-      "category": "steering",
-      "meshName": "SteeringBox",
-      "group": "Steering",
-      "description": "A power-assisted box turns the pitman arm; a drag link steers axle 1 and a relay lever passes the motion on to axle 2, which turns less, so all four wheels roll round the same centre."
+      ]
     },
     {
       "id": "pitman_arm",
@@ -1431,12 +1431,12 @@
     },
     {
       "parentId": null,
-      "specs": [],
       "id": "ancillaries",
       "name": "On the frame",
       "category": "ancillaries",
       "group": "On the frame",
-      "description": "Tanks, batteries, exhaust and the spare wheel, hung on the rails."
+      "description": "Tanks, batteries, exhaust and the spare wheel, hung on the rails.",
+      "specs": []
     },
     {
       "id": "fuel_tank",

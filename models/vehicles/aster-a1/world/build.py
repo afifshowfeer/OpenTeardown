@@ -137,6 +137,11 @@ def main():
         sizes = stage("export", lambda: export.write(out, ground, built, nodes, features, scatter=placements, stones=stones))
         for name, size in sorted(sizes.items()):
             print(f"[world]   {out}/{name}: {size / 1024:.0f} KB")
+        # Task 10 phase 2: every solid drawn object's collision worked out from its mesh (docs/collision/kinds.md).
+        from wb import collision, footprint
+        importlib.reload(footprint)
+        importlib.reload(collision)
+        stage("collision", lambda: collision.run(out))
     if opts["export"] and not opts["out"]:
         with open(os.path.join(HERE, "CREDITS.md"), "w", encoding="utf-8") as f:
             f.write("# World credits\n\nTextures from [Poly Haven](https://polyhaven.com), all CC0 (no credit required; "

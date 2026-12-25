@@ -777,13 +777,14 @@
  "SUSPENSION": {
   "frontSpring": 260000,
   "frontSeatX": 0.475,
-  "frontBump": 0.12,
-  "frontRebound": 0.14,
+  "frontBump": 0.15,
+  "frontRebound": 0.2,
   "frontDamper": {
    "bump": 22500,
    "rebound": 56000
   },
-  "frontBar": 150000,
+  "frontBar": 50000,
+  "frontRollStop": 9,
   "rearSpring": 600000,
   "rearProgressive": 3,
   "rearSeatX": 0.5,
@@ -816,8 +817,9 @@
    "damping": 50000
   },
   "frontRocker": {
-   "on": 0,
-   "travel": 0.4
+   "on": 1,
+   "travel": 0.4,
+   "drawnAngle": 20
   },
   "twist": {
    "on": 1,

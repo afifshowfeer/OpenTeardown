@@ -1258,6 +1258,7 @@ export class Chassis implements ChassisModule {
       if (s.shape === 'cylinder') { x = s.x; y = s.y; r = s.radius; top = s.z1 }
       else if (s.shape === 'ellipsoid') { x = s.centre[0]; y = s.centre[1]; r = Math.max(s.radii[0], s.radii[1]); top = s.centre[2] + s.radii[2] }
       else if (s.shape === 'box') { x = s.centre[0]; y = s.centre[1]; r = 0.5 * Math.hypot(s.size[0], s.size[1]); top = s.centre[2] + s.size[2] / 2 }
+      else if (s.shape === 'hull') { x = s.x; y = s.y; r = s.r; top = s.z1 }
       else {
         // A wall: the circle round its points.
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z1 = -Infinity
@@ -1453,6 +1454,11 @@ export class Chassis implements ChassisModule {
 function stepTop(s: Solid, x: number, y: number): number {
   if (s.shape === 'cylinder') return (x - s.x) * (x - s.x) + (y - s.y) * (y - s.y) <= s.radius * s.radius ? s.z1 : -Infinity
   if (s.shape === 'wall') return -Infinity
+  if (s.shape === 'hull') {
+    const pl = s.planes
+    for (let i = 0; i < pl.length; i += 3) if (pl[i] * x + pl[i + 1] * y >= pl[i + 2]) return -Infinity
+    return s.z1
+  }
   const dx = x - s.centre[0], dy = y - s.centre[1]
   const c = Math.cos(s.yaw), sn = Math.sin(s.yaw)
   const u = c * dx + sn * dy, v = -sn * dx + c * dy

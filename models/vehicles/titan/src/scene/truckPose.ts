@@ -1,7 +1,7 @@
 import { Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three'
 import { AXLES, WHEELS } from '../sim/contracts.ts'
 import type { Truck } from '../sim/truck.ts'
-import { AXLE_Z, GEARBOX } from '../spec.ts'
+import { AXLE_Z, CHASSIS, GEARBOX } from '../spec.ts'
 import { LAMP } from '../sim/driveHand.ts'
 import { Lock } from '../sim/driveline.ts'
 
@@ -283,6 +283,10 @@ export class TruckPoser {
       const angle = Math.atan((s3 - s4) / (2 * half))
       this.turn(`Beam_${side}`, X, -angle)
       springRise[`B${side}`] = (s3 + s4) / 2
+      // The front springs' load-sharing rocker on this side rocks with its two seats' difference (a stand-in, as build.py's).
+      const { travel, drawnAngle } = CHASSIS.frontRocker
+      const tilt = Math.max(-1, Math.min(1, (springRise[`1${side}`] - springRise[`2${side}`]) / travel))
+      this.turn(`Rocker_${side}`, X, -tilt * drawnAngle * DEG)
     }
     for (const [key, m] of this.morphs) {
       const inf = m.mesh.morphTargetInfluences

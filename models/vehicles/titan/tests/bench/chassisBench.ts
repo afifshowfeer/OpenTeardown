@@ -479,8 +479,8 @@ export function truckLine(ground: Ground, car: number[][]) {
     for (const sol of ground.solidsNear(p[0], p[1], half + CRAWL_ROOM + 1)) {
       if (seen.has(sol) || sol.shape === 'wall') continue
       seen.add(sol)
-      const sx = sol.shape === 'cylinder' ? sol.x : sol.centre[0], sy = sol.shape === 'cylinder' ? sol.y : sol.centre[1]
-      const rad = sol.shape === 'cylinder' ? sol.radius : sol.shape === 'box' ? 0.5 * Math.hypot(sol.size[0], sol.size[1]) : Math.max(sol.radii[0], sol.radii[1])
+      const sx = sol.shape === 'cylinder' || sol.shape === 'hull' ? sol.x : sol.centre[0], sy = sol.shape === 'cylinder' || sol.shape === 'hull' ? sol.y : sol.centre[1]
+      const rad = sol.shape === 'cylinder' ? sol.radius : sol.shape === 'hull' ? sol.r : sol.shape === 'box' ? 0.5 * Math.hypot(sol.size[0], sol.size[1]) : Math.max(sol.radii[0], sol.radii[1])
       // The nearest point of the line, and the solid's side of it (left +).
       let best = Infinity, off = 0, at = 0
       for (let j = 0; j < line.length - 1; j++) {

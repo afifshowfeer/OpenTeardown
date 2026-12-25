@@ -522,7 +522,7 @@ def axle_limits(i):
     """Each axle's heave (rebound, bump) at its centre, m, and its largest roll, degrees, from the spec's travel."""
     if i in STEERED:
         bump, rebound = SUSP["frontBump"], SUSP["frontRebound"]
-        roll = math.degrees(math.atan((bump + rebound) / (2 * SUSP["frontSeatX"])))
+        roll = min(SUSP["frontRollStop"], math.degrees(math.atan((bump + rebound) / (2 * SUSP["frontSeatX"]))))
         return [-rebound, bump], roll
     # Rear: each axle end moves with its beam's end: the trunnion's deflection plus half the beams' difference.
     end = SUSP["rearBump"] + SUSP["beamTwist"] / 2
@@ -807,6 +807,8 @@ def springs():
             bmh = bmesh.new()
             ey = eye_y + 0.015
             for zz, shackle in ((z + half, False), (z - half, True)):
+                if (n == 1 and shackle) or (n == 2 and not shackle):
+                    continue  # the inner eyes hang from the load-sharing rocker (below)
                 # A pressed bracket under the rail: a top plate and two cheeks either side of the eye, the pin through.
                 shapes.box(0.13, 0.014, 0.16, (x, RAIL_BOTTOM - 0.007, zz), bmh)
                 for d in (1, -1):
@@ -840,6 +842,40 @@ def springs():
             b.empty(f"RollLinkLow_{n}{side}", T(s * 0.62, BEAM_Y + 0.05, zb), ax, size=0.03)
             b.empty(f"RollLinkTop_{n}{side}", T(s * 0.62, RAIL_BOTTOM - 0.02, zb), node("Frame"), size=0.03)
             link_between(b, f"RollLink_{n}{side}", f"RollLinkLow_{n}{side}", f"RollLinkTop_{n}{side}", ax, 0.015, m["steel"])
+    # Load-sharing rockers (CHASSIS.frontRocker): on each side, under the rail between axle 1's rear eye and axle 2's front eye,
+    # a rocker on a bracket, a shackle up from each of its ends to a spring's eye. A stand-in (provisional): it rocks up to
+    # drawnAngle as the two seats part by the rocker's travel; the springs' eyes stay put (they would have to move by the whole
+    # difference, which no rocker in the 0.3 m between them can).
+    ey = eye_y + 0.015
+    z1e, z2e = AXLE_Z[0] - half, AXLE_Z[1] + half
+    zm = (z1e + z2e) / 2
+    py = ey - 0.075
+    arm = 0.11
+    for s, side in ((1, "L"), (-1, "R")):
+        x = s * SUSP["frontSeatX"]
+        bmb = bmesh.new()
+        shapes.box(0.16, 0.014, 0.2, (x, RAIL_BOTTOM - 0.007, zm), bmb)
+        for d in (1, -1):
+            cheek = [(zm - 0.09, RAIL_BOTTOM - 0.007), (zm + 0.09, RAIL_BOTTOM - 0.007), (zm + 0.035, py - 0.03), (zm - 0.035, py - 0.03)]
+            shapes.prism(cheek, x + d * 0.066 - 0.005, x + d * 0.066 + 0.005, bmb)
+        shapes.join(bmb, shapes.set_material(shapes.cylinder((x - 0.078, py, zm), (x + 0.078, py, zm), 0.018, 10), 1))
+        for d in (1, -1):
+            shapes.join(bmb, shapes.set_material(shapes.cylinder((x + d * 0.078, py, zm), (x + d * 0.09, py, zm), 0.026, 6), 1))
+        b.mesh_object(f"RockerBracket_{side}", bmb, [m["frame"], m["steel"]], node("Frame"), smooth=True)
+        rk = b.empty(f"Rocker_{side}", T(x, py, zm), node("Frame"), size=0.05, rig="rocker", axis=[1, 0, 0],
+                     note="the front springs' load-sharing rocker: turns about X as axle 1's seat on this side rises above axle 2's (a stand-in)")
+        bmr = bmesh.new()
+        for d in (1, -1):  # two plates either side of the shackles: a lever with a boss at each end and at the pivot
+            prof = [(zm - arm - 0.025, py - 0.012), (zm - 0.03, py - 0.04), (zm + 0.03, py - 0.04), (zm + arm + 0.025, py - 0.012),
+                    (zm + arm + 0.025, py + 0.022), (zm + 0.03, py + 0.035), (zm - 0.03, py + 0.035), (zm - arm - 0.025, py + 0.022)]
+            shapes.prism(prof, x + d * 0.045 - 0.008, x + d * 0.045 + 0.008, bmr)
+        for zz in (zm - arm, zm + arm):
+            shapes.join(bmr, shapes.set_material(shapes.cylinder((x - 0.058, py, zz), (x + 0.058, py, zz), 0.014, 10), 1))
+        b.mesh_object(f"RockerPlates_{side}", bmr, [m["frame"], m["steel"]], rk, smooth=True)
+        for n, ze, zr in ((1, z1e, zm + arm), (2, z2e, zm - arm)):
+            b.empty(f"RockerEnd_{n}{side}", T(x, py, zr), rk, size=0.03)
+            b.empty(f"RockerEye_{n}{side}", T(x, ey, ze), node("Frame"), size=0.03)
+            link_between(b, f"RockerShackle_{n}{side}", f"RockerEnd_{n}{side}", f"RockerEye_{n}{side}", rk, 0.018, m["steel"])
     return b
 
 
@@ -1072,8 +1108,9 @@ def engine():
         shapes.join(bmr, shapes.set_material(shapes.plate(shapes.rounded_rect(cw - 0.08, ch - 0.14, 0.01), cd - 0.02, mf), 1))
         for v in (1, -1):
             shapes.rounded_box(cw - 0.06, 0.06, cd + 0.02, (0, ry + v * (ch / 2 - 0.035), cz), r=0.015, bm=bmr)
-    shapes.cylinder((fc[0], fc[1], fz - 0.03), (fc[0], fc[1], fz + 0.13), 0.385, 32, bmr, cap=False)
-    shapes.torus(0.385, 0.012, shapes.axis_matrix((fc[0], fc[1], fz + 0.13), (0, 0, 1)), 32, 6, bmr)
+    # The shroud 1 cm round the blades' tips (0.36 m): axle 1's housing passes under it at full bump (0.15 m).
+    shapes.cylinder((fc[0], fc[1], fz - 0.03), (fc[0], fc[1], fz + 0.13), 0.37, 32, bmr, cap=False)
+    shapes.torus(0.37, 0.012, shapes.axis_matrix((fc[0], fc[1], fz + 0.13), (0, 0, 1)), 32, 6, bmr)
     for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
         shapes.cylinder((sx * 0.27, fc[1] + sy * 0.27, fz + 0.13), (sx * 0.34, ry + sy * 0.28, 3.67), 0.012, 6, bmr)
     shapes.tube_path([(0.3, CRANK_Y + 0.5, F - 0.02), (0.3, 1.63, F + 0.25), (0.3, 1.38, 3.6), (0.3, 1.38, 3.68)], 0.03, 10, bmr)
@@ -1110,7 +1147,10 @@ def gearbox():
     bmc = bm_cyl((0, y, ENGINE_BACK - 0.08), (0, y, BELL_BACK), 0.33, 32, r1=0.29)
     shapes.torus(0.33, 0.014, shapes.axis_matrix((0, y, ENGINE_BACK - 0.09), (0, 0, 1)), 32, 6, bmc)  # bell's flange
     case_front = BELL_BACK + 0.14  # the main case reaches over the splitter pair
-    shapes.rounded_box(0.65, 0.5, case_front - 0.95, (0.055, y + 0.02, (case_front + 0.95) / 2), r=0.03, segments=2, bm=bmc)
+    # The main case, its right side (over axle 2's differential at full bump) 3 cm shallower: only the mainshaft's gears are
+    # there, the countershaft is on the left.
+    shapes.rounded_box(0.44, 0.5, case_front - 0.95, (0.16, y + 0.02, (case_front + 0.95) / 2), r=0.03, segments=2, bm=bmc)
+    shapes.rounded_box(0.24, 0.47, case_front - 0.95, (-0.15, y + 0.035, (case_front + 0.95) / 2), r=0.03, segments=2, bm=bmc)
     for k in range(6):  # ribs down both sides of the main case
         rz = 0.99 + k * (case_front - 1.03) / 5
         for sx in (0.055 + 0.327, 0.055 - 0.327):
@@ -1661,7 +1701,9 @@ def tanks():
         for i in (2, 3):
             zc = AXLE_Z[i]
             bmr = fender(WHEEL_R + 0.05, 58, TYRE_W + 0.065, 0.01, (x, WHEEL_Y, zc))
-            shapes.rounded_box(0.04, WHEEL_R + 0.05, 0.05, (s * (HALF_TRACK - TYRE_W / 2 - 0.06), WHEEL_Y + (WHEEL_R + 0.05) / 2, zc), r=0.01, bm=bmr)
+            # The inner stay slants out to the guard's inner lip, so its top clears the rail with the bogie fully twisted.
+            shapes.cylinder((s * (HALF_TRACK - TYRE_W / 2 - 0.06), WHEEL_Y + 0.05, zc),
+                            (s * (HALF_TRACK - TYRE_W / 2 - 0.022), WHEEL_Y + WHEEL_R + 0.05, zc), 0.016, 8, bmr)
             shapes.join(bmr, shapes.set_material(shapes.rounded_box(TYRE_W + 0.04, 0.4, 0.01, (x, 0.62, zc - 0.66), r=0.008), 1))
             b.mesh_object(f"Mudguard_{i + 1}{side}", bmr, [m["plastic"], m["seal"]], node(f"Axle_{i + 1}"), smooth=True)
     return b
@@ -1794,7 +1836,8 @@ PIECES = {
 
 LINKS = ["DragLink_1", "RelayLink", "DragLink_2", "TieRod_1", "TieRod_2"] + [
     f"{kind}_{n}{s}" for kind in ("DamperBody", "DamperRod", "RollLink") for n in (1, 2) for s in "LR"] + [
-    f"ReactionRod_{n}{s}" for n in (3, 4) for s in "LR"]
+    f"ReactionRod_{n}{s}" for n in (3, 4) for s in "LR"] + [
+    f"RockerShackle_{n}{s}" for n in (1, 2) for s in "LR"]
 REST = {}
 
 
@@ -1862,6 +1905,13 @@ def pose(steer=0.0, front=None, rear=None, rest=False):
             keys = sp.data.shape_keys.key_blocks
             keys["Bump"].value = max(0.0, rise / SUSP["frontBump"])
             keys["Rebound"].value = max(0.0, -rise / SUSP["frontRebound"])
+    # The load-sharing rockers rock with the two seats' difference on their side (a stand-in: CHASSIS.frontRocker).
+    rocker = SPEC["CHASSIS"]["frontRocker"]
+    for k, side in enumerate("LR"):
+        tilt = front.get(1, (0.0, 0.0))[k] - front.get(2, (0.0, 0.0))[k]
+        ang = -max(-1.0, min(1.0, tilt / rocker["travel"])) * math.radians(rocker["drawnAngle"])
+        rk = node(f"Rocker_{side}")
+        rk.matrix_basis = REST[rk.name] @ Matrix.Rotation(ang, 4, "X")
     # Rear: the beams pivot and bend; each rear axle sits on the two beams' ends.
     half = (AXLE_Z[2] - AXLE_Z[3]) / 2
     ends = {}
@@ -1898,7 +1948,18 @@ def articulations():
     """Every corner of the travel the spec allows, for the clearance check: each front axle's seats at bump or rebound
     on each side, and each side of the bogie at trunnion bump or rebound with its beam level or at full angle."""
     fb, fr_ = SUSP["frontBump"], SUSP["frontRebound"]
-    front = [(a, b_) for a in (fb, 0.0, -fr_) for b_ in (fb, 0.0, -fr_)]
+    # The roll stop (frontRollStop) holds the seats' difference: the seat nearer static gives way.
+    most = 2 * SUSP["frontSeatX"] * math.tan(math.radians(SUSP["frontRollStop"]))
+    front = []
+    for a in (fb, 0.0, -fr_):
+        for b_ in (fb, 0.0, -fr_):
+            if abs(a - b_) > most:
+                if abs(a) >= abs(b_):
+                    b_ = a - math.copysign(most, a - b_)
+                else:
+                    a = b_ + math.copysign(most, a - b_)
+            if (round(a, 4), round(b_, 4)) not in [(round(x, 4), round(y, 4)) for x, y in front]:
+                front.append((a, b_))
     half = (AXLE_Z[2] - AXLE_Z[3]) / 2
     twist = math.degrees(math.atan(SUSP["beamTwist"] / 2 / half))
     side = []
@@ -2247,12 +2308,14 @@ def previews():
     half = (AXLE_Z[2] - AXLE_Z[3]) / 2
     stop = SUSP["rearEndStop"]
     twist = min(math.degrees(math.atan(SUSP["beamTwist"] / 2 / half)), math.degrees(math.atan(stop / half)))
-    pose(front={1: (SUSP["frontBump"], -SUSP["frontRebound"]), 2: (-SUSP["frontRebound"], SUSP["frontBump"])},
-         rear={"L": (0.0, twist), "R": (0.0, -twist)})
+    # The front axles rolled to their roll stop (frontRollStop), one seat at full bump.
+    fb = SUSP["frontBump"]
+    most = 2 * SUSP["frontSeatX"] * math.tan(math.radians(SUSP["frontRollStop"]))
+    pose(front={1: (fb, fb - most), 2: (fb - most, fb)}, rear={"L": (0.0, twist), "R": (0.0, -twist)})
     render(out / "limit_articulation.png", (8.5, -9.5, 2.2), (0, -0.25, 0.8), lens=45)
     render(out / "limit_articulation_front.png", (0.01, -14.5, 1.7), (0, -0.25, 1.65), lens=45)
     render(out / "limit_articulation_side.png", (15, -0.25, 1.0), (0, -0.25, 1.0), lens=50)
-    pose(steer=1.0, front={1: (SUSP["frontBump"], -SUSP["frontRebound"])})
+    pose(steer=1.0, front={1: (fb, fb - most)})
     render(out / "limit_lock_and_twist.png", (3.2, -5.5, 0.7), (0.4, -3.1, 0.8), lens=35)
     pose()
     # Inside: the gearbox cut open (case hidden), the cab with its door open.

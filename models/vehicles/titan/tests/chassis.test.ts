@@ -7,7 +7,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
-import { flatGround, type Solid } from '../../aster-a1/src/world/ground.ts'
+import { flatGround, hull, type Solid } from '../../aster-a1/src/world/ground.ts'
 import { loadTerrainFromDir } from '../../aster-a1/src/world/terrainNode.ts'
 import { AXLE_Z, CHASSIS, G, GEOMETRY, STEERING, TYRE } from '../src/spec.ts'
 import { Chassis } from '../src/sim/chassis.ts'
@@ -47,12 +47,12 @@ test('articulation: a rear wheel on a 0.5 m block leaves every other wheel at le
   }
 })
 
-test('articulation: a front wheel takes a 0.2 m block with every other wheel at 30 % (the 0.5 m row is open: see section 8)', () => {
-  // Known gap: two separate leaf-sprung front axles lift the same side's partner past about 0.22 m. Passing 0.5 m needs the
-  // load-sharing rocker (CHASSIS.frontRocker, built, off), more front travel and a softer bar: a redraw of the model.
+test('articulation: a front wheel on a 0.5 m block leaves every other wheel at least 30 % of its static load', () => {
+  // With the load-sharing rockers (CHASSIS.frontRocker), 0.15 / 0.20 m of front travel, the softer bar and the roll stop.
   for (const i of [0, 3]) {
-    const r = wheelOnBlock(i, 0.2)
+    const r = wheelOnBlock(i, 0.5)
     assert.ok(r.least >= 0.3, `wheel ${i}: least ${r.least.toFixed(3)} (wheel ${r.worst})`)
+    assert.equal(r.rescues, 0)
   }
 })
 
@@ -165,6 +165,19 @@ test("a stump lower than the tyre's step is climbed by the wheel that meets it; 
   const post: Solid = { shape: 'cylinder', x: -1.025, y: AXLE_Z[0] + 5, radius: 0.15, z0: 0, z1: 1.5 }
   const stopped = pushedAt([post], 12)
   assert.ok(stopped.c.pos[1] < post.y, `stopped at ${stopped.c.pos[1].toFixed(1)} m`)
+  assert.ok(Math.abs(stopped.c.forwardSpeed) < 0.05)
+  assert.ok(stopped.deepest < 0.03 && stopped.c.rescues === 0)
+})
+
+test("the island's hull solids (task 10's rocks and props): a low one is climbed, a tall one stops the truck", () => {
+  const y = AXLE_Z[0] + 5
+  const rock = (r: number, top: number) =>
+    hull([0, 1, 2, 3, 4, 5].map((k) => [-1.025 + r * Math.cos((k * Math.PI) / 3), y + r * Math.sin((k * Math.PI) / 3)]), 0, top)
+  const over = pushedAt([rock(0.28, 0.35)], 25)
+  assert.ok(over.c.pos[1] > y + 9, `got to ${over.c.pos[1].toFixed(1)} m`)
+  assert.ok(over.deepest < 0.03 && over.c.rescues === 0)
+  const stopped = pushedAt([rock(0.4, 1.5)], 12)
+  assert.ok(stopped.c.pos[1] < y, `stopped at ${stopped.c.pos[1].toFixed(1)} m`)
   assert.ok(Math.abs(stopped.c.forwardSpeed) < 0.05)
   assert.ok(stopped.deepest < 0.03 && stopped.c.rescues === 0)
 })

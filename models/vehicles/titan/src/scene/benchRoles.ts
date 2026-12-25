@@ -61,7 +61,7 @@ export const AIR_LOOKS: Record<AirLook, Look> = {
 
 /** Suspension: the axles, springs, beams, rods and dampers; the frame see-through. */
 export const suspensionRole = roleBy(
-  /^(Axle_\d|Beam_[LR]|Trunnion|Spring_\d[LR]|SpringHangers_\d[LR]|Damper(Body|Top)_\d[LR]|ReactionRod_\d[LR]|RodFrame_\d[LR]|RollLinkTop_\d[LR]|DragLink_\d|BumpStops|Rail_[LR]|Crossmembers|Ballast)$/,
+  /^(Axle_\d|Beam_[LR]|Trunnion|Spring_\d[LR]|SpringHangers_\d[LR]|Rocker(_|Bracket_|Plates_|Shackle_\d)[LR]|Damper(Body|Top)_\d[LR]|ReactionRod_\d[LR]|RodFrame_\d[LR]|RollLinkTop_\d[LR]|DragLink_\d|BumpStops|Rail_[LR]|Crossmembers|Ballast)$/,
   /^(Rail_[LR]|Crossmembers|Ballast)$/,
   // The bogie's mudguards hang from its axles; they would hide the beams.
   /^Mudguard_\d[LR]$/,
