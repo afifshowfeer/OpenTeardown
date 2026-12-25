@@ -50,6 +50,10 @@ export interface DriveOptions {
   seconds?: number
   /** Start this far along the line, m. */
   from?: number
+  /** After the pilot each step: a hand of its own on the gears (the Real driver, lib/realHand.ts). */
+  hand?: { step(): void }
+  /** Made with the truck and pilot (to build `hand` on them). */
+  makeHand?: (t: Truck, pilot: Pilot) => { step(): void }
 }
 
 export interface DriveResult {
@@ -118,6 +122,7 @@ export function driveLine(ground: Ground, name: string, line: Line, o: DriveOpti
   c.frontDrive = o.frontDrive ?? 0
   c.locks = o.locks ?? 0
   const pilot = new Pilot(t, line, { kmh: o.kmh, startGear: o.startGear ?? 0, topGear: o.topGear ?? 18, lateral: o.lateral ?? 1.8 })
+  const hand = o.makeHand?.(t, pilot) ?? o.hand
   const rec = new Recorder(['t', 's', 'kmh', 'rpm', 'gear', 'off', 'tilt', 'z'])
   const limit = o.seconds ?? 600
   let n = 0, sum = 0, most = 0, offMost = 0, tilt = 0, deepest = 0, stalls = 0, least = Infinity, lifted = 0
@@ -129,6 +134,7 @@ export function driveLine(ground: Ground, name: string, line: Line, o: DriveOpti
   const steps = Math.round(limit / BODY_STEP)
   for (let k = 0; k < steps && !pilot.done; k++) {
     pilot.drive(BODY_STEP)
+    hand?.step()
     t.step(ground)
     const kmh = t.speedKmh
     sum += kmh; n++

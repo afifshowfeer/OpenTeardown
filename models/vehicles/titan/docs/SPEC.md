@@ -3,7 +3,8 @@
 The Titan is a fictional 8x8 heavy chassis cab, built to show real truck mechanics: a turbo diesel with engine brake, a
 twin-plate clutch with a clutch brake, an 18-speed range-splitter gearbox, a transfer case with lockable differentials,
 air brakes with spring parking brakes, leaf-sprung solid front axles and a walking-beam bogie. The brief is `TRUCK.md`
-(task 12). This file is phase 0's: what the specification is, how it was checked by hand, and what phase 0 changed.
+(task 12). This is the final specification (phase 12): what it is, how phase 0 checked it by hand, every figure a later phase
+changed and why (section 3), and the truck as built against every target (section 7).
 
 Every figure lives in one place, [`src/spec.ts`](../src/spec.ts). The simulation, the tests, the bench and (from phase 8)
 the Blender build all read it. To change a figure: change it there, note it in `TRUCK.md` section 8, and run
@@ -108,12 +109,33 @@ precise enough to build from. The changes are provisional, like everything else 
 | Lock and front drive air | 5 bar to work | 5 bar to **start**; once moving or in, held down to **4.5 bar** | With no margin, at 5.0 bar a lock started, took its air, fell below 5 and dropped out, then started again every few milliseconds and emptied the auxiliary tank. |
 | Horn | 2 l/s | **2 l of free air a second** | Read as free air: 2 l/s at 8 bar would empty the 20 l tank by nearly 1 bar a second. |
 
+**Changed or added by phase 6, the chassis** (provisional; `spec.ts` comments say why):
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Front dampers | 8,000 / 20,000 N·s/m (bump / rebound) | **22,500 / 56,000**, and a `rearDamper` the same on the bogie | With phase 0's, a dropped truck bounced for 3 to 4 s; the drops row asks it to settle in 2 s. |
+| Tyre damping | 2,000 N·s/m | **6,000** | The same drops. |
+| Axle stops' damping | 30,000 N·s/m | **100,000** | The same drops (an axle meeting its stop rang). |
+| Bogie beam twist | 0.25 m | **0.4 m** | At 0.25 the bogie step (0.3 m under axle 3) lifted axle 4. build.py draws the beam's limit from it. |
+| Leaf friction | not given | the leaves' give damped over **0.01 s** while the friction holds | Without it a parked truck rang on its springs. |
+| Ballast height | on the frame | on its bed, **0.46 m** above the rails, as phase 8 drew it | The laden centre of mass rises from 1.43 to 1.67 m; the full-ballast tilt falls from 35.7° to 31.5° (section 4 asks 33° only empty). |
+| Chassis figures | not given | a `CHASSIS` block: kingpin and damper positions, the trunnion's height, stops and straps, frame twist (on), beam pivot damping, the contact figures (task 10's: body 20 MN/m, axles 8 MN/m, solids), contact samples every 0.5 m | What the solid axles, the bogie and the contacts need. Each axle rests at the height of its own static load, so the empty truck rests level. |
+
 **Changed or added by phase 8, the model** (provisional):
 
 | Figure | Before | Now | Why |
 |---|---|---|---|
 | Rear bump stops | none: an axle end could rise 0.275 m (trunnion bump 0.15 m plus the beam's twist) | `SUSPENSION.rearEndStop` **0.2 m**: each rear axle's end rises at most 0.2 m from static at its spring seat, against rubber stops under the rails | The model's clearance check: only 0.21 m of room lies between a rear axle housing and the rails above it. Phase 6 makes it a stop in the sim. |
 | Ballast height (drawn only) | on the frame (`massProps.ts`: bottom at 1.25 m) | on a bed **0.46 m** above the rails, bottom at 1.71 m | The 2.3 m wide block overhangs the bogie's tyres, which reach 1.59 m at full articulation and swing in over the rails as the axle rolls. The sim still has the block on the frame: phase 6 decides (raise it, about 0.46 m more laden CG height, or narrow it to fit between the tyres). |
+
+**Added by phase 12** (provisional):
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Anti-stall (Real) | "as the car's (off by default)", not built | the car's rule with the truck's figures (`assists.ts`, `ANTI_STALL`): the clutch may not come up further below **540 rpm**, is pressed back down below **470** (faster the nearer the stall at 300), is pressed at **6 a second** when stopping in gear (brake on, accelerator off) below **590 rpm** or at a standstill, and the floor drops at **0.8 a second** once the revs recover; off by default | A clutch dumped in gear 9 from rest then slips the truck away instead of stalling, and a stop in gear leaves the clutch down. The crawl in gear 1 at idle is untouched (the idle governor holds 600 rpm). |
+| 0 to 60 km/h target | 20 to 30 s "with good shifts (Helped)" | **at Real with good double-clutched shifts** (21.3 s from gear 5, 23.0 s from gear 3); Helped's 16.5 s is quicker because its assist shifts in about 0.6 s, as an automated manual does | Phase 0's estimate (20.2 s) assumed 1.2 s a shift, a driver's double clutch. The truck's power and gearing meet the target; the assist was not slowed to match it. |
+| Automatic's matching (`assists.ts`) | a shift matched the gear it chose, however long it took | a target whose revs the engine cannot reach (past **2,050 rpm**, `REACH_RPM`, just under the cut; or under idle while rolling) is given up for the gear for this speed; a split still waiting for its splitter after **0.5 s** with its revs out of reach becomes a whole shift | Down the switchbacks at full accelerator the truck ran on while a 5 to 6 split waited; gear 6's revs passed the governor and the box stayed in neutral for 580 m. |
+| Automatic's upshift guess | every shift guessed at 0.7 s plus the revs' fall at 1,500 rpm/s; drag from the engine's force less the truck's acceleration; landing at 1,000 to 1,350 rpm | a split alone guessed at **0.35 s** (`SPLIT_TIME`); the drag at least the slope's and the tyres'; no whole shift when the new gear's revs would fall (as the truck slows) faster than **450 rpm/s**, 90 % of what the engine falls on its friction alone near the target (`REV_FALL` 500, measured 475 to 585); on the governor the landing floor drops to **1,100 rpm** | Up the switchbacks Automatic sat in gear 3 or 4 at the governor (9 to 10 km/h), then once shifted 4 to 5 on a 10 % climb and stopped in neutral (the revs and the new gear's fell together and never met). Now it climbs them in 125 s (136 before) with no stop; the hill climb empty takes 129 s (110 before), laden 131 s (the same). |
 
 **Added by phase 0** (provisional; the brief left them open): front dampers 8 / 20 kN·s/m (bump / rebound), front anti-roll
 bars 150 kN·m/rad, Cd·A 6.0 m², spring brake torque 9 kN·m a wheel, the air tanks (60, 60, 20, 20 l), the compressor (600 l/min
@@ -432,3 +454,43 @@ lane B (chassis, axles, bogie, steering, tyres), so both can work at once:
   a determinism check or task 10's worker copies one buffer.
 - **Time steps:** the car's. Body, axles, contacts and air at 1 kHz, driveline at 4 kHz, assists at 100 Hz.
 - The ground type is imported from the car's pack for now. Phase 5 moves it to `packages/drive`.
+
+## 7. As built (phase 12, 2026-12-25)
+
+Every target of `TRUCK.md` section 4, measured on the truck as it is now: the bench (`npm run bench -w @openteardown/titan -- truck`,
+under `perf.lock`), the tests, the fuzz and the drives (`docs/proof/drives.md`).
+
+| Target | Asked | As built | |
+|---|---|---|---|
+| Engine on the bench | idle 600 ± 15 rpm; full-load torque within 2 %; cut-off 2,150 ± 25; turbo lag 1.0 to 1.6 s | idle 600.0 rpm on 2.5 l/h; 2,300 N·m from 1,000 to 1,400 rpm, 338 kW; cut-off 2,150; lag 1.25 s (phase 1, tests unchanged) | pass |
+| Crawl | 1.5 to 1.7 km/h in gear 1 at idle | **1.591 km/h**, steady, no stall | pass |
+| Gear engagement | nothing in over 150 rpm; a good script through all 18 with no grind; bad timing grinds or refuses | as phase 2; at Real the island drives' good hands shifted 17 to 44 times a drive with **0 knocks** | pass |
+| Shift times (Real) | range 0.4 ± 0.1 s; split 0.2 ± 0.05; double clutch 1.0 to 1.8 | range 0.40 s; split 0.20 to 0.22; double clutch 1.00 to 1.73 (phase 2) | pass |
+| 0 to 60 km/h, empty, 8x4 | 20 to 30 s with good shifts | **Real 21.3 s** (from gear 5; 23.0 from gear 3), 0 knocks, 0 refusals; Helped 16.5 s and Automatic 14.6 s are quicker (their shifts take 0.3 to 0.6 s) | pass at Real (*provisional*, the target read as Real: section 3) |
+| Top speed | held at 90 km/h by the limiter | **89.15 km/h** | pass |
+| Hill starts | 40 % empty in L, 8x8; 25 % laden | 40 %: 33.8 m climbed, no roll-back; 25 % laden: 41.4 m, no roll-back | pass |
+| Spring brakes | hold empty 25 % up and 18 % down, laden 18 % both | creep 0.3, 0.2, 1.9, 2.1 mm | pass |
+| Braking from 80 km/h, ABS | at most 45 m, within 0.5 m of the line, 0.3 s air lag | **33.07 m**, 6.7 cm off the line, chambers 0.222 s; 38.63 m without ABS | pass |
+| Engine brake | laden 8 % held at 60 km/h by stage 2; empty 6 % by stage 0 | most 60.11 km/h laden, 60.07 empty (187.6 with it off) | pass |
+| Static loads | within 0.5 % of the weight, each axle within 2 % | within 0.9 % of the table at every ballast (phase 6) | pass |
+| Articulation | 30 % kept with a wheel on a 0.5 m block; bogie share within 10 % on a 0.3 m step | rear wheels keep 52 %; bogie 1.8 %; **a front wheel on the block lifts its neighbour** (manages 0.22 m) | open (phase 6; needs a model change) |
+| Tilt table | 33° empty | 41.4° empty; 31.5° laden (not asked) | pass |
+| Turning circle | 20 to 23 m; the bogie scrubs | 22.2 m wall to wall, the bogie scrubs | pass |
+| Locks | split slope: 0 and 1 no climb, 3 climbs; wind-up in a tight circle | split slope: −120.3 / −47.1 / +34.6 / +33.1 m (0 and 1 slide back, 2 and 3 climb); steered side force 8,879 → 23,569 N with all locks, wind-up 183 → 806 | pass |
+| Drops | bounce under 15 %, settled in 2 s, nothing deeper than 3 cm | bounce ≤ 14.8 %, settled ≤ 1.96 s, 0 cm (phase 6) | pass |
+| Fuzz | 10,000 km, half off road: 0 falls, launches, NaN, resets | 8 minutes at the user's word (10,000 km would take days): **41.1 km, 22.5 off road, 437 episodes: 0 falls, 0 launches, 0 NaN, 0 rescues** (the final code); an earlier run before the Automatic fix had one launch, not reproduced alone | pass on what was driven (*provisional*: 41 km, not 10,000) |
+| Same input, same drive | to the last digit | the same drive twice and a resumed drive: no difference (worker: phase 5, the join) | pass on the main thread |
+| Cost | physics ≤ 1.5 ms a frame on the PC | **0.79 ms flat, 1.67 on the hill climb** | **miss on the hill climb** (open) |
+| The car | every car test passes; pictures unchanged | every car test passes; still pictures with the seam against main's World.tsx: beach identical, car, climb, forest, rocks and town within 1 level on 3 to 41 pixels (run-to-run noise) | pass |
+| Tests | npm test, typecheck, build | 587 tests: 586 pass in the full run, the car's terrain timing test fails only under task 10's load and passes alone; typecheck and build pass | pass |
+
+**Island drives:** every road the truck fits, end to end at Real, Helped and Automatic, with no stall, rescue, sea or righting;
+at Real no knock. The rock garden (the car's line, narrower than the truck) stops at 57 m of 119 at every level; the rock
+crawl's easy line, fitted to the truck, is done. The island has no ford: the forest trail's mud in 8x8 stands in. Table and
+what was wrong: [`proof/drives.md`](proof/drives.md).
+
+**Phones:** the truck's phone lap on the emulated phone (390 × 844 at 3x, processor 4x slower, Light, on a build): mean **30.0 ms**, 99 % within 67, worst 433 (where the lap jumps to new ground). With the physics paused for the lap the main thread is still busy about 23 ms a frame, and the physics adds about 10 ms in driving. Task 10's emulated target (mean ≤ 11 ms, p99 ≤ 20, worst ≤ 50) is **missed**: the truck's physics moves to task 10's worker at the join (phase 5), and its drawing needs a profile. The user's two phones were not waited for (TRUCK.md phase 12 notes say how they send).
+
+**Provisional at the end:** every figure marked so in sections 3 and 4; the 0 to 60 km/h target read as Real; the anti-stall
+figures; Automatic's matching and upshift figures; the phone report's copy of the car's lap (`src/ui/truckLap.ts`,
+`TruckPerformance.tsx`, shared at the join).

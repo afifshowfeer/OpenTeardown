@@ -242,10 +242,12 @@ export class Driver {
     if (!oops.noWait && !oops.noBlip) {
       if (up) {
         // Wait for the revs to fall to the new gear's, pressing the clutch just before (it takes a moment to clear).
-        let last = rig.rpm
+        let last = rig.rpm, lastT = rig.time
         let rate = 0
         yield* this.until(() => {
-          rate = (last - rig.rpm) / 0.00025
+          // rpm/s over the rig's own step (the gearbox bench's 1/4000 s, the whole truck's 1/1000 s).
+          rate = (last - rig.rpm) / Math.max(1e-6, rig.time - lastT)
+          lastT = rig.time
           last = rig.rpm
           return rig.rpm - this.targetRpm(to) <= 10 + Math.max(0, rate) * 0.02
         }, 4)
@@ -254,10 +256,12 @@ export class Driver {
         c.throttle = 1
         yield* this.until(() => rig.rpm >= this.targetRpm(to) + 60, 2)
         c.throttle = 0
-        let last = rig.rpm
+        let last = rig.rpm, lastT = rig.time
         let rate = 0
         yield* this.until(() => {
-          rate = (last - rig.rpm) / 0.00025
+          // rpm/s over the rig's own step (the gearbox bench's 1/4000 s, the whole truck's 1/1000 s).
+          rate = (last - rig.rpm) / Math.max(1e-6, rig.time - lastT)
+          lastT = rig.time
           last = rig.rpm
           return rig.rpm - this.targetRpm(to) <= 10 + Math.max(0, rate) * 0.02
         }, 2)
