@@ -12,8 +12,11 @@ import type { Plugin } from 'vite'
  *
  *   POST /__report/phone  → <docs>/performance/phone/<date>-<device>.json
  *   POST /__report/bug    → <docs>/bugs/<date>-<kind>.json
+ *
+ * A report that names its vehicle (`vehicle: 'titan'`, the truck's lap) goes to that vehicle's docs in `byVehicle`, so the
+ * truck's reports stay out of the car's pack (task 12 phase 12, *provisional*, shared at the join).
  */
-export function devReports(docs: string): Plugin {
+export function devReports(docs: string, byVehicle: Record<string, string> = {}): Plugin {
   const handler = (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = (req.url ?? '').split('?')[0]
     const at = url.indexOf('/__report/')
@@ -39,12 +42,14 @@ export function devReports(docs: string): Plugin {
       }
       const stamp = new Date().toISOString().replace(/[:]/g, '-').replace(/\..+/, '')
       const label = kind === 'phone' ? String((body.device as { name?: string } | undefined)?.name ?? 'device') : String(body.kind ?? 'bug')
-      const folder = join(docs, kind === 'phone' ? 'performance/phone' : 'bugs')
+      const vehicle = typeof body.vehicle === 'string' ? body.vehicle : ''
+      const base = byVehicle[vehicle] ?? docs
+      const folder = join(base, kind === 'phone' ? 'performance/phone' : 'bugs')
       const file = join(folder, `${stamp}-${safe(label)}.json`)
       mkdirSync(folder, { recursive: true })
       writeFileSync(file, JSON.stringify(body, null, kind === 'phone' ? 2 : 0))
       console.log(`[reports] ${kind} saved: ${file}`)
-      reply(res, 200, JSON.stringify({ saved: file.slice(docs.length + 1).replace(/\\/g, '/') }))
+      reply(res, 200, JSON.stringify({ saved: file.slice(base.length + 1).replace(/\\/g, '/') }))
     })
   }
   return {
