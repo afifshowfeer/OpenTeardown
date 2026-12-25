@@ -1,10 +1,9 @@
 import { useEffect } from 'react'
-import { TILT, tiltAngle, tiltSteer } from '../sim/testDriveLogic.ts'
-import { setTilt } from '../sim/testDriveStore.ts'
+import { TILT, tiltAngle, tiltSteer } from './steerMath.ts'
 
 /**
  * Tilt steering: the phone held like a steering wheel. Reads the device's motion (gravity in the screen's plane,
- * `tiltAngle`), smooths it, and passes the steering to the store. It centres itself on the first reading and when
+ * `tiltAngle`), smooths it, and passes the steering on. It centres itself on the first reading and when
  * `centreTilt` is called. iPhones report gravity the other way round from Android; centring takes that out, as it
  * is a half turn of the same reading.
  */
@@ -33,8 +32,8 @@ export async function askForTilt(): Promise<boolean> {
 const screenAngle = () =>
   screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0
 
-/** While `on`, steers the car from the phone's tilt. */
-export function useTilt(on: boolean, reverse: boolean) {
+/** While `on`, steers from the phone's tilt: `setTilt` gets −1 (right) to 1 (left), null when it stops. It must stay the same function. */
+export function useTilt(on: boolean, reverse: boolean, setTilt: (steer: number | null) => void) {
   useEffect(() => {
     if (!on) return
     centre = null
@@ -62,5 +61,5 @@ export function useTilt(on: boolean, reverse: boolean) {
       window.removeEventListener('devicemotion', onMotion)
       setTilt(null)
     }
-  }, [on, reverse])
+  }, [on, reverse, setTilt])
 }

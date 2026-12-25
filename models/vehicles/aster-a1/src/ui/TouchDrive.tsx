@@ -1,15 +1,20 @@
 import { useState } from 'react'
 import { Icon } from '@openteardown/core/controls'
-import { useTestDrive } from '../sim/testDriveStore.ts'
+import { clutchEngagement } from '../sim/drivetrain.ts'
+import { setTilt, useTestDrive } from '../sim/testDriveStore.ts'
 import Shifter from './Shifter.tsx'
-import SteeringWheel from './SteeringWheel.tsx'
+import SteeringWheel from '@openteardown/drive/ui/SteeringWheel.tsx'
 import TestDriveBar from './TestDriveBar.tsx'
-import TouchClutch from './TouchClutch.tsx'
-import TouchFoot from './TouchFoot.tsx'
-import { askForTilt, useTilt } from './tilt.ts'
+import TouchClutch from '@openteardown/drive/ui/TouchClutch.tsx'
+import TouchFoot from '@openteardown/drive/ui/TouchFoot.tsx'
+import { SteerChoice, TiltBar, TurnPhone } from '@openteardown/drive/ui/SteerRows.tsx'
+import { useTilt } from '@openteardown/drive/ui/tilt.ts'
 import { useTouchPrefs } from './touchPrefs.ts'
 
 const td = () => useTestDrive.getState()
+
+/** Where the clutch starts to bite and where it is fully up (pedal travel, 1 = down): drivetrain.clutchEngagement. */
+const BITE = { start: 0.9, full: 0.3 }
 
 /**
  * The test drive on a touch screen (TEST_DRIVE 7), landscape only, held in two hands with the thumbs on the screen
@@ -41,12 +46,12 @@ export default function TouchDrive() {
   const reverse = useTouchPrefs((s) => s.reverse)
   const coached = useTouchPrefs((s) => s.coached)
   const [help, setHelp] = useState(false)
-  useTilt(steerMode === 'tilt', reverse)
+  useTilt(steerMode === 'tilt', reverse, setTilt)
   const { setPointer } = td()
   const tilt = steerMode === 'tilt'
 
   const clutch = (
-    <TouchClutch value={Math.max(pointer.clutch, clutchDown)} onChange={(v) => setPointer('clutch', v)} onRelease={() => td().letGoClutch()} />
+    <TouchClutch value={Math.max(pointer.clutch, clutchDown)} onChange={(v) => setPointer('clutch', v)} onRelease={() => td().letGoClutch()} bite={BITE} engagement={clutchEngagement} />
   )
   const handbrake = (
     <button
@@ -90,22 +95,14 @@ export default function TouchDrive() {
         <TouchFoot brake={brake} throttle={throttle} onChange={(p, v) => setPointer(p, v)} />
       </div>
 
-      {tilt && (
-        <div className="td-tilt" aria-live="off">
-          <div className="td-tilt-bar"><span style={{ left: `${50 - steer * 50}%` }} /></div>
-          Tilt to steer
-        </div>
-      )}
+      {tilt && <TiltBar steer={steer} />}
 
       {(help || !coached) && <Coach onClose={() => {
         setHelp(false)
         useTouchPrefs.getState().setCoached(true)
       }} />}
 
-      <div className="td-portrait" role="alert">
-        <div className="td-portrait-phone" aria-hidden />
-        <p>Turn your phone sideways to drive.</p>
-      </div>
+      <TurnPhone />
     </div>
   )
 }
@@ -113,21 +110,11 @@ export default function TouchDrive() {
 /** How to drive: the layout for each steering choice, pulling away, and the cameras. Shown once, and from "?". */
 function Coach({ onClose }: { onClose: () => void }) {
   const steer = useTouchPrefs((s) => s.steer)
-  const [refused, setRefused] = useState(false)
   const tilt = steer === 'tilt'
   return (
     <div className="td-coach" role="dialog" aria-label="How to drive">
       <div className="td-coach-card">
-        <div className="td-coach-choice choices" role="group" aria-label="Steer with">
-          <span>Steer with</span>
-          <button aria-pressed={!tilt} onClick={() => useTouchPrefs.getState().setSteer('wheel')}>The wheel</button>
-          <button aria-pressed={tilt} onClick={async () => {
-            const ok = await askForTilt()
-            setRefused(!ok)
-            if (ok) useTouchPrefs.getState().setSteer('tilt')
-          }}>Tilting the phone</button>
-        </div>
-        {refused && <p className="warn">This browser did not allow reading the tilt; the wheel it is.</p>}
+        <SteerChoice usePrefs={useTouchPrefs} />
         <div className="td-coach-hands">
           <div>
             <h3>Left thumb</h3>

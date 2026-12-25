@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { tap } from './tap.ts'
+import { TurnArrow } from '@openteardown/drive/ui/barParts.tsx'
 import { useTestDrive } from '../sim/testDriveStore.ts'
 import { newOutput, unpackLamps, type LampOutput, type Side } from '../sim/lights.ts'
 
@@ -38,16 +38,6 @@ export function Telltale({ id, on, hideOff }: { id: keyof typeof SYMBOLS; on: bo
   return (
     <svg className={on ? 'telltale on' : 'telltale'} viewBox="0 0 24 16" role="img" aria-label={on ? s.label : undefined} aria-hidden={!on}
       style={on ? { color: s.colour } : undefined}>{s.draw}</svg>
-  )
-}
-
-/** An indicator's arrow: a button that moves the stalk, green while that side's lamps are lit. */
-export function TurnArrow({ side, lit, set, onPress, hotkey }: { side: Side; lit: boolean; set: boolean; onPress: () => void; hotkey?: string }) {
-  return (
-    <button className={`turn-arrow ${side}${lit ? ' lit' : ''}`} aria-pressed={set} aria-label={`Indicate ${side}`} title={`Indicate ${side}`} {...tap(onPress)}>
-      <svg viewBox="0 0 20 16" aria-hidden><path d="M1 8 10 1v4h9v6h-9v4z" /></svg>
-      {hotkey && <kbd>{hotkey}</kbd>}
-    </button>
   )
 }
 

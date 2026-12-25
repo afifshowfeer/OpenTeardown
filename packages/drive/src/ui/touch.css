@@ -1,0 +1,326 @@
+/* What every vehicle's test drive has on the screen (task 13 phase 8; moved here from the Aster A1's styles.css): the touch
+   controls (wheel, tilt, clutch, pedals), the top bar with its buttons, the how-to-drive card, and the settings menu. */
+
+/* Choices in a row (the touch coach's). */
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
+.choices button { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+.choices button[aria-pressed='true'], .choices button.current { border-color: #ff8a1f; }
+
+/* The touch layout (ui/TouchDrive.tsx): landscape, two thumbs. Tilt: clutch left; brake and accelerator right, the
+   gear lever inside them. Wheel: clutch strip and wheel left; the same right. */
+.td-touch { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  --td-pedal-h: clamp(7.5rem, 46vh, 13rem); }
+.td-touch > *, .td-touch button, .td-touch select { pointer-events: auto; }
+.td-touch button { touch-action: manipulation; }
+.td-touch-left, .td-touch-right { position: absolute; bottom: calc(0.5rem + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; gap: 0.45rem; }
+.td-touch-left { left: calc(0.5rem + env(safe-area-inset-left)); }
+.td-touch-right { right: calc(0.5rem + env(safe-area-inset-right)); }
+.td-touch-gears { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+.td-pedal {
+  position: relative; width: 4.3rem; height: var(--td-pedal-h); border-radius: 12px; overflow: hidden; touch-action: none;
+  background: #151a21d9; border: 1px solid #3a4452; display: flex; align-items: flex-end; justify-content: center;
+}
+.td-pedal span { position: relative; padding-bottom: 0.5rem; font-size: 0.75rem; color: #e6eaf0; font-weight: 600; }
+.td-pedal-fill { position: absolute; left: 0; right: 0; bottom: 0; opacity: 0.45; pointer-events: none; }
+.td-pedal.brake .td-pedal-fill { background: #ff5a4a; }
+.td-pedal.throttle .td-pedal-fill { background: #5fd38d; }
+/* Brake and accelerator in one pad: the thumb rocks across. */
+.td-foot { display: flex; gap: 0.25rem; touch-action: none; height: var(--td-pedal-h); }
+.td-foot .td-pedal { height: 100%; pointer-events: none; }
+.td-foot .td-pedal.brake { width: 3.8rem; }
+.td-foot .td-pedal.throttle { width: 5.2rem; }
+/* The clutch: hold it down, slide down to let it up through the bite (the band). */
+.td-clutch {
+  position: relative; width: 4.6rem; height: var(--td-pedal-h); border-radius: 12px; overflow: hidden; touch-action: none;
+  background: #151a21d9; border: 1px solid #3a4452; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+}
+.td-touch.wheel .td-clutch { width: 3.5rem; }
+.td-clutch .td-pedal-fill { background: #7cc0ff; }
+.td-clutch-bite {
+  position: absolute; left: 0; right: 0; background: #7cc0ff1f; border-top: 1px dashed #7cc0ff99; border-bottom: 1px dashed #7cc0ff99; pointer-events: none;
+}
+.td-clutch-bite span { position: absolute; top: 0.15rem; right: 0.3rem; font-size: 0.62rem; color: #a9d6ff; }
+.td-clutch-label { position: relative; font-size: 0.75rem; color: #e6eaf0; font-weight: 600; }
+.td-clutch-hint { position: relative; padding-bottom: 0.45rem; font-size: 0.6rem; color: #98a4b5; }
+.td-touch .shifter { width: clamp(5rem, 22vh, 6.6rem); background: #0b0e12b3; border-radius: 10px; touch-action: none; }
+.td-touch-gears > .pedal .pedal-label, .td-touch-gears > .pedal .pedal-value { display: none; }
+.td-handbrake {
+  height: 3.6rem; width: 3.6rem; padding: 0.2rem; font-size: 0.72rem; line-height: 1.1; background: #0b0e12cc;
+  border-radius: 10px; touch-action: none; hyphens: manual;
+}
+.td-touch.wheel .td-handbrake { height: 2.6rem; width: clamp(5rem, 22vh, 6.6rem); }
+.td-handbrake[aria-pressed='true'] { border-color: #ff5a4a; color: #ffd0c4; }
+.td-wheel { display: grid; justify-items: center; gap: 0.1rem; }
+.td-wheel svg { width: clamp(8rem, 40vh, 11rem); touch-action: none; cursor: grab; }
+.td-wheel .rim { fill: none; stroke: #3b4350; stroke-width: 8; }
+.td-wheel .spoke { stroke: #3b4350; stroke-width: 7; stroke-linecap: round; fill: none; }
+.td-wheel .hub { fill: #2a313b; stroke: #56606e; }
+.td-wheel .mark { fill: #ff8a1f; }
+.td-wheel-angle { font-size: 0.7rem; color: #c9d3e0; background: #0b0e12b3; border-radius: 4px; padding: 0 0.35rem; font-variant-numeric: tabular-nums; }
+.td-tilt {
+  position: absolute; bottom: calc(0.6rem + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0;
+  display: grid; gap: 0.3rem; justify-items: center; font-size: 0.72rem; color: #c9d3e0; background: #0b0e12b3; border-radius: 10px; padding: 0.4rem 0.6rem;
+}
+.td-tilt-bar { position: relative; width: 8rem; height: 0.5rem; border-radius: 99px; background: #1b212a; }
+.td-tilt-bar span { position: absolute; top: -0.2rem; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: #ff8a1f; translate: -50% 0; }
+
+/* How to drive, the first time on a touch screen. */
+.td-coach { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; background: #05070ab3; padding: 0.5rem; }
+.td-coach-card {
+  width: min(40rem, 94vw); max-height: 92vh; overflow-y: auto; background: #10141af7; border: 1px solid #2c3541; border-radius: 12px;
+  padding: 0.7rem 0.9rem; color: #c9d3e0; font-size: 0.82rem; display: grid; gap: 0.45rem;
+}
+.td-coach-card p { margin: 0; line-height: 1.35; }
+.td-coach-card b { color: #e6eaf0; }
+.td-coach-card h3 { margin: 0 0 0.15rem; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #ff8a1f; }
+.td-coach-choice { display: flex; align-items: center; gap: 0.4rem; }
+.td-coach-choice button { padding: 0.3rem 0.7rem; }
+.td-coach-hands { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.td-coach-card > button.primary { justify-self: end; padding: 0.4rem 1.4rem; }
+.td-portrait { display: none; }
+@media (orientation: portrait) {
+  .td-portrait {
+    position: fixed; inset: 0; z-index: 7; display: grid; place-content: center; justify-items: center; gap: 1rem;
+    background: #0b0e12f5; color: #e6eaf0; font-size: 1rem; text-align: center; padding: 2rem;
+  }
+  .td-portrait-phone {
+    width: 3rem; height: 5rem; border: 3px solid #ff8a1f; border-radius: 0.6rem; animation: td-turn 2.4s ease-in-out infinite;
+  }
+}
+@keyframes td-turn { 0%, 25% { rotate: 0deg; } 55%, 100% { rotate: -90deg; } }
+/* A narrow landscape phone. */
+@media (hover: none) and (pointer: coarse) and (max-width: 920px) {
+  /* Pedals a little shorter, clear of the corner window under the bar. */
+  .td-touch { --td-pedal-h: clamp(7rem, 41vh, 13rem); }
+  .td-pip-hint { display: none; }
+}
+.td-coach button.primary, .td-tip button.primary { background: #ff8a1f; color: #10141a; border-color: #ff8a1f; font-weight: 600; }
+
+/* Lamps: the speed between the indicator arrows, the symbols of what is lit, and the switches (ui/TestDriveLights.tsx). */
+.td-cluster { display: flex; align-items: center; gap: 0.5rem; align-self: center; font-variant-numeric: tabular-nums; }
+.td-cluster-mid { display: grid; justify-items: center; gap: 0.2rem; min-width: 8.5rem; color: #98a4b5; font-size: 0.78rem; white-space: nowrap; }
+.td-cluster-mid strong { color: #e6eaf0; }
+.td-speed strong { font-size: 1.7rem; line-height: 1; }
+.telltales { display: flex; gap: 0.45rem; }
+.telltale { width: 1.5rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: #2c3541; }
+.telltale.on { filter: drop-shadow(0 0 3px currentColor); }
+.turn-arrow { display: grid; justify-items: center; gap: 0.15rem; padding: 0.35rem 0.45rem; line-height: 1; }
+.turn-arrow svg { width: 1.5rem; height: 1.2rem; fill: #39424e; }
+.turn-arrow.right svg { transform: scaleX(-1); }
+.turn-arrow.lit svg { fill: #3ee07a; filter: drop-shadow(0 0 4px #3ee07a); }
+.turn-arrow[aria-pressed='true'] { border-color: #2f7a4a; }
+button.hazard.on { border-color: #ff5a4a; color: #ffd0c4; }
+.td-cluster.touch { gap: 0.25rem; }
+.td-cluster.touch .td-cluster-mid { min-width: 0; position: relative; }
+.td-cluster.touch .turn-arrow { background: #0b0e12cc; min-height: 2rem; min-width: 2.2rem; padding: 0.2rem 0.3rem; }
+.td-cluster.touch .telltales:empty { display: none; }
+.td-cluster.touch .telltales { position: absolute; top: calc(100% + 0.3rem); left: 0; background: #0b0e12cc; border-radius: 6px; padding: 0.25rem 0.35rem; pointer-events: none; }
+
+/* The test drive's top bar (ui/TestDriveBar.tsx, 2026-12-22): groups of symbol buttons, each group in its own pill,
+   the speed and gear in the middle. The same on a phone and a laptop; it sizes itself from its own width (a container
+   query), so it fits any phone, a notch's insets included, by leaving out what is also in Settings. */
+.td-bar {
+  position: absolute; z-index: 3; top: var(--bar-top, 0.5rem); left: var(--bar-left, 3.4rem); right: var(--bar-right, 3.4rem);
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; pointer-events: none;
+  container: td-bar / inline-size;
+  --pill: var(--icon-button, 2.4rem); --btn: calc(var(--pill) - 6px);
+}
+.td-bar > * { pointer-events: auto; }
+.td-bar-hud { margin-inline: auto; min-width: 0; display: flex; justify-content: center; }
+.td-bar-group {
+  display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 12px; flex: none;
+  background: #0b0e12c4; border: 1px solid #232b36; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.bar-button {
+  position: relative; display: inline-grid; place-items: center; flex: none; padding: 0;
+  width: var(--btn, 2.2rem); height: var(--btn, 2.2rem); border: 0; border-radius: 9px;
+  background: transparent; color: #c9d3e0; font-size: 1rem; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.bar-button:hover:not(:disabled) { background: #ffffff14; }
+.bar-button:focus-visible { outline: 2px solid #3aa0ff; outline-offset: 1px; }
+.bar-button[aria-pressed='true'], .bar-button[aria-expanded='true'] { background: #ff8a1f26; color: #ffcf9c; }
+.bar-button > * { pointer-events: none; }
+.lamp-symbol { width: 1.45em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.key-badge {
+  position: absolute; right: 1px; bottom: 1px; padding: 0 2px; border: 0; border-radius: 3px; font-size: 0.52rem; line-height: 1.25;
+  background: #0b0e12e0; color: #8e9aab;
+}
+.lamp-badge {
+  position: absolute; top: 1px; right: 2px; font-size: 0.55rem; font-weight: 800; line-height: 1; color: inherit;
+}
+.lamp-badge.wide { font-size: 0.7rem; top: 0; }
+.lamp-slash { position: absolute; width: 70%; height: 1.6px; background: currentColor; rotate: -35deg; border-radius: 2px; }
+/* What each button's colour says: the engine grey, amber starting, green running; lamps in their telltale colours while lit. */
+.bar-button.engine.off { color: #9aa5b4; }
+.bar-button.engine.cranking { color: #ffc46b; background: #ffc46b1f; animation: td-pulse-bg 0.6s ease-in-out infinite alternate; }
+.bar-button.engine.running { color: #5fd38d; background: #5fd38d1f; }
+.bar-button.lamp.head-off { color: #6b7686; }
+.bar-button.lamp.lit { color: #5fd38d; background: #5fd38d1a; }
+.bar-button.lamp.main.lit { color: #5aa9ff; background: #5aa9ff1f; }
+.bar-button.lamp.fog.lit { color: #ffb02e; background: #ffb02e1f; }
+.bar-button.lamp .lamp-symbol { filter: none; }
+.bar-button.lamp.lit .lamp-symbol { filter: drop-shadow(0 0 3px currentColor); }
+.bar-button.hazard.on { color: #ff7a5c; background: #ff5a4a24; }
+.bar-button.hazard.lit { color: #ffa43a; filter: drop-shadow(0 0 4px #ff8a1f); }
+.bar-button.day { color: #ffd27a; }
+.bar-button.night { color: #a9c4ff; }
+.bar-button.td-reset.attention { color: #ffcf9c; box-shadow: inset 0 0 0 2px #ff8a1f; animation: td-glow 1.6s ease-in-out infinite; }
+@keyframes td-pulse-bg { from { background: #ffc46b10; } to { background: #ffc46b40; } }
+@media (prefers-reduced-motion: reduce) { .bar-button.engine.cranking { animation: none; } }
+
+/* The speed and gear between the indicator arrows. */
+.td-bar .td-cluster { gap: 4px; }
+.td-bar .turn-arrow {
+  position: relative; width: var(--pill); height: var(--pill); padding: 0; place-items: center; border-radius: 12px;
+  background: #0b0e12c4; border-color: #232b36; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.td-bar .turn-arrow svg { width: 1.3rem; height: 1.05rem; }
+.td-bar .turn-arrow kbd { position: absolute; right: 1px; bottom: 1px; padding: 0 2px; border: 0; font-size: 0.52rem; line-height: 1.25; background: #0b0e12e0; color: #8e9aab; }
+.td-bar .telltales { left: 50%; translate: -50% 0; }
+.td-hud {
+  display: flex; align-items: center; gap: 0.55rem; height: var(--pill); padding: 0 0.7rem; box-sizing: border-box;
+  border-radius: 12px; background: #0b0e12c4; border: 1px solid #232b36; color: #8e9aab; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.td-hud small { margin-left: 0.2rem; font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.td-hud-speed strong { display: inline-block; min-width: 2ch; text-align: right; font-size: 1.3rem; font-weight: 700; color: #f2f5f9; }
+.td-hud-gear {
+  display: grid; place-items: center; min-width: 1.55rem; height: 1.55rem; border-radius: 6px;
+  background: #ff8a1f; color: #10141a; font-weight: 800; font-size: 0.95rem;
+}
+.td-hud-rpm strong { display: inline-block; min-width: 4.5ch; text-align: right; font-size: 0.85rem; color: #c9d3e0; }
+/* Narrower bars: the revs go first, then the fog lamp and day or night (both in Settings, World), then the corner
+   window's button (Settings, Camera); last, everything a little smaller. */
+@container td-bar (max-width: 46rem) { .td-hud-rpm { display: none; } }
+@container td-bar (max-width: 41rem) { .td-bar-group > .fog, .td-bar-group > .day, .td-bar-group > .night { display: none; } }
+@container td-bar (max-width: 35rem) {
+  .td-bar-group > .td-pip-button { display: none; }
+  .td-hud { gap: 0.35rem; padding: 0 0.5rem; }
+  .td-hud-speed small { display: none; }
+}
+@container td-bar (max-width: 31rem) {
+  .td-bar-group, .td-hud, .td-bar .turn-arrow { --btn: 1.75rem; --pill: calc(1.75rem + 6px); }
+  .td-bar .td-cluster { gap: 2px; }
+}
+
+/* The camera list under its button. */
+.bar-pop-anchor { position: relative; display: grid; }
+.bar-pop {
+  position: absolute; z-index: 8; top: calc(100% + 8px); right: -2px; width: min(22rem, 86vw);
+  max-height: calc(100dvh - var(--icon-button, 2.4rem) - 2rem); overflow-y: auto; overscroll-behavior: contain;
+  display: grid; gap: 0.4rem; padding: 0.6rem; border-radius: 12px; text-align: left;
+  background: #0d1117f5; border: 1px solid #2c3541; box-shadow: 0 12px 32px #000a;
+}
+.bar-pop h4 { margin: 0.1rem 0 0; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em; color: #8e9aab; }
+.bar-pop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 4px; }
+.bar-pop-grid button {
+  padding: 0.45rem 0.6rem; border-radius: 8px; font-size: 0.82rem; text-align: left; background: #151a21; border-color: #232b36;
+  touch-action: manipulation;
+}
+.bar-pop-grid button[aria-checked='true'] { border-color: #ff8a1f; color: #ffd2a8; background: #ff8a1f1a; }
+
+.td-handbrake .icon { width: 1.7rem; height: 1.7rem; margin: auto; }
+.icon.inline { display: inline-block; width: 1.1em; height: 1.1em; vertical-align: -0.2em; color: #ff8a1f; }
+.td-coach-keys { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.9rem; }
+.td-coach-keys li { display: flex; align-items: center; gap: 0.45rem; line-height: 1.3; }
+
+/* Settings as a game's options menu (ui/SettingsMenu.tsx): pages in a rail at the left, a column of settings with
+   the name at the left and the control at the right. Over the middle of a laptop's view; the full height on a phone. */
+.td-menu-backdrop {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; pointer-events: auto; font-size: 1rem;
+  user-select: none; -webkit-user-select: none;
+  padding: calc(0.6rem + env(safe-area-inset-top)) calc(0.6rem + env(safe-area-inset-right)) calc(0.6rem + env(safe-area-inset-bottom)) calc(0.6rem + env(safe-area-inset-left));
+  background: #05070a8f; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: td-fade 0.15s ease-out;
+}
+@keyframes td-fade { from { opacity: 0; } }
+.td-menu {
+  width: min(54rem, 100%); height: min(38rem, 100%); display: grid; grid-template: auto minmax(0, 1fr) / 12.5rem minmax(0, 1fr);
+  overflow: hidden; text-align: left; color: #c9d3e0; border-radius: 16px; border: 1px solid #2c3541;
+  background: linear-gradient(180deg, #131a23fa, #0c1016fa); box-shadow: 0 24px 64px #000b;
+}
+.td-menu-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.6rem 0.55rem 1rem; border-bottom: 1px solid #222a34; }
+.td-menu-head > .icon { color: #ff8a1f; font-size: 1.1rem; }
+.td-menu-head h2 { margin: 0; font-size: 1rem; color: #f2f5f9; letter-spacing: 0.02em; }
+.td-menu-crumb { color: #8e9aab; font-size: 0.9rem; }
+.td-menu-crumb::before { content: '·'; margin-right: 0.5rem; }
+.td-menu-spacer { flex: 1; }
+.td-menu-action { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border-radius: 9px; font-size: 0.85rem; background: #1a212b; white-space: nowrap; }
+.td-menu-action[aria-pressed='true'] { border-color: #ff8a1f; color: #ffcf9c; }
+.td-menu-action kbd { margin-left: 0.15rem; }
+.td-menu-close { --icon-button: 2.2rem; background: #1a212b; }
+.td-menu-tabs { display: flex; flex-direction: column; gap: 2px; padding: 0.6rem 0.5rem; overflow-y: auto; border-right: 1px solid #222a34; background: #0a0d12a8; }
+.td-menu-tabs button {
+  position: relative; display: flex; align-items: center; gap: 0.65rem; padding: 0.6rem 0.75rem; border: 0; border-radius: 10px;
+  background: transparent; color: #98a4b5; font-size: 0.9rem; text-align: left; touch-action: manipulation;
+}
+.td-menu-tabs button:hover { background: #ffffff0d; color: #dfe5ee; }
+.td-menu-tabs button[aria-selected='true'] { background: #ff8a1f1f; color: #ffd2a8; }
+.td-menu-tabs button[aria-selected='true']::before { content: ''; position: absolute; left: -0.5rem; top: 22%; bottom: 22%; width: 3px; border-radius: 3px; background: #ff8a1f; }
+.td-menu-tabs .icon { font-size: 1.05rem; }
+.td-menu-page { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0.2rem 1.1rem 1rem; display: grid; align-content: start; gap: 0.2rem; }
+.td-menu-page section { display: grid; gap: 3px; }
+.td-menu-page h3 { margin: 0.85rem 0 0.3rem; display: flex; align-items: center; gap: 0.4rem; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: #ff8a1f; }
+.td-menu-page h3 kbd { text-transform: none; letter-spacing: 0; }
+.td-opt { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.55rem 0.75rem; border-radius: 10px; background: #ffffff07; }
+.td-opt:hover { background: #ffffff0c; }
+.td-opt.wide { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+.td-opt-text { display: grid; gap: 0.12rem; min-width: 0; }
+.td-opt-text > span { display: flex; align-items: center; gap: 0.45rem; color: #e6eaf0; font-size: 0.9rem; }
+.td-opt-text small { color: #8592a3; font-size: 0.75rem; line-height: 1.3; }
+.td-opt-text .warn { color: #ffc46b; }
+.td-opt-control { flex: none; display: flex; align-items: center; gap: 0.4rem; }
+.td-opt-control > button, .td-tiles button {
+  display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.42rem 0.8rem; border-radius: 9px; font-size: 0.85rem;
+  background: #1a212b; touch-action: manipulation;
+}
+.td-opt-control > button[aria-pressed='true'] { border-color: #ff8a1f; color: #ffcf9c; }
+.td-opt-control select { max-width: 14rem; padding: 0.38rem 0.5rem; border-radius: 9px; font: inherit; font-size: 0.85rem; color: inherit; background: #1a212b; border: 1px solid #2c3541; }
+.td-switch {
+  position: relative; flex: none; width: 2.9rem; height: 1.6rem; padding: 0; border-radius: 99px;
+  background: #2a323d; border: 1px solid #3a4452; transition: background 0.15s; touch-action: manipulation;
+}
+.td-switch span { position: absolute; top: 2px; left: 2px; width: calc(1.6rem - 6px); height: calc(1.6rem - 6px); border-radius: 50%; background: #c9d3e0; transition: translate 0.15s; }
+.td-switch[aria-checked='true'] { background: #ff8a1f; border-color: #ff8a1f; }
+.td-switch[aria-checked='true'] span { translate: 1.3rem 0; background: #fff; }
+.td-segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 10px; background: #0a0d12; border: 1px solid #2c3541; width: fit-content; }
+.td-segmented button {
+  display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.38rem 0.85rem; border: 0; border-radius: 8px;
+  background: transparent; color: #98a4b5; font-size: 0.85rem; touch-action: manipulation;
+}
+.td-segmented button:hover { color: #e6eaf0; }
+.td-segmented button[aria-checked='true'] { background: #ff8a1f; color: #10141a; font-weight: 600; }
+.td-segmented button small { opacity: 0.8; font-weight: 400; }
+.td-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 4px; }
+.td-tiles button { justify-content: flex-start; text-align: left; border-color: #232b36; }
+.td-tiles button[aria-checked='true'] { border-color: #ff8a1f; color: #ffd2a8; background: #ff8a1f1a; }
+.td-tiles button kbd { margin-left: auto; }
+.td-tiles .icon { color: #8e9aab; }
+.td-tiles.places { margin-bottom: 0.3rem; }
+.td-menu-note { margin: 0.35rem 0.75rem 0; color: #8592a3; font-size: 0.78rem; }
+.td-menu .dock-keys { padding: 0; max-height: none; max-width: none; justify-items: stretch; background: none; border: 0; }
+.td-menu .dock-keys dl { width: 100%; }
+.td-menu .dock-keys > p { font-size: 0.78rem; }
+/* A phone, or a short window: the rail keeps its symbols only (the page's name is in the title), and rows are tighter. */
+@media (max-width: 760px), (max-height: 520px) {
+  .td-menu { height: 100%; border-radius: 12px; }
+  .td-menu-head { padding: 0.3rem 0.4rem 0.3rem 0.8rem; }
+  .td-menu-action { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+  .td-menu-page { padding: 0 0.8rem 0.8rem; }
+  .td-menu-page h3 { margin: 0.6rem 0 0.25rem; }
+  .td-opt { padding: 0.45rem 0.6rem; }
+}
+@media (max-width: 760px) {
+  .td-menu { grid-template-columns: 3.6rem minmax(0, 1fr); }
+  .td-menu-tabs { padding: 0.5rem 0.4rem; }
+  .td-menu-tabs button { justify-content: center; padding: 0.7rem 0; font-size: 1.05rem; }
+  .td-menu-tabs button span { display: none; }
+  .td-menu-tabs button[aria-selected='true']::before { left: -0.4rem; }
+  .td-menu-head h2 { display: none; }
+  .td-menu-action .label-long { display: none; }
+}
+@media (min-width: 761px) { .td-menu-crumb { display: none; } }
+/* A touch screen: the buttons as big as the phone's height allows (thumb-sized on most, still fitting a small one). */
+@media (hover: none) and (pointer: coarse) { .app.immersive:has(.td-bar) { --icon-button: clamp(2rem, 10.5vh, 2.6rem); } }
+
+.td-menu-buttons { display: flex; gap: 0.4rem; flex-wrap: wrap; }

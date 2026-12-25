@@ -1,9 +1,5 @@
 import { useRef, type PointerEvent } from 'react'
-import { clutchEngagement } from '../sim/drivetrain.ts'
 import { buzzOnce } from './haptics.ts'
-
-/** Where the clutch starts to bite and where it is fully up (pedal travel, 1 = down): drivetrain.clutchEngagement. */
-export const BITE = { start: 0.9, full: 0.3 }
 
 /**
  * The clutch for the left thumb, worked the way a left foot works it: put the thumb on it and it is fully down; slide
@@ -12,17 +8,20 @@ export const BITE = { start: 0.9, full: 0.3 }
  * height in pixels is its whole travel, so the bite has most of the pedal to be found in, and a phone that can
  * vibrate gives a short tick as the clutch starts to bite.
  */
-export default function TouchClutch({ value, onChange, onRelease }: {
+export default function TouchClutch({ value, onChange, onRelease, bite, engagement }: {
   value: number
   onChange: (value: number) => void
   onRelease: () => void
+  /** Where the clutch starts to bite and where it is fully up (pedal travel, 1 = down), and its engagement at a travel. */
+  bite: { start: number; full: number }
+  engagement: (pedal: number) => number
 }) {
   const held = useRef<{ id: number; y: number; travel: number; from: number; biting: boolean } | null>(null)
 
   const set = (v: number) => {
     const h = held.current
     if (!h) return
-    const biting = clutchEngagement(v) > 0.02
+    const biting = engagement(v) > 0.02
     if (biting && !h.biting) buzzOnce(12)
     h.biting = biting
     onChange(v)
@@ -56,7 +55,7 @@ export default function TouchClutch({ value, onChange, onRelease }: {
         onRelease()
       }}
     >
-      <div className="td-clutch-bite" style={{ bottom: `${BITE.full * 100}%`, height: `${(BITE.start - BITE.full) * 100}%` }}>
+      <div className="td-clutch-bite" style={{ bottom: `${bite.full * 100}%`, height: `${(bite.start - bite.full) * 100}%` }}>
         <span>bite</span>
       </div>
       <div className="td-pedal-fill" style={{ height: `${value * 100}%` }} />
