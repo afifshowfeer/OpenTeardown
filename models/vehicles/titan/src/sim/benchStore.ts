@@ -7,6 +7,7 @@ import { BRAKE_MESSAGES } from './brakes.ts'
 import { DRIVE_MESSAGES } from './driveline.ts'
 import { ENGINE_MESSAGES } from './engine.ts'
 import { readout as driveReadout, type Readout } from './driveStore.ts'
+import { GEAR_TEETH } from '../spec.ts'
 
 /**
  * The stores of the truck's working views (TRUCK.md phase 11), one per view, made here alike: what the explorer reads
@@ -82,7 +83,7 @@ export interface BenchReadout {
 
 export function readBench(b: Bench, note = ''): BenchReadout {
   const t = b.truck, box = t.gearbox, line = t.driveline, ch = t.chassis, air = t.air, br = t.brakes, d = t.drive
-  const counter = -box.input / (box.split.actual ? 1.193 : 1.4)
+  const counter = (-box.input * GEAR_TEETH.input[0]) / GEAR_TEETH.input[1]
   return {
     time: t.time, kmh: t.speedKmh, rpm: t.rpm, running: t.engine.running, mode: t.engine.mode,
     gear: box.gear, main: box.main.gear, engaged: box.main.engaged, range: box.range.actual, split: box.split.actual,

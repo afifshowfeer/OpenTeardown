@@ -151,19 +151,20 @@ test('the V6 clears the rails, the front axle and the steering by 1 cm, whatever
   assert.deepEqual([...bad], [])
 })
 
-test("what the V6 meets of today's drawing is what phases 3 and 7 draw again", () => {
+test("what the V6 meets of the rest of the truck is the pipes that join it, and what phase 7 draws again", () => {
   const root = sceneOf(file.gltf)
   const met = new Map<string, string[]>()
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return
-    for (let p: Object3D | null = o; p; p = p.parent) if (p.name === 'Engine') return // the six it replaces
+    for (let p: Object3D | null = o; p; p = p.parent) if (p.name === 'Engine') return // its own parts
     const b = reaches(o, 0)
     if (b.length) met.set(o.name, b)
   })
   // The cab: its floor behind the seats and the tunnel's sides, for the two heads. The tunnel wants 0.52 m each side of the
-  // middle up to a height of 1.69 m, from the cab's back wall (Z 2.39) to Z 2.60; ahead of that today's is wide enough. The
-  // rest stands behind the cab: a crossmember, the exhaust pipe from the six's turbo, the spare wheel's carrier.
-  assert.deepEqual([...met.keys()].sort(), ['CabInterior', 'CabShell', 'Crossmembers', 'ExhaustPipe', 'SpareCarrier'])
+  // middle up to a height of 1.69 m, from the cab's back wall (Z 2.39) to Z 2.60; ahead of that today's is wide enough. And
+  // the spare wheel's carrier behind it.
+  const joins = ['AirCleaner', 'CoolingPack', 'ExhaustPipe'], phase7 = ['CabInterior', 'CabShell', 'SpareCarrier']
+  assert.deepEqual([...met.keys()].sort(), [...joins, ...phase7].sort())
 })
 
 test('its centre is within 5 cm of where the mass table has the engine, so the table stays', () => {

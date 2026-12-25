@@ -184,13 +184,13 @@ test('each view shows its own part of the model, the cases see-through', () => {
     return o
   }
   const tyre = node('Tyre_3L'), drum = node('Drum_3L'), mudguard = node('Mudguard_3L'), housing = node('AxleHousing_3')
-  const case_ = node('GearboxCase'), collar = node('CollarMain'), block = node('EngineBlock'), tanks = node('AirTanks'), beam = node('Beam_L')
+  const case_ = node('GearboxCase'), collar = node('CollarMain_12'), block = node('EngineBlock'), tanks = node('AirTanks'), beam = node('Beam_L')
   node('Titan', node('Engine', block), node('Gearbox', case_, collar), node('Axle_3', housing, mudguard, node('Wheel_3L', drum, tyre)), tanks, beam)
   assert.equal(gearboxRole(collar), 'part')
   assert.equal(gearboxRole(case_), 'casing')
   assert.equal(gearboxRole(block), null)
   assert.equal(gearboxRole(tyre), null)
-  assert.equal(drivelineRole(tyre), 'part')
+  assert.equal(drivelineRole(tyre), 'casing') // its hub's reduction gears show through
   assert.equal(drivelineRole(housing), 'casing')
   assert.equal(drivelineRole(case_), 'casing')
   assert.equal(drivelineRole(tanks), null)

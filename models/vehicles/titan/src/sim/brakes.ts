@@ -85,6 +85,13 @@ export function springShare(bar: number) {
   return x < 0 ? 0 : x > 1 ? 1 : x
 }
 
+/** Where the shoes touch the drum, bar at the chamber; and a chamber's rod stroke at a pressure, m (*provisional*: 14 mm to take
+ *  up the slack, then 10 mm of give in the shoes, drum and lever by 8 bar). */
+export const TOUCH_BAR = 0.4
+export function rodStroke(bar: number) {
+  return 0.014 * Math.min(1, Math.max(0, bar) / TOUCH_BAR) + 0.01 * Math.min(1, Math.max(0, bar - TOUCH_BAR) / 7.6)
+}
+
 /** The engine brake stage the pedal's first travel calls for (as a stalk position, 0 to 3). */
 export function pedalStage(pedal: number) {
   if (pedal <= 0.02) return 0
@@ -159,6 +166,10 @@ export class Brakes {
   chamber(i: number) { return this.s[CH + i] }
   /** Spring chamber pressure at wheel i (axles 3 and 4 only; 0 elsewhere), bar. */
   springChamber(i: number) { return i >= REAR ? this.s[SPRING + i - REAR] : 0 }
+  /** How far wheel i's spring brake has come out, 0 (held off by its air) to 1 (its spring's full push). */
+  springOut(i: number) { return i >= REAR ? springShare(this.s[SPRING + i - REAR]) : 0 }
+  /** How far wheel i's chamber has pushed its rod, m: by its service air or its spring, whichever pushes harder. */
+  stroke(i: number) { return Math.max(rodStroke(this.s[CH + i]), this.springOut(i) * rodStroke(8)) }
   drumTemp(i: number) { return this.s[DRUM + i] }
   setDrumTemp(i: number, c: number) { this.s[DRUM + i] = c }
   /** Brake torque capacity at wheel i this step, N·m (service or spring, faded). */

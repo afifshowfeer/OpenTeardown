@@ -9,7 +9,7 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Component, ModelFile, Spec } from '../../../../packages/core/src/data/schema.ts'
-import { AXLE_RATIO, AXLE_Z, BALLAST, CLUTCH, DRIVELINE, ENGINE, GEARBOX, GEOMETRY, MASS, PARTS, STEERING, SUSPENSION, TYRE } from '../src/spec.ts'
+import { AXLE_RATIO, AXLE_Z, BALLAST, CLUTCH, DRIVELINE, DRIVE_TEETH, ENGINE, GEARBOX, GEAR_TEETH, GEOMETRY, MASS, PARTS, STEERING, SUSPENSION, TYRE } from '../src/spec.ts'
 
 const s = (label: string, value: string | number, unit?: string): Spec =>
   ({ label, value, ...(unit ? { unit } : {}), sourceId: 'design', status: 'illustrative' })
@@ -66,28 +66,53 @@ export function dataJson(): ModelFile {
     specs: [partMass('engine'), s('Displacement', round(ENGINE.displacement * 1000, 1), 'l'), s('Cylinders', ENGINE.cylinders), s('Bore and stroke', `${mm(ENGINE.bore)} x ${mm(ENGINE.stroke)}`, 'mm'), s('Firing order', ENGINE.firingOrder.join('-')), s('Peak torque', Math.max(...ENGINE.torqueCurve.nm), 'N·m'), s('Peak power at', ENGINE.peakPowerRpm, 'rpm'), s('Idle', ENGINE.idleRpm, 'rpm')] })
   c.push(part('engine', 'engine_block', 'Block and head', 'EngineBlock', 'powertrain', 'Six cylinders in two banks of three, four valves each. Two connecting rods share each of the crank\'s three throws, so it fires in pairs: 90° apart, then 150°.'))
   c.push(part('engine', 'turbo', 'Turbocharger', 'Turbo', 'powertrain', 'Exhaust gas spins a turbine that drives a compressor, pushing more air into the cylinders; it takes a moment to spin up.'))
+  c.push(part('engine', 'crankshaft', 'Crankshaft', 'Crankshaft', 'powertrain', 'Three throws 120° apart, two rods on each, between four main bearings, with counterweights on its webs. It turns the pistons\' push into the torque the clutch passes on.', [s('Throw', mm(ENGINE.stroke / 2), 'mm')]))
+  for (let n = 1; n <= ENGINE.cylinders; n++) {
+    c.push(part('engine', `piston_${n}`, `Piston ${n}`, `Piston_${n}`, 'powertrain', `Cylinder ${n}, on the ${n <= 3 ? 'right' : 'left'} bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.`))
+    c.push(part('engine', `rod_${n}`, `Connecting rod ${n}`, `Rod_${n}`, 'powertrain', `Joins piston ${n} to the crank; it shares its throw with rod ${n <= 3 ? n + 3 : n - 3}.`, n === 1 ? [s('Length, eye to eye', mm(ENGINE.rod), 'mm')] : []))
+  }
+  c.push(part('engine', 'camshaft', 'Camshaft', 'Camshaft', 'powertrain', 'One shaft in the valley, turned by the crank through the timing gears at half its speed. Its twelve lobes lift the followers and pushrods.'))
+  c.push(part('engine', 'injectors', 'Injectors and rocker shafts', 'Injectors', 'powertrain', 'An injector stands over the middle of each cylinder, fed from a high pressure rail along its bank.'))
+  c.push(part('engine', 'oil_pump', 'Oil pump', 'OilPump', 'powertrain', 'Below the crank, driven by its gear: it sends oil through the filters to the bearings.'))
+  c.push(part('engine', 'flywheel', 'Flywheel', 'Flywheel', 'powertrain', 'On the back of the crank: it smooths the uneven firing, the clutch presses against it and the starter turns its toothed rim.'))
   c.push(part('engine', 'air_compressor', 'Air compressor', 'AirCompressor', 'powertrain', 'Driven by the engine, it fills the air tanks that work the brakes, the shifts and the differential locks.'))
   c.push(part('engine', 'cooling', 'Cooling pack', 'CoolingPack', 'powertrain', 'Radiator and intercooler ahead of the engine, with the fan behind them.', [partMass('cooling package')]))
 
   add({ id: 'gearbox', name: 'Gearbox', category: 'powertrain', meshName: 'Gearbox', group: 'Powertrain',
-    description: 'An 18-speed range-splitter gearbox, drawn cut open: a splitter at the front, a six-position main box, a planetary range at the back. Sliding dog collars (orange) pick each gear.',
+    description: 'An 18-speed range-splitter gearbox with twin countershafts: a main box of six gears, then a smaller back box with the splitter and the range. Every gear is always in mesh; sliding dog collars (orange) pick which ones carry the drive.',
     specs: [partMass('clutch housing'), s('Forward speeds', 18), s('Lowest ratio', round(GEARBOX.main.L * GEARBOX.range.low * GEARBOX.split.lo, 2), ': 1'), s('Top ratio', round(GEARBOX.main[4] * GEARBOX.range.high * GEARBOX.split.hi, 3), ': 1')] })
   c.push(part('gearbox', 'clutch', 'Clutch', 'Clutch', 'powertrain', 'Two friction plates between the flywheel and a pressure plate.', [s('Plates', CLUTCH.plates), s('Diameter', mm(CLUTCH.diameter), 'mm')]))
   c.push(part('gearbox', 'gearbox_case', 'Gearbox case', 'GearboxCase', 'powertrain', 'Hidden in the cut-open views.'))
-  c.push(part('gearbox', 'countershaft', 'Countershaft', 'Countershaft', 'powertrain', 'Beside the mainshaft, always turning with the input; its gears mesh with the mainshaft\'s loose gears.'))
+  c.push(part('gearbox', 'input_shaft', 'Input shaft', 'InputShaft', 'powertrain', 'Turned by the clutch\'s plates; its gear drives both countershafts at half its speed.', [s('Teeth, input and countershaft', GEAR_TEETH.input.join(' and '))]))
+  c.push(part('gearbox', 'countershaft', 'Left countershaft', 'Countershaft', 'powertrain', 'Always turns with the input. Each of the two countershafts carries half the load, and the mainshaft\'s gears float between them.'))
+  c.push(part('gearbox', 'countershaft_right', 'Right countershaft', 'Countershaft_R', 'powertrain', 'The twin of the left one.'))
   c.push(part('gearbox', 'mainshaft', 'Mainshaft', 'Mainshaft', 'powertrain', 'Carries the main gears, free to turn until a collar locks one to the shaft.'))
-  c.push(part('gearbox', 'collar_split', 'Splitter collar', 'CollarSplit', 'powertrain', 'Picks low or high split: half steps between the main gears.', [s('High split', GEARBOX.split.hi, ': 1')]))
-  c.push(part('gearbox', 'collar_main', 'Main collar', 'CollarMain', 'powertrain', 'Moved by the gear lever to lock one of the main gears.'))
-  c.push(part('gearbox', 'range_planetary', 'Range planetary', 'RangePlanetary', 'powertrain', 'A sun, four planets and a ring: low range runs through the planets, high range locks it solid.', [s('Low range', GEARBOX.range.low, ': 1')]))
-  c.push(part('gearbox', 'collar_range', 'Range collar', 'CollarRange', 'powertrain', 'Holds the ring still for low range or locks it to the carrier for high.'))
-  c.push(part('gearbox', 'reverse_idler', 'Reverse idler', 'ReverseIdler', 'powertrain', 'An extra gear in the path that turns the output the other way.', [s('Reverse main ratio', GEARBOX.main.R, ': 1')]))
+  for (const g of ['L', '1', '2', '3', '4', 'R'] as const) {
+    const [main, counter] = GEAR_TEETH.main[g]
+    c.push(part('gearbox', `main_gear_${g.toLowerCase()}`, g === 'R' ? 'Reverse gear' : g === 'L' ? 'Low gear' : `Main gear ${g}`, `MainGear_${g}`, 'powertrain',
+      g === 'R' ? 'Turned the other way round by an idler on each side.' : 'Turns freely on the mainshaft until its collar locks it there.',
+      [s('Teeth, gear and countershaft', `${main} and ${counter}`), s('Main box ratio', GEARBOX.main[g], ': 1')]))
+  }
+  c.push(part('gearbox', 'collar_split', 'Splitter collar', 'CollarSplit', 'powertrain', 'Moved by air, at the driver\'s button: sends the mainshaft\'s drive to the back box through the drive gear (low split) or the splitter gear (high split), half a step between the main gears.', [s('High split', GEARBOX.split.hi, ': 1')]))
+  for (const [k, name, text] of [['34', 'Collar, 3rd and 4th', 'gears 3 and 4'], ['12', 'Collar, 1st and 2nd', 'gears 1 and 2'], ['LR', 'Collar, low and reverse', 'the low and reverse gears']] as const) {
+    c.push(part('gearbox', `collar_main_${k.toLowerCase()}`, name, `CollarMain_${k}`, 'powertrain', `Slides on the mainshaft between ${text}, moved by the gear lever through its fork.`))
+  }
+  c.push(part('gearbox', 'drive_gear', 'Back box drive gear', 'DriveGear', 'powertrain', 'Drives the back box\'s two countershafts in low split; in high range the output takes its drive straight from it.', [s('Teeth, gear and countershaft', GEAR_TEETH.drive.join(' and '))]))
+  c.push(part('gearbox', 'splitter_gear', 'Splitter gear', 'SplitterGear', 'powertrain', 'Drives the same countershafts a little faster in high split.', [s('Teeth, gear and countershaft', GEAR_TEETH.splitter.join(' and '))]))
+  c.push(part('gearbox', 'aux_countershaft', 'Back box countershaft', 'AuxCounter', 'powertrain', 'One of the pair that carries the drive round the output shaft for the splitter and low range.'))
+  c.push(part('gearbox', 'reduction_gear', 'Range reduction gear', 'ReductionGear', 'powertrain', 'The biggest gear in the back box: low range drives the output through it.', [s('Teeth, gear and countershaft', GEAR_TEETH.reduction.join(' and ')), s('Low range', GEARBOX.range.low, ': 1')]))
+  c.push(part('gearbox', 'collar_range', 'Range collar', 'CollarRange', 'powertrain', 'Moved by air at the range switch: joins the output shaft to the reduction gear for low range or to the drive gear for high.'))
+  c.push(part('gearbox', 'output_shaft', 'Output shaft', 'OutputShaft', 'powertrain', 'Passes the drive to the first propshaft.'))
+  c.push(part('gearbox', 'reverse_idler', 'Reverse idler', 'ReverseIdler', 'powertrain', 'An extra gear in the path, one on each side, that turns the mainshaft the other way.', [s('Reverse main ratio', GEARBOX.main.R, ': 1')]))
 
   // Driveline
   add({ id: 'transfer', name: 'Transfer case', category: 'driveline', meshName: 'TransferCase', group: 'Driveline',
     description: 'Splits the drive between the front and rear axle pairs through a lockable centre differential, and can disconnect the front axles.',
     specs: [partMass('transfer case'), s('Share to the front', DRIVELINE.centreFront * 100, '%')] })
   c.push(part('transfer', 'drop_gears', 'Drop gears', 'DropGears', 'driveline', 'Bring the drive down and across to the centre differential.'))
-  c.push(part('transfer', 'centre_diff', 'Centre differential', 'CentreDiff', 'driveline', 'Lets the front and rear axles turn at different speeds in a corner.'))
+  c.push(part('transfer', 'centre_diff', 'Centre differential', 'CentreDiff', 'driveline', 'A planetary gear: its five planets turn with the drive, its sun drives the front axles and its larger ring the rear, which is why the rear gets more. It lets front and rear turn at different speeds in a corner.', [s('Teeth, sun, planet and ring', `${DRIVE_TEETH.centre.sun}, ${DRIVE_TEETH.centre.planet} and ${DRIVE_TEETH.centre.ring}`)]))
+  c.push(part('transfer', 'centre_sun', 'Front side gear', 'CentreSun', 'driveline', 'The differential\'s sun, to the front axles through the front drive collar.'))
+  c.push(part('transfer', 'centre_ring', 'Rear side gear', 'CentreRing', 'driveline', 'The differential\'s ring, to the rear axles.'))
   c.push(part('transfer', 'collar_centre_lock', 'Centre lock collar', 'CollarCentreLock', 'driveline', 'Locks the centre differential for loose ground.'))
   c.push(part('transfer', 'collar_front_drive', 'Front drive collar', 'CollarFrontDrive', 'driveline', 'Connects or frees the front axles.'))
   add({ id: 'propshafts', name: 'Propshafts', category: 'driveline', group: 'Driveline',
@@ -104,7 +129,18 @@ export function dataJson(): ModelFile {
       description: `A solid driven axle${front ? ' that steers' : ''}, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque.${i === 1 || i === 2 ? ' A through-drive passes power on to the next axle.' : ''}`,
       specs: [s('Unsprung mass', front ? MASS.unsprung.front : MASS.unsprung.rear, 'kg'), s('Static load, empty', MASS.axleLoad[i], 'kg'), s('Overall ratio', round(AXLE_RATIO, 2), ': 1'), s('Hub reduction', DRIVELINE.hubReduction, ': 1'), s('Distance from axle 1', mm(AXLE_Z[0] - AXLE_Z[i]), 'mm')] })
     c.push(part(`axle_${n}`, `axle_housing_${n}`, `Axle ${n} housing`, `AxleHousing_${n}`, 'axles', 'The beam with the differential housing.'))
+    c.push(part(`axle_${n}`, `crown_${n}`, `Axle ${n} differential`, `DiffCarrier_${n}`, 'driveline', 'The crown wheel and the differential it carries: a spider of small gears between two side gears lets the wheels turn at different speeds and gives each the same torque.', [s('Teeth, crown wheel and pinion', DRIVELINE.crownTeeth.join(' and '))]))
+    c.push(part(`axle_${n}`, `pinion_gear_${n}`, `Axle ${n} pinion`, `PinionGear_${n}`, 'driveline', 'Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.'))
+    c.push(part(`axle_${n}`, `lock_${n}`, `Axle ${n} differential lock`, `LockCollar_${n}`, 'driveline', 'Joins the left half shaft to the crown wheel, so both wheels must turn together.'))
+    if (i === 1 || i === 2) {
+      c.push(part(`axle_${n}`, `inter_axle_${n}`, `Differential between axles ${i === 1 ? '1 and 2' : '3 and 4'}`, `InterAxle_${n}`, 'driveline', 'Shares the drive between this axle and the next one along, and lets them turn at different speeds. Its lock joins the two.'))
+      c.push(part(`axle_${n}`, `through_shaft_${n}`, `Axle ${n} through shaft`, `ThroughShaft_${n}`, 'driveline', 'Passes the drive over the crown wheel to the next axle.'))
+    }
     for (const [side, word] of [['L', 'left'], ['R', 'right']] as const) {
+      c.push(part(`axle_${n}`, `half_shaft_${n}${side.toLowerCase()}`, `Axle ${n} ${word} half shaft`, `HalfShaft_${n}${side}`, 'driveline', `From the differential to the hub's sun gear${front ? ', through a joint at the kingpin' : ''}.`))
+      c.push(part(`axle_${n}`, `hub_planets_${n}${side.toLowerCase()}`, `Axle ${n} ${word} hub reduction`, `HubCarrier_${n}${side}`, 'driveline', 'The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.', [s('Ratio', DRIVELINE.hubReduction, ': 1')]))
+      c.push(part(`axle_${n}`, `shoe_${n}${side.toLowerCase()}`, `Axle ${n} ${word} brake shoe`, `ShoeA_${n}${side}`, 'brakes', 'One of the pair pressed against the drum\'s inside.'))
+      c.push(part(`axle_${n}`, `cam_${n}${side.toLowerCase()}`, `Axle ${n} ${word} brake cam`, `SCam_${n}${side}`, 'brakes', 'The air chamber\'s rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.'))
       if (front) {
         c.push(part(`axle_${n}`, `knuckle_${n}${side.toLowerCase()}`, `Axle ${n} ${word} knuckle`, `Knuckle_${n}${side}`, 'steering', 'Turns on its kingpin to steer the wheel.', [s('Inner lock', STEERING.innerLock[i], '°')]))
       }
@@ -132,10 +168,26 @@ export function dataJson(): ModelFile {
     description: 'A power-assisted box turns the pitman arm; a drag link steers axle 1 and a relay lever passes the motion on to axle 2, which turns less, so all four wheels roll round the same centre.',
     specs: [partMass('front spring hangers'), s('Inner lock, axle 1', STEERING.innerLock[0], '°'), s('Inner lock, axle 2', STEERING.innerLock[1], '°')] })
   c.push(part('steering', 'pitman_arm', 'Pitman arm', 'PitmanArm', 'steering', 'Swings with the steering box\'s output shaft.'))
+  c.push(part('steering', 'steering_worm', 'Steering worm', 'SteeringWorm', 'steering', 'Turned by the steering wheel; balls rolling in its thread push the piston along with little friction.'))
+  c.push(part('steering', 'steering_piston', 'Steering piston', 'SteeringPiston', 'steering', 'The nut on the worm and the piston the pump\'s oil helps to push; the rack on its side turns the sector on the pitman arm\'s shaft.'))
+  c.push(part('steering', 'steering_reservoir', 'Steering oil reservoir', 'SteeringReservoir', 'steering', 'Feeds the pump on the engine\'s timing case; the box\'s used oil comes back to it.'))
   c.push(part('steering', 'relay_lever', 'Relay lever', 'RelayLever', 'steering', 'Pivoted on the frame between the axles; its arms set axle 2\'s smaller angles.'))
   for (const [mesh, name, text] of [['DragLink_1', 'Drag link, axle 1', 'Pitman arm to axle 1\'s knuckle.'], ['RelayLink', 'Relay link', 'Pitman arm to the relay lever.'], ['DragLink_2', 'Drag link, axle 2', 'Relay lever to axle 2\'s knuckle.'], ['TieRod_1', 'Tie rod, axle 1', 'Joins the two knuckles across the axle.'], ['TieRod_2', 'Tie rod, axle 2', 'Joins the two knuckles across the axle.']] as const) {
     c.push(part('steering', mesh.toLowerCase(), name, mesh, 'steering', text))
   }
+
+  // Air
+  add({ id: 'air_system', name: 'Air system', category: 'brakes', meshName: 'AirSystem', group: 'Air and brakes',
+    description: 'Compressed air works the brakes, the shifts and the locks. It is kept in separate circuits (red for the front brakes, blue for the rear, green for parking), so one leak cannot take all the brakes.', specs: [] })
+  for (const [mesh, name, text] of [
+    ['AirDryer', 'Air dryer', 'Takes the water out of the compressor\'s air, so the valves cannot freeze.'],
+    ['ProtectionValve', 'Four-circuit protection valve', 'Shares the air between the circuits and shuts one off if it leaks.'],
+    ['FootValve', 'Foot valve', 'Under the brake pedal: two pistons, one for the front brakes\' signal and one for the rear\'s.'],
+    ['RelayFront', 'Front relay valve', 'The pedal\'s signal opens it, and it fills the front chambers from a tank close by, which is much quicker than through the cab.'],
+    ['RelayRear', 'Rear relay valve', 'Does the same for the rear axles.'],
+    ['RelaySpring', 'Spring brake relay valve', 'Fills or empties the spring brakes for the parking valve in the cab.'],
+    ['AbsValve_1L', 'ABS valve', 'One for each wheel: lets air out of its chamber when the wheel starts to lock.'],
+  ] as const) c.push(part('air_system', mesh.toLowerCase(), name, mesh, 'brakes', text))
 
   // On the frame
   add({ id: 'ancillaries', name: 'On the frame', category: 'ancillaries', group: 'On the frame',

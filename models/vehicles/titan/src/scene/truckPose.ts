@@ -1,10 +1,15 @@
 import { Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three'
 import { AXLES, WHEELS } from '../sim/contracts.ts'
 import type { Truck } from '../sim/truck.ts'
-import { AXLE_Z, CHASSIS, GEARBOX } from '../spec.ts'
+import { AXLE_Z, CHASSIS, VALVE_GEAR } from '../spec.ts'
 import { SteeringLinkage } from '../sim/linkage.ts'
 import { LAMP } from '../sim/driveHand.ts'
 import { Lock } from '../sim/driveline.ts'
+import { rodStroke, TOUCH_BAR } from '../sim/brakes.ts'
+import { CYLINDERS, phaseOf, pinX, pinY, pistonPin, type Cylinder } from '../sim/crank.ts'
+import { MAIN_GEARS } from '../sim/gearbox.ts'
+import { camLift, valveLift } from '../sim/valves.ts'
+import { PROP_SHAFT, Trains } from './trains.ts'
 
 /**
  * Poses the Titan's model from the truck's state (TRUCK.md phase 9: drawn = felt). The rigs are the ones phase 8 put in the
@@ -16,8 +21,9 @@ import { Lock } from '../sim/driveline.ts'
  *   their pinions' speed; the steering linkage solved from the road wheels (sim/linkage.ts), so every link meets its joints;
  * - the gear lever in its gate (shifter.ts), the range switch and splitter button, the pedals as the parts feel them, the
  *   engine brake stalk, lock and front drive switches, the spring brake valve, the steering wheel and the dial needles;
- * - the gearbox inside: shafts and gears turning at their speeds, collars at their stations; the engine's flywheel at the
- *   crank's angle (sim/crank.ts), its fan and turbo; the transfer case's collars;
+ * - every shaft and gear of the drive by its tooth counts (scene/trains.ts), collars and forks at their stations; the engine's
+ *   pistons, rods and valve gear at the crank's angle (sim/crank.ts, sim/valves.ts), its fuel burning; the clutch's release;
+ * - in the brakes, each chamber's rod, slack adjuster and cam, shoes and springs; in the steering box, the worm and the piston;
  * - the lamps lit (their own copies of the lamp materials, put back on close);
  * - the ballast at its setting; the cab moving a little on its mounts with the frame's acceleration (drawn only, *provisional*).
  *
@@ -31,18 +37,34 @@ const Z = new Vector3(0, 0, 1)
 
 interface Rest { node: Object3D; position: Vector3; quaternion: Quaternion; scale: Vector3 }
 interface Aim { node: Object3D; a: Object3D; c: Object3D; pa0: Vector3; pc0: Vector3; m0: Matrix4; spin: number; stretch: boolean; sense: number }
-interface Spinner { rest: Rest; axis: Vector3; parent: Spinner | null; angle: number; pivot: Vector3 }
+/** A part turned by one or two shafts of the drive: its angle about `axis` is the sum of their angles times its turns for each. */
+interface Spinner { rest: Rest; axis: Vector3; shafts: number[]; turns: number[] }
+interface EnginePart { rest: Rest; kind: string; cylinder: Cylinder; valve: 'exhaust' | 'intake'; axis: Vector3; turn: number; length: number; stretch: Matrix4 }
+interface BrakePart { rest: Rest; kind: string; wheel: number; axis: Vector3; turn: number; length: number }
+/** A part that slides `travel` when its control is fully worked. */
+interface Travel { rest: Rest; axis: Vector3; travel: number }
 interface Slide { rest: Rest; axis: Vector3; stations: Record<string, number>; at: number }
 
 const KNUCKLES = ['Knuckle_1L', 'Knuckle_1R', 'Knuckle_2L', 'Knuckle_2R']
 
-/** The pinion speed (driveline body) each propshaft turns at: Prop_1 the gearbox's output, then Prop_2 to Prop_5. */
-const PROP_PINION = [-1, 1, 0, 2, 3]
+/** The slack adjusters' lever, from the cam's shaft to the chamber's rod, m; a shoe's swing out to the drum, rad; the steering
+ *  sector's radius to its piston's rack, m (as blender/driveparts.py draws them). */
+const SLACK_ARM = 0.115
+const SHOE_SWING = 0.35 * DEG
+const SECTOR_RADIUS = 0.046
+/** The main box's collars and forks: every gear is a station of one of them, the other two stand in neutral. */
+const MAIN_COLLARS = ['34', '12', 'LR'].flatMap((k) => [`CollarMain_${k}`, `ShiftFork_${k}`])
 
 export class TruckPoser {
   private readonly rest = new Map<string, Rest>()
   private readonly aims: Aim[] = []
-  private readonly spinners = new Map<string, Spinner>()
+  private readonly spinners: Spinner[] = []
+  private readonly engineParts: EnginePart[] = []
+  private readonly brakeParts: BrakePart[] = []
+  private readonly travels = new Map<string, Travel>()
+  private readonly burns: { cylinder: Cylinder; mesh: Mesh; original: Material | Material[]; own: MeshStandardMaterial }[] = []
+  /** Every shaft's angle. */
+  readonly trains = new Trains()
   private readonly slides = new Map<string, Slide>()
   private readonly morphs = new Map<string, { mesh: Mesh; bump: number; rebound: number; travelBump: number; travelRebound: number }>()
   private readonly lamps: { mesh: Mesh; kind: string; original: Material | Material[]; own: MeshStandardMaterial }[] = []
@@ -103,21 +125,29 @@ export class TruckPoser {
         if (rear) this.addAim(rear, String(e.ends[1]), String(e.ends[0]), k)
       }
     })
-    // Spinning parts (wheels are posed on their own), and sliding collars and buttons.
+    // Parts the shafts turn, sliding collars, and the engine's, clutch's and brakes' own rigs.
     root.traverse((o) => {
       const e = extras(o)
-      if (e.rig === 'spin' && !/^(Wheel_|SteeringWheel$)/.test(o.name)) {
-        this.spinners.set(o.name, { rest: this.keep(o), axis: axisOf(e.axis), parent: null, angle: 0, pivot: pivotOf(o) })
+      const axis = axisOf(e.axis)
+      if (e.rig === 'spin' && Array.isArray(e.by)) {
+        this.spinners.push({ rest: this.keep(o), axis, shafts: e.by.map((n) => this.trains.shaft(String(n))), turns: (e.turns as number[]).map(Number) })
+      } else if (e.rig === 'slide' && e.stations) {
+        this.slides.set(o.name, { rest: this.keep(o), axis, stations: e.stations as Record<string, number>, at: 0 })
+      } else if (e.rig === 'slide' && e.travel) this.travels.set(o.name, { rest: this.keep(o), axis, travel: Number(e.travel) })
+      else if (e.cylinder) {
+        const cylinder = CYLINDERS[Number(e.cylinder) - 1]
+        const part: EnginePart = { rest: this.keep(o), kind: String(e.rig), cylinder, valve: e.kind === 'intake' ? 'intake' : 'exhaust', axis,
+          turn: Number(e.turn ?? 1), length: Number(e.length ?? 1), stretch: new Matrix4() }
+        if (part.kind === 'burn') {
+          const mesh = o as Mesh, base = [mesh.material].flat()[0] as MeshStandardMaterial
+          const own = base.clone()
+          this.burns.push({ cylinder, mesh, original: mesh.material, own })
+          mesh.material = own
+        } else this.engineParts.push(part)
+      } else if (e.wheel !== undefined) {
+        this.brakeParts.push({ rest: this.keep(o), kind: String(e.rig), wheel: Number(e.wheel), axis, turn: Number(e.turn ?? 1), length: Number(e.length ?? 1) })
       }
-      if (e.rig === 'slide' && e.stations) this.slides.set(o.name, { rest: this.keep(o), axis: axisOf(e.axis), stations: e.stations as Record<string, number>, at: 0 })
     })
-    for (const [name, s] of this.spinners) {
-      for (let p = s.rest.node.parent; p; p = p.parent) {
-        const up = this.spinners.get(p.name)
-        if (up) { s.parent = up; break }
-      }
-      void name
-    }
     // Shape keys: the front springs and the beams' leaves.
     root.traverse((o) => {
       const mesh = o as Mesh
@@ -167,10 +197,11 @@ export class TruckPoser {
       r.node.quaternion.copy(r.quaternion)
       r.node.scale.copy(r.scale)
       r.node.visible = true
+      r.node.matrixAutoUpdate = true
       delete r.node.userData.rigged
     }
     for (const m of this.morphs.values()) if (m.mesh.morphTargetInfluences) m.mesh.morphTargetInfluences.fill(0)
-    for (const l of [...this.lamps, ...this.lockLit]) {
+    for (const l of [...this.lamps, ...this.lockLit, ...this.burns]) {
       l.mesh.material = l.original
       l.own.dispose()
     }
@@ -346,47 +377,39 @@ export class TruckPoser {
     sweep('Needle_AirRear', t.air.rearService / 12)
     sweep('Needle_Fuel', 0.85 - t.engine.fuelUsed / 400)
     sweep('Needle_Temp', t.engine.running ? 0.5 : 0.2)
-    // The gearbox and engine: shafts at their speeds, collars at their stations. Driving forward they all turn as the crank does,
-    // clockwise seen from the front (about −Z, contracts.ts); the flywheel stands at the crank's own angle.
-    const split = GEARBOX.split[box.split.actual ? 'hi' : 'lo']
-    const input = box.input
-    const counter = -input / (box.split.actual ? 1.193 : 1.4)
-    const mainSpeeds: Record<string, number> = {
-      MainGear_L: input / (GEARBOX.main.L * split), MainGear_1: input / (GEARBOX.main[1] * split), MainGear_2: input / (GEARBOX.main[2] * split),
-      MainGear_3: input / (GEARBOX.main[3] * split), MainGear_4: input / (GEARBOX.main[4] * split), MainGear_R: -input / (GEARBOX.main.R * split),
+    // The drive: every shaft at its angle and every part it turns.
+    const trains = this.trains, angle = trains.angle
+    trains.update(t, dt)
+    for (const p of this.spinners) {
+      let a = 0
+      for (let k = 0; k < p.shafts.length; k++) a += angle[p.shafts[k]] * p.turns[k]
+      p.rest.node.quaternion.copy(p.rest.quaternion).multiply(this.q.setFromAxisAngle(p.axis, a))
     }
-    const speeds: Record<string, number> = {
-      Fan: t.engine.omega * 1.25, Turbo: 400 + t.engine.turbo.boost * 2500,
-      InputShaft: input, Clutch: input, Countershaft: counter, ReverseIdler: -counter * 1.2, Mainshaft: box.mainshaft,
-      RangeSun: box.mainshaft, RangeCarrier: box.output, OutputShaft: box.output, RangeRing: box.range.actual ? box.output : 0,
-      RangePlanet_1: (box.output - box.mainshaft) * 1.6, RangePlanet_2: (box.output - box.mainshaft) * 1.6,
-      RangePlanet_3: (box.output - box.mainshaft) * 1.6, RangePlanet_4: (box.output - box.mainshaft) * 1.6,
-      SplitGearLo: input, SplitGearHi: input / 0.852, CentreDiff: line.sys.omega[line.body.transferCarrier],
-      ...mainSpeeds,
-    }
-    for (const [name, s] of this.spinners) {
-      if (name === 'Flywheel') s.angle = wrap(-t.engine.crank)
-      else s.angle = wrap(s.angle + (s.axis.z > 0.5 ? -1 : 1) * (speeds[name] ?? 0) * dt)
-    }
-    for (const [name, s] of this.spinners) {
-      // A part on a turning shaft turns with it already: only the difference.
-      const rel = s.angle - (s.parent && s.parent.axis.equals(s.axis) ? s.parent.angle : 0)
-      this.turnAbout(name, s.axis, rel, s.pivot)
-    }
-    const main = box.main.engaged ? ['N', 'L', '1', '2', '3', '4', 'R'][box.main.gear] : 'N'
-    this.slideTo('CollarMain', main, Math.min(1, dt * 25))
-    this.slideTo('CollarSplit', box.split.actual ? 'hi' : 'lo', Math.min(1, dt * 25))
-    this.slideTo('CollarRange', box.range.actual ? 'high' : 'low', Math.min(1, dt * 25))
-    this.slideTo('CollarCentreLock', line.lockIn(Lock.centre) ? 'locked' : 'open', Math.min(1, dt * 25))
-    this.slideTo('CollarFrontDrive', line.frontIn ? '8x8' : '8x4', Math.min(1, dt * 25))
-    this.slideTo('ClutchPressure', '', 1, t.clutchPedal * 0.02)
+    this.engineNow(t)
+    this.brakesNow(t)
+    const ease = Math.min(1, dt * 25)
+    // Collars stand on their shafts; one in a gear has its fork with it.
+    const gear = box.main.engaged ? String(MAIN_GEARS[box.main.gear]) : 'N'
+    for (const c of MAIN_COLLARS) this.slideTo(c, this.slides.get(c)?.stations[gear] === undefined ? 'N' : gear, ease)
+    const splitAt = box.split.actual ? 'hi' : 'lo', rangeAt = box.range.actual ? 'high' : 'low'
+    this.slideTo('SplitCylinderPiston', splitAt, ease)
+    this.slideTo('RangeCylinderPiston', rangeAt, ease)
+    this.slideTo('CollarSplit', splitAt, ease)
+    this.slideTo('CollarRange', rangeAt, ease)
+    this.slideTo('CollarCentreLock', line.lockIn(Lock.centre) ? 'locked' : 'open', ease)
+    this.slideTo('CollarFrontDrive', line.frontIn ? '8x8' : '8x4', ease)
+    for (let x = 1; x <= AXLES; x++) this.slideTo(`LockCollar_${x}`, line.lockIn(Lock.axle1 + x - 1) ? 'locked' : 'open', ease)
+    // The clutch let go by its pedal: the fork pushes the bearing onto the diaphragm's fingers, which draws the plates apart.
+    for (const n of ['ClutchPressure', 'ClutchCentre', 'ReleaseBearing']) this.travelTo(n, t.clutchPedal)
+    this.turn('ReleaseFork', X, t.clutchPedal * 9 * DEG)
+    for (const n of ['FootValvePiston_Front', 'FootValvePiston_Rear', 'FootValvePlunger']) this.travelTo(n, d.brake)
+    // The steering box: the pitman arm's sector and the ball nut's rack move together.
+    this.set('SteeringPiston', (_, n) => { n.position.z += SECTOR_RADIUS * link.pitman })
     // Links, dampers and propshafts last, from where their ends are now.
     this.root.updateMatrixWorld(true)
     for (const a of this.aims) {
       if (a.spin >= 0) {
-        const p = PROP_PINION[a.spin]
-        const w = p < 0 ? box.output : line.sys.omega[line.body.pinion[p]]
-        a.node.userData.angle = wrap(Number(a.node.userData.angle ?? 0) + w * dt)
+        a.node.userData.angle = angle[PROP_SHAFT[a.spin]]
       }
       this.aim(a)
     }
@@ -400,11 +423,73 @@ export class TruckPoser {
     }
   }
 
-  /** Slides a collar or button to a station (eased by `k`, 0 to 1), or by `extra` along its axis when no station is named. */
-  private slideTo(name: string, station: string, k: number, extra = 0) {
+  /** The engine's pistons, rods, valve gear and burning fuel at the crank's angle. */
+  private engineNow(t: Truck) {
+    const crank = t.engine.crank
+    const stage = t.engine.brakeActive ? Math.round(t.drive.engineBrake) : 0
+    for (const p of this.engineParts) {
+      const n = p.rest.node, c = p.cylinder
+      n.position.copy(p.rest.position)
+      if (p.kind === 'piston') {
+        const up = pistonPin(c, crank) - pistonPin(c, 0)
+        n.position.x += up * Math.sin(c.lean)
+        n.position.y += up * Math.cos(c.lean)
+      } else if (p.kind === 'rod') {
+        // From its crank pin (the node's origin) to its piston's pin on the cylinder's line.
+        const x = pinX(c.throw, crank), y = pinY(c.throw, crank)
+        n.position.x += x - pinX(c.throw, 0)
+        n.position.y += y - pinY(c.throw, 0)
+        n.quaternion.copy(p.rest.quaternion).premultiply(this.q.setFromAxisAngle(Z, rodAngle(c, 0) - rodAngle(c, crank)))
+      } else if (p.kind === 'valve') n.position.addScaledVector(p.axis, valveLift(c, p.valve, crank, stage))
+      else if (p.kind === 'pushrod') n.position.addScaledVector(p.axis, camLift(c, p.valve, crank) / VALVE_GEAR.rocker)
+      else if (p.kind === 'rockerarm') {
+        n.quaternion.copy(p.rest.quaternion).premultiply(this.q.setFromAxisAngle(p.axis, (p.turn * camLift(c, p.valve, crank)) / VALVE_GEAR.valveArm))
+      } else if (p.kind === 'vspring') {
+        // Squeezed along the bank's lean, which none of the node's own axes follows: 1 + (k − 1) a aᵀ, set as a matrix.
+        const k = -valveLift(c, p.valve, crank, stage) / p.length, a = p.axis, r = p.rest.position
+        n.matrixAutoUpdate = false
+        n.matrix.set(1 + k * a.x * a.x, k * a.x * a.y, k * a.x * a.z, r.x, k * a.y * a.x, 1 + k * a.y * a.y, k * a.y * a.z, r.y,
+          k * a.z * a.x, k * a.z * a.y, 1 + k * a.z * a.z, r.z, 0, 0, 0, 1)
+        n.matrixWorldNeedsUpdate = true
+      }
+    }
+    // Fuel burning from the top of the firing stroke for about 70° of the crank, as bright as the engine is working.
+    const load = t.engine.running ? Math.min(1, Math.max(0.12, t.engine.combustion / 2300)) : 0
+    for (const b of this.burns) {
+      const p = phaseOf(b.cylinder, crank)
+      const glow = p < 1.22 ? Math.sin((Math.PI * p) / 1.22) * load : 0
+      // Drawn away to nothing between firings; whether it shows at all is the view's choice (`visible`).
+      b.mesh.scale.setScalar(glow > 0.01 ? 0.5 + 0.5 * Math.min(1, p / 0.4) : 1e-4)
+      b.own.emissiveIntensity = 3.5 * glow
+    }
+  }
+
+  /** The brakes: each chamber's rod and springs, its slack adjuster and cam, and the shoes the cam spreads. */
+  private brakesNow(t: Truck) {
+    if (!this.brakeParts.length) return
+    for (const p of this.brakeParts) {
+      const n = p.rest.node, stroke = t.brakes.stroke(p.wheel)
+      if (p.kind === 'rod_push') n.position.copy(p.rest.position).addScaledVector(p.axis, stroke)
+      else if (p.kind === 'scam') n.quaternion.copy(p.rest.quaternion).multiply(this.q.setFromAxisAngle(p.axis, (p.turn * stroke) / SLACK_ARM))
+      else if (p.kind === 'shoe') {
+        n.quaternion.copy(p.rest.quaternion).multiply(this.q.setFromAxisAngle(p.axis, p.turn * SHOE_SWING * Math.min(1, stroke / rodStroke(TOUCH_BAR))))
+      } else if (p.kind === 'rod_spring') n.scale.z = p.rest.scale.z * (1 - stroke / p.length)
+      else if (p.kind === 'park_spring') n.scale.z = p.rest.scale.z * (1 + (t.brakes.springOut(p.wheel) * rodStroke(12)) / p.length)
+    }
+  }
+
+  /** Slides a part its travel times `share` (0 to 1) along its axis. */
+  private travelTo(name: string, share: number) {
+    const s = this.travels.get(name)
+    if (!s) return
+    s.rest.node.position.copy(s.rest.position).addScaledVector(this.v.copy(s.axis).applyQuaternion(s.rest.quaternion), s.travel * share)
+  }
+
+  /** Slides a collar or button to a station (eased by `k`, 0 to 1). */
+  private slideTo(name: string, station: string, k: number) {
     const s = this.slides.get(name)
     if (!s) return
-    const goal = station ? (s.stations[station] ?? s.at) : extra
+    const goal = s.stations[station] ?? s.at
     s.at += (goal - s.at) * k
     this.set(name, (r, n) => n.position.copy(r.position).addScaledVector(this.v.copy(s.axis).applyQuaternion(r.quaternion), s.at))
   }
@@ -484,12 +569,10 @@ export class TruckPoser {
   }
 }
 
-/** A spinning part's pivot in its own axes: the middle of its own mesh, else its origin (a group's origin is on its axis). */
-function pivotOf(o: Object3D) {
-  const mesh = o as Mesh
-  if (!mesh.isMesh) return new Vector3()
-  mesh.geometry.computeBoundingBox()
-  return mesh.geometry.boundingBox!.getCenter(new Vector3())
+/** Which way a rod points, rad from straight up (positive to the truck's left): from its crank pin to its piston's. */
+function rodAngle(c: Cylinder, crank: number) {
+  const up = pistonPin(c, crank)
+  return Math.atan2(up * Math.sin(c.lean) - pinX(c.throw, crank), up * Math.cos(c.lean) - pinY(c.throw, crank))
 }
 
 /** Its parent's origin in a node's own axes at rest (a needle turns about its gauge's middle). */
@@ -498,5 +581,4 @@ function parentOrigin(r: Rest) {
 }
 
 const axisOf = (a: unknown) => (Array.isArray(a) && a.length === 3 ? new Vector3(Number(a[0]), Number(a[1]), Number(a[2])) : Z.clone())
-const wrap = (a: number) => (a > 1e4 || a < -1e4 ? a % (2 * Math.PI) : a)
 const clamp = (v: number, m: number) => Math.max(-m, Math.min(m, v))

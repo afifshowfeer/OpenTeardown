@@ -50,7 +50,7 @@ test('insides.glb hangs in model.glb: each top part names a node there, none is 
     const under = insides.nodes[i].extras?.under
     assert.ok(outside.has(under), `${insides.nodes[i].name}: under ${under}`)
   }
-  for (const name of ['Mainshaft', 'Countershaft', 'ClutchPlates', 'CollarMain', 'CentreDiff']) assert.ok(!outside.has(name) && nodes.has(name), name)
+  for (const name of ['Mainshaft', 'Countershaft', 'ClutchPlates', 'CollarMain_12', 'CentreDiff', 'Crankshaft', 'DiffCarrier_1', 'SteeringPiston', 'AirDryer']) assert.ok(!outside.has(name) && nodes.has(name), name)
   // Every inside part the data names sits under a component that index.ts fetches them for.
   const fetchedFor = JSON.parse(read('index.ts').toString('utf8').match(/components: (\[[^\]]*\])/)![1].replaceAll("'", '"')) as string[]
   const parents = new Map(data.components.map(c => [c.id, c.parentId]))
@@ -70,7 +70,8 @@ test('the eight wheels share their meshes', () => {
 })
 
 test('every moving part carries its rig', () => {
-  const kinds = new Set(['axle', 'steer', 'spin', 'leaf', 'beam', 'prop', 'link', 'damper', 'slide', 'hinge', 'lever', 'positions', 'needle', 'crank', 'ballast', 'fixed', 'rocker'])
+  const kinds = new Set(['axle', 'steer', 'spin', 'leaf', 'beam', 'prop', 'link', 'damper', 'slide', 'hinge', 'lever', 'positions', 'needle', 'crank', 'ballast', 'fixed', 'rocker',
+    'piston', 'rod', 'burn', 'valve', 'vspring', 'pushrod', 'rockerarm', 'shoe', 'scam', 'rod_push', 'rod_spring', 'park_spring'])
   for (const n of everyNode) {
     const rig = n.extras?.rig
     if (rig !== undefined) assert.ok(kinds.has(rig), `${n.name}: unknown rig ${rig}`)
@@ -92,7 +93,7 @@ test('every moving part carries its rig', () => {
   assert.deepEqual(nodes.get('Spring_1L')?.extras?.shapeKeys, { Bump: SUSPENSION.frontBump, Rebound: SUSPENSION.frontRebound })
   for (const s of ['L', 'R']) assert.equal(rig(`Beam_${s}`), 'beam')
   for (let n = 1; n <= 5; n++) assert.equal(rig(`Prop_${n}`), 'prop')
-  for (const name of ['CollarSplit', 'CollarMain', 'CollarRange', 'CollarCentreLock', 'CollarFrontDrive']) assert.equal(rig(name), 'slide', name)
+  for (const name of ['CollarSplit', 'CollarMain_34', 'CollarMain_12', 'CollarMain_LR', 'CollarRange', 'CollarCentreLock', 'CollarFrontDrive']) assert.equal(rig(name), 'slide', name)
   for (const name of ['Pedal_Clutch', 'Pedal_Brake', 'Pedal_Accelerator', 'Door_L', 'Door_R']) assert.equal(rig(name), 'hinge', name)
   assert.equal(rig('GearLever'), 'lever')
   assert.equal(rig('SteeringWheel'), 'spin')
@@ -120,13 +121,18 @@ test('the outline covers the body, each axle and each beam, on drawn parts, insi
 })
 
 test('the model stays within its budget', () => {
-  let triangles = 0
-  for (const file of [model, insides]) {
+  const triangles = (file: typeof model) => {
+    let sum = 0
     for (const n of file.nodes) {
       if (n.mesh === undefined) continue
-      for (const p of file.meshes[n.mesh].primitives) triangles += file.accessors[p.indices!].count / 3
+      for (const p of file.meshes[n.mesh].primitives) sum += file.accessors[p.indices!].count / 3
     }
+    return sum
   }
-  assert.ok(triangles <= 300_000, `${triangles} triangles`)
-  assert.ok(model.meshes.length + insides.meshes.length <= 400, `${model.meshes.length + insides.meshes.length} meshes`)
+  // The truck everyone loads; and its insides, loaded and drawn only by a view that opens a casing.
+  assert.ok(triangles(model) <= 300_000, `${triangles(model)} triangles`)
+  assert.ok(model.meshes.length <= 400, `${model.meshes.length} meshes`)
+  assert.ok(triangles(insides) <= 350_000, `${triangles(insides)} triangles inside`)
+  assert.ok(insides.meshes.length <= 400, `${insides.meshes.length} meshes inside`)
+  assert.ok(read('model.glb').length <= 6e6 && read('insides.glb').length <= 5e6, 'the files stay within the plan\'s sizes')
 })
