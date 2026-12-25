@@ -1,6 +1,25 @@
 import { useEffect, useRef } from 'react'
 import { currentDriver, currentTruck, useDrive } from '../sim/driveStore.ts'
 import { Assist } from '../sim/assists.ts'
+import type { Driver } from '../sim/driveHand.ts'
+import type { Truck } from '../sim/truck.ts'
+
+/** Whose lever the gate works: the test drive's by default; a working view's bench (TRUCK.md phase 11) when given. */
+export interface LeverSource {
+  truck: () => Truck | null
+  driver: () => Driver | null
+  assist: number
+}
+
+const DRIVE_SOURCE = { truck: currentTruck, driver: currentDriver }
+
+/** The source's truck and driver, read fresh each time (the bench's are made when its view opens). */
+function useSource(source?: LeverSource) {
+  const driveAssist = useDrive((s) => s.assist)
+  const ref = useRef<{ truck: () => Truck | null; driver: () => Driver | null }>(DRIVE_SOURCE)
+  ref.current = source ?? DRIVE_SOURCE
+  return { assist: source ? source.assist : driveAssist, src: ref }
+}
 
 /**
  * The gear lever's gate on the screen (TRUCK.md phase 9 step 2): six slots in an H, R and L on the left, 1/5 and 2/6 in
@@ -9,8 +28,8 @@ import { Assist } from '../sim/assists.ts'
  * the range switch (a slide, low and high) and the splitter button (lo and hi), as on the real lever. At Automatic the
  * gate is the selector: D forward, R reverse, L low held, N the middle.
  */
-export default function HGate({ size = 'normal' }: { size?: 'normal' | 'large' }) {
-  const assist = useDrive((s) => s.assist)
+export default function HGate({ size = 'normal', source }: { size?: 'normal' | 'large'; source?: LeverSource }) {
+  const { assist, src } = useSource(source)
   const gate = useRef<HTMLDivElement>(null)
   const knob = useRef<HTMLDivElement>(null)
   const rangeBtn = useRef<HTMLButtonElement>(null)
@@ -25,14 +44,15 @@ export default function HGate({ size = 'normal' }: { size?: 'normal' | 'large' }
     let raf = 0
     const frame = () => {
       raf = requestAnimationFrame(frame)
-      const t = currentTruck()
+      const t = src.current.truck()
       const k = knob.current
       if (!t || !k) return
       const x = auto ? t.controls.leverX : t.shifter.x
       const y = auto ? t.controls.leverY : t.shifter.y
       k.style.left = `${50 + x * 36}%`
       k.style.top = `${50 - y * 36}%`
-      const d = currentDriver().sw
+      const d = src.current.driver()?.sw
+      if (!d) return
       if (rangeBtn.current) {
         rangeBtn.current.textContent = d.range ? 'HI' : 'LO'
         rangeBtn.current.setAttribute('aria-pressed', String(d.range === 1))
@@ -71,7 +91,7 @@ export default function HGate({ size = 'normal' }: { size?: 'normal' | 'large' }
         if (onButton) return
         e.currentTarget.setPointerCapture(e.pointerId)
         const p = at(e)
-        currentDriver().drag(p.x, p.y, true)
+        src.current.driver()?.drag(p.x, p.y, true)
       }}
       onPointerMove={(e) => {
         const pr = press.current
@@ -81,7 +101,7 @@ export default function HGate({ size = 'normal' }: { size?: 'normal' | 'large' }
         }
         if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
         const p = at(e)
-        currentDriver().drag(p.x, p.y, true)
+        src.current.driver()?.drag(p.x, p.y, true)
       }}
       onPointerUp={(e) => {
         const pr = press.current
@@ -89,9 +109,9 @@ export default function HGate({ size = 'normal' }: { size?: 'normal' | 'large' }
         if (!pr.dragging) return
         const p = at(e)
         // Let go in a slot: the detent holds it; at Automatic the selector stays where it was put.
-        currentDriver().drag(auto ? Math.round(p.x) : p.x, auto ? Math.round(p.y) : p.y, false)
+        src.current.driver()?.drag(auto ? Math.round(p.x) : p.x, auto ? Math.round(p.y) : p.y, false)
       }}
-      onPointerCancel={() => currentDriver().drag(0, 0, false)}
+      onPointerCancel={() => src.current.driver()?.drag(0, 0, false)}
     >
       <svg viewBox="0 0 100 100" aria-hidden>
         <path d="M 14 14 V 86 M 50 14 V 86 M 86 14 V 86 M 14 50 H 86" className="tk-gate-slots" />
@@ -104,9 +124,9 @@ export default function HGate({ size = 'normal' }: { size?: 'normal' | 'large' }
         {!auto && (
           <>
             <button ref={rangeBtn} className="tk-knob-range" aria-label="Range switch (low, high)" title="Range switch"
-              onClick={() => { if (!press.current.dragging || !press.current.onButton) currentDriver().toggleRange() }}>LO</button>
+              onClick={() => { if (!press.current.dragging || !press.current.onButton) src.current.driver()?.toggleRange() }}>LO</button>
             <button ref={splitBtn} className="tk-knob-split" aria-label="Splitter button (lo, hi)" title="Splitter button"
-              onClick={() => { if (!press.current.dragging || !press.current.onButton) currentDriver().toggleSplit() }}>lo</button>
+              onClick={() => { if (!press.current.dragging || !press.current.onButton) src.current.driver()?.toggleSplit() }}>lo</button>
           </>
         )}
       </div>
@@ -115,12 +135,12 @@ export default function HGate({ size = 'normal' }: { size?: 'normal' | 'large' }
 }
 
 /** + and − beside the gate: at Helped the next of the 18 gears, at Automatic one up or down. */
-export function PlusMinus() {
-  const assist = useDrive((s) => s.assist)
+export function PlusMinus({ source }: { source?: LeverSource } = {}) {
+  const { assist, src } = useSource(source)
   if (assist === Assist.real) return null
   const shift = (dir: 1 | -1) => {
-    const t = currentTruck()
-    if (t) currentDriver().shift(dir, t)
+    const t = src.current.truck()
+    if (t) src.current.driver()?.shift(dir, t)
   }
   return (
     <div className="tk-plusminus" role="group" aria-label="Gear up or down">
