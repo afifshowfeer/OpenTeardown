@@ -128,8 +128,11 @@ export function autoLevel(env: { touch: boolean; cores?: number; memoryGb?: numb
   return kind === 'none' ? 'light' : kind === 'built-in' ? 'medium' : 'full'
 }
 
-/** What a chip turned out to manage (Lowering): `auto` goes no higher on it, until `KEEP` ms later, when it gets another try. */
-export interface Learned { chip: string; level: GraphicsLevel; on: number }
+/**
+ * What a chip turned out to manage: `auto` goes no higher on it, until `KEEP` ms later, when it gets another try. `rung`:
+ * the governor's rung there (quality.ts, perf revamp phase 7b), where the next visit starts.
+ */
+export interface Learned { chip: string; level: GraphicsLevel; on: number; rung?: string }
 export const KEEP = 7 * 24 * 3600 * 1000
 
 /** The lower of the two levels, if what was learned was learned on this chip and lately. */
@@ -306,8 +309,9 @@ const TRY_HOLDS = 4
  * every screen frame on a 120 Hz phone is twice the work for nothing the eye wants; one late now and then on a 60 Hz screen
  * is a stutter. So frames come every `every` screen frames: as near 60 a second as the screen's rate divides evenly (120 Hz:
  * every second; 90: every second, 45 a second; 60 or slower: every one), or, where even that cannot be held with no
- * sharpness left to give (`struggling`: DynamicResolution), half as often: a steady 30, never between. From 30 it tries 60
- * again now and then, waiting twice as long each time that fails. Pure arithmetic: the time of each screen frame goes in.
+ * sharpness left to give (`struggling`: DynamicResolution), half as often: a steady 30, never between; on a 120 Hz screen a
+ * steady 40 (every third frame) comes first (perf revamp phase 7b). From there it tries 60 again now and then, waiting
+ * twice as long each time that fails. Pure arithmetic: the time of each screen frame goes in.
  *
  * A clock that stands still (the tools' held clock: docs/revamp/chrome.mjs) draws every frame, as before.
  */
@@ -316,8 +320,10 @@ export class FramePacer {
   screenMs = AIM
   /** Screen frames to each drawn frame. */
   every = 1
-  /** At half the rate (30 a second on a 60 Hz screen). */
+  /** Slowed: at half the rate (30 a second on a 60 Hz screen), or on a 120 Hz screen at 40 first. */
   halved = false
+  /** How far slowed: 0 not, 1 the first step (40 on 120 Hz, else 30), 2 the second (30 on 120 Hz). */
+  private slow = 0
   private readonly seen = new Float32Array(60)
   private readonly sorted = new Float32Array(60)
   private n = 0
@@ -338,7 +344,7 @@ export class FramePacer {
         this.sorted.set(this.seen)
         this.sorted.sort()
         this.screenMs = this.sorted[Math.floor(this.sorted.length / 10)]
-        this.every = this.base() * (this.halved ? 2 : 1)
+        this.every = this.paced()
       }
     }
     if (!(gap > 0.5)) return true
@@ -352,6 +358,17 @@ export class FramePacer {
     return Math.max(1, Math.round(AIM / this.screenMs))
   }
 
+  /** The steps down from the full rate: on a screen drawn every second frame (120 Hz), every third (40) then fourth (30). */
+  private steps() {
+    const b = this.base()
+    return b === 2 ? [2, 3, 4] : [b, b * 2]
+  }
+
+  private paced() {
+    const steps = this.steps()
+    return steps[Math.min(this.slow, steps.length - 1)]
+  }
+
   /**
    * A drawn frame, `ms` after the last; whether frames are late with nothing left to give, and whether the rate may be halved
    * (not on Auto while there is a level below: that comes first). True when the rate changes.
@@ -360,19 +377,29 @@ export class FramePacer {
     if (ms > 250) return false
     const s = ms / 1000
     this.since += s
+    const steps = this.steps()
+    // The next step down must still be 30 a second or more.
+    const deeper = this.slow + 1 < steps.length && steps[this.slow + 1] * this.screenMs < 1000 / 30 + 1
     if (this.halved) {
+      // At 40 on a 120 Hz screen and still late: on to 30.
+      this.lateFor = struggling && mayHalve && deeper ? this.lateFor + s : 0
+      if (this.lateFor >= HALVE_AFTER) {
+        this.slow++
+        return this.set()
+      }
       if (this.since < this.wait) return false
       this.halved = false
+      this.slow = 0
       this.trying = true
       return this.set()
     }
-    // Half of the full rate must still be 30 a second or more.
-    const may = mayHalve && this.base() * 2 * this.screenMs < 1000 / 30 + 1
+    const may = mayHalve && deeper
     this.lateFor = struggling && may ? this.lateFor + s : 0
     if (may && this.lateFor >= (this.trying ? TRY_FAILS : HALVE_AFTER)) {
       if (this.trying) this.wait = Math.min(BACK_MOST, this.wait * 2)
       this.trying = false
       this.halved = true
+      this.slow = 1
       return this.set()
     }
     if (this.trying && this.since >= TRY_HOLDS) {
@@ -383,7 +410,7 @@ export class FramePacer {
   }
 
   private set() {
-    this.every = this.base() * (this.halved ? 2 : 1)
+    this.every = this.paced()
     this.since = this.lateFor = 0
     return true
   }

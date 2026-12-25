@@ -6,6 +6,7 @@ import { LAYERS } from './worldGround.ts'
 import { loadGlb, loadJson } from './worldData.ts'
 import { replace } from './shaderPatch.ts'
 import { BOUNCE } from './worldSky.ts'
+import { sightReactions } from '../sim/sightReactions.ts'
 
 /**
  * The sights along the roads (world/wb/zones/sights.py says what they are; bake_sights.py writes them): everything that
@@ -105,6 +106,8 @@ interface Placed {
   /** How far its fade has gone, 0 to 1 (1: none going on), and what it is: a change, coming or going. */
   fade: number
   fading: 'change' | 'in' | 'out' | null
+  /** Moved by a reaction (a sheep stepped away, the rocking stone swinging) and not yet put back. */
+  reacted?: boolean
 }
 
 /**
@@ -217,6 +220,7 @@ export class Sights {
     const next = this.waiting.shift()
     if (next) this.put(next.kind, next.version, next.geometry)
     const turnNow = this.frame++ % SHARE
+    const react = sightReactions
     for (let i = 0; i < this.placed.length; i++) {
       const p = this.placed[i]
       if (i % SHARE === turnNow) {
@@ -229,6 +233,27 @@ export class Sights {
         moveAt(p.move, t, matrix).premultiply(p.base)
         this.batch.setMatrixAt(p.id, matrix)
         if (p.fading === 'change') this.batch.setMatrixAt(p.twin, matrix)
+      } else if (react && (p.version < 3 || p.fading === 'out')) {
+        // A sheep stepped away, the rocking stone swinging (sightReactions.ts; the island's x, y are glTF's x, -z).
+        const sheep = react.sheepAt(i), rock = sheep ? null : react.rockAt(i)
+        const was = p.reacted
+        if (sheep && (sheep.dx || sheep.dy)) {
+          matrix.makeTranslation(sheep.dx, sheep.dz, -sheep.dy).multiply(p.base)
+          p.reacted = true
+        } else if (rock && rock.angle) {
+          turn.setFromAxisAngle(axis.set(rock.ax, 0, -rock.ay), rock.angle)
+          matrix.makeRotationFromQuaternion(turn)
+          pivot.makeTranslation(p.x, p.y, p.z)
+          matrix.premultiply(pivot).multiply(unpivot.makeTranslation(-p.x, -p.y, -p.z)).multiply(p.base)
+          p.reacted = true
+        } else {
+          matrix.copy(p.base)
+          p.reacted = false
+        }
+        if (p.reacted || was) {
+          this.batch.setMatrixAt(p.id, matrix)
+          if (p.fading === 'change') this.batch.setMatrixAt(p.twin, matrix)
+        }
       }
     }
     this.stepFades(dt)
@@ -290,6 +315,8 @@ export class Sights {
 }
 
 const matrix = new Matrix4()
+const pivot = new Matrix4()
+const unpivot = new Matrix4()
 
 /** The geometries of one file, by name, their colours and surfaces under names three.js does nothing with. */
 async function versions(file: string) {

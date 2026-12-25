@@ -24,7 +24,9 @@ test('physics cost: at most 120 ground lookups a millisecond, and a 60 Hz frame 
   // In the rock garden the easy line over the rock crawl's staircase (phase 8A); elsewhere along the road.
   const easy = (terrain.rockField!.header as unknown as { lines: Record<string, [number, number][]> }).lines.easy
   const crawl = makePath(easy.map((p) => p[0]), easy.map((p) => p[1]), 0)
-  for (const [road, offset, from, kmh, gear] of [['forest_trail', -1, 600, 30, 2], ['rock_garden', 0, 40, 6, 1], ['long_straight', -1, 200, 60, 3]] as const) {
+  // The ridge descent close by its barriers: the most fitted pieces anywhere (task 10 phase 2, about two a metre of rail).
+  for (const [road, offset, from, kmh, gear] of [['forest_trail', -1, 600, 30, 2], ['rock_garden', 0, 40, 6, 1], ['long_straight', -1, 200, 60, 3],
+    ['ridge_descent', 2.2, 300, 40, 2]] as const) {
     terrain.height = (x, y) => { lookups++; return height(x, y) }
     const d = new AutoDrive(new TestDrive(geometry, terrain, {}), road === 'rock_garden' ? crawl : roadPath(roads, [road], offset), { speedKmh: kmh, gear })
     d.rollingStart(from, kmh, gear)

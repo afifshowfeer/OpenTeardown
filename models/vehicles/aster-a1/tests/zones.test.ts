@@ -274,7 +274,7 @@ test('road edges: a car that has run onto the land beside a road crawls back up 
   // metre short at 5 km/h). Each run: 15 m along the land past the shoulder, then 30 m easing back across to the
   // lane (about 7°), at 5 km/h in first.
   const { terrain, roads } = world()
-  const runs: [string, number, -1 | 1][] = [['west_link', 120, -1], ['west_link', 230, 1], ['long_straight', 300, -1], ['long_straight', 600, 1],
+  const runs: [string, number, -1 | 1][] = [['west_link', 120, -1], ['west_link', 230, 1], ['long_straight', 300, -1], ['long_straight', 620, 1], // 620 m: the 600 m board stands on this line (felt since task 10 phase 2)
     ['town_link', 280, 1], ['slalom', 150, 1]]
   for (const [name, s0, side] of runs) {
     const r = roads.roads.find((x) => x.name === name)!
