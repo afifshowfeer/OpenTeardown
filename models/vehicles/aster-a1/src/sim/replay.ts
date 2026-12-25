@@ -100,7 +100,7 @@ export class Replay {
    * `REPLAY_RATE` samples a second, on average that many when frames come faster). A frame from earlier than the
    * newest sample (the simulation was reset) starts the recording again.
    */
-  record(f: TestDriveFrame, car: ReplayCar, movables?: Movables) {
+  record(f: TestDriveFrame, car: ReplayCar, movables?: Pick<Movables, 'place' | 'hits' | 'home'>) {
     if (this.count) {
       const last = this.end
       if (f.time < last) this.clear()

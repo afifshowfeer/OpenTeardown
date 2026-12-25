@@ -29,6 +29,13 @@ export const TYRE = {
   /** Vertical stiffness, N/m, and a little damping, N·s/m. */
   stiffness: 200_000,
   damping: 400,
+  /** Squashed past `hard`, m, the sidewall gives back only `rebound` of the spring beyond it coming up (its rubber's loss, a
+   *  landing's, decision 5); past `rim` the rim meets the ground through the folded tyre, `rimStiffness` N/m more, also
+   *  giving back `rebound`. Standing, a tyre is squashed 1.4-1.7 cm; driving rarely past 4 (task 10 phase 4, *provisional*). */
+  hard: 0.04,
+  rim: 0.085,
+  rimStiffness: 2_000_000,
+  rebound: 0.3,
   /** Load at which the surface's μ applies; μ falls 8 % per doubling of load from here. */
   nominalLoad: 3000,
   loadSensitivity: Math.log2(0.92),

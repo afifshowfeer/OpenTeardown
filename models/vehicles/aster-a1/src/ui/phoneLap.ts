@@ -33,7 +33,7 @@ export interface LapReport {
     touch: boolean
     chip: string
   }
-  graphics: { choice: string; level: string; canvas: [number, number] | null; dpr: number | null; calls: number | null; triangles: number | null }
+  graphics: { choice: string; level: string; rung?: string | null; auto?: string | null; canvas: [number, number] | null; dpr: number | null; calls: number | null; triangles: number | null }
   speed: number
   whole: FrameStats
   /** Main-thread time per frame round the render (the world's own figure), mean, ms. */
@@ -75,7 +75,7 @@ export function frameStats(times: number[]): FrameStats {
 
 const round = (x: number) => Math.round(x * 100) / 100
 
-interface WorldStats { calls?: number; triangles?: number; busyMs?: number; dpr?: number; pixels?: [number, number]; level?: string }
+interface WorldStats { calls?: number; triangles?: number; busyMs?: number; dpr?: number; pixels?: [number, number]; level?: string; rung?: string; auto?: string | null }
 const worldStats = () => (window as { __worldStats?: WorldStats }).__worldStats
 
 let stop = false
@@ -194,6 +194,9 @@ async function makeReport(all: number[], busy: number[], perRoad: Map<string, { 
     graphics: {
       choice,
       level: w?.level ?? currentGraphics().level,
+      // What Auto chose and why (perf revamp phase 7b).
+      rung: w?.rung ?? null,
+      auto: w?.auto ?? null,
       canvas: w?.pixels ?? null,
       dpr: w?.dpr ?? null,
       calls: w?.calls ?? null,

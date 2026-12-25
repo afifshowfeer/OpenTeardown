@@ -169,9 +169,9 @@ test('terrain: surfaces, the sea, solids and the road network', { skip }, () => 
   // The sea: open water off the coast, not on land or on the beach road.
   assert.ok(g.inSea(0, -640) && g.inSea(700, 700))
   assert.ok(!g.inSea(0, -60) && !g.inSea(0, -480))
-  // Solids: the workshop in the yard; the same array comes back each call (no allocation).
+  // Solids: the workshop in the yard (fitted to its drawing as hulls since task 10 phase 2); the same array each call (no allocation).
   const near = g.solidsNear(-21, -45.5, 2)
-  assert.ok(near.some((s) => s.shape === 'box'))
+  assert.ok(near.some((s) => s.shape === 'box' || s.shape === 'hull'))
   assert.equal(g.solidsNear(-21, -45.5, 2), near)
   assert.equal(g.solidsNear(0, -60, 3).length, 0, 'the start is clear')
   // nearestRoad and featuresNear.

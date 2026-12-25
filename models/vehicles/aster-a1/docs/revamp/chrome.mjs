@@ -87,7 +87,11 @@ export async function openChrome({ phone = false, chip = 'fast', uncapped = fals
     await send('Page.enable')
     await send('Page.addScriptToEvaluateOnNewDocument', { source: STILL })
   }
-  await send('Emulation.setDeviceMetricsOverride', phone
+  // `phone: 'weak'` (perf revamp phase 7b): a lower-end phone, 720 x 1600 at 2x, the processor slowed 6 times; with the
+  // weak chip (the laptop's built-in one) for its graphics budget.
+  await send('Emulation.setDeviceMetricsOverride', phone === 'weak'
+    ? { width: 800, height: 360, deviceScaleFactor: 2, mobile: true }
+    : phone
     ? { width: 844, height: 390, deviceScaleFactor: 3, mobile: true }
     : { width: size?.[0] ?? 1280, height: size?.[1] ?? 720, deviceScaleFactor: size?.[2] ?? 1, mobile: false })
   if (network) {
@@ -101,7 +105,7 @@ export async function openChrome({ phone = false, chip = 'fast', uncapped = fals
   }
   if (phone) {
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
-    await send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await send('Emulation.setCPUThrottlingRate', { rate: phone === 'weak' ? 6 : 4 })
   }
   const close = async () => {
     send('Browser.close')

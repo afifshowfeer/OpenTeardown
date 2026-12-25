@@ -184,6 +184,152 @@ corner's own motion, the wheels' spin and the engine's flywheel; the engine's wo
 (on the rev limiter the frame's last step alone counted nothing). New recordings saved before a change to the simulation's
 state go to `docs/bugs/fixed/`, where `tests/void.test.ts` plays them and wants no event.
 
+### Phase 2: collision for everything (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 2, lane A, branch `feature/perf-collision`. Findings in that file's section 7.
+
+**Collision audit** (`docs/collision/audit.md`, `world/collision_audit.py`: felt against drawn, 0.2 to 1.4 m over the ground,
+4 cm cells; a row passes at IoU within one cell ≥ 0.9 and no felt edge more than 10 cm outside the drawn one):
+
+| | Phase 1's world | Phase 2 |
+|---|---|---|
+| Objects passing (of 320, besides 28 movables) | 169 | **320** |
+| Objects with nothing felt | 44 | **0** |
+| Solid scatter kinds passing (of 12) | 3 | **12** |
+| Sights passing (of 71, phase 3's; 6 more lie flat) | 5 | 5 |
+
+| Fuzz | Phase 1 (501.9 km, seed 15) | Phase 2 (505.0 km, seeds 16 and 17) |
+|---|---|---|
+| Falls, launches, NaN, safety-net resets | 0, 0, 0, 0 | **0, 0, 0, 0** |
+| Rightings (after a roll) | 59 | 40 |
+| Episodes ending stuck / blocked | 1,165 / 2,604 | 1,062 / 2,746 |
+
+`docs/physics/fuzz/2026-12-25-phase2-a/` and `-b/`.
+
+**What the build makes:** 7,393 convex pieces from 60 objects in `world/export/collision.bin` (2 cm integers, deflated:
+99 KB; as JSON 1.8 MB, which broke the first-load budget), replacing 329 hand-written solids. First load 29.77 MB (Full),
+17.94 MB (Light). The build's `collision` stage takes about 3.5 minutes.
+
+**Physics a frame** (this PC, best of 8 goes of 15 frames, `tests/cost.test.ts`): forest trail 1.08 ms, rock garden 0.83,
+long straight 0.51, ridge descent beside its barriers 0.61; 105 to 120 ground lookups a millisecond. The PC was slower that
+night: phase 1's own code on phase 1's world took 1.02 to 1.03 ms on the trail in the same lock hold (0.49 when phase 1 was
+measured), so the pieces add nothing measurable. To be timed again on a quiet PC.
+
+### Phase 3: the sights (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 3, lane A, branch `feature/perf-sights`. Findings in that file's section 7. *Provisional* where
+marked.
+
+**What the build makes:** the still sights fitted as phase 2's objects are: 5,173 pieces from 60 sight objects, and 33 grids
+of climbable tops (steps, plinths, low walls, the chapel's floor), in `world/export/collision_sights.bin` (85 KB), fetched
+after the first view, so the first load stays at 29.79 MB (Full) and 17.96 MB (Light). The sights' 65 hand-written solids are
+gone; the 12 animals keep their cylinders. The build's `collision` stage takes 8.4 minutes (it was 22 before `climbed` was
+done in one go).
+
+**Sights audit** (`docs/collision/sights/audit.md`, a picture of every sight by its name; 83 rows):
+
+| | Phase 2 | Phase 3 |
+|---|---|---|
+| Passing | 5 | **53** |
+| Animals (their cylinders, kept: they walk off) | - | 13 |
+| Moving parts (no solid) | - | 5 |
+| Lying flat (ground) | 6 | 6 |
+| Failing | 66 | 6: keep, windmill, chapel, old boat (worst gap 12 cm, one cell over), lighthouse (28 cm), sea arch (IoU 0.89) |
+
+**Drives** (`tests/sightDrives.test.ts`): 45 sights driven at from four sides at 20 km/h, 164 drives (16 sides have no land to
+start from: sea, steep ground or something standing there): none passes through a piece, none is thrown, none needs the safety net; the arches' three spans and the gateway
+are driven through without touching their sides. **Drawn = felt** on the tops: 164 rays cast onto 5 sights' meshes
+(`probes.json` `sight_tops`), height() within 6.4 mm (`tests/sightTops.test.ts`).
+
+**Physics a frame** (this PC, `tests/cost.test.ts` alone, two runs): forest trail 0.97 to 1.04 ms, rock garden 0.83 to 0.95,
+long straight 0.47 to 0.52, ridge descent 0.56; 105 to 120 ground lookups a millisecond: as phase 2.
+
+### Phase 4: the car's weight, flight and landing (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 4, lane A, branch `feature/perf-weight`. Findings in that file's section 7. *Provisional* where
+marked. No world build.
+
+**What changed in the car** (`src/sim/vehicle.ts`, `mass.ts`, `tyre.ts`): mass, centre and moments from a table of parts, the
+fuel and the people (the start is the design's figures; a load setting in Settings); the corners' weight and their being
+carried along act at their wheel centres, and the slide of each corner passes its tyre's turning about the wheel centre to
+the body (the spin is kept in the air; the tyres' forces balance about the whole car's centre); stops and hard-squashed tyres
+give back 30 %, a rim at 8.5 cm; righting by forces with the physics on. A few more sums per corner each step: no ground
+lookups added.
+
+| | Before | After |
+|---|---|---|
+| Pitch rate kept in the air (0.8 rad/s, 1.5 s) | 51 % | 100 % (1 %) |
+| Drops (0.5-4 m, level, nose down, on its side): bounce, settled | to 8 % (34 % off one side), 2 m and 4 m not settled in 4 s | at most 6.5 %, within 1.2 s, body at most 2.2 cm in |
+| Righting from its roof | 1 s animation, physics off | 2.2 s by forces |
+| Load to the front braking hard, over M·a·h/L | +10 % | +1.5 % |
+| Load to the outside cornering, over 2·M·a·h/track | +14 % | -3.7 % |
+| Fuzz 500 km: falls, launches, NaN, safety net | 0 (phase 2) | 0 |
+
+**Physics a frame** (this PC, `tests/cost.test.ts` alone, two runs): forest trail 0.52-0.53 ms, rock garden 0.42-0.43, long
+straight 0.34-0.35, ridge descent 0.37-0.39; ground lookups 106/105/120/108 a millisecond, as phase 3 (the PC was quieter than
+in phase 3's runs, so the lower times are not a gain).
+
+### Phase 6: the phone's processor (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 6, lane A, branch `feature/perf-main-thread` (`origin/main` with phase 4 merged). Findings in that
+file's section 7. *Provisional*: the phase's target is not met (below).
+
+**New tool:** `docs/performance/mainthread.mjs`: the scripted driver (`__testDrive.autodrive`) drives roads with the physics
+running, phone emulation (processor slowed 4 times) with the 60 a second cap on; Chrome's counters give the main thread's busy
+time, and `--profile` samples it and lists the costs by file, function and caller. `--main` puts the physics back on the page.
+
+**Profile at the start** (physics on the page, driving 50 km/h, Light): main thread busy 86 %, 15.8 ms a frame; the physics
+24 % of the main thread's work (their ground lookups 14 %), three.js drawing 39 % (setting uniforms for each material,
+`setProgram`, 23.5 %), the world's frame 12 %, React 2 %, garbage collection 0.2 %.
+
+**What changed:** the physics run in a Web Worker (`src/sim/carWorker.ts`, `carWorkerCore.ts`, `carLink.ts`, `framePack.ts`;
+see `TEST_DRIVE.md` 4.9). Same numbers to the last digit as on the page (`tests/physicsWorker.test.ts`); inputs to the answer
+13-14 ms, so one frame more between a key and the picture.
+
+| Same build, page (`--main`) against worker, 3 roads x 25 s | Page | Worker |
+|---|---|---|
+| Physics on the main thread, a frame | 3.0 ms (weak chip), 7.7 ms (fast chip: slow frames take more steps, which slow the frame) | 0.16 ms |
+| Frame time, mean / 99th percentile (weak chip) | 17.9 / 32.9 ms | 16.9 / 29.6 ms |
+| Frame time, mean / 99th percentile (fast chip) | 18.8 / 49.1 ms | 17.4 / 32.0 ms |
+| Main thread busy, a frame (weak chip) | 17.1 ms (95.6 %) | 14.4 ms (85.4 %) |
+| Main thread busy, a frame (fast chip) | 15.2 ms (81 %) | 15.7 ms (90.5 %) |
+
+The processor's time freed by the physics goes into drawing every frame at 60 and into waiting on the chip inside three.js's
+calls (counted as busy): the busy share falls 10 points on the weak chip and none on the fast one, against the 40 % asked. On
+the lap (physics paused) the worker changes nothing. What is left is drawing: about 56 draws and 40 shader programs a frame,
+each with its whole uniform list uploaded (three.js `WebGLUniforms.upload`, 2.2 ms a frame on the emulated phone), and the world
+turning under the car, so every object's matrix is worked out each frame. Fewer materials (shared ones in the world export) is
+the way to the rest; garbage (0.2 %) and React (2 %, 18 store updates a second while a challenge's clock runs) are already small.
+
+### Phase 7b: Auto that fits each device (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 7b, done by lane A after phase 6 (branch `feature/perf-auto` on `feature/perf-main-thread`).
+*Provisional* throughout: the user's phones have not reported on it yet.
+
+**What changed:** Auto no longer puts every phone on Light and leaves it there. `src/scene/quality.ts` sets the levels out as a
+ladder of rungs, `floor` (below Light: sharpness to 1x, shadows 512 over 30 m, fewer trees and less grass, for phones that cannot
+hold 30 at Light), `light`, `light, shadows` (Medium's shadow map), `light, shadows, trees` (Medium's trees too), `medium`, `full`.
+The governor climbs a rung after 2 s on time at first (the start-up test), 8 s later on, with sharpness at its top and the main
+thread under 60 % of the frame; a try that makes frames late within 4 s is undone and that rung waits twice as long (to 160 s);
+6 s of late frames with nothing left to give step down a rung; never two changes within a second. The rung is remembered per
+chip, and the next visit starts there. What a rung changes is live (pixel ratio range, shadow map, scatter distances, grass, small
+things); textures and leaves' edges stay as chosen when the island opened. The frame pacer gives a steady 40 on 120 Hz screens
+before 30, and halves only at the floor. Show performance says what Auto chose and why ("Auto: light, 60 a second; the processor
+is busy: no room to climb; shadows 1024, grass 12,000"), and the phone report carries it. New weak-phone emulation
+(`chrome.mjs` `phone: 'weak'`, `mainthread.mjs --weak-phone`: 720 x 1600 at 2x, processor slowed 6 times, the built-in chip).
+Rules tested with made-up frame times (`tests/quality.test.ts`).
+
+| Device (driving, 2 roads x 30 s) | Auto chose | Why |
+|---|---|---|
+| Laptop, graphics card | Full, 60 | the top rung (as before) |
+| Laptop, built-in chip | Full, 60 (was Medium) | climbed: on time with room to spare |
+| Phone emulation (processor 4x slower) | Light, 60 | the processor is busy: no room to climb |
+| Weak phone emulation (6x, 720 x 1600) | floor, a steady 30 | frames late: stepped down, then the pacer halved |
+
+The cost of each setting alone (step 2's table) was not measured this session (runs kept short at the user's word); the ladder's
+order is judged from phase 7's figures. The Reno 14's own report is what tells whether it climbs above Light (it is held up by its
+graphics chip, where the emulation is held up by the processor).
+
 ## 8. Phase 5 of the physics and performance revamp: nothing seen building (2026-12-24)
 
 `PERF_PHYSICS_REVAMP.md` phase 5, lane B, branch `feature/perf-streaming`. All of it is drawing: the map, the roads, the
@@ -331,3 +477,34 @@ and driven: tree shadows on the trail as before, no seams where the map is drawn
 
 New tools: `docs/performance/draws.mjs` (every draw call of a frame, by pass and object), `capture.mjs --camera`, `--pip`,
 `--frames`, and the shadow map's redraws in `lap.mjs`.
+
+## 10. Phase 8 of the physics and performance revamp: proof (2026-12-25)
+
+Lane A, branch `feature/perf-proof` on phase 7b's `feature/perf-auto` (all of lane A's phases 2, 3, 4, 6 and 7b on top of `origin/main`
+422f088, which has phases 1, 5 and 7). Checks kept short at the user's word ("dont take so much time for tests"; each run at most about
+10 minutes): the fuzz over 505 km, not 10,000; the lap on three roads, not every road; **not done:** the 10-minute heat run, the drive of
+every road and sight with pictures every 150 m, and the user's phones (no report yet). *Provisional* where it says so.
+
+**Against the starting figures** (`PERF_PHYSICS_REVAMP.md` section 2; lap at 30 m/s, physics paused, production build; the start's lap ran
+every road, this one forest trail, rock garden and town link, so the means lean on the forest trail, the heaviest):
+
+| | Start (2026-12-23) | Now | Target |
+|---|---|---|---|
+| Full, graphics card | 2.7 ms mean, p99 6.3, worst 132 | 3.2 ms mean, p99 19.3, worst 106 (Fast 4G) | unchanged (met within the day's swing; p99 from the forest trail's streaming) |
+| Built-in chip, Medium | 8.0 to 11.8 ms, p99 13 to 23, worst 446 | 10.4 ms, p99 19.7, **worst 29** | (no target) |
+| Phone emulation, Light (4x slower) | 17.8 ms, p99 34.7, worst 363 | 19.3 ms, p99 40.6, worst 66 (59 after 2 s) | mean 11, p99 20, worst 50: **not met** |
+| Phone emulation, Auto | (Light) | 15.7 ms, p99 35.9, worst **415** (one, forest trail) | |
+| No visible building (Full, Fast 4G) | 13.8 % of frames with coarse land in view | 4.9 % (95.1 % clean); not blended all the way after 2 s on a road: 0 | 99.5 %: **not met** on this three-road run |
+| Fuzz | 2,003 km: falls 748, launches 840, NaN 0 | 504.8 km (273.9 off-road, seeds 81, 82): **falls 0, launches 0, NaN 0, safety-net resets 0**; rightings 31; sea 328 (driver went in) | zeros: met |
+| Collision audit | 34 of 356 solids pass | 385 pass, 6 fail (sights: four off by one 0.12 m cell, the sea arch's IoU 0.80), 58 of written kinds that are not solid | all: **6 short** (as phase 3) |
+| Physics | 0.86 ms a frame (rock garden) | about 1 ms on the PC (phase 2's figures); on a phone off the main thread (0.16 ms left there, phase 6) | met |
+| Tests | 317 | 462 pass, typecheck clean, build passes, `check.py` all passed | met |
+
+**Still open (provisional):**
+- The phone emulation's frame time is no better than at the start: the time phases 5 and 7 saved and phase 6 freed (the physics) goes
+  into drawing at the emulation's high sharpness (3x screen); phase 6 found three.js's own work for about 40 shader programs a frame the
+  largest part. Runs on different days swing; an A/B against `main` in turn was not run. The phones' reports decide.
+- The 415 ms frame under Auto on the forest trail is most likely Auto trying a rung up (a rung that changes the scatter distances rebuilds
+  them); not yet looked into. A change of rung should cost no more than a normal frame: worth a look before release.
+- The level-switch figure is lower than phase 5's on the whole lap most likely because this run is short and starts on the forest trail, the heaviest streaming, in a cold page (not looked into); the
+  slow-motion recording (phase 5) was not run again.

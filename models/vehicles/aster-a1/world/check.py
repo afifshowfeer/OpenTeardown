@@ -237,6 +237,43 @@ def game_reads(out):
     else:
         print("  skip  scatter.json against scatter.plan() (only with every zone, and a scatter export)")
 
+    # Collision from the drawn model (task 10 phase 2, wb/collision.py, docs/collision/kinds.md).
+    col_path = os.path.join(out, "collision.json")
+    check(os.path.exists(col_path), "collision.json: the world build worked out collision from the drawn model")
+    if os.path.exists(col_path):
+        col = json.load(open(col_path, encoding="utf-8"))
+        feats = json.load(open(os.path.join(out, "features.json"), encoding="utf-8"))["features"]
+        from wb import collision as wbc
+        fitted = wbc.read_bin(out)
+
+        def sound(f):
+            pts = np.array(f["points"], dtype=float)
+            return len(pts) >= 3 and np.isfinite(pts).all() and np.isfinite([f["z0"], f["z1"]]).all() and f["z1"] > f["z0"] + 0.1
+        bad = [f.get("from") for f in fitted if not sound(f)]
+        check(len(fitted) == col["pieces"] and not bad, f"collision: {len(fitted)} pieces in collision.bin from {col['objects'].get('solid', 0)} "
+              f"solid objects, every one a sound shape" + (f" ({bad[:3]})" if bad else ""))
+        # Signs are solid only when they say so; the sights' animals keep their hand-written solids (`hand`, phase 3).
+        live_hand = [f.get("name") or f["kind"] for f in feats if not f.get("fitted") and not f.get("hand")
+                     and ((f["kind"] in ("solid", "wall", "barrier") and f.get("solid", True) is not False)
+                          or (f["kind"] == "sign" and f.get("solid")))]
+        # Phase 3: the sights fitted too, and what a car climbs on them as ground (collision.bin's tops).
+        tops = getattr(wbc.read_bin, "tops", [])
+        n_tops = sum(f.get("tops", 0) for f in feats if f["kind"] in ("collision", "collision_late"))
+        sights_fit = sum(1 for f in fitted if not f["from"][0].isupper())
+        check(sights_fit > 500 and col["objects"].get("sight", 0) >= 50, f"collision: the sights fitted to their models "
+              f"({col['objects'].get('sight', 0)} objects, {sights_fit} pieces)")
+        tops_ok = all(t["cols"] >= 1 and t["rows"] >= 1 and np.isfinite(t["z"]).any() and np.isfinite([t["x0"], t["y0"], t["z0"]]).all() for t in tops)
+        check(len(tops) == n_tops and len(tops) >= 5 and tops_ok, f"collision: {len(tops)} climbable tops on the sights "
+              f"(steps, plinths, bases), every one sound")
+        animals = [f for f in feats if f.get("hand") and str(f.get("name", "")).startswith("sight_")]
+        check(len(animals) >= 12, f"collision: the sights' {len(animals)} animals keep their own solids")
+        check(not live_hand, f"collision: no hand-written solid left beside the fitted ones ({len(col['replaced'])} replaced, "
+              f"{len(col['undrawn'])} with nothing drawn switched off)" + (f": {live_hand[:5]}" if live_hand else ""))
+        if os.path.exists(sc_path):
+            sj = json.load(open(sc_path, encoding="utf-8"))["kinds"]
+            unfit = [k for k, v in sj.items() if v.get("solid") and "fit" not in v]
+            check(not unfit, f"collision: every solid scatter kind fitted to its model {unfit}")
+
 
 if os.path.isdir(out) and os.path.exists(os.path.join(out, "height.json")):
     game_reads(out)

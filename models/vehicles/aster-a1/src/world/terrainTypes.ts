@@ -46,6 +46,15 @@ export type Feature = { kind: string; [key: string]: any }
 export interface ScatterKind {
   count: number
   solid: null | { shape: 'cylinder'; radius: number; height: number } | { shape: 'ellipsoid'; radii: number[] } | { shape: 'box'; size: number[] }
+  /**
+   * The shape fitted to the kind's model by the world build (world/wb/collision.py, task 10 phase 2), at scale 1 in its own
+   * axes (turned by the placement's yaw): what the car meets, where present. `solid` still says how tall it is, and so which
+   * placements are low enough to be ground.
+   */
+  fit?:
+    | { shape: 'cylinder'; radius: number; height: number; offset: [number, number] }
+    | { shape: 'ellipsoid'; radii: [number, number, number]; offset: [number, number]; yaw: number }
+    | { shape: 'hull'; pieces: [number, number][][]; z0: number; height: number }
   /** Kinds some of which are low enough to drive over (lowThings.ts): their shape seen from above. */
   top?: { low_m: number; surface: string; step: number; origin: [number, number]; size: [number, number]; mm: number[] }
   /** [x, y, z, yaw, scale] */
@@ -67,4 +76,8 @@ export interface TerrainData {
   scatter?: ScatterJson | null
   /** Zone 4's rock crawl: its features.json entry (kind 'rock_field') and rock_field.bin, inflated. */
   rockField?: { header: Feature; bytes: Uint8Array } | null
+  /** Task 10 phase 2: every solid drawn object's pieces, its features.json entry (kind 'collision') and collision.bin, inflated. */
+  collision?: { header: Feature; bytes: Uint8Array } | null
+  /** Task 10 phase 3: the sights' pieces and climbable tops (kind 'collision_late', collision_sights.bin), inflated. */
+  collisionLate?: { header: Feature; bytes: Uint8Array } | null
 }
