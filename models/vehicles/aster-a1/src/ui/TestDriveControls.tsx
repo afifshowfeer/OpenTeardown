@@ -16,6 +16,7 @@ import TestDriveBar from './TestDriveBar.tsx'
 import BarButton from './BarButton.tsx'
 import { TOUCH } from './touchPrefs.ts'
 import { startBugRecorder } from './bugReport.ts'
+import { LoadingPanel } from './LoadingPanel.tsx'
 
 const td = () => useTestDrive.getState()
 
@@ -63,6 +64,8 @@ export default function TestDriveControls() {
   return (
     <>
       {busy && <span className="td-busy" role="status" aria-label="Loading" title="Loading" />}
+      {/* Words after a long wait (the island idle too: it waits for the car). */}
+      <LoadingPanel busy={!failed && (busy || worldState === 'idle')} />
       <Performance />
       <div className="td-messages" aria-live="polite">
         <ChallengeHud />

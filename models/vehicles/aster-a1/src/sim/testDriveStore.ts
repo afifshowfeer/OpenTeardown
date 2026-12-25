@@ -424,7 +424,7 @@ let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading:
  * The physics run in a worker (perf revamp phase 6) wherever the browser has workers, unless the address says
  * `?physics=main`; on the page in the tests (no `Worker` in Node) and where the worker would not start.
  */
-function physicsInWorker() {
+export function physicsInWorker() {
   if (workerGaveUp || typeof Worker === 'undefined' || typeof location === 'undefined') return false
   return new URLSearchParams(location.search).get('physics') !== 'main'
 }

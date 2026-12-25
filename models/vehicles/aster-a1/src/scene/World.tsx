@@ -71,6 +71,7 @@ import {
   chip, currentGraphics, currentLeaves, DynamicResolution, FramePacer, pacing, plainName, ScreenRate, seeChip, useGraphicsPrefs,
 } from './graphics.ts'
 import { currentRung, describe, Governor, RUNGS, rungIndex } from './quality.ts'
+import { noteIsland } from '../ui/loadWatch.ts'
 
 /**
  * The test drive's island (docs/TEST_DRIVE.md 3.5): terrain with levels of detail, roads and zones, trees and
@@ -243,6 +244,9 @@ export default function World() {
       }
       if (gone) return
       atmosphere.current = atmo
+      // For the loading panel: how much of the island has come in.
+      const { files, totals } = manifest as WorldManifest & { files?: Record<string, number>; totals?: { first_load_mb?: number; first_load_light_mb?: number } }
+      if (files) noteIsland(files, (half ? totals?.first_load_light_mb : totals?.first_load_mb) ?? null)
 
       // Sky, fog and light first, so the view is right while the land streams in.
       ownFog = useAir(atmo.fog)
