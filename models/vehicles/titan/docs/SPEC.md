@@ -128,6 +128,15 @@ precise enough to build from. The changes are provisional, like everything else 
 | Rear bump stops | none: an axle end could rise 0.275 m (trunnion bump 0.15 m plus the beam's twist) | `SUSPENSION.rearEndStop` **0.2 m**: each rear axle's end rises at most 0.2 m from static at its spring seat, against rubber stops under the rails | The model's clearance check: only 0.21 m of room lies between a rear axle housing and the rails above it. Phase 6 makes it a stop in the sim. |
 | Ballast height (drawn only) | on the frame (`massProps.ts`: bottom at 1.25 m) | on a bed **0.46 m** above the rails, bottom at 1.71 m | The 2.3 m wide block overhangs the bogie's tyres, which reach 1.59 m at full articulation and swing in over the rails as the axle rolls. The sim still has the block on the frame: phase 6 decides (raise it, about 0.46 m more laden CG height, or narrow it to fit between the tyres). |
 
+**Changed by the looks pass** (provisional; drawn only, the sim's figures are the same):
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Doors' hinge limits (about +Y) | `Door_L` [0, 70]°, `Door_R` [−70, 0]° | `Door_L` **[−70, 0]°**, `Door_R` **[0, 70]°** | The old signs swung each door into the cab. |
+| `Turbo` and `Fan` nodes' origins | at the truck's origin | on their own axes | Their `spin` rigs turn them about their origins. |
+| Cooling package | 1.1 m wide, top at 1.85 m: up through the cab floor into both footwells | 0.8 m wide between the rails, top at 1.43 m, under the floor; the fan in a drum shroud; the cab's tunnel 0.1 m longer over it | A cab-over's radiator sits under the cab. |
+| Rear lamp bar | one bar across, over the coupling | two halves, open over the coupling jaw; the plate holder on the right | A trailer's eye can reach the jaw. |
+
 **Added by phase 12** (provisional):
 
 | Figure | Before | Now | Why |
