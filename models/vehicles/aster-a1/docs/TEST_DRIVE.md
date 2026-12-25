@@ -927,6 +927,12 @@ Each phase ends with something to drive.
      still loading, how much of the island has come in and when its last file came (a slow network keeps them coming;
      a hang does not), the page's last errors, the graphics level, chip and browser, and two buttons: Reload, and Reload
      on Light with the physics on the page. A screenshot of it says what is stuck on a phone nobody can debug.
+   - The first screenshot of it (an Android phone, Mali-G615, 2026-12-25) showed the island all in for 42 s and stuck at
+     "Getting the island ready…", with one error: the sound handed Web Audio a value that is not a number. The throw
+     came every frame inside the canvas's frame, so the island's warm-up after it and the drawing never ran: the
+     screen stayed the sky's colour. Now the sound leaves such values out and cannot throw out of the frame, and a
+     camera or car not at a number, or such a sound value, is said once on the card (titled "Something went wrong",
+     shown after loading too), with the figures it came from, to find where the value starts.
 7. **Third round (2026-12-17).**
    - Reset is a small `↺` button, always on screen (touch bar and dock; Backspace). On a road it puts the car back
      on its wheels where it is (the same spot across the road, kept 1 m inside its edges, facing along it); on made

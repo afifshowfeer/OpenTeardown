@@ -18,6 +18,7 @@ import {
 import { Replay, copyFrame, type ReplayCar } from './replay.ts'
 import { watchFound, type FoundSight } from './found.ts'
 import { SightReactions, setSightReactions, sightReactions } from './sightReactions.ts'
+import { noteProblem } from '../ui/loadWatch.ts'
 import {
   Lights, newOutput, newTelltales, packLamps, telltales, unpackLamps, viewLights, type CabinOutput, type HeadSwitch, type LampOutput, type LightsView, type Side,
 } from './lights.ts'
@@ -914,6 +915,12 @@ function applyInputs(speed: number) {
   if (!sim) return
   const { pointer, abs } = useTestDrive.getState()
   combineInputs(inputs, keys, pointer, speed, pad, tilt)
+  // A control that is not at a number (a touch on a box of no size, a sensor) would make the whole car one, for good.
+  for (const k of ['throttle', 'brake', 'clutch', 'handbrake', 'steer'] as const) {
+    if (Number.isFinite(inputs[k])) continue
+    noteProblem(`input ${k}`, `Input not a number: ${k} (pointer ${pointer[k]}, keys ${keys[k]}, pad ${pad[k]})`)
+    inputs[k] = 0
+  }
   const i = sim.inputs
   i.throttle = inputs.throttle
   i.brake = inputs.brake

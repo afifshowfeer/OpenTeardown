@@ -40,12 +40,29 @@ export function noteError(text: string) {
   if (errors.length > KEEP_ERRORS) errors.shift()
 }
 
+/** Something that breaks the view without stopping the loading (a value that is not a number): the panel shows anyway. */
+let problem = false
+const told = new Set<string>()
+/** Notes a problem once per `key` (it may come every frame), and keeps the panel up even after loading. */
+export function noteProblem(key: string, text: string) {
+  if (told.has(key)) return
+  told.add(key)
+  problem = true
+  noteError(text)
+  console.warn(text)
+}
+
+/** Numbers as the panel shows them: three decimals, and what is not a number said plainly. */
+export const shown = (values: Record<string, number | ArrayLike<number> | undefined>) => Object.entries(values)
+  .map(([k, v]) => `${k} ${v === undefined ? 'none' : typeof v === 'number' ? +v.toFixed(3) : Array.from(v, (x) => +x.toFixed(3)).join(',')}`)
+  .join(', ')
+
 export function noteIsland(sizes: Record<string, number>, expectMb: number | null) {
   island = { sizes, expectMb }
 }
 
 export function loadReport() {
-  return { ...islandProgress(arrivals, island?.sizes ?? null), expectMb: island?.expectMb ?? null, errors: [...errors] }
+  return { ...islandProgress(arrivals, island?.sizes ?? null), expectMb: island?.expectMb ?? null, errors: [...errors], problem }
 }
 
 const said = (x: unknown) => (x instanceof Error ? `${x.name}: ${x.message}` : typeof x === 'string' ? x : (() => {
