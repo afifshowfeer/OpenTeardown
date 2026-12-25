@@ -403,13 +403,13 @@ A trailer, a flatbed body, new roads, damage, and any pull request into `main`.
 | 0 Baseline | **done 2026-12-25, merged (#59)** | On `feature/titan-revamp-base` (from 4541dcc) in `mod 2/OpenTeardown-truck-core`. Notes below |
 | 1 Quick fixes | **done 2026-12-25, merged (#59)** | Same branch |
 | 2 The V6 | **done 2026-12-25, merged (#59)** | Same branch. The layout, crank and fit; the drawing is still the six until phase 3, the sound until phase 10 |
-| 3, 4 Insides | **done 2026-12-25, PR #60 into `truck`** | On `feature/titan-insides`. Notes below |
-| 5 Engine and Steering views | **done 2026-12-25, PR #61 into `truck`** | On `feature/titan-views`, on top of the branch above. Notes below |
-| 6 Air and brakes | **done 2026-12-25, PR #62 into `truck`** | On `feature/titan-air`, on top of the branch above. Notes below |
-| 7 Body, lamps, guards | **done 2026-12-25, PR #63 into `truck`** | On `feature/titan-body`, on top of the branch above. Notes below |
-| 8 Controls | **done 2026-12-25, PR #64 into `truck`** | On `feature/titan-controls`, on top of the branch above. Notes below |
-| 9 Sound samples | **built 2026-12-25, PR #65 into `truck`; waits for the user's ears** | On `feature/titan-sound-samples`, on top of phase 8. Listening page: `truck-revamp/sound/listen.html` (double-click), and as a private artifact "Titan sound test" for the phone. Notes below |
-| 11 The cab inside | **done 2026-12-25, PR #66 into `truck`** | On `feature/titan-cab-inside`, on top of phase 9. Notes below |
+| 3, 4 Insides | **done 2026-12-25, merged (#60)** | On `feature/titan-insides`. Notes below |
+| 5 Engine and Steering views | **done 2026-12-25, merged (#61)** | On `feature/titan-views`, on top of the branch above. Notes below |
+| 6 Air and brakes | **done 2026-12-25, merged (#62)** | On `feature/titan-air`, on top of the branch above. Notes below |
+| 7 Body, lamps, guards | **done 2026-12-25, merged (#63)** | On `feature/titan-body`, on top of the branch above. Notes below |
+| 8 Controls | **done 2026-12-25, merged (#64)** | On `feature/titan-controls`, on top of the branch above. Notes below |
+| 9 Sound samples | **built 2026-12-25, merged (#65); waits for the user's ears** | On `feature/titan-sound-samples`, on top of phase 8. Listening page: `truck-revamp/sound/listen.html` (double-click), and as a private artifact "Titan sound test" for the phone. Notes below |
+| 11 The cab inside | **done 2026-12-25, merged (#66)** | On `feature/titan-cab-inside`, on top of phase 9. Notes below |
 | 12 Proof | **done 2026-12-26, PR #67 into `truck`** | On `feature/titan-proof`, on top of phase 11. Every target but the sound's (phase 10). Notes below. Merging stays the user's |
 | 10 | waits for the user's ears | after phase 9 |
 
