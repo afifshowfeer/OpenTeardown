@@ -55,10 +55,16 @@ export interface BenchReadout {
   brake: number
   clutchBrake: boolean
   /** Air, bar: the four circuits and the gallery; the compressor; the low warning. */
-  air: { front: number; rear: number; parking: number; aux: number; gallery: number; loaded: boolean; purging: boolean; low: boolean }
+  air: { leaks: boolean[]; front: number; rear: number; parking: number; aux: number; gallery: number; loaded: boolean; purging: boolean; low: boolean }
   /** Brakes: service demand 0 to 1, each chamber's pressure (bar), each drum's temperature (°C), the spring brakes. */
   service: number
   chambers: number[]
+  /** The foot valve's pressure asked for, its signal pipes, the relays' pipes (front and rear); the springs' chambers; the push rods, mm. */
+  demand: number[]
+  signal: number[]
+  line: number[]
+  springs: number[]
+  rods: number[]
   drums: number[]
   springOn: boolean
   park: number
@@ -113,10 +119,12 @@ export function readBench(b: Bench, note = ''): BenchReadout {
     leverX: t.shifter.x, leverY: t.shifter.y,
     clutch: t.clutchPedal, throttle: d.throttle, brake: d.brake, clutchBrake: t.clutch.brakeTorque > 1,
     air: {
-      front: air.frontService, rear: air.rearService, parking: air.parking, aux: air.auxiliary, gallery: air.gallery,
+      leaks: [0, 1, 2, 3].map((c) => air.leak(c) > 0), front: air.frontService, rear: air.rearService, parking: air.parking, aux: air.auxiliary, gallery: air.gallery,
       loaded: air.loaded, purging: air.purging, low: air.lowWarning,
     },
     service: br.service, chambers: Array.from({ length: WHEELS }, (_, i) => br.chamber(i)),
+    demand: [br.demand(0), br.demand(1)], signal: [br.signal(0), br.signal(1)], line: [br.line(0), br.line(1)],
+    springs: Array.from({ length: WHEELS }, (_, i) => br.springChamber(i)), rods: Array.from({ length: WHEELS }, (_, i) => br.stroke(i) * 1000),
     drums: Array.from({ length: WHEELS }, (_, i) => br.drumTemp(i)), springOn: br.springLamp, park: d.parkBrake, abs: br.absActive,
     wheelRpm: Array.from({ length: WHEELS }, (_, i) => line.wheelSpeed(i) * RPM),
     fx: Array.from(ch.fx, (f) => f / 1000), load: Array.from(ch.load, (f) => f / 1000),
@@ -151,6 +159,9 @@ export interface BenchOptions {
 /** The Suspension view's crawl, km/h. */
 export const CRAWL_KMH = 3
 
+/** A leaking circuit's loss in the Air view, bar·l a second (a pipe off: the 60 l service tank empty in about half a minute). */
+export const LEAK_RATE = 20
+
 /** Slow motion: the truck's time per real second (the test drive's steps). */
 export const BENCH_SCALES = [1, 0.25, 0.1, 0.02] as const
 
@@ -177,6 +188,8 @@ export interface BenchState<L extends string> {
   /** A new truck as the view starts it. */
   restart: () => void
   setGrip: (wheel: number, grip: number) => void
+  /** Lets a circuit leak, or mends it (the Air view). */
+  toggleLeak: (circuit: number) => void
   say: (text: string, seconds?: number) => void
   publish: () => void
 }
@@ -225,6 +238,12 @@ export function benchView<L extends string>(o: { look: L; options: BenchOptions;
     },
     setGrip: (wheel, grip) => {
       bench?.ground.setGrip(wheel, grip)
+      get().publish()
+    },
+    toggleLeak: (circuit) => {
+      const air = bench?.truck.air
+      if (!air) return
+      air.setLeak(circuit, air.leak(circuit) > 0 ? 0 : LEAK_RATE)
       get().publish()
     },
     say: (text, seconds = 5) => set({ note: text, noteUntil: performance.now() / 1000 + seconds }),

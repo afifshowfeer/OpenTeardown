@@ -80,17 +80,20 @@ export const STEERING_LOOKS: Record<SteeringLook, Look> = {
   axle2: { label: 'Relay and axle 2', frame: ['RelayLever', 'RelayLink', 'Wheel_2L'], from: [1, 0.45, 0.4] },
 }
 
-/** Air and brakes: the compressor, tanks, wheels' drums (the tyres see-through), the pedal, valve and gauges. */
+/** Air and brakes: the compressor, tanks, valves and pipes, the wheels' brakes inside their see-through drums, the pedal, valve and gauges. */
 export const airRole = roleBy(
-  /^(AirCompressor|AirTanks|Wheel_\d[LR]|AxleHousing_\d|HandValve|Pedal_Brake|Gauge_Air(Front|Rear))$/,
-  /^(Tyre_\d[LR]|Rim_\d[LR]|AxleHousing_\d)$/,
+  /^(AirCompressor|AirTanks|AirSystem|Wheel_\d[LR]|KnuckleBody_\d[LR]|AxleHousing_\d|Shoe[AB]_\d[LR]|SCam_\d[LR]|ChamberRod_\d[LR]|ChamberSpring_\d[LR]|ParkSpring_\d[LR]|HandValve|Pedal_Brake|Gauge_Air(Front|Rear))$/,
+  /^((Tyre|Rim|Hub|Drum|KnuckleBody)_\d[LR]|AxleHousing_\d)$/,
 )
 
 export const AIR_LOOKS: Record<AirLook, Look> = {
   all: { label: 'Everything', frame: ['Wheel_1L', 'Wheel_1R', 'Wheel_4L', 'Wheel_4R', 'AirTanks'], from: [0.8, 1, 0.2] },
-  tanks: { label: 'Compressor and tanks', frame: ['AirTanks', 'AirCompressor'], from: [1, 0.6, 0.4] },
+  tanks: { label: 'Dryer, protection valve and tanks', frame: ['AirTanks', 'AirDryer', 'ProtectionValve'], from: [0.9, 1, 0.7] },
+  valve: { label: 'Foot valve, cut open', frame: ['FootValve', 'FootValvePlunger'], from: [1, 0.25, 0.2] },
+  relays: { label: 'Rear relays and ABS valves', frame: ['RelayRear', 'RelaySpring', 'AbsValve_3L', 'AbsValve_4R'], from: [0.5, 1, -0.6] },
   front: { label: 'Front brakes', frame: ['Wheel_1L', 'Wheel_2L'], from: [1, 0.35, 0.6] },
   rear: { label: 'Rear brakes', frame: ['Wheel_3L', 'Wheel_4L'], from: [1, 0.35, -0.6] },
+  brake: { label: 'One brake, opened', frame: ['ShoeA_4L', 'ShoeB_4L', 'ChamberRod_4L'], from: [-0.75, 0.35, -0.8] },
   cab: { label: 'Pedal, valve and gauges', frame: ['Pedal_Brake', 'HandValve', 'Gauge_AirFront', 'Gauge_AirRear'], from: [0.3, 0.6, -1] },
 }
 

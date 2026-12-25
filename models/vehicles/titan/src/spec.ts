@@ -703,10 +703,10 @@ export const AIR = {
    *  auxiliary at `auxOpen`, bar. provisional */
   parkingOpen: 6.0,
   auxOpen: 6.5,
-  /** Air each user takes, l of its own volume at the pressure it works at: a service chamber at full stroke, a spring
-   *  brake chamber, a range shift, a splitter shift, the clutch assist per press, a lock (or the front drive's collar);
+  /** Air each user takes, l of its own volume at the pressure it works at: a service chamber with its hose (its circuit's pipes
+   *  are in BRAKES.valves), a spring brake chamber, a range shift, a splitter shift, the clutch assist per press, a lock (or the front drive's collar);
    *  the horn, l of free air a second. provisional */
-  use: { serviceChamber: 1.0, springChamber: 1.6, range: 0.15, splitter: 0.1, clutch: 0.4, lock: 0.2, hornPerS: 2 },
+  use: { serviceChamber: 0.9, springChamber: 1.6, range: 0.15, splitter: 0.1, clutch: 0.4, lock: 0.2, hornPerS: 2 },
   /** Low air warning (lamp and buzzer), bar: the lower service circuit below this. */
   lowWarning: 5.0,
   /** Start of a drive: tanks full, spring brakes on. "Start cold" starts them empty. */
@@ -741,8 +741,19 @@ export const BRAKES = {
   drumDiameter: 0.42,
   torqueAt8Bar: 18000,
   fullBar: 8,
-  /** Chamber pressure chases the valve's demand: time constant, s (about 0.3 s to full). */
-  lag: 0.1,
+  /**
+   * The valves and pipes between the tanks and the chambers (task 13 phase 6, *provisional*): each opening passes air in
+   * proportion to the pressure across it, bar·l a second a bar, until it chokes (src/sim/brakes.ts `through`); each stretch of pipe
+   * is a volume, l. Foot valve to relay (`signal`, the rear one is the longer), relay to the wheels' ABS valves (`line`), ABS
+   * valve to chamber. About 0.3 s from the pedal floored to full braking.
+   */
+  valves: {
+    signal: [0.1, 0.2], line: [0.3, 0.2], parkSignal: 0.2,
+    /** Foot valve and hand valve, in and out; relay valves, in from the tank and out to the air; an ABS valve, through and out. */
+    foot: 6, footOut: 6, relay: 90, relayOut: 90, abs: 14, absOut: 40,
+    /** The spring brakes' relay, to and from each chamber. */
+    springIn: 7, springOut: 14,
+  },
   /** Each drum's heat capacity, J/K; cooling, share a second at rest and per m/s. provisional */
   heatCapacity: 22500,
   cooling: 0.003,
@@ -764,15 +775,13 @@ export const BRAKES = {
   valveFull: 8.5,
   pushout: 0.3,
   /** ABS per wheel (as the car's: release above `slipRelease`, hold, reapply below `slipReapply`), standing down below
-   *  `minSpeed`, m/s. The modulator vents with time constant `releaseTau`, s, and reapplies at most `reapplyRate` bar/s
+   *  `minSpeed`, m/s. The modulator lets the chamber go through `valves.absOut` and reapplies at most `reapplyRate` bar/s
    *  (pulses). provisional (phase 4) */
-  abs: { slipRelease: 0.2, slipReapply: 0.08, minSpeed: 1.5, releaseTau: 0.03, reapplyRate: 25 },
-  /** Spring brake chambers: the relay valve fills them (releasing) with time constant `springFillTau` and vents them
-   *  (applying) with `springVentTau`, s; full spring torque with the chamber below `springFullBar` (the spring is
+  abs: { slipRelease: 0.2, slipReapply: 0.08, minSpeed: 1.5, reapplyRate: 25 },
+  /** Spring brake chambers: the relay valve fills them (releasing) and vents them (applying) through `valves.springIn` and
+   *  `springOut`; full spring torque with the chamber below `springFullBar` (the spring is
    *  fully extended), none above `releaseBar`. Anti-compounding: service and spring force on one drum do not add (the
    *  larger wins), so a parked truck's brakes are not overloaded when the pedal is pressed. provisional (phase 4) */
-  springFillTau: 0.3,
-  springVentTau: 0.15,
   springFullBar: 0.5,
 }
 

@@ -40,3 +40,10 @@
   .tk-steer-slider ~ .tk-speed { display: none; }
   .tk-steer-slider { --track: 5rem; }
 }
+@media (max-width: 700px) {
+  .tk-compressor { display: none; }
+}
+.tk-leak-title { padding: 0 0.3rem; font-size: 0.75rem; opacity: 0.75; }
+@media (max-width: 700px) {
+  .tk-leak-title { display: none; }
+}

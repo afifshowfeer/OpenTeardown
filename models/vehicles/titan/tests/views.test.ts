@@ -199,7 +199,7 @@ test('each view shows its own part of the model, the cases see-through', () => {
   assert.equal(drivelineRole(housing), 'casing')
   assert.equal(drivelineRole(case_), 'casing')
   assert.equal(drivelineRole(tanks), null)
-  assert.equal(airRole(drum), 'part')
+  assert.equal(airRole(drum), 'casing') // the shoes show through
   assert.equal(airRole(tyre), 'casing')
   assert.equal(airRole(tanks), 'part')
   assert.equal(suspensionRole(beam), 'part')

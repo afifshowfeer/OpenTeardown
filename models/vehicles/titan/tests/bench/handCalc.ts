@@ -35,6 +35,9 @@ const rad = (d: number) => (d * Math.PI) / 180
 const f = (x: number, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : '–')
 const pct = (grade: number, d = 0) => (Number.isFinite(grade) ? `${(grade * 100).toFixed(d)} %` : '∞')
 
+/** The brakes' lag as one time constant, s: what the valves and pipes of BRAKES.valves amount to. */
+const LAG = 0.1
+
 /** Full-load torque with full boost, before the governor, N·m. */
 export function fullTorque(rpm: number) {
   return lookup(ENGINE.torqueCurve.rpm, ENGINE.torqueCurve.nm, rpm)
@@ -307,7 +310,7 @@ export function handCalc(): Calc {
     for (const l of L) gripForce += 2 * grip((l * G) / 2) * ((l * G) / 2)
     const brakeForce = (8 * BRAKES.torqueAt8Bar) / r
     const decel = Math.min(gripForce * ABS_SHARE, brakeForce) / p.mass
-    const dist = v80 * BRAKES.lag + (v80 * v80) / (2 * decel)
+    const dist = v80 * LAG + (v80 * v80) / (2 * decel)
     return { decel, dist, capacity: brakeForce / (p.mass * G) }
   }
   const s0 = stop(empty, 0)
@@ -319,7 +322,7 @@ export function handCalc(): Calc {
     id: 'braking',
     title: 'Service brakes: 80 to 0 km/h on dry asphalt with ABS',
     note: `${BRAKES.torqueAt8Bar / 1000} kN·m a wheel at ${BRAKES.fullBar} bar; ABS holds about ${ABS_SHARE * 100} % of the tyres' peak (provisional); ` +
-      `the chamber lag (time constant ${BRAKES.lag} s, about 0.3 s to full) costs v × τ. Driver's reaction not counted.`,
+      `the chamber lag (time constant ${LAG} s, about 0.3 s to full) costs v × τ. Driver's reaction not counted.`,
     head: ['', 'brake capacity', 'deceleration', 'distance', 'target'],
     rows: [
       ['Empty', `${f(s0.capacity, 2)} g`, `${f(s0.decel, 2)} m/s²`, `${f(s0.dist, 1)} m`, `≤ ${TARGETS.stop80} m`],
@@ -511,7 +514,7 @@ export function handCalc(): Calc {
   // ---- Air ------------------------------------------------------------------------------------------------------------
   const ATM = 1.013
   const svc = AIR.tanks.serviceFront
-  const chambers = 4 * AIR.use.serviceChamber
+  const chambers = 4 * AIR.use.serviceChamber + BRAKES.valves.line[0] + BRAKES.valves.signal[0] // with their pipes
   const perApp = (gauge: number) => (((gauge + ATM) * svc + ATM * chambers) / (svc + chambers)) - ATM
   let p = AIR.cutOut
   let apps = 0

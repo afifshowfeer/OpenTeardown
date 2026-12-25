@@ -93,9 +93,29 @@ export function AirReadouts() {
         <p className="muted">{a.low ? 'Low air warning: below 5.0 bar. ' : ''}The compressor cuts out at 8.5 bar and in again at 7.2.</p>
       </section>
       <section>
+        <h3>Pedal to brakes, bar</h3>
+        <table className="tk-table">
+          <thead><tr><th></th><td>Front</td><td>Rear</td></tr></thead>
+          <tbody>
+            {([['Pedal asks for', r.demand], ['Foot valve’s signal', r.signal], ['Relay valve’s pipes', r.line]] as const).map(([n, v]) => (
+              <tr key={n}><th>{n}</th><td>{v[0].toFixed(2)}</td><td>{v[1].toFixed(2)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted">The long pipes only carry a signal; each relay valve fills its brakes straight from the tank near them.</p>
+      </section>
+      <section>
         <h3>Brake chambers, bar</h3>
         <Wheels values={r.chambers} unit="bar" warn={() => false} />
         <p className="muted">Spring brakes {r.springOn ? 'on' : 'off'} · service demand {Math.round(r.service * 100)} %{r.abs ? ' · ABS working' : ''}</p>
+      </section>
+      <section>
+        <h3>Push rods, mm out</h3>
+        <Wheels values={r.rods} unit="mm" warn={() => false} />
+      </section>
+      <section>
+        <h3>Spring brake chambers, bar</h3>
+        <p className="muted">Axle 3: {r.springs[4].toFixed(1)} and {r.springs[5].toFixed(1)}. Axle 4: {r.springs[6].toFixed(1)} and {r.springs[7].toFixed(1)}. Air holds these brakes off: below 5.5 bar their springs push.</p>
       </section>
       <section>
         <h3>Drums, °C</h3>
