@@ -1,6 +1,7 @@
 import { listenerMix, newListener, newMix, soundMix, type ListenerMix, type SoundFrame, type SoundMix } from '../sim/sound.ts'
 import type { EffectsOut } from '../sim/effects.ts'
 import workletUrl from './engineWorklet.ts?worker&url'
+import { noteProblem, shown } from '../ui/loadWatch.ts'
 
 /**
  * The test drive's sound through Web Audio (TEST_DRIVE 11), made as it plays, so it needs no sound files:
@@ -45,6 +46,9 @@ const sent = new WeakMap<AudioParam, number>()
  * thread nearly a millisecond, most of them to say what the last frame said.
  */
 function glide(p: AudioParam, value: number, t: number, smooth: number) {
+  // A value that is not a number throws, and the throw stopped the whole frame: the island's warm-up and the drawing too
+  // (a phone stayed on the sky's colour, 2026-12-25). Left out; `update` says once which it was.
+  if (!Number.isFinite(value)) return
   const last = sent.get(p)
   if (last !== undefined && Math.abs(value - last) <= Math.abs(last) * 0.002) return
   sent.set(p, value)
@@ -208,6 +212,11 @@ export class CarSound {
     glide(this.master.gain, silent ? 0 : this.volume, t, silent ? 0.08 : SMOOTH)
     if (silent) return
     const l = this.listener
+    const bad = [...Object.entries(m), ...Object.entries(l).map(([k, v]) => [`listener ${k}`, v] as const)]
+      .filter(([, v]) => typeof v === 'number' && !Number.isFinite(v))
+    if (bad.length || !Number.isFinite(f.speed)) {
+      noteProblem('sound', `Sound: not a number: ${bad.map(([k]) => k).join(', ') || 'speed'} (${shown({ speed: f.speed, rpm: f.rpm, timeScale })})`)
+    }
     glide(this.distance.gain, l.gain, t, SMOOTH_PLACE)
     glide(this.air.frequency, l.cutoff, t, SMOOTH_PLACE)
     if (this.voice) {

@@ -11,7 +11,8 @@ export const SHOW_AFTER_S = 30
 /**
  * When the test drive takes long to open (2026-12-25): what is still loading, how much of the island has come in and
  * when the last file came (a slow network keeps them coming; a hang does not), the page's errors and the device, so a
- * screenshot of it says what is stuck; with Reload, and Reload on Light with the physics on the page.
+ * screenshot of it says what is stuck; with Reload, and Reload on Light with the physics on the page. Also, loading or
+ * not, when something breaks the view without stopping anything (loadWatch.noteProblem: a value that is not a number).
  */
 export function LoadingPanel({ busy }: { busy: boolean }) {
   const [since, setSince] = useState<number | null>(null)
@@ -21,16 +22,17 @@ export function LoadingPanel({ busy }: { busy: boolean }) {
   const sim = useTestDrive((s) => s.sim)
   const choice = useGraphicsPrefs((s) => s.graphics)
 
+  useEffect(() => setSince(busy ? (s) => s ?? performance.now() : null), [busy])
+  // Once a second, also after loading: a problem noted later (loadWatch.noteProblem) brings the card up.
   useEffect(() => {
-    if (!busy) return setSince(null)
-    setSince((s) => s ?? performance.now())
     const timer = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(timer)
-  }, [busy])
+  }, [])
 
   const waited = since === null ? 0 : (performance.now() - since) / 1000
-  if (!busy || hidden || waited < SHOW_AFTER_S) return null
   const r = loadReport()
+  const slow = busy && waited >= SHOW_AFTER_S
+  if (hidden || !(slow || r.problem)) return null
   const lastAgo = r.lastAt === null ? null : (performance.now() - r.lastAt) / 1000
   const nav = navigator as Navigator & { deviceMemory?: number }
   const reloadPlain = () => location.reload()
@@ -44,7 +46,7 @@ export function LoadingPanel({ busy }: { busy: boolean }) {
   return (
     <div className="td-card td-loading" role="status">
       <header>
-        <h2>Still loading · {Math.round(waited)} s</h2>
+        <h2>{slow ? `Still loading · ${Math.round(waited)} s` : 'Something went wrong'}</h2>
         <button className="td-card-close" aria-label="Hide" onClick={() => setHidden(true)}>×</button>
       </header>
       <ul>

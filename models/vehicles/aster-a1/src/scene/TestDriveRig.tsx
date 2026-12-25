@@ -34,6 +34,7 @@ import { testDriveRole } from '../sim/testDriveView.ts'
 import PictureInPicture, { PIP, pipBox } from './PictureInPicture.tsx'
 import { ForceArrows } from './forceArrows.ts'
 import { TYRE } from '../sim/tyre.ts'
+import { noteProblem, shown } from '../ui/loadWatch.ts'
 import type { CameraMode, CameraState } from '../sim/testDriveStore.ts'
 
 /**
@@ -462,7 +463,8 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     // Dust, stones, splashes and tracks from the frame shown (live or replayed); tracks and dirt only while driving.
     const effects = f ? worldEffects.now : null
     if (f && effects) effects.update(f, !state.replay)
-    if (sound.current) {
+    // The sound never stops the frame: a throw here once left the island's warm-up and the drawing undone for good.
+    if (sound.current) try {
       if (f) {
         const silent = !state.sound || state.paused || document.hidden
         // Where the camera listens from: the car's tail points along the model's −Z.
@@ -489,6 +491,8 @@ export default function TestDriveRig({ root, pose }: RigProps) {
           heard.current = hits
         }
       } else sound.current.update(SILENT, 1, true)
+    } catch (e) {
+      noteProblem('sound-throw', `Sound: ${(e as Error).message}`)
     }
     if (!running.current) {
       running.current = true
@@ -575,6 +579,19 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     wp.vy = f ? f.velocity[1] : 0
     context.dt = dt
     rig.cameras.update(state.camera, context)
+    // A camera or car not at a number draws nothing but the sky's colour: said once, with what it came from.
+    const cp = camera.position, pq = pose.quaternion
+    if (!Number.isFinite(cp.x + cp.y + cp.z + pq.x + pq.y + pq.z + pq.w + pose.position.y)) {
+      noteProblem('view', `View: not a number: ${shown({
+        camera: cp.toArray(), car: pose.position.toArray(), tilt: pq.toArray(), dt,
+        frameTilt: f?.gltfQuaternion, frameAt: f?.position, speed: f?.speed, carStore: [state.car.x, state.car.y, state.car.z, state.car.heading],
+      })}, look ${shown({ yaw: state.camera.yaw, pitch: state.camera.pitch, distance: state.camera.distance })} (${mode})`)
+      // Started over, so the next frame can draw again if the camera's own smoothing was what went wrong.
+      rig.cameras.recover()
+      const c = state.camera
+      if (!Number.isFinite(c.yaw + c.pitch + c.distance)) useTestDrive.setState({ camera: { ...c, yaw: CHASE.yaw, pitch: CHASE.pitch, distance: CHASE.distance } })
+      camera.position.set(0, 2.5, -6)
+    }
     // What a phone lets the hands feel: hard knocks, and the engine's beat. Not in a replay.
     const felt = useTouchPrefs.getState()
     const driving = f && !state.replay && !state.paused ? f : null

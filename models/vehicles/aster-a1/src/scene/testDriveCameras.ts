@@ -207,6 +207,17 @@ export class TestDriveCameras {
   }
 
   /**
+   * Starts every follow over (`snap`, and the chase's distance and the system cameras' lift too): their smoothing builds
+   * each frame on the last, so one value that is not a number would stay for good and the view draw nothing.
+   */
+  recover() {
+    Object.assign(this.chase, newChase())
+    Object.assign(this.orbitFollow, newChase())
+    this.trackside.ready = false
+    this.sight = 0
+  }
+
+  /**
    * `lift`: how far below a system camera's aim point it looks, per metre of distance. The main view looks a little
    * low (parts in the upper picture, clear of the controls); the corner window a little high (clear of its bar).
    */
