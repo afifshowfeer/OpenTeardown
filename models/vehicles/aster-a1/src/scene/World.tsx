@@ -198,10 +198,15 @@ export default function World() {
   }, [get, pacer])
 
   // The graphics level (graphics.ts): the canvas's pixel ratio range, the shadow map, the scatter's distances.
+  // Sharpness starts at the top for a level chosen (or the first); a step of Auto's keeps it where it was, inside the
+  // new range: going back to the top at each step made a phone's picture sharpen and blur again, the canvas resized
+  // each time, seen as flicker.
+  const sharpFor = useRef<string | null>(null)
   useEffect(() => {
     const screen = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1
     resolution.range(Math.min(graphics.minDpr, screen), Math.min(graphics.maxDpr, screen))
-    resolution.dpr = resolution.max
+    if (sharpFor.current !== choice) resolution.dpr = resolution.max
+    sharpFor.current = choice
     setDpr(resolution.dpr)
     if (atmosphere.current) {
       const across = Math.min(graphics.shadowSize, atmosphere.current.sun.shadow.frustum_m)
@@ -210,7 +215,7 @@ export default function World() {
     }
     loaded.current?.scatter?.setGraphics(graphics)
     loaded.current?.grass.setSpec(graphics.grass)
-  }, [graphics, resolution, setDpr, shadows])
+  }, [graphics, choice, resolution, setDpr, shadows])
 
   useEffect(() => {
     let gone = false
