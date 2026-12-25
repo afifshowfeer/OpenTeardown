@@ -368,13 +368,22 @@
  "ENGINE": {
   "displacement": 0.0128,
   "cylinders": 6,
+  "bore": 0.132,
+  "stroke": 0.156,
+  "rod": 0.26,
+  "bankAngle": 90,
   "firingOrder": [
    1,
+   4,
+   2,
    5,
    3,
-   6,
-   2,
-   4
+   6
+  ],
+  "throws": [
+   -45,
+   75,
+   -165
   ],
   "torqueCurve": {
    "rpm": [
@@ -466,6 +475,181 @@
    "bestLoad": 0.75,
    "idleLph": 2.5
   }
+ },
+ "ENGINE_LAYOUT": {
+  "crankY": 1.15,
+  "backZ": 2.03,
+  "pitch": 0.16,
+  "bankOffset": 0.036,
+  "firstZ": 0.115,
+  "deck": 0.428,
+  "envelope": [
+   {
+    "name": "crankcase",
+    "mass": 330,
+    "bank": 0,
+    "at": [
+     0,
+     -0.02,
+     2.31
+    ],
+    "size": [
+     0.44,
+     0.28,
+     0.56
+    ]
+   },
+   {
+    "name": "sump",
+    "mass": 75,
+    "bank": 0,
+    "at": [
+     0,
+     -0.31,
+     2.34
+    ],
+    "size": [
+     0.44,
+     0.3,
+     0.46
+    ]
+   },
+   {
+    "name": "right cylinders and head",
+    "mass": 165,
+    "bank": -1,
+    "at": [
+     0,
+     0.34,
+     2.287
+    ],
+    "size": [
+     0.26,
+     0.4,
+     0.52
+    ]
+   },
+   {
+    "name": "left cylinders and head",
+    "mass": 165,
+    "bank": 1,
+    "at": [
+     0,
+     0.34,
+     2.323
+    ],
+    "size": [
+     0.26,
+     0.4,
+     0.52
+    ]
+   },
+   {
+    "name": "right valve cover",
+    "mass": 12,
+    "bank": -1,
+    "at": [
+     -0.01,
+     0.58,
+     2.287
+    ],
+    "size": [
+     0.2,
+     0.08,
+     0.5
+    ]
+   },
+   {
+    "name": "left valve cover",
+    "mass": 12,
+    "bank": 1,
+    "at": [
+     -0.01,
+     0.58,
+     2.323
+    ],
+    "size": [
+     0.2,
+     0.08,
+     0.5
+    ]
+   },
+   {
+    "name": "right intake manifold",
+    "mass": 14,
+    "bank": -1,
+    "at": [
+     0.15,
+     0.49,
+     2.287
+    ],
+    "size": [
+     0.04,
+     0.09,
+     0.46
+    ]
+   },
+   {
+    "name": "left intake manifold",
+    "mass": 14,
+    "bank": 1,
+    "at": [
+     0.15,
+     0.49,
+     2.323
+    ],
+    "size": [
+     0.04,
+     0.09,
+     0.46
+    ]
+   },
+   {
+    "name": "exhaust, turbo and boost pipe between the banks",
+    "mass": 95,
+    "bank": 0,
+    "at": [
+     0,
+     0.51,
+     2.31
+    ],
+    "size": [
+     0.3,
+     0.34,
+     0.52
+    ]
+   },
+   {
+    "name": "timing gears, damper and belt",
+    "mass": 190,
+    "bank": 0,
+    "at": [
+     0,
+     0.06,
+     2.69
+    ],
+    "size": [
+     0.52,
+     0.5,
+     0.2
+    ]
+   },
+   {
+    "name": "flywheel housing",
+    "mass": 215,
+    "bank": 0,
+    "at": [
+     0,
+     0,
+     1.99
+    ],
+    "size": [
+     0.66,
+     0.66,
+     0.08
+    ]
+   }
+  ]
  },
  "TURBO": {
   "boostFull": {
@@ -859,6 +1043,62 @@
    34.6
   ],
   "maxTurnsPerSecond": 1.5
+ },
+ "LINKAGE": {
+  "pitman": [
+   0.594,
+   1.34,
+   3.882
+  ],
+  "pitmanDrag": [
+   0.594,
+   1.027,
+   3.885
+  ],
+  "pitmanRelay": [
+   0.561,
+   1.408,
+   3.864
+  ],
+  "relay": [
+   0.612,
+   1.297,
+   2.416
+  ],
+  "relayIn": [
+   0.561,
+   1.387,
+   2.393
+  ],
+  "relayDrag": [
+   0.612,
+   1.007,
+   2.415
+  ],
+  "dragBall": [
+   [
+    0.655,
+    1.18,
+    3.221
+   ],
+   [
+    0.71,
+    1.07,
+    1.55
+   ]
+  ],
+  "tieBall": [
+   [
+    0.932,
+    0.5,
+    2.808
+   ],
+   [
+    0.895,
+    0.5,
+    1.119
+   ]
+  ]
  },
  "TYRE": {
   "size": "14.00R20",

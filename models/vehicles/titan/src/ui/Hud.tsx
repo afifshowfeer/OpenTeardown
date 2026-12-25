@@ -3,7 +3,7 @@ import { currentTruck, MATCH_GRIND, MATCH_WINDOW } from '../sim/driveStore.ts'
 import { ENGINE, AIR } from '../spec.ts'
 import { Lock } from '../sim/driveline.ts'
 import { Assist } from '../sim/assists.ts'
-import { SLOT_NAMES } from '../sim/driveHand.ts'
+import { gearName } from '../sim/driveHand.ts'
 import type { Truck } from '../sim/truck.ts'
 
 /**
@@ -37,8 +37,6 @@ const LOCK_LAMPS: [number, string, string][] = [
   [Lock.axle4, '4', 'Axle 4 lock'],
 ]
 
-export const gearName = (g: number) => (g === 0 ? 'N' : g < 0 ? `R${-g}` : String(g))
-
 export default function Hud({ compact = false }: { compact?: boolean }) {
   const el = useRef<HTMLDivElement>(null)
 
@@ -49,7 +47,6 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
     const rpmText = q<HTMLElement>('.tk-rpm')
     const speed = q<HTMLElement>('.tk-speed b')
     const gear = q<HTMLElement>('.tk-gear b')
-    const lever = q<HTMLElement>('.tk-lever')
     const range = q<HTMLElement>('.tk-range')
     const split = q<HTMLElement>('.tk-split')
     const airF = q<HTMLElement>('.tk-air-front i'), airR = q<HTMLElement>('.tk-air-rear i')
@@ -76,8 +73,6 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
       speed.textContent = String(Math.round(Math.abs(t.speedKmh)))
       const box = t.gearbox, d = t.drive
       gear.textContent = gearName(box.gear)
-      const slot = box.main.engaged ? box.main.gear : 0
-      lever.textContent = SLOT_NAMES[slot] ?? 'N'
       // Range and split: engaged, and the preselection apart while it waits.
       const r = box.range.actual, rp = d.range, s = box.split.actual, sp = d.split
       range.textContent = r ? 'HIGH' : 'LOW'
@@ -149,7 +144,7 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
       <div className="tk-mid">
         <div className="tk-speed" aria-label="Speed, km/h"><b>0</b><span>km/h</span></div>
         <div className="tk-gear" aria-label="Gear"><b>N</b>
-          <span className="tk-gearline"><span className="tk-lever" title="The lever's slot">N</span>
+          <span className="tk-gearline">
             <span className="tk-range" title="Range: engaged (▸ preselected)">LOW</span>
             <span className="tk-split" title="Split: engaged (▸ preselected)">lo</span></span>
         </div>

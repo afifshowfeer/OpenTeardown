@@ -109,18 +109,27 @@
 .tk-gate.large { width: 11rem; height: 9.5rem; }
 .tk-gate svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tk-gate-slots { fill: none; stroke: #3a4554; stroke-width: 6; stroke-linecap: round; }
-.tk-gate-label { fill: #8e9aab; font-size: 8px; font-weight: 600; }
+.tk-gate-label { fill: #dfe5ee; font-size: 11px; font-weight: 700; }
 .tk-knob {
   position: absolute; left: 50%; top: 50%; width: 2.6rem; height: 2.6rem; translate: -50% -50%; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #4b5563, #1d232b); border: 2px solid #ff8a1f; pointer-events: none;
-  display: grid; grid-template-rows: 1fr 1fr; place-items: center; overflow: visible;
+  display: grid; place-items: center; color: #ffd2a8; font-size: 0.95rem; font-weight: 700;
 }
 .tk-gate.large .tk-knob { width: 3.1rem; height: 3.1rem; }
-.tk-knob button {
-  pointer-events: auto; border: 0; border-radius: 6px; padding: 0 0.25rem; min-width: 1.8rem; font: inherit;
-  font-size: 0.62rem; font-weight: 700; line-height: 1.35; background: #0b0e12; color: #c9d3e0; touch-action: none;
+/* Range and Split beside the gate: at least 48 px each way. */
+.tk-rangesplit { display: flex; flex-direction: column; gap: 0.4rem; }
+.tk-rs {
+  min-width: 54px; min-height: 48px; padding: 0.25rem; border-radius: 12px; border: 1px solid #2c3541; background: #0b0e12c8; color: #e4eaf2;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 0.2rem; font: inherit; touch-action: manipulation; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
 }
-.tk-knob button[aria-pressed='true'] { color: #1a0d00; background: #ffb35c; }
+.tk-rs-name { font-size: 0.72rem; font-weight: 600; text-align: center; white-space: nowrap; }
+.tk-rs-name kbd { margin-left: 0.25rem; font: inherit; font-weight: 400; color: #8e9aab; }
+.tk-rs-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 100%; }
+.tk-rs-sides i { padding: 0.1rem 0; border-radius: 6px; background: #1a2029; color: #7d8999; font-style: normal; font-size: 0.85rem; font-weight: 700; text-align: center; }
+.tk-rs[data-side='low'] i:first-child, .tk-rs[data-side='high'] i:last-child { background: #ffb35c; color: #1a0d00; }
+.tk-rs.waiting { border-color: #ffb35c; }
+.tk-rs.waiting .tk-rs-sides { animation: tk-blink 0.7s ease-in-out infinite; }
 .tk-gate.auto .tk-knob { border-color: #3aa0ff; }
 .tk-plusminus { display: flex; flex-direction: column; gap: 0.3rem; }
 .tk-plusminus button {
@@ -176,9 +185,9 @@
 }
 .tk-clutch-fill { position: absolute; left: 0; right: 0; top: 0; height: 0; background: #3aa0ff55; pointer-events: none; }
 .tk-clutch b { position: relative; margin-bottom: 0.5rem; font-size: 0.66rem; color: #c9d3e0; pointer-events: none; }
+.tk-steerbox { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 .tk-switch-button {
-  position: absolute; left: 50%; translate: -50% 0; bottom: calc(0.6rem + env(safe-area-inset-bottom));
-  padding: 0.5rem 0.9rem; border-radius: 12px; border: 1px solid #2c3541; background: #0b0e12d0; color: #e4eaf2; font: inherit;
+  min-height: 44px; padding: 0.5rem 0.9rem; border-radius: 12px; border: 1px solid #2c3541; background: #0b0e12d0; color: #e4eaf2; font: inherit;
   font-size: 0.85rem; touch-action: manipulation;
 }
 .tk-switch-button[aria-expanded='true'] { border-color: #ff8a1f; color: #ffd2a8; }
@@ -275,11 +284,18 @@
   .tk-steer-dot { width: 2.5rem; height: 2.5rem; }
   .tk-pedal { width: 4rem; height: 7.2rem; }
   .tk-pedal.brake { width: 4.4rem; height: 5.6rem; }
-  .tk-clutch { width: 3rem; height: 7.2rem; }
+  .tk-clutch { width: 46px; height: 7.2rem; }
   .tk-gate.large { width: 8.6rem; height: 7.2rem; }
   .tk-gate.large .tk-knob { width: 2.6rem; height: 2.6rem; }
-  .tk-plusminus button { width: 2.3rem; height: 2.3rem; }
+  .tk-plusminus button { width: 44px; height: 44px; }
   .tk-switch-button { padding: 0.4rem 0.7rem; font-size: 0.78rem; }
+  .tk-rs { min-width: 48px; }
+  .tk-right { gap: 0.4rem; }
+}
+/* The smallest phones held sideways: Range and Split go above the gate, side by side. */
+@media (max-width: 640px) and (orientation: landscape) {
+  .tk-right .tk-gatebox { display: grid; grid-template-columns: auto auto; }
+  .tk-right .tk-rangesplit { flex-direction: row; grid-column: 1 / -1; grid-row: 1; justify-self: end; }
 }
 /* A phone held upright: the dashboard drops below the bar, the controls stack. */
 @media (max-width: 520px) and (orientation: portrait) {
@@ -291,7 +307,6 @@
   .tk-right { flex-direction: column; align-items: flex-end; }
   .tk-left { flex-direction: column-reverse; align-items: flex-start; bottom: calc(0.6rem + env(safe-area-inset-bottom)); }
   .tk-steer { width: 9.5rem; }
-  .tk-switch-button { left: auto; translate: none; right: calc(0.6rem + env(safe-area-inset-right)); bottom: auto; top: calc(var(--bar-top, 0.5rem) + 10.6rem); }
 }
 /* A phone held sideways: the switches in two columns, so the panel fits above the thumbs with Done in sight. */
 @media (max-height: 480px) and (orientation: landscape) {

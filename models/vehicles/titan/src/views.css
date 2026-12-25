@@ -26,3 +26,7 @@
 @media (max-width: 520px), (max-height: 440px) {
   .tk-grip { width: 8rem; }
 }
+/* A phone held sideways: the lever stands above the bar, which would cover the gate's lower slots. */
+@media (max-width: 900px) and (orientation: landscape) {
+  .vb-aside > div:has(> .tk-bench-left) { margin-bottom: 2.9rem; }
+}

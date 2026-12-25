@@ -20,6 +20,7 @@ export default function CameraRig({ index, views }: { index: Index; views: Worki
   const focusId = useStore((s) => s.focusId)
   const exploded = useStore((s) => s.exploded)
   const resetCount = useStore((s) => s.resetCount)
+  const insidesShown = useStore((s) => s.insidesShown)
   const { view: working, look } = useActiveView(views)
   const goal = useRef<{ position: Vector3; target: Vector3 } | null>(null)
 
@@ -110,7 +111,7 @@ export default function CameraRig({ index, views }: { index: Index; views: Worki
           distance,
         ),
     }
-  }, [focusId, exploded, resetCount, working, look, index, scene, camera, size.width, size.height])
+  }, [focusId, exploded, resetCount, insidesShown, working, look, index, scene, camera, size.width, size.height])
 
   useFrame((_, delta) => {
     if (!goal.current || !controls) return

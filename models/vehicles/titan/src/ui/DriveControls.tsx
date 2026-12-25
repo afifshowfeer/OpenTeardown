@@ -5,7 +5,7 @@ import { ASSIST_NAMES } from '../sim/assists.ts'
 import { REPLAY_SECONDS } from '../sim/driveRecord.ts'
 import { ACTIONS } from './driveActions.ts'
 import Hud from './Hud.tsx'
-import HGate, { PlusMinus } from './HGate.tsx'
+import HGate, { PlusMinus, RangeSplit } from './HGate.tsx'
 import TouchDrive, { TouchParts } from './TouchDrive.tsx'
 import Switches from './Switches.tsx'
 import DriveMenu from './DriveMenu.tsx'
@@ -80,7 +80,7 @@ export default function DriveControls() {
       </div>
       <TruckPerformance />
       {replay && <ReplayBar />}
-      {touch ? <TouchDrive /> : <DesktopDrive />}
+      {touch ? <TouchDrive /> : <DesktopDrive rangeKey={keys.name('range')} splitKey={keys.name('split')} />}
       {menu && <DriveMenu keys={keys} touch={touch} />}
     </>
   )
@@ -105,7 +105,7 @@ function ReplayBar() {
 }
 
 /** With a mouse: the gate (drag the knob), + and −, the switches, and pedals and steering when unfolded. */
-function DesktopDrive() {
+function DesktopDrive(names: { rangeKey: string; splitKey: string }) {
   const [switches, setSwitches] = useState(false)
   const [pedals, setPedals] = useState(false)
   return (
@@ -117,6 +117,7 @@ function DesktopDrive() {
       {pedals && <MousePedals />}
       <div className="tk-gatebox desk">
         <PlusMinus />
+        <RangeSplit {...names} />
         <HGate />
       </div>
       {switches && <Switches onClose={() => setSwitches(false)} />}

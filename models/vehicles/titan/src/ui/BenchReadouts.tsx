@@ -1,14 +1,13 @@
 import type { BenchReadout } from '../sim/benchStore.ts'
 import { airView, drivelineView, gearboxView, suspensionView } from '../sim/viewStores.ts'
 import { Driveline, MatchMeter, Wheels } from './DriveReadouts.tsx'
-import { gearName } from './Hud.tsx'
+import { gearText, slotName } from '../sim/driveHand.ts'
 
 /**
  * The truck's working views' readouts drawers (TRUCK.md phase 11), ten times a second. The match meter, the driveline's
  * torque diagram and the wheel grids are the test drive's own (DriveReadouts.tsx), drawn from the same readout of the truck.
  */
 
-const MAIN_NAMES = ['N', 'L', '1/5', '2/6', '3/7', '4/8', 'R']
 const r0 = (v: number) => Math.round(v)
 const deg = (v: number) => (v * 180 / Math.PI).toFixed(1)
 
@@ -24,7 +23,7 @@ export function GearboxReadouts() {
       <section>
         <h3>Match meter</h3>
         <MatchMeter r={r.drive} />
-        <p className="muted">Gear {gearName(r.gear)} · {r0(r.rpm)} rpm · {r.kmh.toFixed(1)} km/h. The last collar went in at {r0(r.engagedAt)} rpm across its teeth.</p>
+        <p className="muted">Gear {gearText(r.gear)} · {r0(r.rpm)} rpm · {r.kmh.toFixed(1)} km/h. The last collar went in at {r0(r.engagedAt)} rpm across its teeth.</p>
       </section>
       <section>
         <h3>Shafts, rpm</h3>
@@ -40,7 +39,7 @@ export function GearboxReadouts() {
         <h3>Collars</h3>
         <table className="tk-table">
           <tbody>
-            <tr><th>Main box</th><td>{r.engaged ? `in ${MAIN_NAMES[r.main]}` : 'neutral'}</td><th>Lever</th><td>{r.leverX.toFixed(2)}, {r.leverY.toFixed(2)}</td></tr>
+            <tr><th>Main box</th><td>{r.engaged ? `in ${slotName(r.main, r.range)}` : 'neutral'}</td><th>Lever</th><td>{r.leverX.toFixed(2)}, {r.leverY.toFixed(2)}</td></tr>
             <tr><th>Splitter</th><td>{r.splitShifting ? 'moving' : r.split ? 'hi (overdrive)' : 'lo (direct)'}</td><th>Range</th><td>{r.rangeShifting ? 'moving' : r.range ? 'high' : 'low'}</td></tr>
           </tbody>
         </table>
@@ -70,7 +69,7 @@ export function DrivelineReadouts() {
       <section>
         <h3>Grip under each wheel</h3>
         <Wheels values={r.grip} unit="grip" warn={(v) => v < 0.5} />
-        <p className="muted">Gear {gearName(r.gear)} · {r.kmh.toFixed(1)} km/h · lock switch {r.locks} · front drive {r.frontIn ? 'in (8x8)' : 'out (8x4)'}</p>
+        <p className="muted">Gear {gearText(r.gear)} · {r.kmh.toFixed(1)} km/h · lock switch {r.locks} · front drive {r.frontIn ? 'in (8x8)' : 'out (8x4)'}</p>
       </section>
     </div>
   )

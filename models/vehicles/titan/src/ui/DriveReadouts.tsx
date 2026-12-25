@@ -1,6 +1,6 @@
 import { MATCH_GRIND, MATCH_WINDOW, useDrive, type Readout } from '../sim/driveStore.ts'
 import { Lock, LOCK_NAMES } from '../sim/driveline.ts'
-import { gearName } from './Hud.tsx'
+import { gearText } from '../sim/driveHand.ts'
 
 /**
  * The test drive's readouts drawer (TRUCK.md phase 9 step 4): the match meter (the speed across the teeth of the gear the
@@ -15,7 +15,7 @@ export default function DriveReadouts() {
       <section>
         <h3>Match meter</h3>
         <MatchMeter r={r} />
-        <p className="muted">{r.phase ? `Assist: ${r.phase}. ` : ''}Gear {gearName(r.gear)} · {r.rpm} rpm · {r.kmh.toFixed(1)} km/h</p>
+        <p className="muted">{r.phase ? `Assist: ${r.phase}. ` : ''}Gear {gearText(r.gear)} · {r.rpm} rpm · {r.kmh.toFixed(1)} km/h</p>
       </section>
       <section>
         <h3>Torque through the driveline</h3>

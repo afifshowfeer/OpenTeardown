@@ -269,7 +269,7 @@
       "category": "powertrain",
       "meshName": "Engine",
       "group": "Powertrain",
-      "description": "A straight-six turbo diesel under the cab, mounted lengthways.",
+      "description": "A turbo diesel V6 under the cab, mounted lengthways: two banks of three cylinders at 90°.",
       "specs": [
         {
           "label": "Mass",
@@ -288,6 +288,19 @@
         {
           "label": "Cylinders",
           "value": 6,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bore and stroke",
+          "value": "132 x 156",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Firing order",
+          "value": "1-4-2-5-3-6",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -320,7 +333,7 @@
       "name": "Block and head",
       "category": "powertrain",
       "meshName": "EngineBlock",
-      "description": "Six cylinders in line.",
+      "description": "Six cylinders in two banks of three, four valves each. Two connecting rods share each of the crank's three throws, so it fires in pairs: 90° apart, then 150°.",
       "specs": []
     },
     {

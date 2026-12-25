@@ -30,30 +30,36 @@ Start with Helped. Try Real when the gearbox section below makes sense.
 
 Eighteen forward gears come from three parts in a row:
 
-- **The lever** has five slots in an H gate: **L** (deep low), **1/5**, **2/6**, **3/7**, **4/8**, and **R**.
-- **The range switch** on the front of the knob: **low** gives L and 1 to 4; **high** turns 1 to 4 into 5 to 8.
-- **The splitter button** on the side of the knob: **lo / hi** splits every gear in two (about 17 % apart).
+- **The lever** has six slots in an H gate: **R**, **L** (deep low) and four numbered ones.
+- **Range**: **L** (low) gives L and 1 to 4; **H** (high) makes the same four slots 5 to 8. The numbers in the gate change
+  as soon as you press it.
+- **Split**: **L** or **H**, the low or the high half of every gear (about 17 % apart).
 
 ```
-   R       1/5      3/7
-   |        |        |
-   +--------+--------+   <- neutral
-   |        |        |
-   L       2/6      4/8
+   Range low                      Range high
+   R        1        3            R        5        7
+   |        |        |            |        |        |
+   +--------+--------+            +--------+--------+   <- neutral
+   |        |        |            |        |        |
+   L        2        4            L        6        8
 ```
 
-| Gear | Lever | Range | Split | Roughly |
-|---|---|---|---|---|
-| 1, 2 | L | low | lo, hi | walking pace, steep climbs, heavy loads |
-| 3 to 10 | 1, 2, 3, 4 | low | lo, hi | pulling away, town, off road |
-| 11 to 18 | 5, 6, 7, 8 (same slots) | high | lo, hi | 30 to 90 km/h |
-| R1 to R4 | R | low / high | lo, hi | reverse, only below 2 km/h |
+Range and Split are the two big buttons beside the gate (Z and X). Each is lit on the side it's set to, and **pulses while the
+gearbox has yet to follow**: the range waits for the lever to pass neutral, the split for you to ease the accelerator or dip
+the clutch.
 
-The dashboard shows the gear as **1 to 18** and, beside it, the lever, range and split. A range or split you've **picked
-but that isn't in yet** shows apart from the one that is engaged.
+| Gear | Lever | Range | Roughly |
+|---|---|---|---|
+| LL, LH | L | low | walking pace, steep climbs, heavy loads |
+| 1L, 1H to 4L, 4H | 1, 2, 3, 4 | low | pulling away, town, off road |
+| 5L, 5H to 8L, 8H | 5, 6, 7, 8 (same slots) | high | 30 to 90 km/h |
+| RL, RH, and R2L, R2H in high range | R | low, high | reverse, only below 2 km/h |
 
-**Where to start:** on the flat, empty, gear 3 to 5 (lever 1 or 2, low range). Laden or uphill, start lower: L on a steep climb.
-In gear 1 at idle the truck crawls at about 1.6 km/h with no accelerator at all.
+The dashboard and the lever's knob name the gear that's in, the way drivers say it: **3H** is third, high split. The readouts
+give its number among the 18 too.
+
+**Where to start:** on the flat, empty, 1L to 2L. Laden or uphill, start lower: L on a steep climb.
+In LL at idle the truck crawls at about 1.6 km/h with no accelerator at all.
 
 **The rev counter's green band** (1,000 to 1,500 rpm) is where the engine pulls hardest. Change up near 1,800 to 1,900 rpm.
 The governor cuts in at about 2,100.
@@ -104,17 +110,18 @@ The same, but at step 2 **blip the accelerator** to raise the revs to the lower 
 What experienced drivers do: ease the accelerator until the engine is neither pushing nor braking, slip the lever into
 neutral, let the revs fall (up) or blip them (down) until the meter is in the window, and slide into the next gear.
 
-### Range change (gear 10 to 11)
+### Range change (4 to 5)
 
-In 4 (gear 9 or 10), flick the **range switch up** (Z). Nothing happens yet: the range moves only while the lever is in
-neutral. Move the lever across to **1/5**. The range changes by air (about 0.4 s) as the lever crosses neutral; the lever
-won't go into a gear until it's done. Match the revs as for any shift. Going down, flick it **down** before you move from
-5 back to 4.
+In 4, press **Range** (Z). The gate now reads 5 to 8, and the button pulses: the range moves only while the lever is in
+neutral, so you're still in 4. Clutch down, and move the lever across to **5**, where 1 was. The range changes by air (about 0.4 s) as the lever crosses neutral; the lever
+won't go into a gear until it's done. Match the revs as for any shift. Going down, press **Range** again before you move from
+5 back to 4. (At Helped, press Range with the clutch down and the lever comes to neutral by itself.)
 
 ### Split shift
 
-Press the **splitter button** (X) to pick lo or hi, then **lift the accelerator** for a moment (or dip the clutch): the
-splitter moves once no torque goes through it (about 0.2 s). Under power it waits, and the readout says "splitter waiting".
+Press **Split** (X) to pick the low or high half, then **lift the accelerator** for a moment (or dip the clutch): the
+splitter moves once no torque goes through it (about 0.2 s). Under power it waits, and the button pulses. In L it takes you from LL to LH
+the same way.
 
 ### Skipping gears
 
@@ -162,7 +169,7 @@ Every control can be rebound: Menu, Keys (or Pad).
 | Steering | A, D | left stick |
 | Gear + / − (Helped, Automatic) | E / Q | d-pad up / down |
 | Lever to 1/5, 2/6, 3/7, 4/8, L, R, neutral | 1, 2, 3, 4, 5, R, N | right stick (across and along the gate), X for neutral |
-| Range / splitter | Z / X | Y / RB |
+| Range / split | Z / X | Y / RB |
 | Engine brake stalk more / less | B / G | B (round) |
 | Spring brakes | Space | A |
 | Locks up / down | L / K | d-pad right / left |

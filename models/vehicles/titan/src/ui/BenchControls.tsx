@@ -5,8 +5,8 @@ import type { Course } from '../sim/bench.ts'
 import { MAIN_L, MAIN_R } from '../sim/gearbox.ts'
 import { airView, drivelineView, gearboxView, suspensionView } from '../sim/viewStores.ts'
 import { AIR_LOOKS, DRIVELINE_LOOKS, GEARBOX_LOOKS, SUSPENSION_LOOKS } from '../scene/benchRoles.ts'
-import HGate, { PlusMinus, type LeverSource } from './HGate.tsx'
-import { gearName } from './Hud.tsx'
+import HGate, { PlusMinus, RangeSplit, type LeverSource } from './HGate.tsx'
+import { gearName } from '../sim/driveHand.ts'
 import { MATCH_GRIND, MATCH_WINDOW } from '../sim/driveStore.ts'
 
 /**
@@ -53,7 +53,7 @@ function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boolean; loc
       { id: 'slotL', label: 'Lever to L, the crawler', keys: ['Digit5'], press: slot(MAIN_L) },
       { id: 'slotR', label: 'Lever to R, reverse', keys: ['KeyR'], press: slot(MAIN_R) },
       { id: 'neutral', label: 'Lever to neutral', keys: ['KeyN', 'Digit0'], press: slot(0) },
-      { id: 'range', label: 'Range switch (low, high)', keys: ['KeyZ'], press: () => dr()?.toggleRange() },
+      { id: 'range', label: 'Range switch (low, high)', keys: ['KeyZ'], press: () => dr()?.toggleRange(truck()) },
       { id: 'split', label: 'Splitter button (lo, hi)', keys: ['KeyX'], press: () => dr()?.toggleSplit() },
     )
   }
@@ -163,7 +163,10 @@ export function GearboxControls() {
       <Pedal label="Clutch" hotkey={keys.name('clutch')} tone="clutch" value={r?.clutch ?? 0}
         set={(v) => { const d = driverOf(gearboxView); if (d) d.touch.clutch = v }} onDown={() => {}} onDoubleClick={() => {}} />
       <div className="tk-bench-gate">
-        <HGate source={source} />
+        <div className="tk-gatebox">
+          <RangeSplit source={source} rangeKey={keys.name('range')} splitKey={keys.name('split')} />
+          <HGate source={source} />
+        </div>
         <PlusMinus source={source} />
       </div>
     </div>

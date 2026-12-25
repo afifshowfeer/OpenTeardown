@@ -39,7 +39,7 @@ export const ACTIONS: Action[] = [
   { id: 'slotL', label: 'Lever to L, the crawler (Automatic: low held)', keys: ['Digit5'], press: slot(MAIN_L) },
   { id: 'slotR', label: 'Lever to R, reverse', keys: ['KeyR'], press: slot(MAIN_R) },
   { id: 'neutral', label: 'Lever to neutral', keys: ['KeyN', 'Digit0'], press: slot(0) },
-  { id: 'range', label: 'Range switch (low, high)', keys: ['KeyZ'], press: () => dr().toggleRange() },
+  { id: 'range', label: 'Range switch (low, high)', keys: ['KeyZ'], press: () => dr().toggleRange(currentTruck()) },
   { id: 'split', label: 'Splitter button (lo, hi)', keys: ['KeyX'], press: () => dr().toggleSplit() },
   { id: 'stalkDown', label: 'Engine brake stalk: a stage more', keys: ['KeyB'], press: () => dr().stalk(1) },
   { id: 'stalkUp', label: 'Engine brake stalk: a stage less', keys: ['KeyG'], press: () => dr().stalk(-1) },
@@ -77,7 +77,7 @@ const PRESS: Partial<Record<PadPress, () => void>> = {
   gearUp: withTruck((t) => dr().shift(1, t)),
   gearDown: withTruck((t) => dr().shift(-1, t)),
   neutral: slot(0),
-  range: () => dr().toggleRange(),
+  range: () => dr().toggleRange(currentTruck()),
   split: () => dr().toggleSplit(),
   stalkDown: () => {
     const d = dr()

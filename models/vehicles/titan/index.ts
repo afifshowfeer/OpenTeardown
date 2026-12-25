@@ -1,5 +1,6 @@
 import type { ModelPack } from '@openteardown/core/views'
 import dataUrl from './data.json?url'
+import insidesUrl from './insides.glb?url'
 import modelUrl from './model.glb?url'
 import { views } from './src/views.ts'
 import './styles.css'
@@ -23,6 +24,7 @@ export const titan: ModelPack = {
   summary: `${titanInfo.summary} Drive it round the island: Real, Helped or Automatic.`,
   dataUrl,
   modelUrl,
+  insides: { url: insidesUrl, views: ['gearbox', 'driveline'], components: ['engine', 'gearbox', 'transfer'] },
   views,
 }
 

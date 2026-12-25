@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
 import { currentDriver, useDrive } from '../sim/driveStore.ts'
 import { Assist } from '../sim/assists.ts'
-import HGate, { PlusMinus } from './HGate.tsx'
+import HGate, { PlusMinus, RangeSplit } from './HGate.tsx'
 import Switches from './Switches.tsx'
 
 /**
  * The truck on a touch screen (TRUCK.md phase 9 step 2): two thumbs, as the car's touch layout. The left thumb steers
  * (slide along the bar; let go and the wheel comes back), with the clutch above it at Real (slide it down to press). The
- * right thumb has the accelerator and the brake (higher on the pedal is harder) and the H gate, its knob carrying the range
- * switch and the splitter button; + and − beside it at Helped and Automatic. The locks and switches are behind one button.
+ * right thumb has the accelerator and the brake (higher on the pedal is harder) and the H gate, with the Range and Split
+ * buttons beside it; + and − too at Helped and Automatic. The locks and switches are behind one button.
  */
 export default function TouchDrive() {
   const assist = useDrive((s) => s.assist)
@@ -17,11 +17,15 @@ export default function TouchDrive() {
     <div className="tk-touch">
       <div className="tk-left">
         {assist === Assist.real && <TouchClutch />}
-        <SteerBar />
+        <div className="tk-steerbox">
+          <button className="tk-switch-button" aria-expanded={switches} onClick={() => setSwitches((s) => !s)}>Switches</button>
+          <SteerBar />
+        </div>
       </div>
       <div className="tk-right">
         <div className="tk-gatebox">
           <PlusMinus />
+          <RangeSplit />
           <HGate size="large" />
         </div>
         <div className="tk-feet">
@@ -29,7 +33,6 @@ export default function TouchDrive() {
           <TouchPedal which="throttle" label="Accelerator" />
         </div>
       </div>
-      <button className="tk-switch-button" aria-expanded={switches} onClick={() => setSwitches((s) => !s)}>Switches</button>
       {switches && <Switches onClose={() => setSwitches(false)} />}
     </div>
   )
