@@ -16,7 +16,8 @@ import { Truck } from '../src/sim/truck.ts'
 import { GearEvent, MAIN_L, MAIN_R } from '../src/sim/gearbox.ts'
 import { DOWNHILL, slopeGround } from './bench/lib/truckGround.ts'
 import { selection, slotTarget } from '../src/sim/shifter.ts'
-import { Driver, gearName, gearText, HAND_THROTTLE, LAMP, RATES, slotName, stepsFor } from '../src/sim/driveHand.ts'
+import { headAt } from '../src/sim/lamps.ts'
+import { Driver, gearName, gearText, HAND_THROTTLE, RATES, slotName, stepsFor } from '../src/sim/driveHand.ts'
 import { Recording } from '../src/sim/driveRecord.ts'
 import { readGlb } from './helpers/modelFile.ts'
 import { PAD_DEFAULTS, bindings, firstMoved, readPad, usePadBindings, type PadRaw } from '../src/sim/padBindings.ts'
@@ -187,8 +188,8 @@ test('the switches: stalk and lock switch stop at their ends, the hand throttle 
   for (let i = 0; i < 20; i++) driver.handThrottle(-1)
   assert.equal(driver.sw.handThrottle, 0)
   const beams: number[] = []
-  for (let i = 0; i < 3; i++) (driver.cycleLamps(), beams.push(driver.sw.lamps & 3))
-  assert.deepEqual(beams, [LAMP.dipped, LAMP.main, 0])
+  for (let i = 0; i < 3; i++) (driver.cycleLamps(), beams.push(headAt(driver.sw.lamps)))
+  assert.deepEqual(beams, [1, 2, 3], 'from Auto: Off, Side, Dipped')
   const park = driver.sw.parkBrake
   driver.togglePark()
   assert.equal(driver.sw.parkBrake, park ? 0 : 1)

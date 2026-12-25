@@ -2,6 +2,7 @@ import type { ModelPack } from '@openteardown/core/views'
 import dataUrl from './data.json?url'
 import insidesUrl from './insides.glb?url'
 import modelUrl from './model.glb?url'
+import { dressTruck } from './src/scene/truckTextures.ts'
 import { views } from './src/views.ts'
 import './styles.css'
 
@@ -26,6 +27,19 @@ export const titan: ModelPack = {
   modelUrl,
   insides: { url: insidesUrl, views: ['engine', 'gearbox', 'driveline', 'steering', 'air'], components: ['engine', 'gearbox', 'transfer', 'axle_1', 'axle_2', 'axle_3', 'axle_4', 'steering', 'air_system'] },
   views,
+  // The model's own champagne first; then colours heavy trucks wear.
+  paints: {
+    material: 'Paint',
+    choices: [
+      { name: 'Champagne', colour: '#A8946A', metalness: 0.75, roughness: 0.32 },
+      { name: 'Desert Sand', colour: '#C2A878', metalness: 0, roughness: 0.55 },
+      { name: 'Field Green', colour: '#47523A', metalness: 0, roughness: 0.6 },
+      { name: 'Signal Orange', colour: '#D2571B', metalness: 0, roughness: 0.4 },
+      { name: 'Polar White', colour: '#E6E8E8', metalness: 0, roughness: 0.4 },
+      { name: 'Anthracite', colour: '#33373C', metalness: 0.8, roughness: 0.36 },
+    ],
+  },
+  dress: dressTruck,
 }
 
 export default titan

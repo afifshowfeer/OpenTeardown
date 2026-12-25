@@ -42,7 +42,7 @@ import {
   AXLES, StateLayout, WHEELS,
   type AxlePose, type ChassisModule, type DrivelineOutput, type ExternalLoad, type StateSlice, type WheelLoads,
 } from './contracts.ts'
-import { ballastPart, sprungProps } from './massProps.ts'
+import { ballastPart, sprungParts, sprungProps } from './massProps.ts'
 import { PARTS } from '../spec.ts'
 import { mulAxisAngleSmall, poseQuaternion, quatToMat } from './pose.ts'
 import { moveHandwheel, wheelAngles, LOCK_TURNS } from './steering.ts'
@@ -121,6 +121,8 @@ const groundQ = new Float64Array(ANGLES * LINES)
 export interface ChassisOptions {
   /** Ballast setting: 0 none, 1 half, 2 full (spec BALLAST). */
   ballast?: number
+  /** The guards (spec GUARDS) fitted, as standard; false takes them off. */
+  guards?: boolean
   /** The truck's state layout to reserve the chassis's slice in; the caller then calls `bind` with the allocated buffer.
    *  Left out, the chassis makes and binds its own (a bench, a test). */
   layout?: StateLayout
@@ -140,6 +142,7 @@ const SCALARS = ['handwheel', 'step', 'solidsAt', 'rescues', 'resets', 'tipped']
  */
 export class Chassis implements ChassisModule {
   readonly ballast: number
+  readonly guards: boolean
   /** The sprung body (frame, cab, engine, ballast): mass, kg, and its centre in the truck frame at rest, m. */
   readonly sprung: number
   readonly cg = new Float64Array(3)
@@ -321,9 +324,10 @@ export class Chassis implements ChassisModule {
 
   constructor(options: ChassisOptions = {}) {
     this.ballast = options.ballast ?? 0
+    this.guards = options.guards ?? true
     // ---- Masses ----
-    const empty = sprungProps(0)
-    const sp = sprungProps(this.ballast)
+    const empty = sprungProps(0, this.guards)
+    const sp = sprungProps(this.ballast, this.guards)
     this.sprung = sp.mass
     this.cg.set(sp.cg)
     let M = sp.mass
@@ -344,8 +348,7 @@ export class Chassis implements ChassisModule {
     {
       let m = 0, sx = 0, sy = 0, I = 0
       const cut = TWIST.cutZ
-      const b = ballastPart(this.ballast)
-      for (const part of b ? [...PARTS, b] : PARTS) {
+      for (const part of sprungParts(this.ballast, this.guards)) {
         const z0 = part.pos[2] - part.size[2] / 2, z1 = part.pos[2] + part.size[2] / 2
         const share = z1 <= cut ? 1 : z0 >= cut ? 0 : (cut - z0) / (z1 - z0)
         if (share <= 0) continue
@@ -406,7 +409,8 @@ export class Chassis implements ChassisModule {
     const bed = GEOMETRY.frameTop + BALLAST.bed
     const block = CONTACT_PARTS.indexOf('BallastBlock')
     let n = 0
-    for (let b = 0; b < bodies.length; b++) if (bodies[b] !== 'ballast' || set) n += CONTACT_POINTS[b].length / 3
+    const fitted = (body: string) => (body === 'ballast' ? !!set : body !== 'guards' || this.guards)
+    for (let b = 0; b < bodies.length; b++) if (fitted(bodies[b])) n += CONTACT_POINTS[b].length / 3
     this.nPoints = n
     const total = n + RING_N
     this.pointBody = new Uint8Array(total)
@@ -415,8 +419,8 @@ export class Chassis implements ChassisModule {
     let k = 0
     for (let b = 0; b < bodies.length; b++) {
       const name = bodies[b]
-      if (name === 'ballast' && !set) continue
-      const body = name === 'frame' ? Body.Frame : name === 'beamL' ? Body.BeamL : name === 'beamR' ? Body.BeamR : name === 'ballast' ? Body.Ballast : Body.Axle1 + Number(name.slice(4)) - 1
+      if (!fitted(name)) continue
+      const body = name === 'frame' || name === 'guards' ? Body.Frame : name === 'beamL' ? Body.BeamL : name === 'beamR' ? Body.BeamR : name === 'ballast' ? Body.Ballast : Body.Axle1 + Number(name.slice(4)) - 1
       const pts = CONTACT_POINTS[b], parts = CONTACT_PART_OF[b]
       for (let j = 0; j < pts.length / 3; j++, k++) {
         this.pointBody[k] = body === Body.Frame && TWIST.on && pts[3 * j + 2] < TWIST.cutZ ? Body.FrameRear : body

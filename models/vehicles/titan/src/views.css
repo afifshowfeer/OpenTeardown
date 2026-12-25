@@ -7,6 +7,7 @@
 .tk-minimatch .needle { stroke: #fff; stroke-width: 2.2; }
 .tk-minimatch .needle.grind { stroke: #ffb020; }
 .tk-minimatch .needle.far { stroke: #ff5a4a; }
+.tk-lamp-table tr.on th, .tk-lamp-table tr.on td:nth-child(2) { color: #ffe0a3; }
 .tk-readouts .tk-fires th, .tk-readouts .tk-fires td { color: #ffb27a; }
 .tk-table thead td { color: #9fb0c4; }
 .tk-bench-warn { color: #ff6a55; font-weight: 700; }

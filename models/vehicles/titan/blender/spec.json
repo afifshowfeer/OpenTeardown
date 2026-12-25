@@ -211,8 +211,8 @@
    ]
   },
   {
-   "name": "front bumper, towing eye, steps, under-run guard",
-   "mass": 480,
+   "name": "front bumper, towing eyes, steps",
+   "mass": 380,
    "pos": [
     0,
     0.98,
@@ -352,16 +352,74 @@
   },
   {
    "name": "wiring, mudguards, brackets, fluids",
-   "mass": 631,
+   "mass": 551,
    "pos": [
     0,
     1.2,
-    0
+    -0.25
    ],
    "size": [
     2.4,
     0.6,
     7
+   ]
+  }
+ ],
+ "GUARDS": [
+  {
+   "name": "bull bar, stone guards and driving lamps",
+   "mass": 74,
+   "pos": [
+    0,
+    1.32,
+    4.58
+   ],
+   "size": [
+    2.3,
+    0.75,
+    0.2
+   ]
+  },
+  {
+   "name": "sump guard",
+   "mass": 40,
+   "pos": [
+    0,
+    0.79,
+    4.03
+   ],
+   "size": [
+    0.72,
+    0.15,
+    0.7
+   ]
+  },
+  {
+   "name": "side rails",
+   "mass": 32,
+   "pos": [
+    0,
+    0.93,
+    -0.16
+   ],
+   "size": [
+    2.5,
+    0.45,
+    1.53
+   ]
+  },
+  {
+   "name": "rack behind the cab",
+   "mass": 34,
+   "pos": [
+    0,
+    2.6,
+    1.85
+   ],
+   "size": [
+    2.25,
+    1.25,
+    0.05
    ]
   }
  ],
@@ -1328,15 +1386,7 @@
  },
  "ELECTRICS": {
   "volts": 24,
-  "lamps": [
-   "dipped",
-   "main",
-   "tail",
-   "brake",
-   "reversing",
-   "indicators",
-   "beacon"
-  ]
+  "flashesPerMinute": 90
  },
  "AERO": {
   "cda": 6,

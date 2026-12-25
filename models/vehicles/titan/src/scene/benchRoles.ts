@@ -1,6 +1,6 @@
 import type { Object3D } from 'three'
 import type { Look, Role } from '@openteardown/core/views'
-import type { AirLook, DrivelineLook, EngineLook, GearboxLook, SteeringLook, SuspensionLook } from '../sim/viewStores.ts'
+import type { AirLook, DrivelineLook, EngineLook, GearboxLook, LightsLook, SteeringLook, SuspensionLook } from '../sim/viewStores.ts'
 
 /**
  * What each of the truck's working views shows (TRUCK.md phase 11) and where its cameras look from. A mesh is shown when it
@@ -95,6 +95,17 @@ export const AIR_LOOKS: Record<AirLook, Look> = {
   rear: { label: 'Rear brakes', frame: ['Wheel_3L', 'Wheel_4L'], from: [1, 0.35, -0.6] },
   brake: { label: 'One brake, opened', frame: ['ShoeA_4L', 'ShoeB_4L', 'ChamberRod_4L'], from: [-0.75, 0.35, -0.8] },
   cab: { label: 'Pedal, valve and gauges', frame: ['Pedal_Brake', 'HandValve', 'Gauge_AirFront', 'Gauge_AirRear'], from: [0.3, 0.6, -1] },
+}
+
+/** The lights: the whole truck, solid; the yard's own wall ahead (LightsYard.tsx). */
+export const lightsRole = (): Role => 'part'
+
+export const LIGHTS_LOOKS: Record<LightsLook, Look> = {
+  all: { label: 'All', frame: ['Cab', 'FrontBumper', 'Wheel_4L', 'Wheel_4R'], from: [0.75, 0.3, 1] },
+  front: { label: 'Front', frame: ['FrontBumper', 'LowerGrille', 'BullBar'], from: [0.35, 0.18, 1] },
+  side: { label: 'Side', frame: ['Wheel_1L', 'Wheel_4L', 'Cab'], from: [1, 0.12, 0.05] },
+  rear: { label: 'Rear', frame: ['RearLampBar', 'Wheel_4L', 'Wheel_4R'], from: [0.4, 0.3, -1] },
+  wall: { label: 'Beam on the wall', frame: ['Yard_Wall'], from: [0, 0.35, -1] },
 }
 
 /** Suspension: the axles, springs, beams, rods and dampers; the frame see-through. */

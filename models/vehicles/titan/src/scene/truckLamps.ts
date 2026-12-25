@@ -1,5 +1,5 @@
 import type { Follow } from '../../../aster-a1/src/scene/World.tsx'
-import { LAMP } from '../sim/driveHand.ts'
+import { newLevels, truckLevels } from '../sim/lamps.ts'
 import type { Truck } from '../sim/truck.ts'
 
 /**
@@ -14,12 +14,18 @@ const out = {
   LitReverse: 0, LitFog: 0, LitPlate: 0, LitCabin: 0, amberL: false, amberR: false,
 } as LampOutput
 
-export function truckLamps(t: Truck | null): LampOutput {
-  const l = t ? t.drive.lamps : 0
-  out.LitDipped = l & (LAMP.dipped | LAMP.main) ? 1 : 0
-  out.LitMain = l & LAMP.main ? 1 : 0
-  out.LitTail = l & (LAMP.dipped | LAMP.main) ? 1 : 0
-  out.LitBrake = t && t.drive.brake > 0.05 ? 1 : 0
-  out.LitReverse = t && t.gearbox.gear < 0 ? 1 : 0
+const levels = newLevels()
+
+export function truckLamps(t: Truck | null, dark: boolean): LampOutput {
+  if (!t) return Object.assign(out, { LitDipped: 0, LitMain: 0, LitTail: 0, LitBrake: 0, LitBrakeHigh: 0, LitReverse: 0, LitFog: 0, LitPlate: 0 })
+  const l = truckLevels(t, dark, levels)
+  // The front fog lamps light the road close by, as part of the dipped beam; the driving lamps add to the main beam's.
+  out.LitDipped = Math.min(1.25, l.dipped + 0.35 * l.fog)
+  out.LitMain = l.main * (1 + 0.8 * (l.driving + l.roof))
+  out.LitTail = l.tail
+  out.LitBrake = out.LitBrakeHigh = l.brake
+  out.LitReverse = Math.min(1.6, l.reverse + l.work)
+  out.LitFog = l.rearFog
+  out.LitPlate = l.plate
   return out
 }

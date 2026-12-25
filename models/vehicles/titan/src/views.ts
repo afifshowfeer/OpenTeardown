@@ -9,12 +9,14 @@ import { driveRole } from './scene/driveRole.ts'
 import { AirRig } from './scene/AirRig.tsx'
 import { DrivelineRig, EngineRig, GearboxRig, SuspensionRig } from './scene/BenchRig.tsx'
 import { SteeringRig } from './scene/SteeringRig.tsx'
-import { airRole, AIR_LOOKS, drivelineRole, DRIVELINE_LOOKS, engineRole, ENGINE_LOOKS, gearboxRole, GEARBOX_LOOKS, steeringRole, STEERING_LOOKS, suspensionRole, SUSPENSION_LOOKS } from './scene/benchRoles.ts'
+import { airRole, AIR_LOOKS, drivelineRole, DRIVELINE_LOOKS, engineRole, ENGINE_LOOKS, gearboxRole, GEARBOX_LOOKS, lightsRole, LIGHTS_LOOKS, steeringRole, STEERING_LOOKS, suspensionRole, SUSPENSION_LOOKS } from './scene/benchRoles.ts'
 import { AirControls, DrivelineControls, GearboxControls, SuspensionControls } from './ui/BenchControls.tsx'
 import { AirReadouts, DrivelineReadouts, GearboxReadouts, SuspensionReadouts } from './ui/BenchReadouts.tsx'
 import { EngineControls, EngineReadouts } from './ui/EngineControls.tsx'
 import { SteeringControls, SteeringReadouts } from './ui/SteeringControls.tsx'
-import { airView, drivelineView, engineView, gearboxView, steeringView, suspensionView } from './sim/viewStores.ts'
+import { airView, drivelineView, engineView, gearboxView, lightsView, steeringView, suspensionView } from './sim/viewStores.ts'
+import { LightsRig } from './scene/LightsRig.tsx'
+import { LightsControls, LightsReadouts } from './ui/LightsControls.tsx'
 import './views.css'
 
 const icon = (name: IconName) => createElement(Icon, { name })
@@ -48,4 +50,8 @@ export const views: WorkingView[] = [
   { id: 'air', label: 'Air and brakes', short: 'Air', leave: 'Leave air and brakes view', icon: icon('brakes'), group: 'chassis',
     blurb: 'from the compressor to the shoes: every pipe lit by its own pressure, with leaks to try', store: airView.useStore,
     role: airRole, looks: AIR_LOOKS, wide: ['all'], Rig: AirRig, Controls: AirControls, Readouts: AirReadouts },
+  { id: 'lights', label: 'Lights', leave: 'Leave lights view', icon: icon('lights'), group: 'body',
+    blurb: 'every lamp on its own switch, in a dark yard with a wall to throw the beams on', store: lightsView.useStore,
+    role: lightsRole, looks: LIGHTS_LOOKS, wide: ['all', 'wall'], Rig: LightsRig, Controls: LightsControls, Readouts: LightsReadouts,
+    World: lazy(() => import('./scene/LightsYard.tsx')) },
 ]

@@ -109,7 +109,111 @@
       "specs": [
         {
           "label": "Mass",
-          "value": 480,
+          "value": 380,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "lamp_band",
+      "parentId": "frame",
+      "name": "Lamp band",
+      "category": "chassis",
+      "meshName": "LowerGrille",
+      "description": "Carries the headlamp units each side of the cooling pack's lower air inlet.",
+      "specs": []
+    },
+    {
+      "parentId": null,
+      "id": "guards",
+      "name": "Guards",
+      "category": "chassis",
+      "meshName": "Guards",
+      "group": "Chassis",
+      "description": "Steel round what is easily broken off the road. Fitted as standard; the test drive's settings take them off.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 180,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "bullbar",
+      "parentId": "guards",
+      "name": "Bull bar",
+      "category": "chassis",
+      "meshName": "BullBar",
+      "description": "Bent tube ahead of the grille and lamps, with two driving lamps.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 74,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "stoneguards",
+      "parentId": "guards",
+      "name": "Stone guards",
+      "category": "chassis",
+      "meshName": "StoneGuards",
+      "description": "Rods before the headlamps' glass.",
+      "specs": []
+    },
+    {
+      "id": "sumpguard",
+      "parentId": "guards",
+      "name": "Sump guard",
+      "category": "chassis",
+      "meshName": "SumpGuard",
+      "description": "A ribbed plate under the cooling pack.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 40,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "siderails",
+      "parentId": "guards",
+      "name": "Side rails",
+      "category": "chassis",
+      "meshName": "SideRails",
+      "description": "Keep people and bicycles from going under between the axles.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 32,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "rack",
+      "parentId": "guards",
+      "name": "Rack",
+      "category": "chassis",
+      "meshName": "Rack",
+      "description": "Bars before the rear window and the spare wheel, in case a load slides forward.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 34,
           "unit": "kg",
           "sourceId": "design",
           "status": "illustrative"

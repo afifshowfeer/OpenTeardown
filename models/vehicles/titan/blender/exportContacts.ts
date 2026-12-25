@@ -14,7 +14,7 @@
  * rings the chassis puts round each tyre as it steers.
  *
  * Bodies: 'frame' (Frame and the cab, engine and gearbox hung on it), 'axle1' to 'axle4', 'beamL' / 'beamR', and 'ballast' (the
- * full block; the chassis scales it to the setting). Coordinates in the truck frame at rest; axle points relative to the axle's
+ * full block; the chassis scales it to the setting), 'guards' (left out when they are off). Coordinates in the truck frame at rest; axle points relative to the axle's
  * centre (its wheels' centre line), beam points relative to the trunnion.
  */
 
@@ -26,7 +26,10 @@ import { AXLE_Z, CHASSIS, GEOMETRY, TYRE } from '../src/spec.ts'
 const pack = new URL('../', import.meta.url)
 
 /** Parts that strike, by name. */
-const STRIKE = /^(CabShell|DoorPanel_[LR]|Mirror_[LR]|Headlamp_[LR]|FrontBumper|Steps_[LR]|Rail_[LR]|Crossmembers|RearCrossmember|RearLampBar|FuelTank|FuelTankBrackets|AirTanks|BatteryBox|Silencer|ExhaustPipe|SpareWheel|SpareCarrier|Mudguard_\d[LR]|Trunnion|CoolingPack|EngineBlock|AirCompressor|SteeringPump|GearboxCase|TransferCaseShell|SteeringBox|SpringHangers_\d[LR]|BumpStops|AxleHousing_\d|TieRod_\d|BeamSpring_[LR]|BallastBlock|BallastSubframe)$/
+const STRIKE = /^(CabShell|DoorPanel_[LR]|Mirror_[LR]|LowerGrille|FrontBumper|Steps_[LR]|Rail_[LR]|Crossmembers|RearCrossmember|RearLampBar|FuelTank|FuelTankBrackets|AirTanks|BatteryBox|Silencer|ExhaustPipe|SpareWheel|SpareCarrier|Mudguard_\d[LR]|Trunnion|CoolingPack|EngineBlock|AirCompressor|SteeringPump|GearboxCase|TransferCaseShell|SteeringBox|SpringHangers_\d[LR]|BumpStops|AxleHousing_\d|TieRod_\d|BeamSpring_[LR]|BallastBlock|BallastSubframe|BullBar|SumpGuard|SideRails|Rack)$/
+
+/** The parts the guards switch takes off: their own set of points, on the frame when fitted. */
+const GUARDS = /^(BullBar|SumpGuard|SideRails|Rack)$/
 
 export interface ContactPointSet {
   /** Bodies in order, and each body's points: x, y, z each (truck frame; relative to its body's own origin, see above). */
@@ -40,6 +43,7 @@ export interface ContactPointSet {
 function bodyOf(p: PartMesh): string | null {
   if (!STRIKE.test(p.name)) return null
   if (/^Ballast/.test(p.name)) return 'ballast'
+  if (GUARDS.test(p.name)) return 'guards'
   if (p.body === 'Frame' || p.body === 'root') return 'frame'
   const a = /^Axle_(\d)$/.exec(p.body)
   if (a) return `axle${a[1]}`
@@ -63,7 +67,7 @@ export function contactPoints(): ContactPointSet {
   const s = CHASSIS.sampleSpacing
   const parts = readParts(fileURLToPath(new URL('model.glb', pack)))
   const outline = JSON.parse(readFileSync(new URL('outline.json', pack), 'utf8')) as { points: Record<string, { part: string; at: number[] }[]> }
-  const bodies = ['frame', 'axle1', 'axle2', 'axle3', 'axle4', 'beamL', 'beamR', 'ballast']
+  const bodies = ['frame', 'axle1', 'axle2', 'axle3', 'axle4', 'beamL', 'beamR', 'ballast', 'guards']
   const points: number[][] = bodies.map(() => [])
   const partOf: number[][] = bodies.map(() => [])
   const names: string[] = []
@@ -80,7 +84,7 @@ export function contactPoints(): ContactPointSet {
     partOf[b].push(pi)
   }
   // Phase 8's outline first: every part's furthest vertices.
-  const outlineBody: Record<string, string> = { body: 'frame', axle_1: 'axle1', axle_2: 'axle2', axle_3: 'axle3', axle_4: 'axle4', beam_L: 'beamL', beam_R: 'beamR' }
+  const outlineBody: Record<string, string> = { body: 'frame', guards: 'guards', axle_1: 'axle1', axle_2: 'axle2', axle_3: 'axle3', axle_4: 'axle4', beam_L: 'beamL', beam_R: 'beamR' }
   for (const [group, list] of Object.entries(outline.points)) {
     const body = outlineBody[group]
     if (!body) continue

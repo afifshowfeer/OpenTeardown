@@ -198,6 +198,18 @@ assume ABS holds 90 % of the tyres' peak and a roll axis about 0.8 m up. Phases 
   (7,030 kg). Every tyre stays under 4,000 kg, within a 14.00R20's rating.
 - Every mode of axle and body is under 10 Hz: the 1 kHz body step needs no sub-stepping (ω·h ≤ 0.062).
 
+### Task 13 phase 7: body, guards and lamps (2026-12-25)
+
+| Part | Value | Why |
+|---|---|---|
+| Guards (`GUARDS`) | 180 kg: bull bar, stone guards, sump plate, side rails, rack; counted in the 14,200 kg | Standard fit. Taken off in the menu, their mass and contact points go too. *Provisional* masses. |
+| Bumper | 380 kg, three pieces, ends raised | Approach angle at least 30° with the guards fitted (`tests/model.test.ts`). |
+| Wiring | 551 kg, middle at Z −0.25 | Keeps the axle loads where they were after the parts above moved. |
+| Headlamps | 1.32 m above the ground, in the band under the cab | UN R48: the dipped beam's lamp at most 1.5 m up on an off-road truck (N3G). |
+| Main beams | bull bar's or roof's driving lamps, never both | UN R48: at most two pairs of main beams lit. |
+| Flashers | 90 a minute | UN R48: 60 to 120. |
+| Cab tunnel | 0.56 m each side of the middle, to Z 2.68 | The V6's banks (`ENGINE_LAYOUT.envelope`). |
+
 ## 4. Calculations
 
 Written by the bench from `src/spec.ts` (`tests/bench/handCalc.ts`). The single figures are also in
@@ -207,18 +219,18 @@ Written by the bench from `src/spec.ts` (`tests/bench/handCalc.ts`). The single 
 
 ### Mass, centre of mass and inertia, summed from the parts table
 
-Inertia about the centre of mass: roll about Z, pitch about X, yaw about Y; Iyz is the roll-yaw product (the principal roll axis is tipped nose down by 6.2°). Z is from the origin midway between axles 1 and 4; axle 1 is at +3.10 m. The body is the sprung mass.
+Inertia about the centre of mass: roll about Z, pitch about X, yaw about Y; Iyz is the roll-yaw product (the principal roll axis is tipped nose down by 6.3°). Z is from the origin midway between axles 1 and 4; axle 1 is at +3.10 m. The body is the sprung mass.
 
 |  | kg | CG Z, m | CG height, m | roll, kg·m² | pitch, kg·m² | yaw, kg·m² | Iyz, kg·m² |
 |---|---|---|---|---|---|---|---|
-| Sprung body, empty | 10600 | 1.213 | 1.255 | 6680 | 59925 | 59920 | 5883 |
-| Sprung body, full ballast | 26600 | -0.118 | 1.819 | 20597 | 110022 | 110214 | -7362 |
-| Whole truck, empty | 14200 | 0.857 | 1.084 | 9192 | 87921 | 87929 | 8429 |
-| Whole truck, full ballast | 30200 | -0.127 | 1.671 | 26754 | 136380 | 132938 | -7075 |
+| Sprung body, empty | 10600 | 1.212 | 1.260 | 6725 | 60141 | 60042 | 5980 |
+| Sprung body, full ballast | 26600 | -0.119 | 1.821 | 20582 | 110125 | 110282 | -7182 |
+| Whole truck, empty | 14200 | 0.856 | 1.087 | 9255 | 88141 | 88036 | 8542 |
+| Whole truck, full ballast | 30200 | -0.127 | 1.673 | 26754 | 136499 | 133006 | -6898 |
 
 ### Static axle and wheel loads, spring and tyre deflections
 
-Empty: the axle loads of spec.ts (the parts table gives 4962, 4962, 2138, 2138 kg with the front axles' springs preloaded to share equally, as a twin-steer design does). Ballast: shared by a rigid frame on three springy supports (axle 1, axle 2, the bogie), the bogie's spring progressive; so the ballast loads axle 2 more than axle 1.
+Empty: the axle loads of spec.ts (the parts table gives 4960, 4960, 2140, 2140 kg with the front axles' springs preloaded to share equally, as a twin-steer design does). Ballast: shared by a rigid frame on three springy supports (axle 1, axle 2, the bogie), the bogie's spring progressive; so the ballast loads axle 2 more than axle 1.
 
 | Ballast | axle 1, kg | axle 2, kg | axle 3, kg | axle 4, kg | sum, kg | front wheel, kN | rear wheel, kN | front spring, mm | bogie spring, mm | most tyre, mm |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -303,7 +315,7 @@ Springs in series with the tyres for the body; tyres and springs in parallel for
 | Mode | Hz | ω·h at 1 kHz |
 |---|---|---|
 | Body, empty: bounce and pitch (coupled) | 1.54 | 0.010 |
-|  | 2.77 | 0.017 |
+|  | 2.76 | 0.017 |
 | Body, full ballast | 1.33 | 0.008 |
 |  | 1.61 | 0.010 |
 | Front axle hop | 9.00 | 0.057 |
@@ -318,8 +330,8 @@ Rigid: atan(half track / CG height). Estimate: the body rolls on its springs and
 
 |  | rigid | with body roll (estimate) | target |
 |---|---|---|---|
-| Empty | 43.4° | 42.6° | ≥ 33° |
-| Full ballast | 31.5° | 23.3° | – |
+| Empty | 43.3° | 42.5° | ≥ 33° |
+| Full ballast | 31.5° | 23.2° | – |
 
 ### Angles and turning
 
@@ -338,7 +350,7 @@ Tyre radius 0.6 m unloaded. Breakover between axles 2 and 3 under the lowest thi
 
 ### Air: use per brake application, and filling from empty
 
-Service circuits 60 l each, four 1 l chambers each; Boyle's law, the compressor stopped. Filling: 600 l/min of free air at 1800 rpm in proportion to rpm, 80 % of it at cut-out; parking opens at 6 bar in the service circuits, auxiliary at 6.5.
+Service circuits 60 l each, four 0.9 l chambers each; Boyle's law, the compressor stopped. Filling: 600 l/min of free air at 1800 rpm in proportion to rpm, 80 % of it at cut-out; parking opens at 6 bar in the service circuits, auxiliary at 6.5.
 
 |  | value |
 |---|---|

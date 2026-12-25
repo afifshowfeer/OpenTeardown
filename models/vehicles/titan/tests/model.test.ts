@@ -71,7 +71,7 @@ test('the eight wheels share their meshes', () => {
 
 test('every moving part carries its rig', () => {
   const kinds = new Set(['axle', 'steer', 'spin', 'leaf', 'beam', 'prop', 'link', 'damper', 'slide', 'hinge', 'lever', 'positions', 'needle', 'crank', 'ballast', 'fixed', 'rocker',
-    'piston', 'rod', 'burn', 'valve', 'vspring', 'pushrod', 'rockerarm', 'shoe', 'scam', 'rod_push', 'rod_spring', 'park_spring'])
+    'piston', 'rod', 'burn', 'valve', 'vspring', 'pushrod', 'rockerarm', 'shoe', 'scam', 'rod_push', 'rod_spring', 'park_spring', 'guards'])
   for (const n of everyNode) {
     const rig = n.extras?.rig
     if (rig !== undefined) assert.ok(kinds.has(rig), `${n.name}: unknown rig ${rig}`)
@@ -107,7 +107,7 @@ test('every moving part carries its rig', () => {
 
 test('the outline covers the body, each axle and each beam, on drawn parts, inside the truck', () => {
   assert.equal(outline.schemaVersion, 1)
-  assert.deepEqual(Object.keys(outline.points).sort(), ['axle_1', 'axle_2', 'axle_3', 'axle_4', 'beam_L', 'beam_R', 'body'])
+  assert.deepEqual(Object.keys(outline.points).sort(), ['axle_1', 'axle_2', 'axle_3', 'axle_4', 'beam_L', 'beam_R', 'body', 'guards'])
   const halfWidth = GEOMETRY.width / 2 + 0.25 // mirrors stand out past the body
   for (const [group, points] of Object.entries(outline.points)) {
     assert.ok(points.length >= 8, group) // at least a box's corners (repeated extremes are written once)
@@ -115,7 +115,8 @@ test('the outline covers the body, each axle and each beam, on drawn parts, insi
       assert.ok(nodes.has(part), `${group}: no part ${part}`)
       assert.ok(Math.abs(at[0]) <= halfWidth, `${part} ${at}`)
       assert.ok(at[1] >= 0 && at[1] <= GEOMETRY.cabRoof + 0.2, `${part} ${at}`)
-      assert.ok(at[2] <= GEOMETRY.frontZ + 0.01 && at[2] >= GEOMETRY.rearZ - 0.15, `${part} ${at}`)
+      // The guards stand ahead of the truck's own length.
+      assert.ok(at[2] <= GEOMETRY.frontZ + (group === 'guards' ? 0.2 : 0.01) && at[2] >= GEOMETRY.rearZ - 0.15, `${part} ${at}`)
     }
   }
 })

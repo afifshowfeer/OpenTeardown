@@ -1,9 +1,10 @@
-import { Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three'
+import { Color, Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three'
 import { AXLES, WHEELS } from '../sim/contracts.ts'
 import type { Truck } from '../sim/truck.ts'
 import { AXLE_Z, CHASSIS, VALVE_GEAR } from '../spec.ts'
 import { SteeringLinkage } from '../sim/linkage.ts'
-import { LAMP } from '../sim/driveHand.ts'
+import { newLevels, truckLevels, type LampKind } from '../sim/lamps.ts'
+import { truckNight } from './truckNight.ts'
 import { Lock } from '../sim/driveline.ts'
 import { rodStroke, TOUCH_BAR } from '../sim/brakes.ts'
 import { CYLINDERS, phaseOf, pinX, pinY, pistonPin, type Cylinder } from '../sim/crank.ts'
@@ -67,7 +68,7 @@ export class TruckPoser {
   readonly trains = new Trains()
   private readonly slides = new Map<string, Slide>()
   private readonly morphs = new Map<string, { mesh: Mesh; bump: number; rebound: number; travelBump: number; travelRebound: number }>()
-  private readonly lamps: { mesh: Mesh; kind: string; original: Material | Material[]; own: MeshStandardMaterial }[] = []
+  private readonly lamps: { mesh: Mesh; kind: LampKind; original: Material | Material[]; own: MeshStandardMaterial }[] = []
   /** The differentials' housings and the transfer case's collars, lit amber while their lock (or the front drive) is in. */
   private readonly lockLit: { mesh: Mesh; lock: number; original: Material | Material[]; own: MeshStandardMaterial }[] = []
   private readonly rootInv = new Matrix4()
@@ -78,7 +79,6 @@ export class TruckPoser {
   private readonly seatX: number[] = []
   /** The cab's drawn pitch and roll on its mounts and their rates; the frame's last velocity (truck axes). */
   private readonly cab = { pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, vx: 0, vz: 0, fresh: true }
-  private blink = 0
   /** Positions in root space of nodes the cameras use (the driver's eye, the gearbox, the engine, each axle's centre). */
   readonly eye = new Vector3()
   /** The driver's eyes in the cab's own axes (the cab camera rides with the cab). */
@@ -170,7 +170,8 @@ export class TruckPoser {
       const base = [mesh.material].flat()[0] as MeshStandardMaterial
       if (!base?.isMeshStandardMaterial) return
       const own = base.clone()
-      this.lamps.push({ mesh, kind: `${o.name} ${String(lamp)}`, original: mesh.material, own })
+      if (!(String(lamp) in LAMP_LOOK)) return
+      this.lamps.push({ mesh, kind: String(lamp) as LampKind, original: mesh.material, own })
       mesh.material = own
     })
     // Locks lit: each axle's housing for its cross-axle lock, the centre lock's collar, the front drive's collar (−1).
@@ -286,9 +287,9 @@ export class TruckPoser {
 
   /**
    * Poses everything for the truck now; `dt` is the simulated time since the last pose (0 when paused), for the spinning
-   * parts' angles and the cab's mounts; `ballast` 0, 1 or 2.
+   * parts' angles and the cab's mounts; `ballast` 0, 1 or 2; `dark` outside (left out, as the island has it).
    */
-  pose(t: Truck, dt: number, ballast: number) {
+  pose(t: Truck, dt: number, ballast: number, dark?: boolean) {
     const ch = t.chassis, line = t.driveline, box = t.gearbox, d = t.drive
     // Axles: heave along the frame's up, roll about their own forward axis (left side up positive).
     const seat = this.v3
@@ -414,8 +415,8 @@ export class TruckPoser {
       this.aim(a)
     }
     // Lamps, and the locks that are in.
-    this.blink = (this.blink + dt) % 1
-    this.light(t)
+    this.light(t, dark ?? truckNight.dark)
+    this.set('Guards', (_, n) => { n.visible = t.chassis.guards })
     for (const l of this.lockLit) {
       const on = l.lock < 0 ? line.frontIn : line.lockIn(l.lock)
       l.own.emissive.setRGB(1, 0.55, 0.05)
@@ -548,23 +549,16 @@ export class TruckPoser {
   /** The cab's drawn pitch and roll now, rad (for the cab camera). */
   get cabTilt() { return this.cab }
 
-  /** Lamps glow as the truck's lamps are: dipped and main, indicators and hazards blinking, tail, brake, reversing, beacon. */
-  private light(t: Truck) {
-    const lamps = t.drive.lamps
-    const on = this.blink < 0.5
-    const brake = t.drive.brake > 0.05 || t.brakes.service > 0.3
-    const reverse = t.gearbox.gear < 0
+  /** Every lamp's level now (sim/lamps.ts). */
+  readonly levels = newLevels()
+
+  /** Lights the lamps as the truck's switches, pedal and gear have them; `dark` outside, for Auto and for how strong they look. */
+  private light(t: Truck, dark: boolean) {
+    truckLevels(t, dark, this.levels)
     for (const l of this.lamps) {
-      const k = l.kind
-      let glow = 0
-      if (/Headlamp/.test(k)) glow = lamps & LAMP.main ? 3 : lamps & LAMP.dipped ? 1.6 : 0
-      else if (/Indicator_(FL|RL)/.test(k)) glow = (lamps & (LAMP.left | LAMP.hazards)) && on ? 2.5 : 0
-      else if (/Indicator_(FR|RR)/.test(k)) glow = (lamps & (LAMP.right | LAMP.hazards)) && on ? 2.5 : 0
-      else if (/TailLamp/.test(k)) glow = brake ? 3 : lamps & (LAMP.dipped | LAMP.main) ? 0.8 : 0
-      else if (/Reversing/.test(k)) glow = reverse ? 2 : 0
-      else if (/Beacon/.test(k)) glow = lamps & LAMP.beacon ? (Math.sin(this.blink * Math.PI * 4) > 0 ? 3 : 0.3) : 0
-      l.own.emissive.copy(l.own.color)
-      l.own.emissiveIntensity = glow
+      const look = LAMP_LOOK[l.kind]
+      l.own.emissive.copy(look.colour)
+      l.own.emissiveIntensity = this.levels[l.kind] * look.strength * truckNight.boost
     }
   }
 }
@@ -578,6 +572,17 @@ function rodAngle(c: Cylinder, crank: number) {
 /** Its parent's origin in a node's own axes at rest (a needle turns about its gauge's middle). */
 function parentOrigin(r: Rest) {
   return new Vector3().sub(r.position).applyQuaternion(r.quaternion.clone().invert()).divide(r.scale)
+}
+
+/** Each lamp's light and how strongly its face shines (the tone mapping washes strong reds and ambers out). */
+const WHITE = new Color(0.95, 0.97, 1), RED = new Color(1, 0.01, 0.01), AMBER = new Color(1, 0.24, 0), WARM = new Color(1, 0.86, 0.66)
+const LAMP_LOOK: Record<LampKind, { colour: Color; strength: number }> = {
+  position: { colour: WHITE, strength: 5 }, dipped: { colour: WHITE, strength: 7 }, main: { colour: WHITE, strength: 9 },
+  driving: { colour: WHITE, strength: 9 }, roof: { colour: WHITE, strength: 9 }, fog: { colour: WHITE, strength: 6 },
+  turnL: { colour: AMBER, strength: 2.2 }, turnR: { colour: AMBER, strength: 2.2 }, sideL: { colour: AMBER, strength: 1.8 }, sideR: { colour: AMBER, strength: 1.8 },
+  marker: { colour: WHITE, strength: 2.5 }, tail: { colour: RED, strength: 1.6 }, brake: { colour: RED, strength: 4 }, rearFog: { colour: RED, strength: 3.2 },
+  reverse: { colour: WHITE, strength: 6 }, plate: { colour: WARM, strength: 3 }, work: { colour: WHITE, strength: 8 }, beacon: { colour: AMBER, strength: 3.5 },
+  cab: { colour: WARM, strength: 3 },
 }
 
 const axisOf = (a: unknown) => (Array.isArray(a) && a.length === 3 ? new Vector3(Number(a[0]), Number(a[1]), Number(a[2])) : Z.clone())
