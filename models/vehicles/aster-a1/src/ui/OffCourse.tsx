@@ -1,4 +1,4 @@
-import BarButton from './BarButton.tsx'
+import BarButton from '@openteardown/drive/ui/BarButton.tsx'
 import { momentReplayable, replaySessionMoment, sessionLog, useTestDrive } from '../sim/testDriveStore.ts'
 
 const td = () => useTestDrive.getState()

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { WHEEL_LOCK } from '../sim/testDriveLogic.ts'
+import { WHEEL_LOCK } from './steerMath.ts'
 
-const HALF = WHEEL_LOCK / 2
 /**
  * How fast the wheel winds back to the middle when let go, degrees a second, as the car's caster would: fully from
  * 20 km/h, slower below, and only a fifth as fast at a standstill, so a thumb can leave it for the clutch at a
@@ -13,15 +12,18 @@ const returnRate = (kmh: number) => RETURN * Math.max(0.2, Math.min(1, Math.abs(
 /**
  * A steering wheel turned with a finger (TEST_DRIVE 7): grab it anywhere and turn it round its middle, as far as a
  * real one, 450° each way (900° lock to lock), and it goes to the car one to one. Let go and it winds back to the
- * middle. `value` (−1 full right to 1 full left) is shown while it is not held (the keys or a pad steering).
+ * middle. `value` (−1 full right to 1 full left) is shown while it is not held (the keys or a pad steering). `lock`: its turn
+ * from lock to lock, degrees, where the vehicle's is not the 900° of a car.
  */
-export default function SteeringWheel({ value, onChange, speedKmh = 20 }: {
+export default function SteeringWheel({ value, onChange, speedKmh = 20, lock = WHEEL_LOCK }: {
   value: number
   /** The car's speed, for how fast the wheel winds back. */
   speedKmh?: number
+  lock?: number
   /** The wheel's position while held or winding back, −1 to 1; null once it is back in the middle and let go. */
   onChange: (value: number | null) => void
 }) {
+  const HALF = lock / 2
   // Degrees, clockwise positive (to the right), while held or winding back; null otherwise.
   const [turn, setTurn] = useState<number | null>(null)
   const held = useRef<{ id: number; last: number } | null>(null)
@@ -63,7 +65,7 @@ export default function SteeringWheel({ value, onChange, speedKmh = 20 }: {
       <svg
         viewBox="-50 -50 100 100"
         role="slider"
-        aria-label="Steering wheel: turn it with a finger, 450° each way"
+        aria-label={`Steering wheel: turn it with a finger, ${HALF}° each way`}
         aria-valuemin={-HALF}
         aria-valuemax={HALF}
         aria-valuenow={Math.round(shown)}

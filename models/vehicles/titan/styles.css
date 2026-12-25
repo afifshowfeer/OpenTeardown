@@ -1,14 +1,6 @@
-/* The Titan's test drive (TRUCK.md phase 9): its own classes, tk-, so nothing of the car's is relied on. */
+/* The Titan's test drive (TRUCK_REVAMP.md 4.7). The bar, the wheel, the clutch, the pedals and the settings are the shared
+   ones (@openteardown/drive/ui/touch.css, td-); here is what only the truck has, tk-. */
 
-.tk-bar {
-  position: absolute; z-index: 3; top: var(--bar-top, 0.5rem); left: var(--bar-left, 3.4rem); right: var(--bar-right, 3.4rem);
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; pointer-events: none;
-}
-.tk-bar > * { pointer-events: auto; }
-.tk-group {
-  display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 12px; flex: none;
-  background: #0b0e12c4; border: 1px solid #232b36; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-}
 .tk-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; min-width: 2.2rem; height: 2.2rem;
   padding: 0 0.45rem; border: 0; border-radius: 9px; background: transparent; color: #c9d3e0; font: inherit; font-size: 0.85rem;
@@ -17,7 +9,40 @@
 .tk-btn:hover { background: #ffffff14; }
 .tk-btn[aria-pressed='true'], .tk-btn[aria-expanded='true'] { background: #ff8a1f26; color: #ffcf9c; }
 .tk-btn.tk-wide { background: #0b0e12c4; border: 1px solid #232b36; }
-.tk-assist { font-weight: 600; color: #ffd2a8; }
+.tk-assist { height: var(--btn); font-weight: 600; color: #ffd2a8; }
+
+/* The bar: with a mouse the whole dashboard is in the middle, so the groups stay at the top. */
+.tk-tbar:not(.touch) { align-items: flex-start; }
+.tk-tbar:not(.touch) .td-cluster { align-items: flex-start; }
+.tk-tbar:not(.touch) .telltales { position: static; translate: none; background: none; padding: 0; min-height: 1rem; }
+/* On a phone every button is 44 px, whatever the bar's width; the hazards and the replay give way on the narrowest (they are
+   under the lamps' button and in Settings). */
+@media (hover: none) and (pointer: coarse) { .app.immersive:has(.tk-tbar) { --icon-button: 44px; } }
+.td-bar.tk-tbar.touch { gap: 4px; }
+.td-bar.tk-tbar.touch .td-bar-group, .td-bar.tk-tbar.touch .td-hud, .td-bar.tk-tbar.touch .turn-arrow { --btn: 44px; --pill: 48px; }
+.td-bar.tk-tbar.touch .td-bar-group { gap: 0; padding: 1px; }
+.td-bar.tk-tbar.touch .turn-arrow { min-width: 44px; width: 44px; }
+.tk-tbar.touch .telltales { display: flex; align-items: center; gap: 0.25rem; font-size: 0.62rem; white-space: nowrap; }
+.tk-tbar.touch .telltales .tk-lamp { padding: 0.1rem 0.3rem; }
+.tk-tbar.touch .telltales .tk-match { width: 5rem; }
+@container td-bar (max-width: 43rem) { .tk-tbar.touch .hazard { display: none; } }
+@container td-bar (max-width: 37rem) { .tk-tbar.touch .td-replay-button { display: none; } }
+@container td-bar (max-width: 31rem) {
+  .tk-tbar.touch .td-hud { padding: 0 0.3rem; gap: 0.25rem; }
+  .tk-tbar.touch .td-cluster { gap: 2px; }
+}
+
+/* The lamps under their button. */
+.tk-lamps-pop .bar-pop { width: min(24rem, 86vw); }
+.tk-lamps-pop .bar-pop-grid button { display: flex; align-items: center; gap: 0.45rem; min-height: 44px; }
+.tk-lamps-pop .bar-pop-grid button kbd { margin-left: auto; }
+.tk-lamps-pop .td-segmented { width: 100%; }
+.tk-lamps-pop .td-segmented button { flex: 1; justify-content: center; min-height: 40px; padding: 0.3rem; }
+.tk-lamps-pop .bar-pop-grid button[aria-pressed='true'] { --tone: #ffb02e; border-color: var(--tone); color: var(--tone); }
+.tk-lamps-pop .bar-pop-grid button.blue[aria-pressed='true'] { --tone: #5aa9ff; }
+.tk-lamps-pop .bar-pop-grid button.green[aria-pressed='true'] { --tone: #5fd38d; }
+.tk-lamps-pop .bar-pop-grid button.red[aria-pressed='true'] { --tone: #ff7a5c; }
+.tk-lamps-pop .bar-pop-grid button.orange[aria-pressed='true'] { --tone: #ff8a1f; }
 
 /* The dashboard. */
 .tk-hud {
@@ -146,51 +171,44 @@
 .tk-desk-left { display: flex; flex-direction: column; gap: 0.3rem; }
 .tk-gatebox.desk { margin-left: auto; }
 .tk-mouse-pedals { display: flex; align-items: flex-end; gap: 0.5rem; }
-.tk-mouse-pedals .tk-steer { width: 16rem; }
-.tk-mouse-pedals .tk-pedal { width: 4rem; height: 8rem; }
-.tk-mouse-pedals .tk-clutch { width: 3.2rem; height: 8rem; }
+.tk-mouse-pedals { --td-pedal-h: 8rem; user-select: none; -webkit-user-select: none; }
 
-/* On a touch screen: two thumbs. */
-.tk-touch { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.tk-touch > * { pointer-events: auto; }
-.tk-left {
-  position: absolute; left: calc(0.6rem + env(safe-area-inset-left)); bottom: calc(0.6rem + env(safe-area-inset-bottom));
-  display: flex; align-items: flex-end; gap: 0.5rem;
+/* On a touch screen: two thumbs, the car's layout (td-touch). The truck's own under and round the gate. */
+.tk-lever { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; }
+.tk-lever .tk-rangesplit { flex-direction: row; }
+.tk-lever-row { display: flex; align-items: center; gap: 0.35rem; }
+.tk-touch .tk-gate.large { width: clamp(8rem, 38vh, 11rem); height: clamp(5.6rem, 31vh, 9.5rem); }
+.tk-touch .tk-gate.large .tk-knob { width: 2.6rem; height: 2.6rem; }
+.tk-touch .tk-plusminus button { width: 48px; height: 48px; }
+.tk-touch .tk-rs { width: 62px; min-height: 44px; }
+.tk-round {
+  display: grid; place-items: center; min-width: 46px; width: 46px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid #2c3541;
+  background: #0b0e12c8; color: #c9d3e0; font: inherit; font-size: 1.15rem; -webkit-tap-highlight-color: transparent;
 }
-.tk-right {
-  position: absolute; right: calc(0.6rem + env(safe-area-inset-right)); bottom: calc(0.6rem + env(safe-area-inset-bottom));
-  display: flex; align-items: flex-end; gap: 0.5rem;
+.tk-round span { display: grid; justify-items: center; font-size: 0.62rem; line-height: 1.15; color: #9fb0c4; }
+.tk-round span b { font-size: 0.85rem; color: #e4eaf2; }
+.tk-round.red[aria-pressed='true'] { border-color: #ff5a4a; background: #e5483b; color: #fff; }
+.tk-round.blue[aria-pressed='true'] { border-color: #5aa9ff; background: #5aa9ff33; }
+.tk-round.lit, .tk-round[aria-expanded='true'] { border-color: #ffb21f; color: #ffd27a; }
+
+/* Tilting: the bar stands between the thumbs, clear of the buttons under the gate. */
+@media (max-width: 720px) { .tk-touch .td-tilt { left: 32%; } }
+/* The how-to-drive card stays under the bar, with the choice and Drive on one line at its top. */
+.tk-touch .td-coach { place-items: end center; }
+.tk-touch .td-coach-card { grid-template-columns: 1fr auto; max-height: calc(100dvh - var(--bar-top, 0.5rem) - 4.2rem); box-sizing: border-box; }
+.tk-touch .td-coach-card > * { grid-column: 1 / -1; }
+.tk-touch .td-coach-card > .td-coach-choice { grid-column: 1; }
+.tk-touch .td-coach-card > button.primary { grid-column: 2; grid-row: 1; }
+.tk-touch .td-coach-card button { min-height: 44px; }
+/* The settings and the lists under the bar: a thumb's size on a touch screen. */
+@media (hover: none) and (pointer: coarse) {
+  body:has(.tk-tbar) :is(.td-menu button:not(.td-switch), .td-menu select, .bar-pop button) { min-height: 44px; min-width: 44px; }
+  body:has(.tk-tbar) .td-menu-tabs { padding-inline: 0.3rem; overflow-x: hidden; }
+  body:has(.tk-tbar) .td-menu-action { justify-content: center; }
+  body:has(.tk-tbar) .td-menu .td-opt { min-height: 44px; padding-block: 0.3rem; }
+  body:has(.tk-tbar) .td-menu .td-switch::after { content: ''; position: absolute; inset: -10px -4px; }
+  body:has(.tk-tbar) .td-menu input[type='range'] { height: 44px; }
 }
-.tk-feet { display: flex; align-items: flex-end; gap: 0.4rem; }
-.tk-steer {
-  position: relative; width: 15rem; height: 4.2rem; border-radius: 2.1rem; touch-action: none;
-  background: #0b0e12b8; border: 1px solid #2c3541; display: flex; align-items: center; justify-content: space-between; padding: 0 1rem;
-  color: #6b7686; font-size: 1.1rem;
-}
-.tk-steer-dot {
-  position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; translate: -50% -50%; border-radius: 50%;
-  background: #ff8a1f40; border: 2px solid #ff8a1f; pointer-events: none;
-}
-.tk-pedal {
-  position: relative; width: 4.6rem; height: 9rem; border-radius: 14px; overflow: hidden; touch-action: none;
-  background: #0b0e12c0; border: 1px solid #2c3541; display: flex; align-items: flex-end; justify-content: center;
-}
-.tk-pedal.brake { width: 5.4rem; height: 7rem; }
-.tk-pedal b { position: relative; margin-bottom: 0.5rem; font-size: 0.7rem; color: #c9d3e0; pointer-events: none; }
-.tk-pedal-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #33c46a66; pointer-events: none; }
-.tk-pedal.brake .tk-pedal-fill { background: #e5483b66; }
-.tk-clutch {
-  position: relative; width: 3.6rem; height: 9rem; border-radius: 14px; overflow: hidden; touch-action: none;
-  background: #0b0e12c0; border: 1px solid #2c3541; display: flex; align-items: flex-end; justify-content: center;
-}
-.tk-clutch-fill { position: absolute; left: 0; right: 0; top: 0; height: 0; background: #3aa0ff55; pointer-events: none; }
-.tk-clutch b { position: relative; margin-bottom: 0.5rem; font-size: 0.66rem; color: #c9d3e0; pointer-events: none; }
-.tk-steerbox { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
-.tk-switch-button {
-  min-height: 44px; padding: 0.5rem 0.9rem; border-radius: 12px; border: 1px solid #2c3541; background: #0b0e12d0; color: #e4eaf2; font: inherit;
-  font-size: 0.85rem; touch-action: manipulation;
-}
-.tk-switch-button[aria-expanded='true'] { border-color: #ff8a1f; color: #ffd2a8; }
 
 /* The switches panel. */
 .tk-switches {
@@ -198,6 +216,8 @@
   width: min(30rem, 94vw); max-height: 70%; overflow: auto; padding: 0.6rem 0.7rem; border-radius: 12px;
   background: #0b0e12f0; border: 1px solid #2c3541; color: #dfe5ee; font-size: 0.85rem; pointer-events: auto;
 }
+/* With a mouse: over the buttons that open it, clear of the pedals. */
+.tk-desk .tk-switches { left: 0; bottom: calc(100% + 0.5rem); translate: none; max-height: 60vh; }
 .tk-sw-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid #1c232c; }
 .tk-sw-row > span { color: #9fb0c4; }
 .tk-switches button {
@@ -212,42 +232,13 @@
 .tk-seg b { min-width: 4.5rem; text-align: center; font-weight: 500; }
 .tk-sw-close { margin-top: 0.5rem; width: 100%; }
 
-/* The menu. */
-.tk-menu {
-  position: absolute; z-index: 6; inset: calc(3.2rem + env(safe-area-inset-top)) auto auto 50%; translate: -50% 0;
-  width: min(40rem, 94vw); max-height: calc(100% - 4rem); display: flex; flex-direction: column; border-radius: 14px;
-  background: #0b0e12f2; border: 1px solid #2c3541; color: #dfe5ee; font-size: 0.88rem;
-}
-.tk-menu-tabs { display: flex; flex-wrap: wrap; gap: 0.2rem; padding: 0.4rem; border-bottom: 1px solid #1c232c; }
-.tk-menu-tabs button { border: 0; border-radius: 8px; padding: 0.4rem 0.6rem; background: transparent; color: #9fb0c4; font: inherit; }
-.tk-menu-tabs button[aria-selected='true'] { background: #ff8a1f26; color: #ffcf9c; }
-.tk-menu-spacer { flex: 1; }
-.tk-menu-close { background: #ff8a1f !important; color: #1a0d00 !important; font-weight: 600; }
-.tk-menu-body { overflow: auto; padding: 0.6rem 0.8rem; }
-.tk-choice { border: 0; padding: 0; margin: 0 0 0.7rem; }
-.tk-choice legend { color: #9fb0c4; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.3rem; }
-.tk-choice label { display: block; padding: 0.2rem 0; }
-.tk-choice label span { color: #9fb0c4; }
-.tk-check { display: block; padding: 0.2rem 0; }
-.tk-volume { display: flex; align-items: center; gap: 0.6rem; }
-.tk-volume input { flex: 0 1 12rem; margin: 0; }
-.tk-places { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.tk-places legend { width: 100%; }
-.tk-places button, .tk-pad button, .tk-menu .dock-keys button {
-  border: 1px solid #2c3541; border-radius: 8px; background: #151a21; color: #dfe5ee; padding: 0.35rem 0.6rem; font: inherit; font-size: 0.82rem;
-}
-.tk-places button[aria-pressed='true'] { border-color: #ff8a1f; color: #ffd2a8; }
-.tk-note { width: 100%; color: #8e9aab; font-size: 0.8rem; margin: 0.3rem 0 0; }
-.tk-pad dl, .tk-menu .dock-keys dl { display: grid; gap: 0.2rem; margin: 0.4rem 0; }
-.tk-pad dl > div, .tk-menu .dock-keys dl > div { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
-.tk-pad dt, .tk-menu .dock-keys dt { color: #c9d3e0; }
-.tk-pad dd, .tk-menu .dock-keys dd { margin: 0; display: flex; gap: 0.2rem; }
-.tk-pad button.waiting, .tk-menu .dock-keys button.waiting { border-color: #ff8a1f; color: #ffd2a8; }
+/* The truck's own on the settings' pages: the pad's controls, and how to drive. */
+.tk-pad button.waiting { border-color: #ff8a1f; color: #ffd2a8; }
 .tk-unbind { padding: 0.35rem 0.45rem !important; }
-.tk-menu .dock-keys { position: static; max-height: none; background: none; border: 0; padding: 0; }
+.tk-help { padding: 0 0.75rem; font-size: 0.86rem; line-height: 1.45; }
 .tk-help ol { padding-left: 1.2rem; }
 .tk-help li { margin: 0.35rem 0; }
-.tk-help kbd, .tk-menu kbd { padding: 0 0.3rem; border: 1px solid #3a4554; border-radius: 4px; font-size: 0.8em; background: #151a21; }
+.tk-help kbd { padding: 0 0.3rem; border: 1px solid #3a4554; border-radius: 4px; font-size: 0.8em; background: #151a21; }
 
 /* The readouts drawer. */
 .tk-readouts section { margin-bottom: 0.8rem; }
@@ -276,37 +267,14 @@
 
 /* Phones. */
 @media (max-width: 900px), (max-height: 480px) {
-  .tk-bar { gap: 0.25rem; }
-  .tk-btn { min-width: 2rem; height: 2rem; padding: 0 0.3rem; font-size: 0.78rem; }
-  .tk-messages { top: calc(var(--bar-top, 0.5rem) + 3.8rem); max-width: 55%; }
+  .tk-messages { top: calc(var(--bar-top, 0.5rem) + 3.9rem); max-width: 45%; }
   .tk-messages p { font-size: 0.75rem; padding: 0.25rem 0.45rem; }
-  .tk-steer { width: 11.5rem; height: 3.6rem; }
-  .tk-steer-dot { width: 2.5rem; height: 2.5rem; }
-  .tk-pedal { width: 4rem; height: 7.2rem; }
-  .tk-pedal.brake { width: 4.4rem; height: 5.6rem; }
-  .tk-clutch { width: 46px; height: 7.2rem; }
-  .tk-gate.large { width: 8.6rem; height: 7.2rem; }
-  .tk-gate.large .tk-knob { width: 2.6rem; height: 2.6rem; }
-  .tk-plusminus button { width: 44px; height: 44px; }
-  .tk-switch-button { padding: 0.4rem 0.7rem; font-size: 0.78rem; }
-  .tk-rs { min-width: 48px; }
-  .tk-right { gap: 0.4rem; }
 }
-/* The smallest phones held sideways: Range and Split go above the gate, side by side. */
-@media (max-width: 640px) and (orientation: landscape) {
-  .tk-right .tk-gatebox { display: grid; grid-template-columns: auto auto; }
-  .tk-right .tk-rangesplit { flex-direction: row; grid-column: 1 / -1; grid-row: 1; justify-self: end; }
-}
-/* A phone held upright: the dashboard drops below the bar, the controls stack. */
-@media (max-width: 520px) and (orientation: portrait) {
-  .tk-bar { flex-wrap: wrap; }
-  .tk-hud { order: 3; width: 100%; flex-wrap: wrap; justify-content: space-between; row-gap: 0.25rem; }
-  .tk-hud .tk-mid, .tk-hud .tk-gauges { flex: none; }
-  .tk-hud .tk-lamps { flex-basis: 100%; grid-template-columns: repeat(7, 1fr); font-size: 0.55rem; }
-  .tk-messages { top: calc(var(--bar-top, 0.5rem) + 10.6rem); max-width: 80%; }
-  .tk-right { flex-direction: column; align-items: flex-end; }
-  .tk-left { flex-direction: column-reverse; align-items: flex-start; bottom: calc(0.6rem + env(safe-area-inset-bottom)); }
-  .tk-steer { width: 9.5rem; }
+/* On a touch screen: under the symbols of what is lit; and the replay's buttons for a thumb. */
+@media (hover: none) and (pointer: coarse) {
+  .tk-messages { top: calc(var(--bar-top, 0.5rem) + 5.3rem); }
+  .tk-replay button { min-width: 44px; min-height: 44px; }
+  .tk-replay input { height: 44px; }
 }
 /* A phone held sideways: the switches in two columns, so the panel fits above the thumbs with Done in sight. */
 @media (max-height: 480px) and (orientation: landscape) {
@@ -315,7 +283,7 @@
     bottom: calc(3.2rem + env(safe-area-inset-bottom)); padding: 0.4rem 0.6rem; font-size: 0.75rem;
   }
   .tk-sw-row { padding: 0.15rem 0; }
-  .tk-switches button { padding: 0.25rem 0.4rem; font-size: 0.72rem; }
+  .tk-switches button { min-width: 44px; min-height: 44px; padding: 0.25rem 0.4rem; font-size: 0.72rem; }
   .tk-sw-close { grid-column: 1 / -1; margin-top: 0.3rem; }
 }
 
@@ -326,9 +294,3 @@
 }
 .tk-lap-share { display: block; margin-top: 0.4rem; min-height: 2.2rem; padding: 0.2rem 0.9rem; font-size: 0.85rem; pointer-events: auto; }
 .tk-lap-stop { position: absolute; top: 12.4rem; left: 0.6rem; z-index: 3; padding: 0.2rem 0.6rem; font-size: 0.8rem; }
-.tk-run-lap { margin: 0.3rem 0; padding: 0.3rem 0.9rem; }
-/* An upright phone: the dashboard is under the bar, so the figures go below it (they may cover a message). */
-@media (max-width: 520px) and (orientation: portrait) {
-  .tk-performance { top: calc(var(--bar-top, 0.5rem) + 10.6rem); max-width: 62%; font-size: 0.65rem; }
-  .tk-lap-stop { top: calc(var(--bar-top, 0.5rem) + 19rem); }
-}

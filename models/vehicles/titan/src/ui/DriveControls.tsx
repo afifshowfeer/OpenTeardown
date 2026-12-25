@@ -1,19 +1,15 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Icon, useKeys } from '@openteardown/core/controls'
-import { CAMERA_LABELS, useDrive } from '../sim/driveStore.ts'
-import { ASSIST_NAMES } from '../sim/assists.ts'
-import { REPLAY_SECONDS } from '../sim/driveRecord.ts'
+import { useDrive } from '../sim/driveStore.ts'
 import { ACTIONS } from './driveActions.ts'
-import Hud from './Hud.tsx'
 import HGate, { PlusMinus, RangeSplit } from './HGate.tsx'
 import TouchDrive, { TouchParts } from './TouchDrive.tsx'
 import Switches from './Switches.tsx'
-import DriveMenu from './DriveMenu.tsx'
+import TruckBar from './TruckBar.tsx'
+import TruckSettings from './TruckSettings.tsx'
+import { TOUCH } from './touchPrefs.ts'
 import TruckPerformance from './TruckPerformance.tsx'
 import { useLap } from './truckLap.ts'
-
-/** A touch screen with no mouse (as the car's touchPrefs.ts says it). */
-export const TOUCH = '(hover: none) and (pointer: coarse)'
 
 function useMedia(query: string) {
   return useSyncExternalStore(
@@ -29,14 +25,14 @@ function useMedia(query: string) {
 const td = () => useDrive.getState()
 
 /**
- * The truck's test drive over the road (TRUCK.md phase 9): the top bar (menu, the help level, camera, replay, slow motion,
- * pause), the dashboard, the messages, and the controls: on a touch screen the two-thumb layout (TouchDrive); with a mouse
+ * The truck's test drive over the road (TRUCK.md phase 9): the top bar (TruckBar), the messages, the settings
+ * (TruckSettings) and the controls: on a touch screen the two-thumb layout (TouchDrive); with a mouse
  * the gear lever's gate, + and −, the switches and (folded away) pedals and steering at the bottom.
  */
 export default function DriveControls() {
   const keys = useKeys('titan-drive', ACTIONS)
   const touch = useMedia(TOUCH)
-  const compact = useMedia('(max-width: 900px), (max-height: 480px)')
+  const compact = useMedia('(max-width: 1120px), (max-height: 480px)')
   const world = useDrive((s) => s.world)
   const sim = useDrive((s) => s.sim)
   const messages = useDrive((s) => s.messages)
@@ -44,34 +40,15 @@ export default function DriveControls() {
   const lapRunning = useLap((l) => l.running)
   const replay = useDrive((s) => s.replay)
   const timeScale = useDrive((s) => s.timeScale)
-  const assist = useDrive((s) => s.assist)
-  const camera = useDrive((s) => s.camera.mode)
   const menu = useDrive((s) => s.menu)
+  const [help, setHelp] = useState(false)
   const failed = world.state === 'missing' || world.state === 'error' ? world.message : sim.state === 'error' ? sim.message : ''
   const busy = !failed && (world.state === 'loading' || sim.state === 'loading')
 
   return (
     <>
       {busy && <span className="tk-busy" role="status" aria-label="Loading" title="Loading" />}
-      <div className="tk-bar">
-        <div className="tk-group">
-          <button className="tk-btn" aria-label="Menu" title="Menu: help level, load, places, keys, pad" aria-expanded={menu}
-            onClick={() => td().setMenu(!menu)}><Icon name="settings" /></button>
-          <button className="tk-btn tk-assist" title={`Help: ${ASSIST_NAMES[assist]} (tap for the next)`}
-            onClick={() => td().setAssist((assist + 1) % 3)}>{ASSIST_NAMES[assist]}</button>
-        </div>
-        <Hud compact={compact} />
-        <div className="tk-group">
-          <button className="tk-btn" aria-label={`Camera: ${CAMERA_LABELS[camera]}`} title={`Camera: ${CAMERA_LABELS[camera]} (${keys.name('camera')})`}
-            onClick={() => td().cycleCamera(1)}><Icon name="camera" /></button>
-          <button className="tk-btn" aria-label="Replay" aria-pressed={!!replay} title={`Replay the last ${REPLAY_SECONDS} s (${keys.name('replay')})`}
-            onClick={() => (replay ? td().stopReplay() : td().startReplay())}><Icon name="replay" /></button>
-          {!compact && <button className="tk-btn" aria-label="Slow motion" aria-pressed={timeScale !== 1} title={`Slow motion (${keys.name('slow')})`}
-            onClick={() => td().cycleTimeScale()}><Icon name="slow" /></button>}
-          <button className="tk-btn" aria-label={paused ? 'Play' : 'Pause'} aria-pressed={paused} title={`Pause (${keys.name('pause')})`}
-            onClick={() => td().togglePause()}><Icon name={paused ? 'play' : 'pause'} /></button>
-        </div>
-      </div>
+      <TruckBar touch={touch} compact={compact} keys={touch ? undefined : keys} />
       <div className="tk-messages" aria-live="polite">
         {failed && <p className="warn">{failed}</p>}
         {paused && !replay && !lapRunning && <p className="warn">Paused</p>}
@@ -80,8 +57,8 @@ export default function DriveControls() {
       </div>
       <TruckPerformance />
       {replay && <ReplayBar />}
-      {touch ? <TouchDrive /> : <DesktopDrive rangeKey={keys.name('range')} splitKey={keys.name('split')} />}
-      {menu && <DriveMenu keys={keys} touch={touch} />}
+      {touch ? !replay && <TouchDrive help={help} onHelp={setHelp} /> : <DesktopDrive rangeKey={keys.name('range')} splitKey={keys.name('split')} />}
+      {menu && <TruckSettings keys={keys} touch={touch} onHelp={touch ? () => { td().setMenu(null); setHelp(true) } : undefined} />}
     </>
   )
 }

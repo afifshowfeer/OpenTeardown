@@ -1,6 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { Icon, type IconName } from '@openteardown/core/controls'
-import { tap } from './tap.ts'
+import { Icon, tap, type IconName } from '@openteardown/core/controls'
 
 const SHORT: Record<string, string> = { Backspace: '⌫', Space: '␣', Enter: '↵', Tab: '⇥', Home: '⇱', End: '⇲', Escape: 'Esc', Delete: 'Del' }
 

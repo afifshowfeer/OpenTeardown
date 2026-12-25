@@ -1,4 +1,4 @@
-import { EngineHum } from '../sim/feel.ts'
+import { EngineHum } from './feel.ts'
 import { CAN_BUZZ, TOUCH } from './touchPrefs.ts'
 
 /**

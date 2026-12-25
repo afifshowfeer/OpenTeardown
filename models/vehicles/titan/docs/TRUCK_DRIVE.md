@@ -7,7 +7,7 @@ Open it from the explorer: pick **Titan**, then **Test drive**.
 
 ## 1. Pick how much help you want
 
-Menu, Drive, **Help**:
+Settings (the cog), Driving, **Help** (with a mouse, also the button beside the cog):
 
 | Level | You do | The truck does |
 |---|---|---|
@@ -19,11 +19,11 @@ Start with Helped. Try Real when the gearbox section below makes sense.
 
 ## 2. Before you move
 
-1. **The engine is running** when the drive opens. To stop and start it, use the key (I; hold it to start).
+1. **The engine is running** when the drive opens. To stop and start it, press **I** or the power button (one press each way).
 2. **Air.** The brakes, the range, the splitter and the locks all work by air. The two needles on the dashboard should be above
    5 bar; the compressor fills to 8.5 bar and then cuts out with a hiss (the dryer). Below 5 bar the **LOW AIR** lamp lights and
-   the buzzer sounds; don't drive until it goes out. "Start cold" (Menu) starts with empty tanks, so you have to wait for air.
-3. **Spring brakes.** The truck is parked on its spring brakes (lamp **P**). Press **Space** (Switches, Parked on touch) to let
+   the buzzer sounds; don't drive until it goes out. "Start cold" (Settings, Driving) starts with empty tanks, so you have to wait for air.
+3. **Spring brakes.** The truck is parked on its spring brakes (lamp **P**). Press **Space** (on touch, the red **P** button under the gate) to let
    them off. Without air they cannot let go.
 
 ## 3. The gearbox
@@ -79,7 +79,7 @@ revs for whatever you choose, as long as the speeds allow it.
 ## 5. Driving at Real
 
 The main box has **no synchronisers**: a gear goes in only when its two sides turn at the same speed. The **match meter**
-(in the readouts, and a strip by the gate) shows the speed difference at the teeth of the gear the lever is heading for:
+(on the dashboard, on a phone under the speed, and in the readouts) shows the speed difference at the teeth of the gear the lever is heading for:
 
 - inside the **clean window** (under 40 rpm) it goes in smoothly;
 - in the **grinding band** (40 to 150 rpm) it grinds, jolts and fights you;
@@ -87,7 +87,7 @@ The main box has **no synchronisers**: a gear goes in only when its two sides tu
 
 A gear also **can't be pulled out under load**: lift off the accelerator or press the clutch first ("Stuck in gear").
 
-**Anti-stall** (Menu, Drive; off by default) helps your left foot at Real: it holds the clutch at the bite when the
+**Anti-stall** (Settings, Driving; off by default) helps your left foot at Real: it holds the clutch at the bite when the
 revs sag and presses it when you brake to a stop in gear, so the engine keeps running. The gears are still yours.
 
 ### Pulling away
@@ -120,7 +120,8 @@ won't go into a gear until it's done. Match the revs as for any shift. Going dow
 ### Split shift
 
 Press **Split** (X) to pick the low or high half, then **lift the accelerator** for a moment (or dip the clutch): the
-splitter moves once no torque goes through it (about 0.2 s). Under power it waits, and the button pulses. In L it takes you from LL to LH
+splitter moves once no torque goes through it (about 0.2 s). Under power it waits, and the button pulses. Rolling
+along with your foot already off, the engine's drag holds it too: **touch** the accelerator and it goes over. In L it takes you from LL to LH
 the same way.
 
 ### Skipping gears
@@ -131,7 +132,7 @@ Any gear to any gear works if the speeds match. Empty on the flat you can skip a
 
 - **Service brakes** (S): air drum brakes on all eight wheels, with ABS. The air takes about 0.3 s to reach the chambers.
   Long, hard braking heats the drums, and above about 300 °C they fade. Watch the drum temperatures in the readouts.
-- **Engine brake stalk** (B for a stage more, G for less; the dashboard lamp reads EB off, EB 0, EB 1, EB 2): the endurance
+- **Engine brake stalk** (B for the next stage, and from the last back to off; the dashboard lamp reads EB off, EB 0, EB 1, EB 2): the endurance
   brake. **EB 0** closes the exhaust flap; **EB 1 and EB 2** add the compression-release brake (the loud bark). It works only
   with your foot off the accelerator, the clutch up and the engine above 900 rpm, so stay in a gear that keeps the revs up.
   Laden on an 8 % hill, EB 2 holds 60 km/h without the brakes; empty on 6 %, EB 0 alone does.
@@ -141,9 +142,9 @@ On a long descent: pick a gear before the top, set the stalk, and use the servic
 
 ## 7. Eight-wheel drive and the locks
 
-- **Front drive** (F): **8x4** (rear axles only) for the road, **8x8** for mud, rock and steep climbs. Switch it while stopped or
+- **Front drive** (O): **8x4** (rear axles only) for the road, **8x8** for mud, rock and steep climbs. Switch it while stopped or
   rolling slowly.
-- **The lock switch** (L up, K down) has four positions:
+- **The lock switch** (J for the next position, and from the last back to 0) has four positions:
 
 | Position | Locked | When |
 |---|---|---|
@@ -161,7 +162,7 @@ Lock 1 is enough for most loose ground. Use 2 when one side spins, and 3 only wh
 
 ## 8. Controls
 
-Every control can be rebound: Menu, Keys (or Pad).
+The controls both vehicles have are on the same keys as the Aster A1's. Every one can be rebound: Settings, Controls.
 
 | | Keyboard | Pad |
 |---|---|---|
@@ -170,33 +171,44 @@ Every control can be rebound: Menu, Keys (or Pad).
 | Gear + / − (Helped, Automatic) | E / Q | d-pad up / down |
 | Lever to 1/5, 2/6, 3/7, 4/8, L, R, neutral | 1, 2, 3, 4, 5, R, N | right stick (across and along the gate), X for neutral |
 | Range / split | Z / X | Y / RB |
-| Engine brake stalk more / less | B / G | B (round) |
+| Engine brake: next stage | B | B (round) |
 | Spring brakes | Space | A |
-| Locks up / down | L / K | d-pad right / left |
-| Front drive | F | L3 |
+| Locks: next position | J | d-pad right / left |
+| Front drive | O | L3 |
 | Hand throttle up / down | ] / [ | |
-| Horn / lamps | H / J | R3 / |
-| Key | I | |
-| Camera next / previous | C / V | View |
-| Slow motion / pause / replay | T / P / M | Menu (pause) |
+| Automatic: hold the gear | / | |
+| Start or stop the engine | I | |
+| Headlamps / main beam / flash | H / F / G | |
+| Indicate left / right, hazards | , / . , K | |
+| Beacons / horn | U / Y | horn R3 |
+| Driving cameras / parts cameras | V / C | View |
+| Slow motion / pause / replay / sound | T / P / L / M | Menu (pause) |
 | Reset here / back to the yard | Backspace / Home | |
 
-**On a phone:**
-- **Left thumb:** the steering bar (it centres when you let go). At Real, the clutch bar is beside it: slide it down; it stays
-  where you leave it.
-- **Right thumb:** the H gate. Drag the knob into a slot. The range switch (LO/HI) and the splitter (lo/hi) are on the knob.
-  Beside the gate are + and − (not at Real), and the brake and accelerator: press higher on them to press harder.
-- **Everything else** (spring brakes, stalk, locks, front drive, lamps, horn, key) is behind the **Switches** button.
+**On a phone**, held sideways, the layout is the Aster A1's with the truck's own buttons on the right:
+
+- **Left thumb:** the **wheel**: turn it round, 450° each way (Settings, Driving, "Real turns" makes it the truck's own 5½
+  turns); let go and it winds back. Or steer by **tilting** the phone. At Real the **clutch** strip is beside it: hold it and the
+  clutch is down; slide your thumb **down** to let it up through the bite.
+- **Right thumb:** brake and accelerator side by side: higher up for more, rock across to change. Inside them the **H gate**
+  (drag the knob into a slot), with **Range** and **Split** above it and **+** and **−** beside it (not at Real).
+- **Under the gate:** the spring brakes (**P**), the engine brake (**EB**, a tap for the next stage) and **↕** with the locks, front
+  drive, hand throttle, beacons and horn.
+- **The bar at the top:** settings; the indicators either side of the speed and gear, with what is lit or on under them; the
+  engine, every lamp behind one button, the hazards; the camera, the replay and the reset. A narrow phone leaves out the
+  hazards (they are with the lamps) and the replay (in Settings, Driving).
+- Drag on the road to look round; two fingers move in and out. The phone buzzes as a gear goes in or grinds, and with the
+  engine's beat (Settings, Display and sound), where the browser allows it (not on an iPhone).
 
 ## 9. Cameras and readouts
 
-- **C / V** go through the cameras: chase, cab (drag to look round), orbit, each axle from the side, under the truck (the
+- **V** goes through the driving cameras: chase, cab (drag to look round), orbit. **C** goes through the parts: each axle from the side, under the truck (the
   driveline turning, locked axles lit), the gearbox cut open, the engine, the steering and the brakes.
 - **Readouts** (the drawer): the match meter, the torque through each shaft and lock, the eight wheel loads, the drum
   temperatures, the air tanks and chambers, and the wind-up in each propshaft.
 - The explorer's other views, **Gearbox, Driveline, Air and brakes, Suspension**, show the same truck on a bench, with slow
   motion, if you want to see a part working.
-- **Menu, Drive, Phone report:** "Show performance" puts the frame time, the physics time and the drawing figures in a
+- **Settings, Display and sound:** "Show performance" puts the frame time, the physics time and the drawing figures in a
   corner. "Run the lap" carries the truck round every road of the island (about 4 minutes) and reports how smoothly the
   phone drew it: to the computer it came from, or with **Share report** where there is none.
 
@@ -207,8 +219,8 @@ Every control can be rebound: Menu, Keys (or Pad).
 | A grind and the lever kicks back | the gear's sides turn at different speeds | watch the match meter: let the revs fall (up) or blip (down) |
 | "Stuck in gear" | the gear carries torque | lift off or press the clutch |
 | The lever won't go in after a range flick | the range is still moving, or there is too little air | wait for it; check the air |
-| "Splitter waiting" | the splitter is under torque | lift the accelerator for a moment |
-| The engine stalls | too high a gear, or the clutch let up too fast with no accelerator | clutch down, key (I), start lower |
+| "Splitter waiting" | the splitter is under torque | lift the accelerator for a moment; rolling along with it already up, touch it |
+| The engine stalls | too high a gear, or the clutch let up too fast with no accelerator | clutch down, start it again (I), start lower |
 | LOW AIR and buzzer | under 5 bar | stop and let the engine run until it goes out |
 | Brakes getting weak on a long hill | the drums are hot | lower gear, engine brake stalk, let them cool |
 | The truck crabs and the steering is heavy | locks in on grip | lock switch to 0; roll back a little if it won't come out |

@@ -76,7 +76,7 @@ export const GEAR_MESSAGES: Record<number, string> = {
   [GearEvent.rangeInterlock]: 'Wait for the range to change before selecting a gear.',
   [GearEvent.lowRangeOnly]: 'L is only in low range: put the range switch down.',
   [GearEvent.reverseMoving]: 'Stop before selecting reverse.',
-  [GearEvent.splitWaiting]: 'Splitter waiting: lift the accelerator a moment.',
+  [GearEvent.splitWaiting]: 'Splitter waiting: lift the accelerator a moment (coasting, touch it).',
   [GearEvent.airLow]: 'Not enough air to shift the range or splitter.',
 }
 

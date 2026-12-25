@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { tap } from './tap.ts'
+import { tap } from '@openteardown/core/controls'
 
 /** The game speeds by name. */
 export const SCALE_NAMES: Record<number, string> = { 1: 'real speed', 0.25: '¼ speed', 0.1: '1/10 speed' }

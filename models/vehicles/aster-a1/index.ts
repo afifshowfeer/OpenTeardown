@@ -3,6 +3,8 @@ import dataUrl from './data.json?url'
 import modelUrl from './model.glb?url'
 import { dressCar } from './src/scene/carTextures.ts'
 import { views } from './src/views.ts'
+// The test drive's touch controls, bar and settings, shared by the car and the truck: loaded once, before their own.
+import '@openteardown/drive/ui/touch.css'
 import './styles.css'
 
 /** The Aster A1: a fictional five-door compact crossover with nine working systems. */

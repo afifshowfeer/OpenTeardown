@@ -55,7 +55,7 @@ export function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boole
   }
   if (which.engineBrake) {
     out.push(
-      { id: 'ebUp', label: 'Engine brake: next stage', keys: ['KeyB'], press: () => dr()?.stalk(1) },
+      { id: 'ebUp', label: 'Engine brake: next stage (from the last, off)', keys: ['KeyB'], press: () => dr()?.cycleStalk() },
       { id: 'ebDown', label: 'Engine brake: back a stage', keys: ['KeyV'], press: () => dr()?.stalk(-1) },
     )
   }
@@ -77,9 +77,9 @@ export function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boole
   }
   if (which.locks) {
     out.push(
-      { id: 'locksUp', label: 'Lock switch: next position', keys: ['KeyL'], press: () => dr()?.locks(1) },
-      { id: 'locksDown', label: 'Lock switch: back a position', keys: ['KeyK'], press: () => dr()?.locks(-1) },
-      { id: 'front', label: 'Front drive switch (8x4, 8x8)', keys: ['KeyF'], press: () => dr()?.toggleFront() },
+      { id: 'locksUp', label: 'Lock switch: next position (from the last, off)', keys: ['KeyJ'], press: () => dr()?.cycleLocks() },
+      { id: 'locksDown', label: 'Lock switch: back a position', keys: [], press: () => dr()?.locks(-1) },
+      { id: 'front', label: 'Front drive switch (8x4, 8x8)', keys: ['KeyO'], press: () => dr()?.toggleFront() },
     )
   }
   if (which.park) out.push({ id: 'park', label: 'Spring brake valve (park, release)', keys: ['Space'], press: () => dr()?.togglePark() })
