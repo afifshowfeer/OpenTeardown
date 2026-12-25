@@ -18,8 +18,8 @@ import { Driver } from '../src/sim/driveHand.ts'
 import { readout } from '../src/sim/driveStore.ts'
 import { Truck } from '../src/sim/truck.ts'
 import { GEARBOX } from '../src/spec.ts'
-import { airView, drivelineView, gearboxView, suspensionView } from '../src/sim/viewStores.ts'
-import { airRole, drivelineRole, gearboxRole, suspensionRole } from '../src/scene/benchRoles.ts'
+import { airView, drivelineView, engineView, gearboxView, steeringView, suspensionView } from '../src/sim/viewStores.ts'
+import { airRole, drivelineRole, engineRole, gearboxRole, steeringRole, suspensionRole } from '../src/scene/benchRoles.ts'
 
 const rpm = (w: number) => (w * 60) / (2 * Math.PI)
 
@@ -186,6 +186,11 @@ test('each view shows its own part of the model, the cases see-through', () => {
   const tyre = node('Tyre_3L'), drum = node('Drum_3L'), mudguard = node('Mudguard_3L'), housing = node('AxleHousing_3')
   const case_ = node('GearboxCase'), collar = node('CollarMain_12'), block = node('EngineBlock'), tanks = node('AirTanks'), beam = node('Beam_L')
   node('Titan', node('Engine', block), node('Gearbox', case_, collar), node('Axle_3', housing, mudguard, node('Wheel_3L', drum, tyre)), tanks, beam)
+  // The Engine view: the whole line, its housings see-through. The Steering view: the front wheels only.
+  for (const [o, want] of [[block, 'casing'], [collar, 'part'], [case_, 'casing'], [tyre, 'casing'], [tanks, null], [beam, null]] as const) assert.equal(engineRole(o), want, o.name)
+  const front = node('Tyre_1L'), arm = node('KnuckleBody_1L'), shoe = node('ShoeA_1L')
+  node('Titan', node('Knuckle_1L', arm, node('Wheel_1L', front, shoe)))
+  for (const [o, want] of [[front, 'casing'], [arm, 'part'], [shoe, null], [tyre, null], [block, null], [node('SteeringWorm'), 'part'], [node('SteeringBox'), 'casing']] as const) assert.equal(steeringRole(o), want, o.name)
   assert.equal(gearboxRole(collar), 'part')
   assert.equal(gearboxRole(case_), 'casing')
   assert.equal(gearboxRole(block), null)
@@ -204,7 +209,7 @@ test('each view shows its own part of the model, the cases see-through', () => {
 })
 
 test("the views' stores open a bench, publish its readout, change options and close", () => {
-  for (const v of [gearboxView, drivelineView, airView, suspensionView]) {
+  for (const v of [engineView, steeringView, gearboxView, drivelineView, airView, suspensionView]) {
     const s = () => v.useStore.getState()
     assert.equal(v.bench(), null)
     s().open()

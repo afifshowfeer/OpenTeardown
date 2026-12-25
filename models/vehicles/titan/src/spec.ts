@@ -607,6 +607,23 @@ export const STEERING = {
   innerLock: [45, 34.6],
   /** The pump limits how fast the handwheel can turn, turns a second. provisional */
   maxTurnsPerSecond: 1.5,
+  /**
+   * The hydraulic help (task 13 phase 5, *provisional*, src/sim/hydraulics.ts): a vane pump on the timing gears whose flow grows
+   * with the engine's speed up to its limiter; the box's power piston on the sector's rack; the relief valve. At idle the pump
+   * gives a little less than the fastest turn needs. With the engine off the driver moves the oil by arm alone.
+   */
+  hydraulics: {
+    /** Pump: cm³ a turn, its turns for one of the crank's, and the flow its limiter lets on, l/min. */
+    pump: 6, pumpTurns: 32 / 28, flowLimit: 5.6,
+    /** The piston's radius and its hollow shaft's, the sector's radius, m. */
+    piston: 0.043, bore: 0.0105, sector: 0.046,
+    /** Relief valve, and what the oil needs just to go round, bar. */
+    relief: 180, idle: 6,
+    /** How fast an arm turns the wheel with no help, turns a second. */
+    byArm: 0.3,
+    /** A tyre turned on the spot rubs at this mean radius, m: less than a locked tyre's, as it rolls round its kingpin too. */
+    scrub: 0.05,
+  },
 }
 
 /**

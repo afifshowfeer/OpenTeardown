@@ -6,8 +6,9 @@ import { COURSE, courseHeight, type Course } from '../sim/bench.ts'
 import { CRAWL_KMH, type BenchView } from '../sim/benchStore.ts'
 import { WHEELS } from '../sim/contracts.ts'
 import { poseQuaternion } from '../sim/pose.ts'
-import { airView, drivelineView, gearboxView, suspensionView } from '../sim/viewStores.ts'
+import { airView, drivelineView, engineView, gearboxView, suspensionView } from '../sim/viewStores.ts'
 import { TruckPoser } from './truckPose.ts'
+import { useTorqueLight } from './torqueLight.ts'
 
 /**
  * The rigs of the truck's working views (TRUCK.md phase 11). Each steps its view's bench (bench.ts) with the frame's simulated
@@ -32,7 +33,7 @@ interface Placing {
 
 /** Steps and poses `view`'s truck each frame while the view is open; the poser while it is, or null. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function useBenchRig(view: BenchView<any>, root: Object3D, pose: Object3D, placing: Placing) {
+export function useBenchRig(view: BenchView<any>, root: Object3D, pose: Object3D, placing: Placing) {
   const active = view.useStore((s) => s.active)
   const [poser, setPoser] = useState<TruckPoser | null>(null)
   useEffect(() => {
@@ -102,20 +103,31 @@ export function GearboxRig({ root, pose }: RigProps) {
   return null
 }
 
-// ---- Driveline: rollers under the wheels -----------------------------------------------------------------------------
+// ---- Engine and Driveline: rollers under the wheels -----------------------------------------------------------------------------
 
 const ROLLER = { radius: 0.22, length: 0.55 }
 const DRY = new Color('#59616b')
 const ICE = new Color('#8fd3ff')
 
-export function DrivelineRig({ root, pose }: RigProps) {
+export function EngineRig(p: RigProps) {
+  return <RollerRig {...p} view={engineView} />
+}
+
+export function DrivelineRig(p: RigProps) {
+  return <RollerRig {...p} view={drivelineView} />
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function RollerRig({ root, pose, view }: RigProps & { view: BenchView<any> }) {
+  const light = useTorqueLight(view, root)
   const rollers = useRef<(Mesh | null)[]>([])
   const angle = useRef(0)
-  const { active } = useBenchRig(drivelineView, root, pose, {
+  const { active } = useBenchRig(view, root, pose, {
     course: false,
     after: (dt) => {
-      const b = drivelineView.bench()
+      const b = view.bench()
       if (!b) return
+      light(b.truck)
       // The rollers turn at the road's speed under the wheels (a wheel turning faster than its roller is spinning).
       angle.current = (angle.current + (b.truck.speed / ROLLER.radius) * dt) % (2 * Math.PI)
       for (let i = 0; i < WHEELS; i++) {

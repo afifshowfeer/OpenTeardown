@@ -1,6 +1,6 @@
 import type { Object3D } from 'three'
 import type { Look, Role } from '@openteardown/core/views'
-import type { AirLook, DrivelineLook, GearboxLook, SuspensionLook } from '../sim/viewStores.ts'
+import type { AirLook, DrivelineLook, EngineLook, GearboxLook, SteeringLook, SuspensionLook } from '../sim/viewStores.ts'
 
 /**
  * What each of the truck's working views shows (TRUCK.md phase 11) and where its cameras look from. A mesh is shown when it
@@ -43,6 +43,41 @@ export const DRIVELINE_LOOKS: Record<DrivelineLook, Look> = {
   transfer: { label: 'Transfer case', frame: ['TransferCase'], from: [0.9, 0.5, 0.5] },
   front: { label: 'Front axles', frame: ['Wheel_1L', 'Wheel_2R'], from: [0.8, 0.7, 0.9] },
   bogie: { label: 'Rear bogie', frame: ['Wheel_3L', 'Wheel_4R'], from: [0.8, 0.7, -0.9] },
+}
+
+/** The engine and everything it turns, to the hubs: the block, the gearbox's and transfer case's cases, the axles and wheels see-through. */
+export const engineRole = roleBy(
+  /^(Engine|Crankshaft|Camshaft|OilPump|Liners|Injectors|TurboWheels|Burn_\d|(Piston|Rod)_\d|(Pushrod|RockerArm|Valves|ValveSpring)_\d[EI]|Timing_\w+|Gearbox|Flywheel|Prop_\d|TransferCase|AxleHousing_\d|DiffCarrier_\d|PinionGear_\d|ThroughShaft_\d|InterAxle(Case)?_\d|HalfShaft_\d[LR]|JointFork_\d[LR]|StubShaft_\d[LR]|Hub(Carrier|Ring)_\d[LR]|Wheel_\d[LR])$/,
+  /^(EngineBlock|Turbo|IntakeManifold|ExhaustManifold|GearboxCase|ClutchCover|TransferCaseShell|AxleHousing_\d|(Tyre|Rim|Drum|Hub)_\d[LR])$/,
+)
+
+export const ENGINE_LOOKS: Record<EngineLook, Look> = {
+  all: { label: 'The whole line', frame: ['EngineBlock', 'Wheel_1L', 'Wheel_1R', 'Wheel_4L', 'Wheel_4R'], from: [0.9, 0.7, 0.45] },
+  cylinders: { label: 'Pistons and crankshaft', frame: ['Crankshaft', 'Piston_1', 'Piston_6'], from: [0.55, 0.35, 1] },
+  valves: { label: 'Valves and injectors', frame: ['Valves_4E', 'Valves_6I', 'RockerArm_4E', 'RockerArm_6I'], from: [0.9, 0.7, 0.35] },
+  turbo: { label: 'Turbocharger', frame: ['Turbo', 'TurboWheels'], from: [0.9, 0.4, -0.5] },
+  clutch: { label: 'Clutch', frame: ['Clutch', 'Flywheel', 'ReleaseBearing'], from: [1, 0.45, 0.9] },
+  front: { label: 'Front box', frame: ['MainGear_L', 'MainGear_1', 'MainGear_4'], from: [0.6, 1, 0.15] },
+  back: { label: 'Splitter and range', frame: ['SplitterGear', 'DriveGear', 'ReductionGear'], from: [0.9, 0.7, -0.4] },
+  transfer: { label: 'Transfer case', frame: ['TransferCase'], from: [0.9, 0.5, 0.5] },
+  axle: { label: "An axle's differential", frame: ['DiffCarrier_4', 'PinionGear_4'], from: [0.7, 0.7, 0.7] },
+  hub: { label: 'A hub', frame: ['HubCarrier_1L', 'HubRing_1L'], from: [1, 0.35, 0.45] },
+}
+
+/** Steering: from the handwheel to the four front wheels; the box, frame and wheels see-through, the brakes left out. */
+export const steeringRole = roleBy(
+  /^(SteeringWheel|SteeringColumn|IntermediateShaft|Steering(Box|Pump|Worm|Piston|Sector|Balls|Reservoir)|SteeringHose_\w+|PitmanArm|RelayLever|RelayLink|RelayBracket|DragLink_\d|TieRod_\d|Knuckle_[12][LR]|AxleHousing_[12]|Rail_L|Timing_(Compressor|CompressorIdler|Crank))$/,
+  /^(SteeringBox|AxleHousing_[12]|Rail_L|(Tyre|Rim|Drum|Hub)_[12][LR])$/,
+  /^(Shoe[AB]|SCam|ChamberRod|ChamberSpring|HubCarrier|HubRing)_/,
+)
+
+export const STEERING_LOOKS: Record<SteeringLook, Look> = {
+  all: { label: 'Everything', frame: ['SteeringWheel', 'Wheel_1L', 'Wheel_1R', 'Wheel_2L', 'Wheel_2R'], from: [0.75, 0.6, 1] },
+  wheel: { label: 'Wheel and column', frame: ['SteeringWheel', 'SteeringColumn', 'IntermediateShaft'], from: [1, 0.35, 0.35] },
+  box: { label: 'Steering box', frame: ['SteeringBox'], from: [1, 0.35, 0.5] },
+  pump: { label: 'Pump, reservoir and hoses', frame: ['SteeringPump', 'SteeringReservoir', 'SteeringBox'], from: [1, 0.7, 0.1] },
+  axle1: { label: 'Axle 1', frame: ['Wheel_1L', 'Wheel_1R', 'TieRod_1'], from: [0.35, 0.7, -1] },
+  axle2: { label: 'Relay and axle 2', frame: ['RelayLever', 'RelayLink', 'Wheel_2L'], from: [1, 0.45, 0.4] },
 }
 
 /** Air and brakes: the compressor, tanks, wheels' drums (the tyres see-through), the pedal, valve and gauges. */

@@ -1,12 +1,16 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { Bench, type BenchSetup, type Course } from './bench.ts'
 import { AXLES, WHEELS } from './contracts.ts'
+import { LOCK_TURNS } from './steering.ts'
 import { GEAR_MESSAGES, GearEvent } from './gearbox.ts'
 import { AIR_MESSAGES } from './air.ts'
 import { BRAKE_MESSAGES } from './brakes.ts'
 import { DRIVE_MESSAGES } from './driveline.ts'
 import { ENGINE_MESSAGES } from './engine.ts'
 import { readout as driveReadout, type Readout } from './driveStore.ts'
+import { CYLINDERS } from './crank.ts'
+import { newOil, steeringOil, type SteeringOil } from './hydraulics.ts'
+import { strokeOf, valveLift } from './valves.ts'
 import { GEAR_TEETH } from '../spec.ts'
 
 /**
@@ -75,6 +79,21 @@ export interface BenchReadout {
   roll: number[]
   tilt: number
   travel: number
+  /** The engine: each cylinder's stroke and its valves' lift (mm); boost (bar), torque at the flywheel and power, fuel; its brake. */
+  engine: {
+    crank: number
+    strokes: string[]
+    lifts: [exhaust: number, intake: number][]
+    boost: number
+    torque: number
+    power: number
+    fuel: number
+    brakeStage: number
+    braking: boolean
+    clutch: number
+  }
+  /** The steering's oil and the wheels' angles, rad (positive to the left); the handwheel's share of full lock, −1 to 1. */
+  steering: SteeringOil & { angles: number[]; share: number }
   /** The test drive's own readout of the same truck (its drawer's match meter, driveline and wheels draw from it). */
   drive: Readout
   /** A word on the last thing that happened (a refused gear), or ''. */
@@ -83,6 +102,8 @@ export interface BenchReadout {
 
 export function readBench(b: Bench, note = ''): BenchReadout {
   const t = b.truck, box = t.gearbox, line = t.driveline, ch = t.chassis, air = t.air, br = t.brakes, d = t.drive
+  const stage = t.engine.brakeActive ? Math.round(d.engineBrake) : 0
+  const oil = steeringOil(t, b.handRate, newOil())
   const counter = (-box.input * GEAR_TEETH.input[0]) / GEAR_TEETH.input[1]
   return {
     time: t.time, kmh: t.speedKmh, rpm: t.rpm, running: t.engine.running, mode: t.engine.mode,
@@ -103,7 +124,15 @@ export function readBench(b: Bench, note = ''): BenchReadout {
     slip: Array.from({ length: WHEELS }, (_, i) => ch.tyre[i].kappa ?? 0),
     lockLamps: line.lockLamps, locks: d.locks, frontIn: line.frontIn, frontDrive: d.frontDrive,
     heave: Array.from({ length: AXLES }, (_, a) => ch.axles.heave[a]), roll: Array.from({ length: AXLES }, (_, a) => ch.axles.roll[a]),
-    tilt: ch.tilt, travel: b.travel, drive: driveReadout(t), note,
+    tilt: ch.tilt, travel: b.travel,
+    engine: {
+      crank: t.engine.crank, strokes: CYLINDERS.map((c) => strokeOf(c, t.engine.crank)),
+      lifts: CYLINDERS.map((c) => [valveLift(c, 'exhaust', t.engine.crank, stage) * 1000, valveLift(c, 'intake', t.engine.crank) * 1000]),
+      boost: t.engine.turbo.boost, torque: t.engine.torque, power: t.engine.power / 1000, fuel: t.engine.fuelRate, brakeStage: Math.round(d.engineBrake),
+      braking: t.engine.brakeActive, clutch: t.clutch.torque,
+    },
+    steering: { ...oil, angles: Array.from({ length: 4 }, (_, i) => ch.steerAngle[i]), share: oil.turns / LOCK_TURNS },
+    drive: driveReadout(t), note,
   }
 }
 
@@ -115,6 +144,8 @@ export interface BenchOptions {
   startCold: boolean
   /** Keep the truck crawling at about `CRAWL_KMH` (the Suspension view drives itself over the course). */
   crawl: boolean
+  /** The parts that carry torque lit (Engine and Driveline views). */
+  torqueLight: boolean
 }
 
 /** The Suspension view's crawl, km/h. */
@@ -183,7 +214,7 @@ export function benchView<L extends string>(o: { look: L; options: BenchOptions;
     togglePause: () => set((s) => ({ paused: !s.paused })),
     setOption: (key, value) => {
       set((s) => ({ options: { ...s.options, [key]: value } }))
-      if (key === 'crawl') return
+      if (key === 'crawl' || key === 'torqueLight') return
       if (key === 'assist' && bench) bench.driver.setAssist(value as number)
       else get().restart()
     },
