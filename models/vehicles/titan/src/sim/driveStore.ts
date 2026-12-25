@@ -441,7 +441,8 @@ export function tick(dt: number): boolean {
   }
   if (s.messages.length && s.messages[0].until < now) useDrive.setState({ messages: s.messages.filter((m) => m.until >= now) })
   if (s.paused) return false
-  const simDt = Math.min(0.1, dt) * s.timeScale
+  // A frame's time from 0 to 0.1 s: the island's frame pacer can hand one frame that goes back (or not a number) as it takes the loop over.
+  const simDt = (dt > 0 ? Math.min(0.1, dt) : 0) * s.timeScale
   if (s.replay && recording) {
     const r = s.replay
     const goal = Math.min(r.end, r.t + simDt)
