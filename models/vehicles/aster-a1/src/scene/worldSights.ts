@@ -1,5 +1,5 @@
 import {
-  BatchedMesh, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3,
+  BatchedMesh, DataTexture, DoubleSide, FloatType, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, RedFormat, Vector3,
   type BufferGeometry, type Euler, type IUniform, type Texture,
 } from 'three'
 import { LAYERS } from './worldGround.ts'
@@ -14,6 +14,9 @@ import { BOUNCE } from './worldSky.ts'
  *
  * Three versions of each: the far ones are loaded with the island, the middle and near ones after the first view (phones
  * stop at the middle ones), one mesh put into the batch a frame. Each thing takes the best version it has for its distance.
+ * A change of version is a cross-fade by a screen-door dither, as the trees' (perf revamp phase 5): each thing has a twin
+ * instance that shows the old version going out while the new one comes in, over `FADE_S`; a thing that appears or goes
+ * fades by itself. Each instance's share of pixels is read by the shader from a small texture (`sFade`).
  */
 
 export type Move =
@@ -36,6 +39,10 @@ const LEAST = { full: { near: 16, mid: 45, far: 140 }, light: { near: 0, mid: 16
 const SLACK = 1.06
 /** The versions are chosen again for one in so many things each frame. */
 const SHARE = 6
+/** How long a change of version takes to fade through, s. */
+export const FADE_S = 0.45
+/** Width of the fade texture, texels (one per instance). */
+const FADE_ROW = 64
 
 const turn = new Quaternion()
 const tilt = new Quaternion()
@@ -83,7 +90,31 @@ export function versionAt(radius: number, d: number, full: boolean, was = 3): nu
   return 3
 }
 
-interface Placed { id: number; kind: number; radius: number; base: Matrix4; move?: Move; version: number; x: number; y: number; z: number }
+interface Placed {
+  id: number
+  /** The instance that shows the old version while the new one fades in. */
+  twin: number
+  kind: number
+  radius: number
+  base: Matrix4
+  move?: Move
+  version: number
+  x: number
+  y: number
+  z: number
+  /** How far its fade has gone, 0 to 1 (1: none going on), and what it is: a change, coming or going. */
+  fade: number
+  fading: 'change' | 'in' | 'out' | null
+}
+
+/**
+ * The dither weights of a thing's two instances `k` (0 to 1) through a fade: the coming one's share (positive: drawn where the
+ * dither is below it), the going one's (negative: drawn where the dither is above one less than it). Pure, for the tests.
+ */
+export function fadeShares(kind: 'change' | 'in' | 'out', k: number): [main: number, twin: number] {
+  if (kind === 'out') return [-(1 - k), 0]
+  return [Math.max(k, 1e-3), kind === 'change' ? -(1 - k) : 0]
+}
 
 export class Sights {
   readonly group = new Group()
@@ -100,6 +131,9 @@ export class Sights {
   private frame = 0
   private asked = false
   private gone = false
+  private readonly fades: DataTexture
+  private readonly fadingNow = new Set<Placed>()
+  private lastT = 0
 
   private constructor(file: SightsFile, far: Map<string, BufferGeometry>, full: boolean, material: MeshStandardMaterial, ground: Record<string, IUniform>, time: IUniform<number>) {
     this.file = file
@@ -115,7 +149,12 @@ export class Sights {
         indices += 3 * g.triangles[k]
       }
     }
-    this.batch = new BatchedMesh(file.things.length, vertices, indices, material)
+    // Two instances a thing: itself and its twin for fades.
+    const instances = file.things.length * 2
+    this.fades = new DataTexture(new Float32Array(FADE_ROW * Math.ceil(instances / FADE_ROW)).fill(1), FADE_ROW, Math.ceil(instances / FADE_ROW), RedFormat, FloatType)
+    this.fades.needsUpdate = true
+    ;(material.userData as { fades: IUniform }).fades.value = this.fades
+    this.batch = new BatchedMesh(instances, vertices, indices, material)
     this.batch.name = 'Sights'
     this.batch.castShadow = this.batch.receiveShadow = true
     this.batch.frustumCulled = false
@@ -133,11 +172,15 @@ export class Sights {
       const base = new Matrix4().set(
         t.m[0], t.m[3], t.m[6], t.p[0], t.m[1], t.m[4], t.m[7], t.p[1], t.m[2], t.m[5], t.m[8], t.p[2], 0, 0, 0, 1)
       const id = this.batch.addInstance(this.made[kind][2])
+      const twin = this.batch.addInstance(this.made[kind][2])
+      this.batch.setVisibleAt(twin, false)
       const move = t.move
       // A thing that goes far from its place is measured from the middle of its way.
       const mid = move && 'at' in move ? new Vector3().fromArray(move.at).applyMatrix4(base) : new Vector3().setFromMatrixPosition(base)
-      this.placed.push({ id, kind, radius: file.geometries[t.g].radius * base.getMaxScaleOnAxis(), base, move, version: 2, x: mid.x, y: mid.y, z: mid.z })
-      this.batch.setMatrixAt(id, move ? moveAt(move, 0, new Matrix4()).premultiply(base) : base)
+      this.placed.push({ id, twin, kind, radius: file.geometries[t.g].radius * base.getMaxScaleOnAxis(), base, move, version: 2, x: mid.x, y: mid.y, z: mid.z, fade: 1, fading: null })
+      const at = move ? moveAt(move, 0, new Matrix4()).premultiply(base) : base
+      this.batch.setMatrixAt(id, at)
+      this.batch.setMatrixAt(twin, at)
     }
   }
 
@@ -165,6 +208,8 @@ export class Sights {
   /** (x, y, z): the camera in the island's axes (glTF); t: seconds. */
   update(x: number, y: number, z: number, t: number) {
     this.time.value = t
+    const dt = Math.min(0.1, Math.max(0, t - this.lastT))
+    this.lastT = t
     if (!this.asked) {
       this.asked = true
       this.more().catch((e) => console.warn('The sights stay as they are from afar:', e))
@@ -178,13 +223,58 @@ export class Sights {
         let v = versionAt(p.radius, Math.hypot(p.x - x, p.y - y, p.z - z), this.full, p.version)
         // The best it has so far.
         while (v < 2 && this.made[p.kind][v] < 0) v++
-        if (v !== p.version) {
-          if ((v === 3) !== (p.version === 3)) this.batch.setVisibleAt(p.id, v < 3)
-          if (v < 3) this.batch.setGeometryIdAt(p.id, this.made[p.kind][v])
-          p.version = v
-        }
+        if (v !== p.version) this.change(p, v)
       }
-      if (p.move && p.version < 3) this.batch.setMatrixAt(p.id, moveAt(p.move, t, matrix).premultiply(p.base))
+      if (p.move && (p.version < 3 || p.fading === 'out')) {
+        moveAt(p.move, t, matrix).premultiply(p.base)
+        this.batch.setMatrixAt(p.id, matrix)
+        if (p.fading === 'change') this.batch.setMatrixAt(p.twin, matrix)
+      }
+    }
+    this.stepFades(dt)
+  }
+
+  /** Starts a thing's fade from its version to `v`. */
+  private change(p: Placed, v: number) {
+    const was = p.version
+    // A fade still going on ends where it is.
+    if (p.fading === 'change') this.batch.setVisibleAt(p.twin, false)
+    if (v < 3 && was < 3) {
+      this.batch.setGeometryIdAt(p.twin, this.made[p.kind][was])
+      this.batch.setVisibleAt(p.twin, true)
+      this.batch.setGeometryIdAt(p.id, this.made[p.kind][v])
+      p.fading = 'change'
+    } else if (v < 3) {
+      this.batch.setGeometryIdAt(p.id, this.made[p.kind][v])
+      this.batch.setVisibleAt(p.id, true)
+      p.fading = 'in'
+    } else {
+      p.fading = 'out'
+    }
+    p.fade = 0
+    p.version = v
+    this.fadingNow.add(p)
+    this.setShares(p)
+  }
+
+  private setShares(p: Placed) {
+    const [main, twin] = p.fading ? fadeShares(p.fading, p.fade) : [1, 1]
+    const data = this.fades.image.data as Float32Array
+    data[p.id] = main
+    data[p.twin] = twin
+    this.fades.needsUpdate = true
+  }
+
+  private stepFades(dt: number) {
+    for (const p of this.fadingNow) {
+      p.fade = Math.min(1, p.fade + dt / FADE_S)
+      if (p.fade >= 1) {
+        if (p.fading === 'change') this.batch.setVisibleAt(p.twin, false)
+        if (p.fading === 'out') this.batch.setVisibleAt(p.id, false)
+        p.fading = null
+        this.fadingNow.delete(p)
+      }
+      this.setShares(p)
     }
   }
 
@@ -192,6 +282,7 @@ export class Sights {
     this.gone = true
     for (const w of this.waiting) w.geometry.dispose()
     this.batch.dispose()
+    this.fades.dispose()
     this.fall.geometry.dispose()
     this.fall.material.dispose()
     ;(this.batch.material as MeshStandardMaterial).dispose()
@@ -221,9 +312,13 @@ function sightsMaterial(ground: Record<string, IUniform>, sky: Texture, skyTurn:
   const material = new MeshStandardMaterial({ roughness: 1, metalness: 0, envMap: sky, envMapIntensity: BOUNCE })
   material.name = 'WB_sights_game'
   material.envMapRotation = skyTurn
+  const fades: IUniform<Texture | null> = { value: null }
+  ;(material.userData as { fades: IUniform }).fades = fades
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { gColour: ground.gColour, gNormal: ground.gNormal, gNoise: ground.gNoise, gMean: ground.gMean, sightsTime: time })
+    Object.assign(shader.uniforms, { gColour: ground.gColour, gNormal: ground.gNormal, gNoise: ground.gNoise, gMean: ground.gMean, sightsTime: time, sFade: fades })
     let v = replace(shader.vertexShader, '#include <common>', `#include <common>
+uniform highp sampler2D sFade;
+flat out float vSFade;
 attribute vec4 tint;
 attribute vec4 surf;
 uniform float sightsTime;
@@ -232,6 +327,14 @@ varying vec4 vSurf;
 varying vec3 vOwn;
 varying vec3 vOwnShape;`)
     v = replace(v, '#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_BATCHING
+{
+  int i = int( getIndirectIndex( gl_DrawID ) );
+  vSFade = texelFetch( sFade, ivec2( i % ${FADE_ROW}, i / ${FADE_ROW} ), 0 ).r;
+}
+#else
+vSFade = 1.0;
+#endif
 vTint = tint;
 vSurf = surf;
 vOwn = position;
@@ -262,8 +365,20 @@ varying vec4 vTint;
 varying vec4 vSurf;
 varying vec3 vOwn;
 varying vec3 vOwnShape;
+flat in float vSFade;
 float sRough;
-float sMetal;`)
+float sMetal;
+float sBayer( vec2 p ) {
+  ivec2 i = ivec2( mod( p, 4.0 ) );
+  int a = i.x & 1, b = i.y & 1, c = ( i.x >> 1 ) & 1, d = ( i.y >> 1 ) & 1;
+  return ( float( a * 8 + b * 12 - 16 * a * b + c * 2 + d * 3 - 4 * c * d ) + 0.5 ) / 16.0;
+}`)
+    // A version fading in or out (Sights.change): its share of the pixels, the other version's the rest.
+    f = replace(f, '#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+if ( vSFade < 1.0 ) {
+  float b = sBayer( gl_FragCoord.xy );
+  if ( vSFade > 0.0 ? b >= vSFade : b < 1.0 + vSFade ) discard;
+}`)
     f = replace(f, '#include <map_fragment>', `{
   vec3 colour = vTint.rgb * vTint.rgb;
   sRough = vSurf.x;

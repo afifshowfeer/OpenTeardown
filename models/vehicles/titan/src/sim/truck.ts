@@ -121,6 +121,9 @@ export class Truck {
   external: ExternalLoad | null = null
   /** This step's sea and righting events (cleared at the start of each step). */
   readonly events: TruckEvent[] = []
+  /** The gearbox's events in this body step's driveline sub-steps, a bit each (1 << GearEvent): a readout
+   *  for the sound, which reads once a body step and would miss an event of an earlier sub-step. */
+  gearEvents = 0
 
   private readonly slice: StateSlice
   private s!: Float64Array
@@ -232,6 +235,7 @@ export class Truck {
     const ch = this.chassis
     ch.events.length = 0
     this.events.length = 0
+    this.gearEvents = 0
     s[STEPS]++
     if (s[RIGHTING] > 0) {
       this.stepRighting(h, ground)
@@ -291,6 +295,7 @@ export class Truck {
       inp.locks = c.locks
       inp.frontDrive = c.frontDrive
       line.step(hd, inp, loads, out)
+      this.gearEvents |= 1 << box.event
       re.engineReaction += out.engineReaction + e.torque
       for (let a = 0; a < AXLES; a++) {
         re.housingTorque[a] += out.housingTorque[a]

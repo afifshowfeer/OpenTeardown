@@ -44,6 +44,11 @@ export default function DriveMenu({ keys, touch }: { keys: Keymap; touch: boolea
               Start cold: the air tanks empty (the engine fills them in about five minutes)</label>
             <label className="tk-check"><input type="checkbox" checked={s.antiStall} onChange={(e) => s.setAntiStall(e.target.checked)} />
               Anti-stall (not built yet: the setting is kept for when it is)</label>
+            <label className="tk-check"><input type="checkbox" checked={s.sound} onChange={(e) => s.setSound(e.target.checked)} />
+              Sound</label>
+            <label className="tk-check tk-volume">Volume
+              <input type="range" min={0} max={1} step={0.05} value={s.volume} disabled={!s.sound} aria-label="Volume"
+                onChange={(e) => s.setVolume(Number(e.target.value))} /></label>
             <fieldset className="tk-choice tk-places">
               <legend>Start from</legend>
               {Object.entries(SPOTS).map(([id, p]) => (

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Matrix4, Quaternion, Vector3 } from 'three'
-import { moveAt, versionAt, type Move, type SightsFile } from '../src/scene/worldSights.ts'
+import { moveAt, versionAt, type Move, type SightsFile, fadeShares } from '../src/scene/worldSights.ts'
 import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
 
 // The sights along the roads (src/scene/worldSights.ts, world/wb/bake_sights.py): how they move, which version is drawn, and that
@@ -109,4 +109,20 @@ test('every sight\'s solid stands in the ground under all of it: none floats ove
     if (bottom > low + 0.01) floating.push(`${f.name} at (${at[0].toFixed(0)}, ${at[1].toFixed(0)}): ${(bottom - low).toFixed(2)} m over the ground`)
   }
   assert.deepEqual(floating, [])
+})
+
+test('sights: a change of version fades through, every pixel drawn by exactly one of the two (perf revamp phase 5)', () => {
+  // The shader's rule: a share s > 0 draws where the dither b < s; s < 0 draws where b >= 1 + s; s = 1 draws everything.
+  const drawn = (s: number, b: number) => (s >= 1 ? true : s > 0 ? b < s : b >= 1 + s)
+  for (const k of [0, 0.1, 0.37, 0.5, 0.9, 0.999]) {
+    const [main, twin] = fadeShares('change', k)
+    for (let r = 0; r < 16; r++) {
+      const b = (r + 0.5) / 16
+      assert.equal(Number(drawn(main, b)) + Number(drawn(twin, b)), 1, `k ${k}, dither ${b}`)
+    }
+    // Coming in and going out by themselves: their share of the pixels grows and shrinks with k.
+    const share = (s: number) => Array.from({ length: 16 }, (_, r) => drawn(s, (r + 0.5) / 16)).filter(Boolean).length / 16
+    assert.ok(Math.abs(share(fadeShares('in', k)[0]) - k) <= 1 / 16 + 1e-9)
+    assert.ok(Math.abs(share(fadeShares('out', k)[0]) - (1 - k)) <= 1 / 16 + 1e-9)
+  }
 })

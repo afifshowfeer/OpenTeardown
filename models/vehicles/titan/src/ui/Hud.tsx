@@ -9,7 +9,7 @@ import type { Truck } from '../sim/truck.ts'
 /**
  * The truck's dashboard over the road (TRUCK.md phase 9 step 3): the rev counter with its green band, the speed, the gear
  * (1 to 18, R1 to R4, N) with the lever's slot, the range and the split (preselected shown apart from engaged), the two air
- * gauges, boost, the engine brake's stage, the lock lamps, the front drive lamp, the low air lamp (and its buzzer), the
+ * gauges, boost, the engine brake's stage, the lock lamps, the front drive lamp, the low air lamp (its buzzer is in scene/truckSound.ts), the
  * spring brake lamp and ABS. On a phone the same, smaller. Read from the truck every frame and written straight into the
  * page (no React render per frame).
  */
@@ -39,28 +39,6 @@ const LOCK_LAMPS: [number, string, string][] = [
 
 export const gearName = (g: number) => (g === 0 ? 'N' : g < 0 ? `R${-g}` : String(g))
 
-/** The low air buzzer: a short beep twice a second while the warning is on (once the page may make a sound). */
-class Buzzer {
-  private ctx: AudioContext | null = null
-  private next = 0
-  wake() {
-    if (this.ctx || typeof AudioContext === 'undefined') return
-    try { this.ctx = new AudioContext() } catch { this.ctx = null }
-  }
-  update(on: boolean, now: number) {
-    const ctx = this.ctx
-    if (!on || !ctx || ctx.state !== 'running' || now < this.next) return
-    this.next = now + 0.5
-    const o = ctx.createOscillator(), g = ctx.createGain()
-    o.frequency.value = 880
-    g.gain.value = 0.05
-    o.connect(g).connect(ctx.destination)
-    o.start()
-    o.stop(ctx.currentTime + 0.12)
-  }
-  close() { void this.ctx?.close(); this.ctx = null }
-}
-
 export default function Hud({ compact = false }: { compact?: boolean }) {
   const el = useRef<HTMLDivElement>(null)
 
@@ -82,10 +60,6 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
     const front = q<HTMLElement>('.tk-front'), lowAir = q<HTMLElement>('.tk-lowair'), spring = q<HTMLElement>('.tk-spring')
     const abs = q<HTMLElement>('.tk-abs'), match = q<HTMLElement>('.tk-match'), matchDot = q<HTMLElement>('.tk-match i')
     const hand = q<HTMLElement>('.tk-hand'), hold = q<HTMLElement>('.tk-hold')
-    const buzzer = new Buzzer()
-    const wake = () => buzzer.wake()
-    window.addEventListener('pointerdown', wake)
-    window.addEventListener('keydown', wake)
     let raf = 0
     const lampOn = (e: HTMLElement | null, on: boolean) => e && e.classList.toggle('on', on)
     const frame = () => {
@@ -148,14 +122,10 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
         matchDot.style.left = `${(50 + x * 50).toFixed(1)}%`
         match.dataset.state = Math.abs(m) < MATCH_WINDOW ? 'clean' : Math.abs(m) < MATCH_GRIND ? 'grind' : 'far'
       }
-      buzzer.update(t.air.lowWarning, performance.now() / 1000)
     }
     raf = requestAnimationFrame(frame)
     return () => {
       cancelAnimationFrame(raf)
-      window.removeEventListener('pointerdown', wake)
-      window.removeEventListener('keydown', wake)
-      buzzer.close()
     }
   }, [])
 

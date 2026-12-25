@@ -52,7 +52,7 @@ export default function PictureInPicture({ root, main, inside, copy }: Props) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
   const camera = useThree((s) => s.camera)
-  const inset = useMemo(() => new PerspectiveCamera(LENS.fov, PIP.aspect, LENS.near, 2500), [])
+  const inset = useMemo(() => new PerspectiveCamera(LENS.fov, PIP.aspect, LENS.near, 20_000), [])
   const cameras = useMemo(() => new TestDriveCameras(root), [root])
   const ctx = useMemo<CameraContext>(() => ({ ...main, camera: inset }), [main, inset])
   // The casings' materials, and how each looks solid (read while the body is drawn solid).
