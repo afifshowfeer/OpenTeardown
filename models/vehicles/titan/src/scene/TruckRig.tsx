@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Quaternion, Vector3, type Object3D, type PerspectiveCamera } from 'three'
+import { useStore } from '@openteardown/core'
 import type { RigProps } from '@openteardown/core/views'
 import { buzzOnce, engineBeat, stopEngineBeat } from '@openteardown/drive/ui/haptics.ts'
-import { currentGround, currentSounds, currentTruck, openFromUrl, tick, useDrive } from '../sim/driveStore.ts'
+import { currentDriver, currentGround, currentSounds, currentTruck, openFromUrl, tick, useDrive } from '../sim/driveStore.ts'
 import { poseQuaternion } from '../sim/pose.ts'
 import { pollPad } from '../ui/driveActions.ts'
 import { useTouchPrefs } from '../ui/touchPrefs.ts'
 import { TruckGlare } from './truckGlare.ts'
 import { truckBody, truckNight } from './truckNight.ts'
 import { TruckPoser } from './truckPose.ts'
+import { CabTouch, REACH } from './cabTouch.ts'
 import { chaseLag, placeCamera } from './driveCameras.ts'
 import { TruckSound } from './truckSound.ts'
 
@@ -18,7 +20,7 @@ import { TruckSound } from './truckSound.ts'
  * truck's place in its own frame callback): the pad is read, the drive runs (driveStore.ts `tick`), the model is posed
  * from the truck (truckPose.ts) with the frame's pitch and roll on the pose (the island turns under it for the heading),
  * and the camera is placed (driveCameras.ts), then the sound is set from the truck and the camera's place (truckSound.ts).
- * Dragging on the 3D view looks round; the wheel, or two fingers, zoom.
+ * Dragging on the 3D view looks round; the wheel, or two fingers, zoom; in the driver's seat a tap works the switch under it.
  *
  * The truck's own copy of the car's test drive pattern (shared at the join, TRUCK.md phase 5 and section 8).
  */
@@ -96,12 +98,38 @@ export default function TruckRig({ root, pose }: RigProps) {
     useDrive.setState({ xray: mode === 'gearbox' || mode === 'engine' || mode === 'under' })
   }, [active, mode])
 
+  // In the driver's seat the pointer is the driver's hand (cabTouch.ts): the viewer's own naming and lighting of parts rests.
+  const setEvents = useThree((s) => s.setEvents)
+  useEffect(() => {
+    if (!active || mode !== 'cab') return
+    setEvents({ enabled: false })
+    useStore.getState().hover(null)
+    return () => setEvents({ enabled: true })
+  }, [active, mode, setEvents])
+
   // Looking round: a drag on the 3D view turns the camera; the wheel (or a pinch's zoom) moves it in and out.
   useEffect(() => {
     if (!active) return
     const el = gl.domElement
     const fingers = new Map<number, { x: number; y: number }>()
     let apart = 0
+    // In the driver's seat a tap or click that did not look round works the switch under it (cabTouch.ts).
+    const switches = new CabTouch(root)
+    const press = { id: -1, moved: 0, at: 0 }
+    const under = (e: PointerEvent) => {
+      const s = useDrive.getState()
+      if (s.camera.mode !== 'cab' || s.replay || s.menu) return null
+      const box = el.getBoundingClientRect()
+      return switches.near(e.clientX - box.left, e.clientY - box.top, box.width, box.height, camera, e.pointerType === 'mouse' ? REACH.mouse : REACH.touch)
+    }
+    const point = (label: string) => {
+      if (el.title === label) return
+      el.title = label
+      el.style.cursor = label ? 'pointer' : ''
+    }
+    const hover = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && !e.buttons) point(under(e)?.label ?? '')
+    }
     const spread = () => {
       const [a, b] = [...fingers.values()]
       return Math.hypot(a.x - b.x, a.y - b.y)
@@ -111,6 +139,7 @@ export default function TruckRig({ root, pose }: RigProps) {
       if (fingers.size >= 2) return
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       if (fingers.size === 2) apart = spread()
+      Object.assign(press, { id: fingers.size === 1 && e.button === 0 ? e.pointerId : -1, moved: 0, at: e.timeStamp })
     }
     const move = (e: PointerEvent) => {
       const f = fingers.get(e.pointerId)
@@ -118,6 +147,7 @@ export default function TruckRig({ root, pose }: RigProps) {
       const dx = e.clientX - f.x, dy = e.clientY - f.y
       f.x = e.clientX
       f.y = e.clientY
+      if (e.pointerId === press.id) press.moved += Math.abs(dx) + Math.abs(dy)
       if (fingers.size === 2) {
         const now = spread()
         if (now > 10 && apart > 10) zoomBy(apart / now)
@@ -128,21 +158,30 @@ export default function TruckRig({ root, pose }: RigProps) {
       const k = c.mode === 'cab' ? 0.004 : 0.006
       useDrive.getState().setCamera({ yaw: c.yaw - dx * k, pitch: Math.max(-0.6, Math.min(0.9, c.pitch + dy * k * (c.mode === 'cab' ? -1 : 1))) })
     }
-    const up = (e: PointerEvent) => fingers.delete(e.pointerId)
+    const up = (e: PointerEvent) => {
+      fingers.delete(e.pointerId)
+      if (e.pointerId !== press.id) return
+      press.id = -1
+      const what = e.type === 'pointerup' && press.moved < 8 && e.timeStamp - press.at < 500 ? under(e) : null, t = currentTruck()
+      if (what && t) useDrive.getState().say(what.work(currentDriver(), t), 2)
+    }
     const wheel = (e: WheelEvent) => zoomBy(Math.exp(e.deltaY * 0.001))
     el.addEventListener('pointerdown', down)
+    el.addEventListener('pointermove', hover)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: true })
     return () => {
+      point('')
       el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointermove', hover)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
       el.removeEventListener('wheel', wheel)
     }
-  }, [active, gl])
+  }, [active, gl, camera, root])
 
   const scratch = useMemo(() => ({ q: new Float64Array(4), qh: new Float64Array(4), a: new Quaternion(), b: new Quaternion(), engine: new Vector3(), left: new Vector3() }), [])
 
