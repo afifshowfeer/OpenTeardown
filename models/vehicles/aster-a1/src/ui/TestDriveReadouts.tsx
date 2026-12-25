@@ -49,19 +49,25 @@ export default function TestDriveReadouts() {
           </dl>
           <h3>Corners</h3>
           <table className="td-corners">
-            <thead><tr><th /><th>travel</th><th>load</th><th>surface</th><th>brake</th></tr></thead>
+            <thead><tr><th /><th>travel</th><th>load</th><th>weight</th><th>surface</th><th>brake</th></tr></thead>
             <tbody>
               {CORNERS.map((c, i) => (
                 <tr key={c} className={r.atStop[i] ? 'warn' : ''}>
                   <th>{c}</th>
                   <td>{(r.travel[i] * 1000).toFixed(0)} mm{r.atStop[i] > 0 ? ' bump stop' : r.atStop[i] < 0 ? ' rebound' : ''}</td>
                   <td>{r.load[i] > 0 ? `${(r.load[i] / 1000).toFixed(1)} kN` : 'in the air'}</td>
+                  <td>{r.load[i] > 0 ? `${Math.round(r.load[i] / 9.81)} kg` : ''}</td>
                   <td>{r.surface[i]}</td>
                   <td>{r.brakeTemp[i].toFixed(0)} °C</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <dl>
+            <div><dt>Car</dt><dd>{Math.round(r.mass)} kg with fuel and people
+              ({Math.round(r.load.reduce((a, b) => a + b, 0) / 9.81)} kg on the wheels now,{' '}
+              {Math.round((100 * (r.load[0] + r.load[1])) / Math.max(1, r.load.reduce((a, b) => a + b, 0)))} % front)</dd></div>
+          </dl>
           <h3>Heat</h3>
           <dl>
             <div><dt>Coolant</dt><dd>{r.coolant.toFixed(1)} °C (radiator {r.radiator.toFixed(1)} °C)</dd></div>

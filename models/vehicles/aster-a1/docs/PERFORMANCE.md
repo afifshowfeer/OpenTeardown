@@ -243,3 +243,28 @@ are driven through without touching their sides. **Drawn = felt** on the tops: 1
 
 **Physics a frame** (this PC, `tests/cost.test.ts` alone, two runs): forest trail 0.97 to 1.04 ms, rock garden 0.83 to 0.95,
 long straight 0.47 to 0.52, ridge descent 0.56; 105 to 120 ground lookups a millisecond: as phase 2.
+
+### Phase 4: the car's weight, flight and landing (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 4, lane A, branch `feature/perf-weight`. Findings in that file's section 7. *Provisional* where
+marked. No world build.
+
+**What changed in the car** (`src/sim/vehicle.ts`, `mass.ts`, `tyre.ts`): mass, centre and moments from a table of parts, the
+fuel and the people (the start is the design's figures; a load setting in Settings); the corners' weight and their being
+carried along act at their wheel centres, and the slide of each corner passes its tyre's turning about the wheel centre to
+the body (the spin is kept in the air; the tyres' forces balance about the whole car's centre); stops and hard-squashed tyres
+give back 30 %, a rim at 8.5 cm; righting by forces with the physics on. A few more sums per corner each step: no ground
+lookups added.
+
+| | Before | After |
+|---|---|---|
+| Pitch rate kept in the air (0.8 rad/s, 1.5 s) | 51 % | 100 % (1 %) |
+| Drops (0.5-4 m, level, nose down, on its side): bounce, settled | to 8 % (34 % off one side), 2 m and 4 m not settled in 4 s | at most 6.5 %, within 1.2 s, body at most 2.2 cm in |
+| Righting from its roof | 1 s animation, physics off | 2.2 s by forces |
+| Load to the front braking hard, over M·a·h/L | +10 % | +1.5 % |
+| Load to the outside cornering, over 2·M·a·h/track | +14 % | -3.7 % |
+| Fuzz 500 km: falls, launches, NaN, safety net | 0 (phase 2) | 0 |
+
+**Physics a frame** (this PC, `tests/cost.test.ts` alone, two runs): forest trail 0.52-0.53 ms, rock garden 0.42-0.43, long
+straight 0.34-0.35, ridge descent 0.37-0.39; ground lookups 106/105/120/108 a millisecond, as phase 3 (the PC was quieter than
+in phase 3's runs, so the lower times are not a gain).

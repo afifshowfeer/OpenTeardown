@@ -111,6 +111,7 @@ type Hint = (id: string) => string | undefined
 function DrivingPage({ touch, k }: { touch?: boolean; k: Hint }) {
   const abs = useTestDrive((s) => s.abs)
   const antiStall = useTestDrive((s) => s.antiStall)
+  const carLoad = useTestDrive((s) => s.carLoad)
   const timeScale = useTestDrive((s) => s.timeScale)
   const replay = useTestDrive((s) => !!s.replay)
   const moments = useTestDrive((s) => s.moments)
@@ -147,6 +148,10 @@ function DrivingPage({ touch, k }: { touch?: boolean; k: Hint }) {
         </Row>
         <Row label="Clutch anti-stall" hint="Helps the clutch up; off, it is all yours">
           <Switch label="Clutch anti-stall" checked={antiStall} onChange={(v) => td().setAntiStall(v)} />
+        </Row>
+        <Row label="Load" hint="Who rides along: heavier, the car sits lower, leans more and stops longer">
+          <Segmented label="Load" value={carLoad} onChange={(v) => td().setCarLoad(v)}
+            options={[['driver', 'Driver'], ['passenger', '+ passenger'], ['full', 'Full + luggage']]} />
         </Row>
       </section>
       <section>

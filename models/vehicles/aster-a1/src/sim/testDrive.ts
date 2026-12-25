@@ -8,6 +8,7 @@
 
 import { Vehicle, VEHICLE, type VehicleGeometry, type VehicleOptions, type VehicleEventKind } from './vehicle.ts'
 import { looseRolling } from './looseGround.ts'
+import { FUEL, type Load } from './mass.ts'
 import { Movables } from './movables.ts'
 import { isLoose, newTyreForce, slideShare, tyreForces, TYRE, type Patch, type Slip, type TyreForce } from './tyre.ts'
 import { DEFAULT_SPEC, DRIVELINE_STEP, Drivetrain, type ClutchState, type DrivetrainSpec, type EngineState, type Gear, type Pedals } from './drivetrain.ts'
@@ -147,6 +148,9 @@ export interface TestDriveFrame {
   /** Petrol flow, g/s, and burnt so far, g. */
   fuelFlow: number
   fuelUsed: number
+  /** The whole car's mass now, kg, and who rides along (mass.ts). */
+  mass: number
+  carLoad: Load
   /** Force on each underbody point, N (0 when clear). */
   underbody: Float64Array
   /** Force from walls and other solids on the body, N. */
@@ -211,6 +215,8 @@ export class TestDrive {
   private inputAngle = 0
   private carrierAngle = 0
   private fuelUsed = 0
+  /** Whole litres burnt that the car's mass has been lightened by. */
+  private litresOff = 0
   private coolHeat = 0
   private coolTime = 0
   private readonly ambient: number
@@ -238,6 +244,14 @@ export class TestDrive {
     this.vehicle.reset(this.ground, x, y, heading)
     this.movables.reset()
     this.stopWheels()
+    this.publish()
+  }
+
+  /** Who and what rides along (mass.ts): the car's mass, centre and moments change with it, where it is, as it moves. */
+  setLoad(load: Load) {
+    const v = this.vehicle
+    if (load === v.massState.load) return
+    v.setMass({ fuel: v.massState.fuel, load })
     this.publish()
   }
 
@@ -393,6 +407,11 @@ export class TestDrive {
 
     // Engine heat into the coolant: about as much as the useful work (TEST_DRIVE 4.8), so the combustion power.
     this.fuelUsed += d.fuelFlow * h
+    // The car gets lighter by each whole litre burnt (not every step: a change of mass starts the watchdog's count again).
+    if (this.fuelUsed >= (this.litresOff + 1) * FUEL.density * 1000) {
+      this.litresOff = Math.floor(this.fuelUsed / (FUEL.density * 1000))
+      v.setMass({ fuel: Math.max(0, FUEL.start - this.litresOff / FUEL.litres), load: v.massState.load })
+    }
     this.coolHeat += Math.max(0, d.combustionTorque * d.engine) * h
     this.coolTime += h
     if (this.coolTime >= 0.05) {
@@ -573,6 +592,8 @@ export class TestDrive {
     fr.fan = this.cooling.fan
     fr.fuelFlow = d.fuelFlow
     fr.fuelUsed = this.fuelUsed
+    fr.mass = v.mass
+    fr.carLoad = v.massState.load
     fr.underbody.set(v.underbodyLoad)
     fr.solidForce = v.solidForce
     fr.message = d.message
@@ -642,6 +663,8 @@ function newFrame(steering: SteeringState, underbody: number): TestDriveFrame {
     fan: false,
     fuelFlow: 0,
     fuelUsed: 0,
+    mass: VEHICLE.mass,
+    carLoad: 'driver',
     underbody: new Float64Array(underbody),
     solidForce: 0,
     message: '',

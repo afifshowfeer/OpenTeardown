@@ -4,6 +4,7 @@ import type { TestDrive, TestDriveFrame } from './testDrive.ts'
 import { Challenges, challengeSpecs, type ChallengeResult, type ChallengeSpec, type ChallengeStatus } from './challenges.ts'
 import type { Feature } from '../world/terrainTypes.ts'
 import type { VehicleGeometry } from './vehicle.ts'
+import type { Load } from './mass.ts'
 import type { Ground } from '../world/ground.ts'
 import type { RoadPlace } from '../world/terrain.ts'
 import {
@@ -121,6 +122,8 @@ export interface TestDriveReadout {
   brakeTemp: [number, number, number, number]
   clutchHeat: number
   fuelUsed: number
+  /** The whole car's mass, kg. */
+  mass: number
   travel: [number, number, number, number]
   load: [number, number, number, number]
   atStop: [number, number, number, number]
@@ -213,6 +216,8 @@ interface TestDriveState {
   replay: ReplayView | null
   abs: boolean
   antiStall: boolean
+  /** Who and what rides along: the driver alone, a passenger, or five people and luggage (mass.ts). */
+  carLoad: Load
   /** The car's sound (engine, tyres, road and wind) on or off. */
   sound: boolean
   /** The lamps' switches and which are lit (lights.ts), for the controls; the rig reads `lampOutput()`. */
@@ -246,6 +251,7 @@ interface TestDriveState {
   shift: (by: number) => void
   setAbs: (on: boolean) => void
   setAntiStall: (on: boolean) => void
+  setCarLoad: (load: Load) => void
   setSound: (on: boolean) => void
   setNight: (night: boolean) => void
   setHeadlamps: (head: HeadSwitch) => void
@@ -437,6 +443,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   abs: true,
   // Off by default: the clutch is the driver's own (2026-12-16); Settings turns the anti-stall's foot on.
   antiStall: false,
+  carLoad: 'driver',
   sound: true,
   lights: viewLights(lights, null),
   night: rememberedNight(),
@@ -532,6 +539,10 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   },
   setAbs: (abs) => set({ abs }),
   setAntiStall: (antiStall) => set({ antiStall }),
+  setCarLoad: (carLoad) => {
+    set({ carLoad })
+    sim?.setLoad(carLoad)
+  },
   setSound: (sound) => set({ sound }),
   setNight: (night) => {
     set({ night })
@@ -756,6 +767,7 @@ async function build() {
   const made = await makeSim(geometry, ground, car.x, car.y, simFromCompass(car.heading))
   if (sim) return
   sim = made
+  sim.setLoad(useTestDrive.getState().carLoad)
   afterReset()
   useTestDrive.setState({ sim: { state: 'ready', message: '' } })
 }
@@ -1066,6 +1078,7 @@ function readout(f: TestDriveFrame, state: TestDriveState): TestDriveReadout {
     brakeTemp: four(f.brakeTemp),
     clutchHeat: f.clutchHeat,
     fuelUsed: f.fuelUsed,
+    mass: f.mass,
     travel: four(f.travel),
     load: four(f.load),
     atStop: four(f.atStop),

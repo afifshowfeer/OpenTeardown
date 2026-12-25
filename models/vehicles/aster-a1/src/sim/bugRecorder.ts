@@ -21,10 +21,11 @@ export const SNAPSHOT_EVERY = 5
 export const SNAPSHOTS_KEPT = 4
 
 /**
- * Properties that are not state: shared with the world or the model, or worked out again from the state. `points` is
+ * Properties that are not state: shared with the world or the model, or worked out again from the state (the car's body
+ * shell and axles, mass.ts, from the model). `points` is
  * the body's outline (the model's), except on a solid (a wall's points are its shape: kept).
  */
-const SKIP = new Set(['ground', 'geometry', 'tables', 'frame', 'points', 'specs'])
+const SKIP = new Set(['ground', 'geometry', 'tables', 'frame', 'points', 'specs', 'shell', 'axles'])
 const skip = (obj: object, key: string) => SKIP.has(key) && !(key === 'points' && 'shape' in obj)
 
 /** A number, string or boolean; a typed array; an array or object of those. Non-finite numbers are kept as `{ $n }`. */
