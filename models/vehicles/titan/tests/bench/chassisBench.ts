@@ -326,6 +326,70 @@ export function drop(height: number, attitude: Attitude) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Thrown down on any side
+
+/**
+ * The truck thrown at flat ground at 2 to 6 m/s, tumbling, on any side (`seed`: 0 up; its ballast is seed % 3): the most its energy
+ * grew from one moment with nothing touching the ground to a later one, J, and as metres the whole truck could be lifted with it.
+ * In the air nothing is held in tyres or the ground's give, so any growth comes from nowhere (task 13 phase 12).
+ */
+export function throwDown(seed: number) {
+  let a = Math.imul(seed + 1, 0x9e3779b9) >>> 0
+  const rnd = () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const g = flatGround(0)
+  const c = new Chassis({ ballast: seed % 3 })
+  const rig = new FreeWheels(c)
+  c.reset(g, 0, 0, NORTH)
+  c.pose(NORTH, (rnd() - 0.5) * 1.2, (rnd() - 0.5) * 2 * Math.PI)
+  c.contact(g)
+  const p = [0, 0, 0]
+  let low = Infinity
+  for (let k = 0; k < c.nPoints; k++) { c.pointPlace(k, p); low = Math.min(low, p[2]) }
+  for (let i = 0; i < WHEELS; i++) { c.wheelPlace(i, p); low = Math.min(low, p[2] - TYRE.radius) }
+  c.pos[2] += 0.3 - low
+  c.vel[0] = (rnd() - 0.5) * 10; c.vel[1] = (rnd() - 0.5) * 10; c.vel[2] = -2 - 4 * rnd()
+  for (let k = 0; k < 3; k++) c.omega[k] = (rnd() - 0.5) * 3
+  let least = Infinity, gain = 0, n = 0
+  rig.run(g, 1.6, () => {
+    if (n++ % 10 || c.load.some((l) => l > 0) || c.pointLoad.some((l) => l > 0)) return
+    const e = c.energy()
+    gain = Math.max(gain, e - least)
+    least = Math.min(least, e)
+  })
+  return { gain, lift: gain / (c.mass * G), rescues: c.rescues }
+}
+
+/**
+ * The truck set spinning about (pitch, yaw, roll), rad/s, high in the air, for half a second: what its energy grew and fell by at
+ * most, J. Nothing touches it, so it may only fall (the dampers).
+ */
+export function spinInAir(spin: readonly [number, number, number], ballast = 0) {
+  const g = flatGround(0)
+  const c = new Chassis({ ballast })
+  const rig = new FreeWheels(c)
+  c.reset(g, 0, 0, NORTH)
+  c.contact(g)
+  c.pos[2] += 200
+  c.vel[0] = 8; c.vel[1] = 5
+  // The springs come to rest first.
+  rig.run(g, 1)
+  c.omega.set(spin)
+  const e0 = c.energy()
+  let grew = 0, fell = 0
+  rig.run(g, 0.5, () => {
+    const d = c.energy() - e0
+    grew = Math.max(grew, d); fell = Math.max(fell, -d)
+  })
+  return { grew, fell, limit: c.mass * G * 0.5 }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Leaf friction against a damper
 // ---------------------------------------------------------------------------------------------------------------------
 

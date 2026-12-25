@@ -200,19 +200,35 @@ The controls both vehicles have are on the same keys as the Aster A1's. Every on
 - Drag on the road to look round; two fingers move in and out. The phone buzzes as a gear goes in or grinds, and with the
   engine's beat (Settings, Display and sound), where the browser allows it (not on an iPhone).
 
-## 9. Cameras and readouts
+## 9. In the cab
+
+Press **V** for the driver's seat and drag to look round. Everything on the dash is live:
+
+- **The dials:** road speed and engine speed (green band where it pulls hardest, blue where the engine brake works best, red where not to go);
+  small ones for the two air circuits, the fuel and the coolant.
+- **The screen** between them: the gear that's in, the range and split you've chosen, and under those what to know: LOW AIR, START, PARKED, the
+  engine brake's stage.
+- **The lamps** along the top: indicators, headlamps, parking brake, low air, oil, charge, ABS, locks, front drive, engine brake.
+- **The switches work by hand:** click or tap one. Nine rockers (driving, roof, fog, rear fog and work lamps, hazards, beacons, cab lamp, front
+  drive), the headlamp and lock knobs, the red spring brake valve, the engine brake's stalk (right) and the main beam's (left), and the
+  range switch and splitter button on the gear lever.
+
+The dash lights up with the side lamps. The cab lamp helps to look round at night, but turn it off to see the road.
+
+## 10. Cameras and readouts
 
 - **V** goes through the driving cameras: chase, cab (drag to look round), orbit. **C** goes through the parts: each axle from the side, under the truck (the
   driveline turning, locked axles lit), the gearbox cut open, the engine, the steering and the brakes.
 - **Readouts** (the drawer): the match meter, the torque through each shaft and lock, the eight wheel loads, the drum
   temperatures, the air tanks and chambers, and the wind-up in each propshaft.
-- The explorer's other views, **Gearbox, Driveline, Air and brakes, Suspension**, show the same truck on a bench, with slow
-  motion, if you want to see a part working.
+- The explorer's other views, **Engine, Gearbox, Driveline, Steering, Suspension, Air and brakes, Lights**, show the same truck on a
+  bench, with slow motion, if you want to see a part working.
+- **The bull bar and guards** can be taken off in Settings, Driving.
 - **Settings, Display and sound:** "Show performance" puts the frame time, the physics time and the drawing figures in a
   corner. "Run the lap" carries the truck round every road of the island (about 4 minutes) and reports how smoothly the
   phone drew it: to the computer it came from, or with **Share report** where there is none.
 
-## 10. When things go wrong
+## 11. When things go wrong
 
 | You see | Why | What to do |
 |---|---|---|

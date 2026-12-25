@@ -132,7 +132,8 @@ function coastPoint(T: Terrain, rnd: () => number): [number, number] {
 
 interface Run {
   T: Terrain
-  trucks: Truck[]
+  /** The episode's own truck: a new one each time, so that `--only <seed>` replays it whatever ran before (air, wear, heat). */
+  truck: Truck | null
   out: WorkerResult
   verbose: boolean
   /** Wall-clock deadline (Date.now(), ms): the run stops there however far it has come (`--minutes`). */
@@ -204,7 +205,7 @@ function episode(run: Run, seed: number, mode: Mode, km: number) {
   const L0 = legs[0].line
   const j = Math.min(5, L0.x.length - 1)
   const heading = Math.atan2(L0.y[j] - L0.y[0], L0.x[j] - L0.x[0])
-  const truck = run.trucks[ballast]
+  const truck = run.truck = new Truck({ ballast })
   // Set down only where it fits, by the truck's own rule (the sea return's and the righting's): a start half on a bank pushed
   // the truck out of the ground (a launch at 0.13 s, phase 7). Nowhere near: the episode is skipped.
   const spot = [0, 0]
@@ -352,7 +353,7 @@ function work(data: { seed: number; km: number; verbose: boolean; only?: number;
   const T = loadTerrainFromDir(EXPORT)
   SIGHTS = sightPlaces()
   const run: Run = {
-    T, trucks: [0, 1, 2].map((ballast) => new Truck({ ballast })), verbose: data.verbose, until: data.until ?? Infinity,
+    T, truck: null, verbose: data.verbose, until: data.until ?? Infinity,
     out: { km: 0, offRoadKm: 0, simSeconds: 0, cpuSeconds: 0, episodes: 0, byMode: { land: 0, road: 0, sight: 0, sea: 0 }, chaos: {}, events: [] },
   }
   const cpu0 = process.threadCpuUsage()
@@ -364,11 +365,13 @@ function work(data: { seed: number; km: number; verbose: boolean; only?: number;
     const behind = run.out.offRoadKm < 0.55 * run.out.km
     const mode: Mode = data.mode ?? (r < (behind ? 0.75 : 0.5) ? 'land' : r < 0.85 ? 'road' : r < 0.96 ? 'sight' : 'sea')
     if (data.only !== undefined) console.log(`seed ${seed}: ${mode}`)
-    const e0 = process.threadCpuUsage(), sim0 = run.trucks.reduce((a, t) => a + t.time, 0)
+    const e0 = process.threadCpuUsage()
     const driven = episode(run, seed, mode, 1.5 + 3 * rnd())
+    const sim = (run.truck as Truck | null)?.time ?? 0
+    run.out.simSeconds += sim
     // FUZZ_LOG=1: one line per episode on stderr (where the time goes).
     if (LOG) {
-      const e = process.threadCpuUsage(e0), sim = run.trucks.reduce((a, t) => a + t.time, 0) - sim0
+      const e = process.threadCpuUsage(e0)
       console.error(`episode ${seed} ${mode}: ${(driven / 1000).toFixed(2)} km, ${sim.toFixed(0)} s simulated, ${((e.user + e.system) / 1e6).toFixed(1)} s CPU, ${run.out.events.at(-1)?.seed === seed ? run.out.events.at(-1)!.kind : 'ran out'}`)
     }
     run.out.episodes++
@@ -376,7 +379,6 @@ function work(data: { seed: number; km: number; verbose: boolean; only?: number;
   }
   const cpu = process.threadCpuUsage(cpu0)
   run.out.cpuSeconds = (cpu.user + cpu.system) / 1e6
-  run.out.simSeconds = run.trucks.reduce((a, t) => a + t.time, 0)
   return run.out
 }
 

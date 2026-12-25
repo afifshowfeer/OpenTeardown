@@ -7,8 +7,8 @@
  * - **fall**: a wheel's centre, or a point of the body, an axle or a bogie beam (the chassis's `deepestGround`), more than
  *   `FALL_DEPTH` under the ground for longer than `FALL_TIME`: the truck has gone through what it stands on.
  * - **launch**: the truck has gained more than lifting it `LAUNCH_LIFT` (with its mass now) in `LAUNCH_WINDOW` beyond what its
- *   engine (and starter) gave it. Counted: the frame's motion and spin with the whole mass, its height, the wheels' and the
- *   engine's spin. What the springs and tyres give back is not counted, and is well under the limit.
+ *   engine (and starter) gave it. Counted: the frame's motion and spin with the whole mass, the rear half's own roll (frame
+ *   twist), its height, the wheels' and the engine's spin. What the springs and tyres give back is not counted, and is well under the limit.
  * - **solid**: a point of the body, an axle or a beam more than `FALL_DEPTH` inside a solid (a wall, a block, a tree) for
  *   longer than `FALL_TIME` (phase 7: the truck's own rule, not in the car's). Not a fall: the solid is not what the truck
  *   stands on; the truck pushing hard into it with its contact's give.
@@ -78,10 +78,7 @@ export class Watchdog {
   /** The truck's mechanical energy now, J. */
   energy() {
     const ch = this.truck.chassis
-    const v = ch.vel, o = ch.omega, I = ch.inertia
-    let e = 0.5 * ch.mass * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
-    e += 0.5 * (I[0] * o[0] * o[0] + I[1] * o[1] * o[1] + I[2] * o[2] * o[2])
-    e += ch.mass * G * ch.pos[2]
+    let e = ch.energy()
     for (let i = 0; i < WHEELS; i++) e += 0.5 * TYRE.wheelInertia * ch.wheelSpeed[i] * ch.wheelSpeed[i]
     const w = this.truck.engine.omega
     return e + 0.5 * ENGINE.inertia * w * w
