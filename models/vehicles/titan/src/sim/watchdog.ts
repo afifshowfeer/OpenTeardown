@@ -25,31 +25,16 @@ import type { Ground } from '@openteardown/drive/world/ground.ts'
 import { ENGINE, G, TYRE } from '../spec.ts'
 import { BODY_STEP, WHEELS } from './contracts.ts'
 import type { Truck } from './truck.ts'
+import { FALL_DEPTH, FALL_TIME, LAUNCH_WINDOW, QUIET, type WatchEvent, type WatchKind } from '@openteardown/drive/sim/watch.ts'
 
-export const FALL_DEPTH = 0.3
-export const FALL_TIME = 0.05
+export { FALL_DEPTH, FALL_TIME, LAUNCH_WINDOW, type WatchEvent, type WatchKind }
+
 /** A launch: more than the energy of lifting the whole truck (its mass now, with the ballast) this high, m. */
 export const LAUNCH_LIFT = 0.5
-export const LAUNCH_WINDOW = 0.5
 /** The energy is sampled this often, s. */
 const SAMPLE = 0.01
-/** The same kind of event is not raised again within this, s (a fall is one event however long it lasts). */
-const QUIET = 2
 const RING = 128
 
-export type WatchKind = 'fall' | 'launch' | 'nan' | 'reset' | 'rescue' | 'solid'
-export interface WatchEvent {
-  kind: WatchKind
-  /** Simulated time, s, and where the truck was (world). */
-  time: number
-  x: number
-  y: number
-  z: number
-  /** fall: how deep, m; launch: the energy gained beyond the engine's, J; reset: 1 sea, 2 set upright; rescue: how many. */
-  value: number
-  what: string
-  speedKmh: number
-}
 
 export class Watchdog {
   readonly truck: Truck
