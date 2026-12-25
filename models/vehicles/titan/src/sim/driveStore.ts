@@ -27,6 +27,7 @@ import { BRAKE_MESSAGES } from './brakes.ts'
 import { CLUTCH_MESSAGES } from './clutch.ts'
 import { DRIVE_MESSAGES } from './driveline.ts'
 import { GEARBOX } from '../spec.ts'
+import { SoundEvents } from './truckSound.ts'
 
 /** Where the world export is served (apps/explorer/worldAssets.ts), as the car's worldData.ts `WORLD_URL` says. */
 export const WORLD_URL = 'worlds/aster-a1/'
@@ -134,6 +135,9 @@ export interface DriveState {
   ballast: number
   startCold: boolean
   antiStall: boolean
+  /** The truck's sound on or off, and its volume 0 to 1. */
+  sound: boolean
+  volume: number
   /** The menu is open (the drive pauses behind it). */
   menu: boolean
 
@@ -144,6 +148,8 @@ export interface DriveState {
   setBallast: (b: number) => void
   setStartCold: (on: boolean) => void
   setAntiStall: (on: boolean) => void
+  setSound: (on: boolean) => void
+  setVolume: (v: number) => void
   goTo: (spot: string) => void
   recover: () => void
   togglePause: () => void
@@ -178,6 +184,11 @@ let lastEngineMode = -1
 /** The live state while a replay plays, and the frame a replay is at. */
 let liveState: Float64Array | null = null
 let replayFrame = 0
+/** The mechanisms' sounds since the last frame, from every body step, live or replayed (truckSound.ts). */
+const sounds = new SoundEvents()
+const takeSound = (t: Truck) => sounds.take(t)
+/** The sound events for the sound engine to play and clear (scene/truckSound.ts). */
+export const currentSounds = () => sounds
 const placeOut = [0, 0, 0]
 const near = [0, 0]
 
@@ -224,6 +235,8 @@ export const useDrive = create<DriveState>()(
       ballast: 0,
       startCold: false,
       antiStall: false,
+      sound: true,
+      volume: 0.7,
       menu: false,
 
       setWorld: (w) => set((s) => ({ world: { ...s.world, ...w } })),
@@ -250,6 +263,8 @@ export const useDrive = create<DriveState>()(
         driver.sw.antiStall = on ? 1 : 0
         set({ antiStall: on })
       },
+      setSound: (on) => set({ sound: on }),
+      setVolume: (v) => set({ volume: Math.max(0, Math.min(1, v)) }),
       goTo: (spot) => {
         set({ spot, replay: null })
         liveState = null
@@ -272,17 +287,20 @@ export const useDrive = create<DriveState>()(
         liveState = truck.snapshot()
         const t = Math.max(span.start, span.end - 12)
         replayFrame = recording.seek(truck, ground, t)
+        sounds.reset(truck)
         set({ replay: { start: span.start, end: span.end, t: truck.time }, paused: false })
       },
       scrubReplay: (t) => {
         const r = get().replay
         if (!r || !truck || !recording || !ground) return
         replayFrame = recording.seek(truck, ground, Math.max(r.start, Math.min(r.end, t)))
+        sounds.reset(truck)
         set({ replay: { ...r, t: truck.time } })
       },
       stopReplay: () => {
         if (truck && liveState) truck.restore(liveState)
         liveState = null
+        if (truck) sounds.reset(truck)
         set({ replay: null })
       },
       setMenu: (open) => set({ menu: open }),
@@ -295,7 +313,7 @@ export const useDrive = create<DriveState>()(
     }),
     {
       name: 'openteardown-titan-drive',
-      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, startCold: s.startCold, antiStall: s.antiStall }),
+      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, startCold: s.startCold, antiStall: s.antiStall, sound: s.sound, volume: s.volume }),
     },
   ),
 )
@@ -361,6 +379,7 @@ function putAt(spot: Spot) {
   driver.letGo()
   driver.takeFrom(truck)
   recording?.clear()
+  sounds.reset(truck)
   carry.t = 0
   lastEngineMode = truck.engine.mode
   writePlace()
@@ -426,7 +445,7 @@ export function tick(dt: number): boolean {
   if (s.replay && recording) {
     const r = s.replay
     const goal = Math.min(r.end, r.t + simDt)
-    while (replayFrame < recording.frameCount && recording.frameTime(replayFrame) < goal - 1e-9) replayFrame = recording.play(t, g, replayFrame)
+    while (replayFrame < recording.frameCount && recording.frameTime(replayFrame) < goal - 1e-9) replayFrame = recording.play(t, g, replayFrame, takeSound)
     writePlace()
     if (goal >= r.end - 1e-6 || replayFrame >= recording.frameCount) {
       // At the end: the live drive again, where it stood.
@@ -446,6 +465,7 @@ export function tick(dt: number): boolean {
   const say = s.say
   for (let k = 0; k < n; k++) {
     t.step(g)
+    sounds.take(t)
     events(t, say)
     for (const e of t.events) say(e.kind === 'sea' ? 'Back on dry land.' : 'Set back on its wheels.')
   }

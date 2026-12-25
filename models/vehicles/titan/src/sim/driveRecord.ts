@@ -104,12 +104,15 @@ export class Recording {
     return f
   }
 
-  /** Runs frame `f` again on the truck; returns the next frame number. */
-  play(truck: Truck, ground: Ground, f: number): number {
+  /** Runs frame `f` again on the truck, calling `after` (if given) after each body step; returns the next frame number. */
+  play(truck: Truck, ground: Ground, f: number, after?: (truck: Truck) => void): number {
     const o = (f % FRAMES) * STRIDE
     const steps = this.frames[o + 1]
     unpackControls(this.frames, o + 2, truck.controls)
-    for (let i = 0; i < steps; i++) truck.step(ground)
+    for (let i = 0; i < steps; i++) {
+      truck.step(ground)
+      after?.(truck)
+    }
     return f + 1
   }
 

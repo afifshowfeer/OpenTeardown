@@ -220,6 +220,8 @@
 .tk-choice label { display: block; padding: 0.2rem 0; }
 .tk-choice label span { color: #9fb0c4; }
 .tk-check { display: block; padding: 0.2rem 0; }
+.tk-volume { display: flex; align-items: center; gap: 0.6rem; }
+.tk-volume input { flex: 0 1 12rem; margin: 0; }
 .tk-places { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .tk-places legend { width: 100%; }
 .tk-places button, .tk-pad button, .tk-menu .dock-keys button {
