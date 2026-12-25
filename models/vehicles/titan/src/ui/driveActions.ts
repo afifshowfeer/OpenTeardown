@@ -1,11 +1,11 @@
 import type { Action } from '@openteardown/core/controls'
-import { currentDriver, currentTruck, useDrive } from '../sim/driveStore.ts'
+import { currentDriver, currentTruck, DRIVING_CAMERAS, SYSTEM_CAMERAS, useDrive } from '../sim/driveStore.ts'
 import { LAMP, type Held } from '../sim/driveHand.ts'
 import { MAIN_L, MAIN_R } from '../sim/gearbox.ts'
 import { bindings, readPad, type PadPress, type PadRaw, usePadBindings } from '../sim/padBindings.ts'
 
 /**
- * The truck's keys (TRUCK.md phase 9 step 2; the defaults are written in section 8, *provisional*). Every one can be given
+ * The truck's keys (TRUCK.md phase 9 step 2; the defaults are TRUCK_REVAMP.md 4.7's: the car's wherever both have the control). Every one can be given
  * another key in the menu's Keys panel (core's useKeys and KeysPanel keep the choice). Keys only say what the driver does:
  * driveHand.ts turns them into the truck's controls.
  *
@@ -41,28 +41,30 @@ export const ACTIONS: Action[] = [
   { id: 'neutral', label: 'Lever to neutral', keys: ['KeyN', 'Digit0'], press: slot(0) },
   { id: 'range', label: 'Range switch (low, high)', keys: ['KeyZ'], press: () => dr().toggleRange(currentTruck()) },
   { id: 'split', label: 'Splitter button (lo, hi)', keys: ['KeyX'], press: () => dr().toggleSplit() },
-  { id: 'stalkDown', label: 'Engine brake stalk: a stage more', keys: ['KeyB'], press: () => dr().stalk(1) },
-  { id: 'stalkUp', label: 'Engine brake stalk: a stage less', keys: ['KeyG'], press: () => dr().stalk(-1) },
+  { id: 'stalk', label: 'Engine brake: next stage (from the last, off)', keys: ['KeyB'], press: () => dr().cycleStalk() },
+  { id: 'stalkUp', label: 'Engine brake: a stage less', keys: [], press: () => dr().stalk(-1) },
   { id: 'park', label: 'Spring brake valve (park, release)', keys: ['Space'], press: () => dr().togglePark() },
-  { id: 'locksUp', label: 'Lock switch: next position', keys: ['KeyL'], press: () => dr().locks(1) },
-  { id: 'locksDown', label: 'Lock switch: back a position', keys: ['KeyK'], press: () => dr().locks(-1) },
-  { id: 'front', label: 'Front drive switch (8x4, 8x8)', keys: ['KeyF'], press: () => dr().toggleFront() },
+  { id: 'locks', label: 'Lock switch: next position (from the last, off)', keys: ['KeyJ'], press: () => dr().cycleLocks() },
+  { id: 'locksDown', label: 'Lock switch: back a position', keys: [], press: () => dr().locks(-1) },
+  { id: 'frontDrive', label: 'Front drive switch (8x4, 8x8)', keys: ['KeyO'], press: () => dr().toggleFront() },
   { id: 'handUp', label: 'Hand throttle up', keys: ['BracketRight'], press: () => dr().handThrottle(1) },
   { id: 'handDown', label: 'Hand throttle down (off below its lowest)', keys: ['BracketLeft'], press: () => dr().handThrottle(-1) },
-  { id: 'horn', label: 'Horn (while held)', keys: ['KeyH'], hold: hold('horn') },
-  { id: 'lamps', label: 'Headlamp switch (Auto, Off, Side, Dipped)', keys: ['KeyJ'], press: () => dr().cycleLamps() },
-  { id: 'main', label: 'Main beam', keys: [], press: () => dr().toggleLamp(LAMP.main) },
+  { id: 'horn', label: 'Horn (while held)', keys: ['KeyY'], hold: hold('horn') },
+  { id: 'headlamps', label: 'Headlamp switch (Auto, Off, Side, Dipped)', keys: ['KeyH'], press: () => dr().cycleLamps() },
+  { id: 'mainBeam', label: 'Main beam', keys: ['KeyF'], press: () => dr().toggleLamp(LAMP.main) },
+  { id: 'flash', label: 'Flash the main beam (while held)', keys: ['KeyG'], hold: (down) => dr().flash(down) },
   { id: 'indicateLeft', label: 'Indicate left (again to cancel)', keys: ['Comma'], press: () => dr().toggleLamp(LAMP.left) },
   { id: 'indicateRight', label: 'Indicate right (again to cancel)', keys: ['Period'], press: () => dr().toggleLamp(LAMP.right) },
-  { id: 'hazards', label: 'Hazard lamps', keys: ['Slash'], press: () => dr().toggleLamp(LAMP.hazards) },
+  { id: 'hazardLamps', label: 'Hazard lamps', keys: ['KeyK'], press: () => dr().toggleLamp(LAMP.hazards) },
   { id: 'beacon', label: 'Beacons', keys: ['KeyU'], press: () => dr().toggleLamp(LAMP.beacon) },
-  { id: 'key', label: 'Key: hold to start, tap to stop', keys: ['KeyI'], hold: (down) => dr().ignition(down, !!currentTruck()?.engine.running) },
-  { id: 'hold', label: 'Automatic: hold the gear', keys: ['KeyO'], press: () => dr().toggleHold() },
-  { id: 'camera', label: 'Next camera', keys: ['KeyC'], press: () => td().cycleCamera(1) },
-  { id: 'cameraBack', label: 'Previous camera', keys: ['KeyV'], press: () => td().cycleCamera(-1) },
+  { id: 'ignition', label: 'Start or stop the engine', keys: ['KeyI'], press: () => dr().startStop(!!currentTruck()?.engine.running) },
+  { id: 'hold', label: 'Automatic: hold the gear', keys: ['Slash'], press: () => dr().toggleHold() },
+  { id: 'driving', label: "Driving camera (chase, driver's seat, orbit)", keys: ['KeyV'], press: () => td().nextCamera(DRIVING_CAMERAS) },
+  { id: 'system', label: 'System camera (next)', keys: ['KeyC'], press: () => td().nextCamera(SYSTEM_CAMERAS) },
+  { id: 'sound', label: 'Sound on or off', keys: ['KeyM'], press: () => td().setSound(!td().sound) },
   { id: 'slow', label: 'Slow motion (1, ¼, 1/10)', keys: ['KeyT'], press: () => td().cycleTimeScale() },
   { id: 'pause', label: 'Pause', keys: ['KeyP'], press: () => td().togglePause() },
-  { id: 'replay', label: 'Replay the last 30 s (again to drive on)', keys: ['KeyM'], press: () => (td().replay ? td().stopReplay() : td().startReplay()) },
+  { id: 'replay', label: 'Replay the last 30 s (again to drive on)', keys: ['KeyL'], press: () => (td().replay ? td().stopReplay() : td().startReplay()) },
   { id: 'recover', label: 'Reset where it is', keys: ['Backspace'], press: () => td().recover() },
   { id: 'home', label: 'Back to the yard', keys: ['Home'], press: () => td().goTo('yard') },
 ]
@@ -126,7 +128,7 @@ export function pollPad() {
   const f = readPad(raw, map, padHeld)
   if (!padSeen) {
     padSeen = true
-    td().say('Pad connected: RT accelerates, LT brakes, LB is the clutch, the right stick is the lever (menu: Pad).')
+    td().say('Pad connected: RT accelerates, LT brakes, LB is the clutch, the right stick is the lever (change them in Settings, Controls).')
   }
   d.pad.throttle = f.pedals.throttle
   d.pad.brake = f.pedals.brake

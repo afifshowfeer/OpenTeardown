@@ -4,6 +4,8 @@ import insidesUrl from './insides.glb?url'
 import modelUrl from './model.glb?url'
 import { dressTruck } from './src/scene/truckTextures.ts'
 import { views } from './src/views.ts'
+// The test drive's touch controls, bar and settings, shared by the car and the truck: loaded once, before their own.
+import '@openteardown/drive/ui/touch.css'
 import './styles.css'
 
 /**

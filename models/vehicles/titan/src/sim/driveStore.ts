@@ -64,6 +64,9 @@ export interface CameraState {
 
 export type { WorldStatus }
 
+/** The settings' pages (packages/drive ui/SettingsFrame.tsx). */
+export type MenuTab = 'driving' | 'camera' | 'world' | 'display' | 'controls'
+
 export interface SimStatus {
   state: 'idle' | 'loading' | 'ready' | 'error'
   message: string
@@ -131,21 +134,27 @@ export interface DriveState {
   guards: boolean
   startCold: boolean
   antiStall: boolean
+  /** The wheel on the screen turns as far as the truck's own (5.5 times, lock to lock), not the 900° of a car's. */
+  realTurns: boolean
   /** The truck's sound on or off, and its volume 0 to 1. */
   sound: boolean
   volume: number
-  /** The menu is open (the drive pauses behind it). */
-  menu: boolean
+  /** The settings' page that is open (the drive pauses behind it), or null. */
+  menu: MenuTab | null
 
   setWorld: (w: Partial<WorldStatus>) => void
   setCamera: (c: Partial<CameraState>) => void
   cycleCamera: (dir: 1 | -1) => void
+  /** The next of one list of cameras (driving, or the parts), from its first when the camera is not one of them. */
+  nextCamera: (list: readonly CameraMode[]) => void
+  pickCamera: (mode: CameraMode) => void
   setAssist: (level: number) => void
   setBallast: (b: number) => void
   setGuards: (on: boolean) => void
   setNight: (on: boolean) => void
   setStartCold: (on: boolean) => void
   setAntiStall: (on: boolean) => void
+  setRealTurns: (on: boolean) => void
   setSound: (on: boolean) => void
   setVolume: (v: number) => void
   goTo: (spot: string) => void
@@ -155,7 +164,7 @@ export interface DriveState {
   startReplay: () => void
   scrubReplay: (t: number) => void
   stopReplay: () => void
-  setMenu: (open: boolean) => void
+  setMenu: (page: MenuTab | null) => void
   /** A message for `seconds` (4.5 by default). */
   say: (text: string, seconds?: number) => void
 }
@@ -221,7 +230,7 @@ export const useDrive = create<DriveState>()(
       look: 'chase',
       xray: false,
       open: () => {
-        set({ active: true, paused: false, replay: null, menu: false })
+        set({ active: true, paused: false, replay: null, menu: null })
         void start()
       },
       close: () => {
@@ -245,9 +254,10 @@ export const useDrive = create<DriveState>()(
       night: false,
       startCold: false,
       antiStall: false,
+      realTurns: false,
       sound: true,
       volume: 0.7,
-      menu: false,
+      menu: null,
 
       setWorld: (w) => set((s) => ({ world: { ...s.world, ...w } })),
       setCamera: (c) => set((s) => ({ camera: { ...s.camera, ...c } })),
@@ -256,6 +266,8 @@ export const useDrive = create<DriveState>()(
         const mode = CAMERAS[(i + dir + CAMERAS.length) % CAMERAS.length]
         set({ camera: { mode, yaw: 0, pitch: 0, zoom: 1 } })
       },
+      nextCamera: (list) => get().pickCamera(list[(list.indexOf(get().camera.mode) + 1) % list.length]),
+      pickCamera: (mode) => set({ camera: { mode, yaw: 0, pitch: 0, zoom: 1 } }),
       setAssist: (level) => {
         driver.setAssist(level)
         set({ assist: level })
@@ -278,6 +290,7 @@ export const useDrive = create<DriveState>()(
         driver.sw.antiStall = on ? 1 : 0
         set({ antiStall: on })
       },
+      setRealTurns: (on) => set({ realTurns: on }),
       setSound: (on) => set({ sound: on }),
       setVolume: (v) => set({ volume: Math.max(0, Math.min(1, v)) }),
       goTo: (spot) => {
@@ -320,7 +333,7 @@ export const useDrive = create<DriveState>()(
         if (truck) sounds.reset(truck)
         set({ replay: null })
       },
-      setMenu: (open) => set({ menu: open }),
+      setMenu: (menu) => set({ menu }),
       say: (text, seconds = MESSAGE_SECONDS) => {
         const now = performance.now() / 1000
         set((s) => ({
@@ -330,7 +343,7 @@ export const useDrive = create<DriveState>()(
     }),
     {
       name: 'openteardown-titan-drive',
-      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, guards: s.guards, startCold: s.startCold, antiStall: s.antiStall, sound: s.sound, volume: s.volume }),
+      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, guards: s.guards, startCold: s.startCold, antiStall: s.antiStall, realTurns: s.realTurns, sound: s.sound, volume: s.volume }),
     },
   ),
 )
@@ -428,8 +441,8 @@ async function rebuild() {
   putAt(SPOTS[s.spot] ?? SPOTS.yard)
   useDrive.setState({ sim: { state: 'ready', message: '' } })
   welcome = s.startCold
-    ? 'Cold start: the tanks are empty. Let the engine run until the low air lamp goes out, then release the spring brakes (Space, or Switches).'
-    : 'Parked on the spring brakes: release them (Space, or Switches), then W or the right pedal to go. How to drive is in the menu.'
+    ? 'Cold start: the tanks are empty. Let the engine run until the low air lamp goes out, then release the spring brakes (Space, or the P button).'
+    : 'Parked on the spring brakes: release them (Space, or the P button), then W or the right pedal to go. How to drive is in Settings.'
 }
 
 /** Puts the truck at rest at (or near) a place: in neutral, the engine running, parked. */
@@ -594,7 +607,7 @@ export function resetDriveForTests() {
   driver = new Driver()
   liveState = null
   carry.t = 0
-  useDrive.setState({ active: false, replay: null, paused: false, menu: false, timeScale: 1, messages: [], readout: null, sim: { state: 'idle', message: '' } })
+  useDrive.setState({ active: false, replay: null, paused: false, menu: null, timeScale: 1, messages: [], readout: null, sim: { state: 'idle', message: '' } })
 }
 
 /** Waits until the drive is ready (tests). */

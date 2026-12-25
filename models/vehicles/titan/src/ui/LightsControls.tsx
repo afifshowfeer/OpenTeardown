@@ -19,11 +19,11 @@ const night = () => { const s = lightsView.useStore.getState(); s.setOption('nig
 
 const MORE: { id: string; label: string; symbol: LampSymbolId; bit: number; key: string; tone: 'blue' | 'green' | 'amber' | 'orange' }[] = [
   { id: 'driving', label: 'Driving lamps on the bull bar (with main beam)', symbol: 'driving', bit: LAMP.driving, key: 'KeyO', tone: 'blue' },
-  { id: 'roof', label: 'Driving lamps on the roof (with main beam, instead of the bull bar’s)', symbol: 'roof', bit: LAMP.roof, key: 'KeyU', tone: 'blue' },
+  { id: 'roof', label: 'Driving lamps on the roof (with main beam, instead of the bull bar’s)', symbol: 'roof', bit: LAMP.roof, key: 'KeyV', tone: 'blue' },
   { id: 'fog', label: 'Front fog lamps', symbol: 'fogFront', bit: LAMP.fog, key: 'KeyJ', tone: 'green' },
   { id: 'rearFog', label: 'Rear fog lamps (with the dipped beam or front fog)', symbol: 'fogRear', bit: LAMP.rearFog, key: 'KeyL', tone: 'amber' },
   { id: 'work', label: 'Work lamps behind the cab', symbol: 'work', bit: LAMP.work, key: 'KeyB', tone: 'amber' },
-  { id: 'beacon', label: 'Beacons', symbol: 'beacon', bit: LAMP.beacon, key: 'KeyV', tone: 'orange' },
+  { id: 'beacon', label: 'Beacons', symbol: 'beacon', bit: LAMP.beacon, key: 'KeyU', tone: 'orange' },
   { id: 'cab', label: 'Cab lamp', symbol: 'cab', bit: LAMP.cab, key: 'KeyC', tone: 'amber' },
 ]
 

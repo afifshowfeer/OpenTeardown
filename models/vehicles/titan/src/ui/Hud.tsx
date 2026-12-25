@@ -4,7 +4,10 @@ import { ENGINE, AIR } from '../spec.ts'
 import { Lock } from '../sim/driveline.ts'
 import { Assist } from '../sim/assists.ts'
 import { gearName } from '../sim/driveHand.ts'
+import type { LampLevels } from '../sim/lamps.ts'
 import type { Truck } from '../sim/truck.ts'
+import { LampSymbol, type LampSymbolId } from './lampSymbols.tsx'
+import { useLive } from './useLive.ts'
 
 /**
  * The truck's dashboard over the road (TRUCK.md phase 9 step 3): the rev counter with its green band, the speed, the gear
@@ -168,5 +171,53 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
         <span className="tk-lamp tk-hold green" title="Automatic: gear held">HOLD</span>
       </div>
     </div>
+  )
+}
+
+const LAMP_TELLS: [keyof LampLevels, LampSymbolId, string, string][] = [
+  ['dipped', 'dipped', '#5fd38d', 'Dipped headlamps on'], ['main', 'main', '#5aa9ff', 'Main beam on'], ['driving', 'driving', '#5aa9ff', 'Driving lamps on'],
+  ['roof', 'roof', '#5aa9ff', 'Roof lamps on'], ['fog', 'fogFront', '#5fd38d', 'Front fog lamps on'], ['rearFog', 'fogRear', '#ffb02e', 'Rear fog lamps on'],
+  ['work', 'work', '#ffb02e', 'Work lamps on'],
+]
+
+/**
+ * Under the speed: a symbol for each lamp that is lit, and on a phone (which has no dashboard) a chip for each warning and
+ * switch that is on, with the match meter while the lever heads for a gear.
+ */
+export function Tells({ touch, lit }: { touch?: boolean; lit: Record<keyof LampLevels, boolean> }) {
+  const now = useLive((t) => {
+    const aim = t.shifter.heading, main = t.gearbox.main
+    const heading = aim !== 0 && !(main.engaged && main.gear === aim)
+    const m = t.gearbox.match
+    return {
+      spring: t.brakes.springLamp, air: t.air.lowWarning ? Math.min(t.air.frontService, t.air.rearService).toFixed(1) : '', abs: t.brakes.absActive,
+      eb: Math.round(t.brakes.stalk), locks: LOCK_LAMPS.filter(([k]) => (t.driveline.lockLamps & (1 << k)) !== 0).map(([, l]) => l).join(' '),
+      front: t.driveline.frontIn, hand: t.drive.handThrottle, hold: t.drive.assist === Assist.automatic && t.drive.autoHold > 0,
+      match: heading ? Math.round(Math.max(-1, Math.min(1, m / (2 * MATCH_GRIND))) * 25) : 99, state: Math.abs(m) < MATCH_WINDOW ? 'clean' : Math.abs(m) < MATCH_GRIND ? 'grind' : 'far',
+    }
+  }, { spring: false, air: '', abs: false, eb: 0, locks: '', front: false, hand: 0, hold: false, match: 99, state: 'far' })
+  const chip = (on: boolean, tone: string, text: string, title: string) => on && <span className={`tk-lamp on ${tone}`} title={title} role="img" aria-label={title}>{text}</span>
+  return (
+    <span className="telltales">
+      {LAMP_TELLS.filter(([k]) => lit[k]).map(([k, symbol, color, label]) => (
+        <span key={k} className="telltale on" role="img" aria-label={label} style={{ color }}><LampSymbol id={symbol} /></span>
+      ))}
+      {touch && (
+        <>
+          {chip(now.spring, 'red', '(P)', 'Spring brakes on')}
+          {chip(now.air !== '', 'red', `AIR ${now.air}`, 'Low air, bar: stop and let the tanks fill')}
+          {chip(now.eb > 0, 'blue', `EB ${now.eb - 1}`, 'Engine brake stage')}
+          {chip(now.locks !== '', 'amber', `LOCK ${now.locks}`, 'Differential locks in')}
+          {chip(now.front, 'green', '8x8', 'Front drive in')}
+          {chip(now.abs, 'amber', 'ABS', 'ABS working')}
+          {chip(now.hand > 0, 'green', `HT ${now.hand}`, 'Hand throttle, rpm')}
+          {chip(now.hold, 'green', 'HOLD', 'Automatic: gear held')}
+          {now.match !== 99 && (
+            <span className="tk-match on" data-state={now.state} title="Match meter: in its green window the gear slides in">
+              <span className="tk-match-window" /><i style={{ left: `${50 + now.match * 2}%` }} /></span>
+          )}
+        </>
+      )}
+    </span>
   )
 }

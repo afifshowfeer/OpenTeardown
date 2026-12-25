@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Quaternion, Vector3, type Object3D, type PerspectiveCamera } from 'three'
 import type { RigProps } from '@openteardown/core/views'
+import { buzzOnce, engineBeat, stopEngineBeat } from '@openteardown/drive/ui/haptics.ts'
 import { currentGround, currentSounds, currentTruck, openFromUrl, tick, useDrive } from '../sim/driveStore.ts'
 import { poseQuaternion } from '../sim/pose.ts'
 import { pollPad } from '../ui/driveActions.ts'
+import { useTouchPrefs } from '../ui/touchPrefs.ts'
 import { TruckGlare } from './truckGlare.ts'
 import { truckBody, truckNight } from './truckNight.ts'
 import { TruckPoser } from './truckPose.ts'
@@ -16,7 +18,7 @@ import { TruckSound } from './truckSound.ts'
  * truck's place in its own frame callback): the pad is read, the drive runs (driveStore.ts `tick`), the model is posed
  * from the truck (truckPose.ts) with the frame's pitch and roll on the pose (the island turns under it for the heading),
  * and the camera is placed (driveCameras.ts), then the sound is set from the truck and the camera's place (truckSound.ts).
- * Dragging on the 3D view looks round; the wheel zooms.
+ * Dragging on the 3D view looks round; the wheel, or two fingers, zoom.
  *
  * The truck's own copy of the car's test drive pattern (shared at the join, TRUCK.md phase 5 and section 8).
  */
@@ -64,7 +66,10 @@ export default function TruckRig({ root, pose }: RigProps) {
   }, [active])
 
   // `?model=titan&drive=<place>` opens the test drive at once (scripted pictures and drives).
-  useEffect(() => openFromUrl(location.search), [])
+  useEffect(() => {
+    openFromUrl(location.search)
+    Object.assign((globalThis as { __truckDrive?: object }).__truckDrive ?? {}, { touchPrefs: useTouchPrefs })
+  }, [])
 
   useEffect(() => {
     if (!active) return
@@ -95,27 +100,36 @@ export default function TruckRig({ root, pose }: RigProps) {
   useEffect(() => {
     if (!active) return
     const el = gl.domElement
-    let from: { x: number; y: number; id: number } | null = null
+    const fingers = new Map<number, { x: number; y: number }>()
+    let apart = 0
+    const spread = () => {
+      const [a, b] = [...fingers.values()]
+      return Math.hypot(a.x - b.x, a.y - b.y)
+    }
+    const zoomBy = (k: number) => useDrive.getState().setCamera({ zoom: Math.max(0.4, Math.min(2.5, useDrive.getState().camera.zoom * k)) })
     const down = (e: PointerEvent) => {
-      if (from) return
-      from = { x: e.clientX, y: e.clientY, id: e.pointerId }
+      if (fingers.size >= 2) return
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (fingers.size === 2) apart = spread()
     }
     const move = (e: PointerEvent) => {
-      if (!from || e.pointerId !== from.id) return
-      const dx = e.clientX - from.x, dy = e.clientY - from.y
-      from.x = e.clientX
-      from.y = e.clientY
+      const f = fingers.get(e.pointerId)
+      if (!f) return
+      const dx = e.clientX - f.x, dy = e.clientY - f.y
+      f.x = e.clientX
+      f.y = e.clientY
+      if (fingers.size === 2) {
+        const now = spread()
+        if (now > 10 && apart > 10) zoomBy(apart / now)
+        apart = now
+        return
+      }
       const c = useDrive.getState().camera
       const k = c.mode === 'cab' ? 0.004 : 0.006
       useDrive.getState().setCamera({ yaw: c.yaw - dx * k, pitch: Math.max(-0.6, Math.min(0.9, c.pitch + dy * k * (c.mode === 'cab' ? -1 : 1))) })
     }
-    const up = (e: PointerEvent) => {
-      if (from && e.pointerId === from.id) from = null
-    }
-    const wheel = (e: WheelEvent) => {
-      const c = useDrive.getState().camera
-      useDrive.getState().setCamera({ zoom: Math.max(0.4, Math.min(2.5, c.zoom * Math.exp(e.deltaY * 0.001))) })
-    }
+    const up = (e: PointerEvent) => fingers.delete(e.pointerId)
+    const wheel = (e: WheelEvent) => zoomBy(Math.exp(e.deltaY * 0.001))
     el.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -160,6 +174,16 @@ export default function TruckRig({ root, pose }: RigProps) {
     poser.pose(t, dt, s.ballast)
     placeCamera({ camera, root, pose, poser, state: s.camera, place: s.place, ground: currentGround(), dt: delta > 0 ? Math.min(0.1, delta) : 0 })
     glare.current?.update(poser.levels, gl.domElement.height, (camera as PerspectiveCamera).fov, truckNight.amount, ch.guards)
+    // What a phone lets the hands feel, not in a replay: a gear grinding or going in, and the engine's beat. Read before the
+    // sound, which clears the events it has played.
+    const felt = useTouchPrefs.getState(), events = currentSounds()
+    const driving = !s.replay && !s.paused && !s.menu
+    if (driving && felt.buzz) {
+      if (events.knocks > 0) buzzOnce(40)
+      else if (events.collarIn > 0) buzzOnce(15)
+    }
+    if (driving && felt.engineBuzz) engineBeat(t.rpm, t.drive.throttle, s.timeScale)
+    else stopEngineBeat()
     const snd = sound.current
     if (snd) {
       // Where the camera listens from: in the cab, or its distance from the engine and its side (the exhaust is on the left).
@@ -169,7 +193,7 @@ export default function TruckRig({ root, pose }: RigProps) {
       left.set(1, 0, 0).applyQuaternion(pose.quaternion)
       snd.setListener(s.camera.mode === 'cab', d, d > 0 ? left.dot(engine) / d : 0)
       snd.setVolume(s.volume)
-      snd.update(t, currentSounds(), s.timeScale, !s.sound || s.paused || s.menu || document.hidden)
+      snd.update(t, events, s.timeScale, !s.sound || s.paused || !!s.menu || document.hidden)
     }
   }, -500)
 

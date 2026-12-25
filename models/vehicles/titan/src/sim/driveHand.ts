@@ -41,6 +41,9 @@ export const HAND_THROTTLE = { lowest: 800, step: 100, highest: 1600 }
 /** How long a slot key keeps the hand pushing for a gear that will not go in, s (then it lets go). *Provisional.* */
 export const HAND_PATIENCE = 4
 
+/** How long one press of the start button keeps the key at start, s (the engine fires after about a second). */
+export const CRANK_PATIENCE = 6
+
 /** Things held down: by keys (on/off) and the analogue values from the pad and touch, 0 to 1 (steer −1 right to 1 left). */
 export interface Held {
   throttle: boolean
@@ -122,6 +125,8 @@ export class Driver {
   /** Automatic's + / −, held for a moment so the assist (100 Hz) sees it. */
   private autoShift = 0
   private autoShiftTime = 0
+  /** The key held at start by itself for this much longer, s (`startStop`). */
+  private crank = 0
   /** A word for the driver from the last thing tried (a refused key), or ''. */
   note = ''
 
@@ -254,8 +259,28 @@ export class Driver {
     if (bit === LAMP.right) this.sw.lamps &= ~LAMP.left
     this.sw.lamps ^= bit
   }
+  /** The stalk and the lock switch from one key or button: on a position, and from the last back to off. */
+  cycleStalk() { this.sw.engineBrake = (this.sw.engineBrake + 1) % 4 }
+  cycleLocks() { this.sw.locks = (this.sw.locks + 1) % 4 }
+  /** The clutch pedal under a thumb let go: it comes up by itself at the foot's rate. */
+  letGoClutch() {
+    this.kClutch = Math.max(this.kClutch, this.touch.clutch)
+    this.touch.clutch = 0
+  }
+  /** One press for the key: stops a running engine; else holds the key at start until the engine runs (or `CRANK_PATIENCE` s). */
+  startStop(running: boolean) {
+    const cranking = this.crank > 0
+    this.crank = 0
+    if (running) this.sw.key = 0
+    else if (cranking) this.sw.key = 1
+    else {
+      this.sw.key = 2
+      this.crank = CRANK_PATIENCE
+    }
+  }
   /** The key: held at start (2) while asked, back to on (1) when let go; a tap with the engine running stops it (0). */
   ignition(down: boolean, running: boolean) {
+    this.crank = 0
     if (down) this.sw.key = running ? 0 : 2
     else if (this.sw.key === 2) this.sw.key = 1
   }
@@ -296,6 +321,13 @@ export class Driver {
     if (this.autoShiftTime > 0) {
       this.autoShiftTime -= dt
       if (this.autoShiftTime <= 0) this.autoShift = 0
+    }
+    if (this.crank > 0) {
+      this.crank -= dt
+      if (truck.engine.running || this.crank <= 0) {
+        this.crank = 0
+        this.sw.key = 1
+      }
     }
     const s = this.sw
     out.autoShift = this.autoShift

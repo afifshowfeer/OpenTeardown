@@ -1,6 +1,4 @@
 @import '@openteardown/core/kit.css';
-/* The test drive's touch controls, bar and settings, shared with the truck (task 13 phase 8). */
-@import '@openteardown/drive/ui/touch.css';
 
 /* The Aster A1's working views */
 /* Drive view */
