@@ -12,9 +12,9 @@ import { BODY_OUTLINE, vehicleGeometry } from '../src/sim/vehicle.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { AutoDrive, makePath } from '../src/sim/autodrive.ts'
 import { Challenges, type ChallengeResult } from '../src/sim/challenges.ts'
-import type { Terrain } from '../src/world/terrain.ts'
-import type { RoadsJson } from '../src/world/terrainTypes.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import type { Terrain } from '@openteardown/drive/world/terrain.ts'
+import type { RoadsJson } from '@openteardown/drive/world/terrainTypes.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 const EXPORT = process.env.WB_EXPORT ?? fileURLToPath(new URL('../world/export', import.meta.url))
 const HAVE = existsSync(join(EXPORT, 'height.bin')) && existsSync(join(EXPORT, 'rock_field.bin'))

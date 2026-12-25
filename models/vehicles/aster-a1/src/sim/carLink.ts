@@ -11,13 +11,14 @@
  * should; the store restarts its chase camera when the frame from the new place is in.
  */
 
-import { Dictionary, FramePacker } from './framePack.ts'
+import { Dictionary, FramePacker } from '@openteardown/drive/sim/framePack.ts'
+import { START_LIMIT_MS, type Port } from '@openteardown/drive/sim/workerPort.ts'
 import { INPUTS, MOVES, type CarCommand, type CarStart, type FromWorker, type ToWorker } from './carProtocol.ts'
 import type { Recording } from './bugRecorder.ts'
 import type { DriveInputs, TestDriveEvent, TestDriveFrame } from './testDrive.ts'
 import type { EngineState, Gear } from './drivetrain.ts'
 import type { Load } from './mass.ts'
-import type { MovableSpec } from '../world/ground.ts'
+import type { MovableSpec } from '@openteardown/drive/world/ground.ts'
 import type { WatchEvent } from './watchdog.ts'
 
 /** The movables as the page reads them (movables.ts's `Movables`, or the worker's copy). */
@@ -46,12 +47,9 @@ export interface CarSim {
   setLoad(load: Load): void
 }
 
-/** What carries the messages: a browser `Worker`, or a Node worker thread made to look like one (tests). */
-export interface Port {
-  postMessage(message: unknown, transfer?: Transferable[]): void
-  onmessage: ((e: { data: unknown }) => void) | null
-  terminate?(): void
-}
+/** What carries the messages, and how long the worker may take to start (both shared at the join: packages/drive). */
+export type { Port }
+export { START_LIMIT_MS }
 
 interface Mirror {
   done: number
@@ -75,6 +73,8 @@ export class CarLink implements CarSim {
   onBug: ((rec: Recording, event: WatchEvent | undefined, asked: boolean) => void) | null = null
   /** Set when the worker fails after it started. */
   onError: ((message: string) => void) | null = null
+  /** The worker reported an error, or its script failed, after it started. */
+  failed = false
 
   private readonly port: Port
   private readonly mirror: Mirror
@@ -91,6 +91,8 @@ export class CarLink implements CarSim {
   roundTripMs = 0
   private readonly sentAt: number[] = []
   private readonly pending: TestDriveEvent[] = []
+  /** Frames answered and not read yet: the page reads them at a steady two frames behind (see `update`). */
+  private readonly arrived: { buf: Float64Array; words: string[] | null }[] = []
 
   private constructor(port: Port, ready: Extract<FromWorker, { t: 'ready' }>) {
     this.port = port
@@ -105,17 +107,46 @@ export class CarLink implements CarSim {
     const m = this.mirror
     this.movables = { specs: ready.specs, count: ready.specs.length, home: ready.home, place: m.place, moved: m.moved, get hits() { return m.hits } }
     port.onmessage = (e) => this.receive(e.data as FromWorker)
+    // A browser worker starts with onerror null; the tests' stand-in has none.
+    if (port.onerror !== undefined) {
+      port.onerror = (e) => {
+        this.failed = true
+        this.onError?.(e.message ?? 'the worker failed')
+      }
+    }
     // Two buffers go back and forth (one with the worker, one here), a third if the worker falls behind.
     this.spare.push(new Float64Array(this.size), new Float64Array(this.size))
   }
 
-  /** Starts the simulation in the worker behind `port`; resolves when it has answered with its first frame. */
-  static open(port: Port, geometry: unknown, start: CarStart, worldUrl?: string): Promise<CarLink> {
+  /**
+   * Starts the simulation in the worker behind `port`; resolves when it has answered with its first frame. Rejects, and
+   * stops the worker, if it reports an error, its script fails to load, or it has not answered within `limitMs` (a
+   * phone that ran short of memory can drop a worker without a word): the store then runs the physics on the page, so
+   * the loading screen never waits for ever.
+   */
+  static open(port: Port, geometry: unknown, start: CarStart, worldUrl?: string, limitMs = START_LIMIT_MS): Promise<CarLink> {
     return new Promise((resolve, reject) => {
+      let settled = false
+      const fail = (why: string) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        port.onmessage = null
+        if (port.onerror !== undefined) port.onerror = null
+        port.terminate?.()
+        reject(new Error(why))
+      }
+      const timer = setTimeout(() => fail(`no answer within ${limitMs / 1000} s`), limitMs)
       port.onmessage = (e) => {
         const m = e.data as FromWorker
-        if (m.t === 'ready') resolve(new CarLink(port, m))
-        else if (m.t === 'error') reject(new Error(m.message))
+        if (m.t === 'ready' && !settled) {
+          settled = true
+          clearTimeout(timer)
+          resolve(new CarLink(port, m))
+        } else if (m.t === 'error') fail(m.message)
+      }
+      if (port.onerror !== undefined) {
+        port.onerror = (e) => fail(e.message ?? 'the worker script failed')
       }
       const init: ToWorker = { t: 'init', geometry, start, worldUrl }
       port.postMessage(init)
@@ -124,12 +155,24 @@ export class CarLink implements CarSim {
 
   get drivetrain() { return this.mirror.drivetrain }
 
+  /** How long the oldest frame sent has waited for its answer, ms (0 when none waits): a worker gone quiet. */
+  get waitedMs() { return this.sentAt.length ? performance.now() - this.sentAt[0] : 0 }
+
   /** True from a command that moves the car until the worker's frame after it is in. */
   get behind() { return this.mirror.done < this.lastMove }
   /** Commands that put the car somewhere new done in the frame now held. */
   get movesSeen() { return this.mirror.moves }
 
+  /**
+   * One page frame: reads the worker's answers up to two frames back, then sends this frame's inputs. The answer to the
+   * last frame comes back after about a frame (13 ms or more on a phone), sometimes before the next frame starts and
+   * sometimes after; reading the newest answer made the car and the camera move in uneven steps (none, then two at
+   * once), seen as the view shaking. Two frames back is the same every frame while the worker answers within two
+   * frames, at the cost of one frame more lag (*provisional*).
+   */
   update(dt: number) {
+    const arrived = this.arrived
+    while (arrived.length > 0 && arrived.length + this.sentAt.length > 1) this.read(arrived.shift()!)
     const events = this.frame.events
     events.length = 0
     for (let i = 0; i < this.pending.length; i++) events.push(this.pending[i])
@@ -178,15 +221,23 @@ export class CarLink implements CarSim {
     }
   }
 
+  /** Takes an answered frame into the mirror the page reads. */
+  private read(a: { buf: Float64Array; words: string[] | null }) {
+    if (a.words) this.packer.dict.add(a.words)
+    this.packer.unpack(a.buf, this.mirror, INPUTS.size, false)
+    this.packer.appendList(a.buf, 'frame.events', this.pending, INPUTS.size)
+    this.spare.push(a.buf)
+  }
+
   private receive(m: FromWorker) {
     if (m.t === 'frame') {
-      if (m.words) this.packer.dict.add(m.words)
-      this.packer.unpack(m.buf, this.mirror, INPUTS.size, false)
-      this.packer.appendList(m.buf, 'frame.events', this.pending, INPUTS.size)
-      this.spare.push(m.buf)
+      this.arrived.push({ buf: m.buf, words: m.words })
       const sent = this.sentAt.shift()
       if (sent !== undefined) this.roundTripMs += (performance.now() - sent - this.roundTripMs) * 0.05
     } else if (m.t === 'bug') this.onBug?.(m.rec, m.event, m.asked)
-    else if (m.t === 'error') this.onError?.(m.message)
+    else if (m.t === 'error') {
+      this.failed = true
+      this.onError?.(m.message)
+    }
   }
 }

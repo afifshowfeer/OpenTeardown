@@ -12,7 +12,7 @@ import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { AutoDrive, makePath } from '../src/sim/autodrive.ts'
 import { type Load } from '../src/sim/mass.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))
 const gltf = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))

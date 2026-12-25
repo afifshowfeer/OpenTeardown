@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { AutoDrive, makePath, roadPath } from '../src/sim/autodrive.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 // World revamp 6.8: what the physics costs. Most of it is looking up the ground (tests/terrain.test.ts "is fast" times one
 // lookup); this holds down how many there are, and how long a whole frame's physics takes on the dearest ground.

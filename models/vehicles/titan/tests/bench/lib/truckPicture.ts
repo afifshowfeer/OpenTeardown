@@ -8,7 +8,7 @@
  * within 0.5 m of the axle, the axle's own points, the tyres as their sections rolled with the axle.
  */
 
-import type { Ground } from '../../../../aster-a1/src/world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 import { TYRE } from '../../../src/spec.ts'
 import { AXLE } from '../../../src/sim/axle.ts'
 import { Body, Chassis } from '../../../src/sim/chassis.ts'

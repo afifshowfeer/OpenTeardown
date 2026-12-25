@@ -9,7 +9,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Object3D } from 'three'
-import { ASPHALT, flatGround } from '../../aster-a1/src/world/ground.ts'
+import { ASPHALT, flatGround } from '@openteardown/drive/world/ground.ts'
 import { Assist } from '../src/sim/assists.ts'
 import { Bench, COURSE, courseHeight } from '../src/sim/bench.ts'
 import { readBench } from '../src/sim/benchStore.ts'

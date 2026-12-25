@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { Watchdog } from '../src/sim/watchdog.ts'
 import { attachGeometry, setGroundLoader, tick, useTestDrive, whenReady } from '../src/sim/testDriveStore.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 const EXPORT = process.env.WB_EXPORT ?? fileURLToPath(new URL('../world/export', import.meta.url))
 const skip = !existsSync(`${EXPORT}/height.bin`) && 'no world export'

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { LOOSE_GROUND, looseRolling, patchyGrip } from '../src/sim/looseGround.ts'
+import { LOOSE_GROUND, looseRolling, patchyGrip } from '@openteardown/drive/sim/looseGround.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { newTyreForce, tyreForces, TYRE, type Patch } from '../src/sim/tyre.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { ASPHALT, flatGround, type SurfaceGrip } from '../src/world/ground.ts'
+import { ASPHALT, flatGround, type SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 
 // World revamp 6.5: loose ground behaves loose. A tyre sinks in (more with load and slip), a sliding one ploughs up a bank
 // that keeps some of its grip, and the grip differs a little from place to place.

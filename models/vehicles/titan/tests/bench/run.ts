@@ -49,7 +49,7 @@ import {
 import { LOCK_NAMES, PROP_NAMES } from '../../src/sim/driveline.ts'
 import { LEFT_ON_ICE as SPLIT_ICE, coldStart, longDescent, pumpDown, stop } from './brakesBench.ts'
 import { AIR, BRAKES, BALLAST, SUSPENSION } from '../../src/spec.ts'
-import { loadTerrainFromDir } from '../../../aster-a1/src/world/terrainNode.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 import {
   DAMPER_EQUIVALENT, blockLimit, bogieStep, crawl, crawlLines, drop, leafDamping, pull, rampOver, staticLoads, tilt, truckLine,
   turningCircle, wheelOnBlock, type Attitude,
@@ -62,7 +62,7 @@ import { Assist } from '../../src/sim/assists.ts'
 import { Truck } from '../../src/sim/truck.ts'
 import * as TB from './truckBench.ts'
 import * as ID from './islandDrives.ts'
-import { flatGround } from '../../../aster-a1/src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { UPHILL } from './lib/truckGround.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))

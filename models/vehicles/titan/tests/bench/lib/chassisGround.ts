@@ -3,7 +3,7 @@
  * crest to drive over. Each is a `Ground` (aster-a1 src/world/ground.ts) whose figures the bench may change as it runs.
  */
 
-import { ASPHALT, type Ground, type SurfaceGrip } from '../../../../aster-a1/src/world/ground.ts'
+import { ASPHALT, type Ground, type SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 
 /** A platform's footprint (world x and y, m) and its height (m), changed by the bench; edges bevelled over `bevel` m. */
 export interface Platform {

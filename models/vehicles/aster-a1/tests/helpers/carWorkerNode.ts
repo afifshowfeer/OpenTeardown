@@ -7,7 +7,7 @@ import { CarCore } from '../../src/sim/carWorkerCore.ts'
 import type { FromWorker, ToWorker } from '../../src/sim/carProtocol.ts'
 import { TestDrive } from '../../src/sim/testDrive.ts'
 import type { VehicleGeometry } from '../../src/sim/vehicle.ts'
-import { loadTerrainFromDir } from '../../src/world/terrainNode.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 const port = parentPort!
 const post = (m: FromWorker, t: ArrayBuffer[] = []) => port.postMessage(m, t)

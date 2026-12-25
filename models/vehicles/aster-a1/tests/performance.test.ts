@@ -12,9 +12,9 @@ import {
   bayer4, DRAW_ORDER, drawDistances, FADE, farWeight, inShadowBox, inView, keptFraction, nearestFirst, nearWeight, shadowBox, shadowInView, TURN, viewOf,
 } from '../src/scene/worldScatter.ts'
 import { impostorViews } from '../src/scene/worldImpostor.ts'
-import { evalSegment, segmentBoxes } from '../src/world/terrainRoads.ts'
-import type { Terrain } from '../src/world/terrain.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { evalSegment, segmentBoxes } from '@openteardown/drive/world/terrainRoads.ts'
+import type { Terrain } from '@openteardown/drive/world/terrain.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 // Phone performance (2026-12-16): the graphics levels, dynamic resolution, the scatter's near/far cross-fade and
 // thinning, and the road segments' boxes the ground queries turn points away with.

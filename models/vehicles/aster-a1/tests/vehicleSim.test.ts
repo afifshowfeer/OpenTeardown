@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { poseQuaternion, stopForce, UNDERBODY, VEHICLE, vehicleGeometry } from '../src/sim/vehicle.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { RATES } from '../src/sim/suspension.ts'
-import { ASPHALT, flatGround, type Ground, type Solid } from '../src/world/ground.ts'
+import { ASPHALT, flatGround, type Ground, type Solid } from '@openteardown/drive/world/ground.ts'
 
 interface GltfNode {
   name: string

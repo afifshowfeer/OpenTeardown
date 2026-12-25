@@ -28,15 +28,15 @@
  * (and after a state is copied in), from a radius wide enough that the same ones are found wherever in those steps it is asked.
  */
 
-import type { Ground, Solid, SurfaceGrip } from '../../../aster-a1/src/world/ground.ts'
-import { ASPHALT } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground, Solid, SurfaceGrip } from '@openteardown/drive/world/ground.ts'
+import { ASPHALT } from '@openteardown/drive/world/ground.ts'
 import { AERO, AXLE_Z, BALLAST, CHASSIS, G, GEOMETRY, SUSPENSION, TYRE } from '../spec.ts'
 import { AXLE, frontAxle, frontPair, newSeatForces, sideOf, type AxleState } from './axle.ts'
 import { bogie } from './bogie.ts'
 import { rearSpring } from './leafSpring.ts'
 import {
   CONTACT, SOLID, groundTouch, invMass, length2, length3, lookAgain, push, solidPush, touch,
-} from './contact.ts'
+} from '@openteardown/drive/sim/contact.ts'
 import { CONTACT_BODIES, CONTACT_PARTS, CONTACT_PART_OF, CONTACT_POINTS } from './contactPoints.ts'
 import {
   AXLES, StateLayout, WHEELS,

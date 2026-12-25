@@ -9,7 +9,7 @@
  */
 
 import { CONTROL_KEYS, packControls, unpackControls, type Controls } from './contracts.ts'
-import type { Ground } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 import type { Truck } from './truck.ts'
 
 /** How much is kept, s, and how often a snapshot is taken, s. */

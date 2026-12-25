@@ -506,8 +506,12 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
   workers (`src/sim/carWorker.ts`, `carWorkerCore.ts`), so the page's processor is left to draw. Each frame the page
   sends the inputs and the frame's time, and the worker sends back the car's frame (the contact points, the movables
   and the drivetrain's figures with it) packed into one reused buffer (`framePack.ts`, `carLink.ts`); what the page
-  reads is the newest frame answered, normally the previous one: one frame more between a key and the picture than
-  with the physics on the page. Events from every answered frame are kept, so moments, effects, sound, replay and the
+  reads is always the frame answered two frames back, so the car moves the same step every frame however soon the
+  worker answers (reading the newest answer, as at first, moved it in uneven steps on phones, seen as the view shaking;
+  fixed 2026-12-25): two frames between a key and the picture, one more than with the physics on the page (*provisional*).
+  A worker that reports an error, fails to load or has not answered within 15 s at the start is stopped and the physics
+  run on the page (a phone once stayed on the loading screen); one that fails or goes quiet for 3 s while driving is
+  given up the same way, the car carried on from where it was last seen. Events from every answered frame are kept, so moments, effects, sound, replay and the
   corner camera read what they read before. The same drive gives the same numbers to the last digit in the worker as on
   the page (`tests/physicsWorker.test.ts`). `?physics=main` keeps them on the page (as do the tests, and any browser
   where the worker does not start); the collision overlay's contact dots need that. The worker loads the island's
@@ -919,6 +923,10 @@ Each phase ends with something to drive.
    - The starter's square-wave whirr (heard as a beep) is gone; the engine's own model turning over is the sound.
    - Anti-stall off by default: the clutch is the driver's own; Settings turns its foot on.
    - No loading words after the first screen: a small spinner instead; only failures are written out.
+   - After 30 s of loading (2026-12-25, *provisional*), a card replaces the silence (ui/LoadingPanel.tsx): what is
+     still loading, how much of the island has come in and when its last file came (a slow network keeps them coming;
+     a hang does not), the page's last errors, the graphics level, chip and browser, and two buttons: Reload, and Reload
+     on Light with the physics on the page. A screenshot of it says what is stuck on a phone nobody can debug.
 7. **Third round (2026-12-17).**
    - Reset is a small `↺` button, always on screen (touch bar and dock; Backspace). On a road it puts the car back
      on its wheels where it is (the same spot across the road, kept 1 m inside its edges, facing along it); on made

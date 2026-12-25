@@ -5,7 +5,7 @@
  * so friction brings it to rest and holds it, the body at 1 kHz.
  */
 
-import type { Ground } from '../../../../aster-a1/src/world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 import { TYRE } from '../../../src/spec.ts'
 import { Chassis } from '../../../src/sim/chassis.ts'
 import {

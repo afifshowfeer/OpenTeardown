@@ -26,8 +26,8 @@ import { TestDrive } from '../../src/sim/testDrive.ts'
 import { AutoDrive, makePath, nearestS, roadPath, type Path } from '../../src/sim/autodrive.ts'
 import { Recorder } from '../../src/sim/bugRecorder.ts'
 import { Watchdog, type WatchEvent } from '../../src/sim/watchdog.ts'
-import { loadTerrainFromDir } from '../../src/world/terrainNode.ts'
-import type { Terrain } from '../../src/world/terrain.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
+import type { Terrain } from '@openteardown/drive/world/terrain.ts'
 
 const PACK = fileURLToPath(new URL('../../', import.meta.url))
 const EXPORT = process.env.WB_EXPORT ?? join(PACK, 'world/export')

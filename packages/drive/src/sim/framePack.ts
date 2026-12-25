@@ -11,6 +11,9 @@
  * - arrays of objects (`lists`, by path): a count and up to `max` items of the template's shape.
  *
  * Numbers are copied exactly (Float64), so what is unpacked is what was packed to the last digit.
+ *
+ * Moved from the car's pack at the join (TRUCK.md phase 5): it carries nothing of either vehicle. The car's worker
+ * (aster-a1 carWorkerCore.ts) and the truck's (titan truckWorkerCore.ts) both pack their frames with it.
  */
 
 type Tagged = number | boolean | string | null | undefined
@@ -108,6 +111,8 @@ export class FramePacker {
         const n = Math.min(a.length, s.max)
         out[at] = n
         for (let i = 0; i < n; i++) s.item.pack(a[i], out, at + 1 + i * s.item.size)
+        // The unused items cleared, so a buffer holds the same numbers whatever it held before (buffers go round).
+        out.fill(0, at + 1 + n * s.item.size, at + 1 + s.max * s.item.size)
       }
     }
   }

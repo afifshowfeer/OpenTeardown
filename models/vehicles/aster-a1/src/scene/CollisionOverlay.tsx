@@ -6,7 +6,7 @@ import {
 } from 'three'
 import { currentGround, pageSim, useTestDrive } from '../sim/testDriveStore.ts'
 import { HULL } from '../sim/vehicle.ts'
-import type { Solid } from '../world/ground.ts'
+import type { Solid } from '@openteardown/drive/world/ground.ts'
 
 /**
  * The collision overlay (task 10, phase 0, step 5): every solid the car can meet drawn as a wireframe over the island,

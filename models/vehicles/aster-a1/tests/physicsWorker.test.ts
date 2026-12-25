@@ -8,8 +8,9 @@
  * - the worker's own `CarCore`, here on the test's thread;
  * - `CarLink` (the page's side) to a `CarCore` in a Node worker thread, every frame's numbers carried both ways.
  *
- * Every number of every frame must be equal (Object.is: the same bits, NaN included). And the timing: the frame the page
- * reads after the worker answers is the one made with that frame's inputs (one frame later than on the page).
+ * Every number of every frame must be equal (Object.is: the same bits, NaN included). And the timing: what the page reads
+ * in a frame is always the answer made two frames before, however soon the worker answers (no uneven steps: the view
+ * shook on phones when the page read whichever answer had come).
  */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -21,7 +22,7 @@ import { INPUTS, type CarCommand, type CarStart } from '../src/sim/carProtocol.t
 import { carOut, carPacker, CarCore } from '../src/sim/carWorkerCore.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))
 const gltf = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))
@@ -106,6 +107,9 @@ test('physics worker: the same drive to the last digit in a worker thread as on 
     }
     const mine = new Float64Array(here.size)
     let events = 0
+    // Each frame's result on this thread, and the frames whose commands moved the car.
+    const made: { x: number; time: number; throttle: number }[] = []
+    const moved: boolean[] = []
     for (let k = 0; k < frames.length; k++) {
       const f = frames[k]
       for (const c of f.cmds ?? []) send(c)
@@ -117,14 +121,19 @@ test('physics worker: the same drive to the last digit in a worker thread as on 
       const answered = new Promise<void>((r) => { wake = r })
       link.update(f.dt)
       events += link.frame.events.length
+      // What the page reads now is the answer made two frames ago (the start before that).
+      if (k >= 2) {
+        const then = made[k - 2]
+        assert.ok(Object.is(link.frame.position[0], then.x) && Object.is(link.frame.time, then.time), `frame ${k} read`)
+        assert.equal(link.frame.pedals.throttle, then.throttle)
+      }
+      moved[k] = (f.cmds ?? []).some((c) => c.c === 'reset' || c.c === 'autodrive')
+      assert.equal(link.behind, moved[k] || (k > 0 && moved[k - 1]), `frame ${k} behind`)
       head(mine, f)
       here.update(mine, f.cmds)
       await answered
       same(got!, mine, `frame ${k}`)
-      // What the page reads now is that frame: made with this frame's inputs.
-      assert.ok(Object.is(link.frame.position[0], here.sim.frame.position[0]) && Object.is(link.frame.time, here.sim.frame.time), `frame ${k} read`)
-      assert.equal(link.frame.pedals.throttle, here.sim.frame.pedals.throttle)
-      assert.equal(link.behind, false)
+      made[k] = { x: here.sim.frame.position[0], time: here.sim.frame.time, throttle: here.sim.frame.pedals.throttle }
     }
     const fr = here.sim.frame
     assert.ok(fr.time > 12, `drove ${fr.time.toFixed(1)} s`)

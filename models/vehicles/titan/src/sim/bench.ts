@@ -12,7 +12,7 @@
  * The truck faces north (+Y) from (0, `START_Y`): its left is west (−X). No 3D code, no React.
  */
 
-import { ASPHALT, type Ground, type Solid, type SurfaceGrip } from '../../../aster-a1/src/world/ground.ts'
+import { ASPHALT, type Ground, type Solid, type SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 import { Assist } from './assists.ts'
 import { BODY_STEP, WHEELS } from './contracts.ts'
 import { Driver, stepsFor } from './driveHand.ts'
