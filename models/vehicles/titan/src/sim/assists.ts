@@ -26,7 +26,7 @@
  * Automatic work the clutch themselves). No allocation in a step.
  */
 
-import { AXLE_RATIO, CLUTCH, DRIVELINE, ENGINE, G, TYRE } from '../spec.ts'
+import { AXLE_RATIO, CLUTCH, DRIVELINE, ENGINE, G, GEARBOX, TYRE } from '../spec.ts'
 import {
   ASSIST_STEP, BODY_STEP, CONTROL_KEYS, newControls, packControls, unpackControls,
   type Controls, type StateLayout, type StateSlice,
@@ -80,6 +80,12 @@ export function pedalFor(engagement: number) {
 const CLUTCH_DOWN = 0.9
 /** Clean dog window the assists aim inside, rpm (the collar takes 40). */
 const MATCH_RPM = 25
+/**
+ * The mainshaft's speed, rpm, under which a gear goes in with the shafts stopped by the clutch brake: the dog collars' grind
+ * limit less their hysteresis, so only a shift the collar would refuse waits (in neutral, the clutch down, until the truck
+ * slows to it or gains the speed to match). *Provisional*, after phase 12.
+ */
+const STILL_DELTA = GEARBOX.dog.grind - GEARBOX.dog.hysteresis
 /** Launch: the revs the clutch lets in at, rpm: idle and a share of the accelerator; the revs it opens below. */
 const LAUNCH_RPM = 700
 const LAUNCH_THROTTLE_RPM = 700
@@ -451,8 +457,16 @@ export class Assists {
           s[LEVER_Y] = 0
         } else {
           s[LEVER_X] = plane
-          // The lever goes in once the clutch brake has stopped the shafts (as a driver waits for the grind to go).
-          const still = Math.abs(box.input) * RPM < 20
+          // The lever goes in once the clutch brake has stopped the shafts (as a driver waits for the grind to go), and only
+          // while the truck is slow enough for the stopped gear to meet the mainshaft: rolling, it would be refused, again and
+          // again (after phase 12: on the rock garden's slope, the brakes off and E pressed at 3.7 km/h).
+          const still = Math.abs(box.input) * RPM < 20 && Math.abs(box.mainshaft) * RPM < STILL_DELTA
+          if (target !== 0 && Math.abs(box.mainshaft) * RPM >= STILL_DELTA && this.leadRpm(truck, target) >= ENGINE.stallRpm + 200) {
+            // Rolling fast enough to match: a moving shift instead.
+            s[PHASE] = Phase.out
+            s[TIMER] = 0
+            break
+          }
           if (box.event === GearEvent.refused) s[RETRY] = 1
           if (s[RETRY] && Math.abs(truck.shifter.y) < 0.05) s[RETRY] = 0
           s[LEVER_Y] = target === 0 || !still || s[RETRY] ? 0 : slotTarget(sel.main).y
@@ -508,7 +522,7 @@ export class Assists {
           s[PHASE] = Phase.into
           s[TIMER] = 0
         }
-        if (want < ENGINE.stallRpm + 200 && Math.abs(truck.speed) < 1.5) {
+        if (want < ENGINE.stallRpm + 200 && Math.abs(truck.speed) < 1.5 && Math.abs(box.mainshaft) * RPM < STILL_DELTA) {
           // Too slow to match a moving gear (the truck has nearly stopped): finish it as at a standstill, Automatic in its
           // starting gear.
           s[PHASE] = Phase.standstill

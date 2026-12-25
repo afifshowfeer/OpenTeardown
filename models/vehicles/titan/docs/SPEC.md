@@ -154,6 +154,19 @@ wheel, open since phase 6, now passes. Phase 6's sweep had found what it needs; 
 Laden, axles 1 and 2 now carry equal loads (the rockers share them): the hand calculation below models the pair as one spring
 midway between the axles.
 
+**Task 10's phase 8 merged in** (main's PR #52): the island's rocks and props may now be hull solids (`shape: 'hull'`, a
+convex footprint between a bottom and a top, `ground.ts`). The truck meets them as the car does: `contact.ts`'s `hullPush`
+is a copy of the car's (`vehicle.ts`), with the way out kept in `SOLID.way` (16 + i a face, 4 the top); the near list and the
+wheels' step height (`chassis.ts`) take a hull's centre, reach and top. The car's extra pass along its outline's edges for
+narrow hulls (`EDGE_SMALL`) has no counterpart: the truck has no outline, its body meets solids at its own points.
+
+**Fixed while driving it after that merge** (provisional): a gear asked for at Helped or Automatic while the truck rolled
+slowly in neutral (0.4 to 1.5 m/s, a slope with the brakes off) was put in as at a standstill, the clutch brake stopping the
+shafts, into a mainshaft still turning 300 to 1,300 rpm: refused, and tried again for as long as the truck rolled (in the
+test drive, the rock garden's start). Now the lever goes in with the shafts stopped only while the mainshaft turns under
+**140 rpm** (`STILL_DELTA`, the collars' grind limit less their hysteresis); faster, the assist matches the revs as for a
+moving shift once the gear's revs are within the engine's reach, and waits in neutral, the clutch down, until then.
+
 **Added by phase 12** (provisional):
 
 | Figure | Before | Now | Why |
@@ -506,14 +519,21 @@ under `perf.lock`), the tests, the fuzz and the drives (`docs/proof/drives.md`).
 | Drops | bounce under 15 %, settled in 2 s, nothing deeper than 3 cm | bounce ≤ 14.0 %, settled ≤ 1.77 s, 0 cm | pass |
 | Fuzz | 10,000 km, half off road: 0 falls, launches, NaN, resets | 8 minutes at the user's word (10,000 km would take days): **41.1 km, 22.5 off road, 437 episodes: 0 falls, 0 launches, 0 NaN, 0 rescues** (the final code); an earlier run before the Automatic fix had one launch, not reproduced alone; after the front's change (`docs/fuzz/2026-12-25-front`) 40.1 km, 21.2 off road, 327 episodes: 0 falls, launches, NaN, rescues (the truck righted itself 20 times, 13 before) | pass on what was driven (*provisional*: 41 km, not 10,000) |
 | Same input, same drive | to the last digit | the same drive twice and a resumed drive: no difference (worker: phase 5, the join) | pass on the main thread |
-| Cost | physics ≤ 1.5 ms a frame on the PC | **0.79 ms flat, 1.67 on the hill climb** at phase 12; after the looks body and the front's change 0.82 and 1.82 (measured while task 10's jobs ran on the same PC; the looks body alone read 0.84 and 1.86) | **miss on the hill climb** (open) |
+| Cost | physics ≤ 1.5 ms a frame on the PC | **0.79 ms flat, 1.67 on the hill climb** at phase 12; after the looks body and the front's change 0.82 and 1.82 (measured while task 10's jobs ran on the same PC; the looks body alone read 0.84 and 1.86); with task 10's phase 8 merged in, the PC quiet under perf.lock, **0.80 flat, 1.25 on the hill climb**, and again after the assist fix 0.79 / 1.30 | **pass** (two readings on a quiet PC; the earlier misses were read with other jobs running) |
 | The car | every car test passes; pictures unchanged | every car test passes; still pictures with the seam against main's World.tsx: beach identical, car, climb, forest, rocks and town within 1 level on 3 to 41 pixels (run-to-run noise) | pass |
-| Tests | npm test, typecheck, build | 587 tests: 586 pass in the full run, the car's terrain timing test fails only under task 10's load and passes alone; typecheck and build pass | pass |
+| Tests | npm test, typecheck, build | 587 tests: 586 pass in the full run, the car's terrain timing test fails only under task 10's load and passes alone; typecheck and build pass. With task 10's phase 8 merged in: **646 pass** | pass |
 
 **Island drives:** every road the truck fits, end to end at Real, Helped and Automatic, with no stall, rescue, sea or righting;
 at Real no knock. The rock garden (the car's line, narrower than the truck) stops at 57 m of 119 at every level; the rock
 crawl's easy line, fitted to the truck, is done. The island has no ford: the forest trail's mud in 8x8 stands in. Table and
 what was wrong: [`proof/drives.md`](proof/drives.md).
+
+*After task 10's phase 8 merged in* (Helped and Automatic driven again; Real not): every road as before but **town_east**, which
+now stops 3 m from its end (116.9 m, 0.1 m short of "done"): the ring of posts round the square there, cylinders of 0.10 m
+from 0.3 m up before, are now task 10's fitted hulls of 0.18 m down to the ground, and the truck's right front corner meets
+one as the pilot brakes for the line's end. The truck stops against it as it should; the hit at 10 km/h leaves it 6 cm in
+(3.5 cm while pushed after), more than the 3 cm of the bench's slow push. *Open:* end the proof's line short of the posts,
+or let the pilot steer round them.
 
 **Phones:** the truck's phone lap on the emulated phone (390 × 844 at 3x, processor 4x slower, Light, on a build): mean **30.0 ms**, 99 % within 67, worst 433 (where the lap jumps to new ground). With the physics paused for the lap the main thread is still busy about 23 ms a frame, and the physics adds about 10 ms in driving. Task 10's emulated target (mean ≤ 11 ms, p99 ≤ 20, worst ≤ 50) is **missed**: the truck's physics moves to task 10's worker at the join (phase 5), and its drawing needs a profile. The user's two phones were not waited for (TRUCK.md phase 12 notes say how they send).
 

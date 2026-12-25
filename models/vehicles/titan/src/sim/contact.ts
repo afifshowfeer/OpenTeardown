@@ -12,7 +12,7 @@
  * chassis.ts, as the truck has more than one body. No 3D code; nothing here allocates.
  */
 
-import type { Ground, Solid } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground, HullSolid, Solid } from '../../../aster-a1/src/world/ground.ts'
 
 export const length2 = (x: number, y: number) => Math.sqrt(x * x + y * y)
 export const length3 = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z)
@@ -203,6 +203,7 @@ export const push = new Float64Array(9)
 export function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy: number): boolean {
   push[3] = 0
   push[6] = -1
+  if (s.shape === 'hull') return hullPush(s, px, py, pz, cx, cy)
   if (s.shape === 'ellipsoid') {
     const [ex, ey, ez] = s.centre
     const [a, b, c] = s.radii
@@ -384,6 +385,52 @@ export function solidPush(s: Solid, px: number, py: number, pz: number, cx: numb
   }
   if (found) sideOrTop(bestTop, 16 + bestSeg)
   return found
+}
+
+/**
+ * A drawn object's hull (task 10's collision for everything: an upright prism over a convex footprint): out through the
+ * nearest side facing the truck's middle, or up through its top; a point still in keeps the side it came in by (`SOLID.way`
+ * 16 + i), the next facing side offered when much shallower. The car's `hullPush` (vehicle.ts), copied (shared at the join).
+ */
+function hullPush(s: HullSolid, px: number, py: number, pz: number, cx: number, cy: number): boolean {
+  if (pz < s.z0 || pz - SOLID.sideZ > s.z1) return false
+  if ((px - s.x) * (px - s.x) + (py - s.y) * (py - s.y) > s.r * s.r) return false
+  const pl = s.planes, n = pl.length / 3
+  const ox = cx - s.x, oy = cy - s.y
+  let anyFacing = false
+  for (let i = 0; i < n; i++) {
+    if (pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py <= 0) return false
+    if (pl[3 * i] * ox + pl[3 * i + 1] * oy > 0) anyFacing = true
+  }
+  const top = s.z1 - pz + SOLID.sideZ
+  let face = -1, faceD = Infinity, other = -1, otherD = Infinity
+  for (let i = 0; i < n; i++) {
+    if (anyFacing && pl[3 * i] * ox + pl[3 * i + 1] * oy <= 0) continue
+    const d = pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py
+    if (d < faceD) { other = face; otherD = faceD; face = i; faceD = d }
+    else if (d < otherD) { other = i; otherD = d }
+  }
+  push[3] = 0
+  push[6] = -1
+  if (SOLID.way === 4) {
+    push[0] = 0; push[1] = 0; push[2] = top; push[3] = 1; push[7] = 4
+    return true
+  }
+  if (SOLID.way >= 16 && SOLID.way - 16 < n) {
+    const i = SOLID.way - 16
+    push[0] = pl[3 * i]; push[1] = pl[3 * i + 1]; push[2] = pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py; push[7] = SOLID.way
+    const alt = face === i ? other : face, altD = face === i ? otherD : faceD
+    if (alt >= 0 && altD < 0.5 * push[2]) { push[4] = pl[3 * alt]; push[5] = pl[3 * alt + 1]; push[6] = altD; push[8] = 16 + alt }
+    return true
+  }
+  if (face < 0) return false
+  if (top < faceD) {
+    push[0] = 0; push[1] = 0; push[2] = top; push[3] = 1; push[7] = 4
+    return true
+  }
+  push[0] = pl[3 * face]; push[1] = pl[3 * face + 1]; push[2] = faceD; push[7] = 16 + face
+  if (other >= 0) { push[4] = pl[3 * other]; push[5] = pl[3 * other + 1]; push[6] = otherD; push[8] = 16 + other }
+  return true
 }
 
 /** The way out of a box through side `f` (as `SOLID.way`), for the point at (lx, ly) in its own axes, into `push`. */
