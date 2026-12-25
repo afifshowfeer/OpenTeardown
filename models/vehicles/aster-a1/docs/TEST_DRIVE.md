@@ -923,6 +923,10 @@ Each phase ends with something to drive.
    - The starter's square-wave whirr (heard as a beep) is gone; the engine's own model turning over is the sound.
    - Anti-stall off by default: the clutch is the driver's own; Settings turns its foot on.
    - No loading words after the first screen: a small spinner instead; only failures are written out.
+   - After 30 s of loading (2026-12-25, *provisional*), a card replaces the silence (ui/LoadingPanel.tsx): what is
+     still loading, how much of the island has come in and when its last file came (a slow network keeps them coming;
+     a hang does not), the page's last errors, the graphics level, chip and browser, and two buttons: Reload, and Reload
+     on Light with the physics on the page. A screenshot of it says what is stuck on a phone nobody can debug.
 7. **Third round (2026-12-17).**
    - Reset is a small `↺` button, always on screen (touch bar and dock; Backspace). On a road it puts the car back
      on its wheels where it is (the same spot across the road, kept 1 m inside its edges, facing along it); on made
