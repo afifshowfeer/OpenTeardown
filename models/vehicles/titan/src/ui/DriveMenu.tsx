@@ -42,6 +42,10 @@ export default function DriveMenu({ keys, touch }: { keys: Keymap; touch: boolea
                 <label key={n}><input type="radio" name="ballast" checked={s.ballast === i} onChange={() => s.setBallast(i)} /> {n}</label>
               ))}
             </fieldset>
+            <label className="tk-check"><input type="checkbox" checked={s.guards} onChange={(e) => s.setGuards(e.target.checked)} />
+              Guards: bull bar with driving lamps, stone, sump and side guards, rack (a new drive)</label>
+            <label className="tk-check"><input type="checkbox" checked={s.night} onChange={(e) => s.setNight(e.target.checked)} />
+              Night</label>
             <label className="tk-check"><input type="checkbox" checked={s.startCold} onChange={(e) => s.setStartCold(e.target.checked)} />
               Start cold: the air tanks empty (the engine fills them in about five minutes)</label>
             <label className="tk-check"><input type="checkbox" checked={s.antiStall} onChange={(e) => s.setAntiStall(e.target.checked)} />

@@ -7,7 +7,7 @@
  * Runs once when a truck is built: it allocates, so it is not for the physics step.
  */
 
-import { AXLE_Z, BALLAST, GEOMETRY, MASS, PARTS, type Part } from '../spec.ts'
+import { AXLE_Z, BALLAST, GEOMETRY, GUARDS, MASS, PARTS, type Part } from '../spec.ts'
 
 export interface MassProps {
   mass: number
@@ -61,10 +61,15 @@ export function ballastPart(setting: number): Part | null {
   }
 }
 
-/** The sprung body: the parts table, plus the ballast when set. */
-export function sprungProps(ballast = 0): MassProps {
+/** Everything the frame carries: the parts table, the guards when fitted (as standard), the ballast when set. */
+export function sprungParts(ballast = 0, guards = true): readonly Part[] {
   const b = ballastPart(ballast)
-  return sumParts(b ? [...PARTS, b] : PARTS)
+  return [...PARTS, ...(guards ? GUARDS : []), ...(b ? [b] : [])]
+}
+
+/** The sprung body, summed. */
+export function sprungProps(ballast = 0, guards = true): MassProps {
+  return sumParts(sprungParts(ballast, guards))
 }
 
 /** The four axles as parts (unsprung), for the whole truck's sums. Their own inertia is not needed there. */
@@ -78,7 +83,6 @@ export function axleParts(): Part[] {
 }
 
 /** The whole truck: sprung parts, ballast and the axles. */
-export function wholeProps(ballast = 0): MassProps {
-  const b = ballastPart(ballast)
-  return sumParts([...PARTS, ...(b ? [b] : []), ...axleParts()])
+export function wholeProps(ballast = 0, guards = true): MassProps {
+  return sumParts([...sprungParts(ballast, guards), ...axleParts()])
 }

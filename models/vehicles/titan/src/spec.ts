@@ -118,7 +118,7 @@ export const PARTS: readonly Part[] = [
   { name: 'clutch housing and 18-speed gearbox with oil', mass: 470, pos: [0, 0.98, 1.15], size: [0.6, 0.6, 1.0] },
   { name: 'transfer case', mass: 480, pos: [0, 0.85, -0.1], size: [0.7, 0.5, 0.6] },
   { name: 'cooling package (radiator, intercooler, fan)', mass: 300, pos: [0, 1.3, 3.8], size: [1.1, 1.1, 0.4] },
-  { name: 'front bumper, towing eye, steps, under-run guard', mass: 480, pos: [0, 0.98, 4.4], size: [2.5, 0.5, 0.3] },
+  { name: 'front bumper, towing eyes, steps', mass: 380, pos: [0, 0.98, 4.4], size: [2.5, 0.5, 0.3] },
   { name: 'fuel tank, full (400 l)', mass: 404, pos: [-0.98, 0.95, 0.2], size: [0.6, 0.65, 1.4] },
   { name: 'air tanks, valves, lines', mass: 180, pos: [0.92, 0.92, -0.3], size: [0.45, 0.45, 1.6] },
   { name: 'batteries and box', mass: 160, pos: [0.95, 0.95, 0.85], size: [0.5, 0.4, 0.6] },
@@ -128,7 +128,18 @@ export const PARTS: readonly Part[] = [
   { name: 'front spring hangers, steering box, pump', mass: 360, pos: [0, 0.95, 2.25], size: [1.0, 0.4, 2.4] },
   { name: 'propshafts (sprung half)', mass: 90, pos: [0, 0.72, 0.0], size: [0.2, 0.2, 5.0] },
   { name: 'rear crossmember, coupling point, lamps', mass: 180, pos: [0, 0.9, -3.95], size: [2.2, 0.35, 0.2] },
-  { name: 'wiring, mudguards, brackets, fluids', mass: 631, pos: [0, 1.2, 0.0], size: [2.4, 0.6, 7.0] },
+  { name: 'wiring, mudguards, brackets, fluids', mass: 551, pos: [0, 1.2, -0.25], size: [2.4, 0.6, 7.0] },
+]
+
+/**
+ * The guards (task 13, the user's decision: fitted as standard, a switch takes them off): bent and pressed steel, their masses
+ * from the drawn tubes and plates. `MASS.total` counts them; without them the truck is 180 kg lighter. provisional
+ */
+export const GUARDS: readonly Part[] = [
+  { name: 'bull bar, stone guards and driving lamps', mass: 74, pos: [0, 1.32, 4.58], size: [2.3, 0.75, 0.2] },
+  { name: 'sump guard', mass: 40, pos: [0, 0.79, 4.03], size: [0.72, 0.15, 0.7] },
+  { name: 'side rails', mass: 32, pos: [0, 0.93, -0.16], size: [2.5, 0.45, 1.53] },
+  { name: 'rack behind the cab', mass: 34, pos: [0, 2.6, 1.85], size: [2.25, 1.25, 0.05] },
 ]
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -787,7 +798,8 @@ export const BRAKES = {
 
 export const ELECTRICS = {
   volts: 24,
-  lamps: ['dipped', 'main', 'tail', 'brake', 'reversing', 'indicators', 'beacon'],
+  /** Their kinds, switches and rules: src/sim/lamps.ts. */
+  flashesPerMinute: 90,
 }
 
 /** Air drag: Cd × frontal area, m² (a bare chassis cab: about 0.7 × 8.5 m²). provisional */
@@ -843,7 +855,7 @@ export const TARGETS = {
 
 /** Everything above in one object, for the Blender build's JSON export (phase 8). */
 export const TITAN_SPEC = {
-  AXLE_Z, GEOMETRY, BALLAST, MASS, PARTS, ENGINE, ENGINE_LAYOUT, VALVE_GEAR, TURBO, ENGINE_BRAKE, CLUTCH, GEARBOX, GEAR_TEETH, FORWARD, REVERSE,
+  AXLE_Z, GEOMETRY, BALLAST, MASS, PARTS, GUARDS, ENGINE, ENGINE_LAYOUT, VALVE_GEAR, TURBO, ENGINE_BRAKE, CLUTCH, GEARBOX, GEAR_TEETH, FORWARD, REVERSE,
   DRIVELINE, DRIVE_TEETH, AXLE_RATIO,
   SUSPENSION, CHASSIS, STEERING, LINKAGE, TYRE, AIR, BRAKES, ELECTRICS, AERO, TARGETS, G,
 }

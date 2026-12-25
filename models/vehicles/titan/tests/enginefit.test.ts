@@ -151,7 +151,7 @@ test('the V6 clears the rails, the front axle and the steering by 1 cm, whatever
   assert.deepEqual([...bad], [])
 })
 
-test("what the V6 meets of the rest of the truck is the pipes that join it, and what phase 7 draws again", () => {
+test("what the V6 meets of the rest of the truck is only the pipes that join it", () => {
   const root = sceneOf(file.gltf)
   const met = new Map<string, string[]>()
   root.traverse((o) => {
@@ -160,11 +160,8 @@ test("what the V6 meets of the rest of the truck is the pipes that join it, and 
     const b = reaches(o, 0)
     if (b.length) met.set(o.name, b)
   })
-  // The cab: its floor behind the seats and the tunnel's sides, for the two heads. The tunnel wants 0.52 m each side of the
-  // middle up to a height of 1.69 m, from the cab's back wall (Z 2.39) to Z 2.60; ahead of that today's is wide enough. And
-  // the spare wheel's carrier behind it.
-  const joins = ['AirCleaner', 'CoolingPack', 'ExhaustPipe'], phase7 = ['CabInterior', 'CabShell', 'SpareCarrier']
-  assert.deepEqual([...met.keys()].sort(), [...joins, ...phase7].sort())
+  // Clear of it since phase 7: the cab's tunnel (wide at its back for the two heads) and the spare wheel's carrier.
+  assert.deepEqual([...met.keys()].sort(), ['AirCleaner', 'CoolingPack', 'ExhaustPipe'])
 })
 
 test('its centre is within 5 cm of where the mass table has the engine, so the table stays', () => {

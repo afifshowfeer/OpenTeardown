@@ -86,6 +86,8 @@ export interface TruckEvent {
 export interface TruckOptions {
   /** Ballast setting: 0 none (the default), 1 half, 2 full (spec BALLAST). */
   ballast?: number
+  /** The guards fitted (the default) or taken off (spec GUARDS). */
+  guards?: boolean
   /** Every air tank empty at the start ("start cold"); else full. */
   startCold?: boolean
 }
@@ -143,7 +145,7 @@ export class Truck {
   constructor(options: TruckOptions = {}) {
     const L = this.layout
     this.slice = L.reserve('truck', SIZE)
-    this.chassis = new Chassis({ ballast: options.ballast ?? 0, layout: L })
+    this.chassis = new Chassis({ ballast: options.ballast ?? 0, guards: options.guards ?? true, layout: L })
     this.engine = new Engine(L)
     this.clutch = new Clutch(L)
     this.shifter = new Shifter(L)

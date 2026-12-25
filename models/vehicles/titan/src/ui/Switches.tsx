@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { currentDriver, currentTruck } from '../sim/driveStore.ts'
-import { LAMP, type Switches as SwitchState } from '../sim/driveHand.ts'
+import type { Switches as SwitchState } from '../sim/driveHand.ts'
+import { HEAD_SWITCH, headAt, LAMP } from '../sim/lamps.ts'
 
 /**
  * The truck's switches behind one button (TRUCK.md phase 9 step 2, touch): the spring brake valve, the engine brake stalk,
@@ -63,13 +64,21 @@ export default function Switches({ onClose }: { onClose: () => void }) {
       <div className="tk-sw-row">
         <span>Lamps</span>
         <div className="tk-seg">
-          <button onClick={act(() => d.cycleLamps())} className={sw.lamps & 3 ? 'on' : ''}>
-            {sw.lamps & LAMP.main ? 'Main' : sw.lamps & LAMP.dipped ? 'Dipped' : 'Off'}
-          </button>
+          <button onClick={act(() => d.cycleLamps())} className={sw.lamps & (LAMP.side | LAMP.dipped | LAMP.auto) ? 'on' : ''}
+            aria-label={`Headlamp switch: ${HEAD_SWITCH[headAt(sw.lamps)].label}`}>{HEAD_SWITCH[headAt(sw.lamps)].label}</button>
+          <button aria-pressed={!!(sw.lamps & LAMP.main)} className={sw.lamps & LAMP.main ? 'on' : ''} onClick={act(() => d.toggleLamp(LAMP.main))}>Main</button>
           <button aria-pressed={!!(sw.lamps & LAMP.left)} className={sw.lamps & LAMP.left ? 'on amber' : ''} onClick={act(() => d.toggleLamp(LAMP.left))}>◀</button>
           <button aria-pressed={!!(sw.lamps & LAMP.right)} className={sw.lamps & LAMP.right ? 'on amber' : ''} onClick={act(() => d.toggleLamp(LAMP.right))}>▶</button>
           <button aria-pressed={!!(sw.lamps & LAMP.hazards)} className={sw.lamps & LAMP.hazards ? 'on amber' : ''} onClick={act(() => d.toggleLamp(LAMP.hazards))}>Hazards</button>
-          <button aria-pressed={!!(sw.lamps & LAMP.beacon)} className={sw.lamps & LAMP.beacon ? 'on amber' : ''} onClick={act(() => d.toggleLamp(LAMP.beacon))}>Beacon</button>
+          <button aria-pressed={!!(sw.lamps & LAMP.beacon)} className={sw.lamps & LAMP.beacon ? 'on amber' : ''} onClick={act(() => d.toggleLamp(LAMP.beacon))}>Beacons</button>
+        </div>
+      </div>
+      <div className="tk-sw-row">
+        <span>More lamps</span>
+        <div className="tk-seg">
+          {([['Driving', LAMP.driving], ['Roof', LAMP.roof], ['Fog', LAMP.fog], ['Rear fog', LAMP.rearFog], ['Work', LAMP.work], ['Cab', LAMP.cab]] as const).map(([label, bit]) => (
+            <button key={label} aria-pressed={!!(sw.lamps & bit)} className={sw.lamps & bit ? 'on' : ''} onClick={act(() => d.toggleLamp(bit))}>{label}</button>
+          ))}
         </div>
       </div>
       <div className="tk-sw-row">

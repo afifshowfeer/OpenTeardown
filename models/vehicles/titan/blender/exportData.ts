@@ -9,7 +9,7 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { Component, ModelFile, Spec } from '../../../../packages/core/src/data/schema.ts'
-import { AXLE_RATIO, AXLE_Z, BALLAST, CLUTCH, DRIVELINE, DRIVE_TEETH, ENGINE, GEARBOX, GEAR_TEETH, GEOMETRY, MASS, PARTS, STEERING, SUSPENSION, TYRE } from '../src/spec.ts'
+import { AXLE_RATIO, AXLE_Z, BALLAST, CLUTCH, DRIVELINE, DRIVE_TEETH, ENGINE, GUARDS, GEARBOX, GEAR_TEETH, GEOMETRY, MASS, PARTS, STEERING, SUSPENSION, TYRE } from '../src/spec.ts'
 
 const s = (label: string, value: string | number, unit?: string): Spec =>
   ({ label, value, ...(unit ? { unit } : {}), sourceId: 'design', status: 'illustrative' })
@@ -43,6 +43,16 @@ export function dataJson(): ModelFile {
   c.push(part('frame', 'rail_right', 'Right frame rail', 'Rail_R', 'chassis', 'The right-hand rail, a mirror of the left.', [partMass('frame rail, right')]))
   c.push(part('frame', 'crossmembers', 'Crossmembers', 'Crossmembers', 'chassis', 'Tie the rails together and carry the engine, gearbox, transfer case and bogie mounts.', [partMass('crossmembers')]))
   c.push(part('frame', 'front_bumper', 'Front bumper', 'FrontBumper', 'chassis', 'A steel beam across the front ends of the rails, with the towing eye.', [partMass('front bumper')]))
+  c.push(part('frame', 'lamp_band', 'Lamp band', 'LowerGrille', 'chassis', 'Carries the headlamp units each side of the cooling pack\'s lower air inlet.'))
+  add({ id: 'guards', name: 'Guards', category: 'chassis', meshName: 'Guards', group: 'Chassis',
+    description: 'Steel round what is easily broken off the road. Fitted as standard; the test drive\'s settings take them off.', specs: [s('Mass', GUARDS.reduce((m, p) => m + p.mass, 0), 'kg')] })
+  for (const [mesh, name, text, mass] of [
+    ['BullBar', 'Bull bar', 'Bent tube ahead of the grille and lamps, with two driving lamps.', 'bull bar'],
+    ['StoneGuards', 'Stone guards', 'Rods before the headlamps\' glass.', ''],
+    ['SumpGuard', 'Sump guard', 'A ribbed plate under the cooling pack.', 'sump guard'],
+    ['SideRails', 'Side rails', 'Keep people and bicycles from going under between the axles.', 'side rails'],
+    ['Rack', 'Rack', 'Bars before the rear window and the spare wheel, in case a load slides forward.', 'rack'],
+  ] as const) c.push(part('guards', mesh.toLowerCase(), name, mesh, 'chassis', text, mass ? [s('Mass', GUARDS.find((p) => p.name.startsWith(mass))!.mass, 'kg')] : []))
   c.push(part('frame', 'rear_crossmember', 'Rear crossmember', 'RearCrossmember', 'chassis', 'Closes the frame at the back and carries the coupling point for a later trailer.', [partMass('rear crossmember')]))
 
   // Cab

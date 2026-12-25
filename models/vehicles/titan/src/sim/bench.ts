@@ -125,6 +125,7 @@ export interface BenchSetup {
   running?: boolean
   course?: Course
   ballast?: number
+  guards?: boolean
   startCold?: boolean
   frontDrive?: number
 }
@@ -153,7 +154,7 @@ export class Bench {
   /** A new truck for `setup` (the grips are kept). */
   start(setup: BenchSetup) {
     this.setup = setup
-    this.truck = new Truck({ ballast: setup.ballast ?? 0, startCold: setup.startCold ?? false })
+    this.truck = new Truck({ ballast: setup.ballast ?? 0, guards: setup.guards ?? true, startCold: setup.startCold ?? false })
     this.ground.course = setup.course ?? 'flat'
     this.ground.bind(this.truck)
     this.truck.reset(this.ground, 0, START_Y, HEADING, {

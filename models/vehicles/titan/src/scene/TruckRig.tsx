@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Quaternion, Vector3, type Object3D } from 'three'
+import { Quaternion, Vector3, type Object3D, type PerspectiveCamera } from 'three'
 import type { RigProps } from '@openteardown/core/views'
 import { currentGround, currentSounds, currentTruck, openFromUrl, tick, useDrive } from '../sim/driveStore.ts'
 import { poseQuaternion } from '../sim/pose.ts'
 import { pollPad } from '../ui/driveActions.ts'
+import { TruckGlare } from './truckGlare.ts'
+import { truckBody, truckNight } from './truckNight.ts'
 import { TruckPoser } from './truckPose.ts'
 import { chaseLag, placeCamera } from './driveCameras.ts'
 import { TruckSound } from './truckSound.ts'
@@ -26,6 +28,7 @@ export default function TruckRig({ root, pose }: RigProps) {
   // Made in an effect (undone on close, and by StrictMode's second run): it swaps the lamps' materials for its own.
   const [poser, setPoser] = useState<TruckPoser | null>(null)
   const lastTime = useRef(NaN)
+  const glare = useRef<TruckGlare | null>(null)
   const sound = useRef<TruckSound | null>(null)
   // The parts the viewer places itself (their `home`), for the frame guard below.
   const placed = useMemo(() => {
@@ -69,10 +72,13 @@ export default function TruckRig({ root, pose }: RigProps) {
     // The truck's model where a script can see it (the drive scripts' checks): the dev server only.
     if (import.meta.env.DEV) (globalThis as { __truckRoot?: unknown }).__truckRoot = root
     setPoser(p)
+    const g = (glare.current = new TruckGlare(root, pose))
     chaseLag.heading = NaN
     chaseLag.yaw = 0
     return () => {
       setPoser(null)
+      glare.current = null
+      g.dispose()
       p.dispose()
       pose.quaternion.identity()
       pose.position.set(0, 0, 0)
@@ -149,9 +155,11 @@ export default function TruckRig({ root, pose }: RigProps) {
     pose.quaternion.copy(a.multiply(b))
     pose.position.set(0, 0, 0)
     pose.updateMatrixWorld()
+    truckBody.copy(pose.matrixWorld)
     const s = useDrive.getState()
     poser.pose(t, dt, s.ballast)
     placeCamera({ camera, root, pose, poser, state: s.camera, place: s.place, ground: currentGround(), dt: delta > 0 ? Math.min(0.1, delta) : 0 })
+    glare.current?.update(poser.levels, gl.domElement.height, (camera as PerspectiveCamera).fov, truckNight.amount, ch.guards)
     const snd = sound.current
     if (snd) {
       // Where the camera listens from: in the cab, or its distance from the engine and its side (the exhaust is on the left).

@@ -125,6 +125,10 @@ export interface DriveState {
   /** The settings (kept). */
   assist: number
   ballast: number
+  /** Night on the island. */
+  night: boolean
+  /** The guards fitted (as standard). */
+  guards: boolean
   startCold: boolean
   antiStall: boolean
   /** The truck's sound on or off, and its volume 0 to 1. */
@@ -138,6 +142,8 @@ export interface DriveState {
   cycleCamera: (dir: 1 | -1) => void
   setAssist: (level: number) => void
   setBallast: (b: number) => void
+  setGuards: (on: boolean) => void
+  setNight: (on: boolean) => void
   setStartCold: (on: boolean) => void
   setAntiStall: (on: boolean) => void
   setSound: (on: boolean) => void
@@ -235,6 +241,8 @@ export const useDrive = create<DriveState>()(
       readout: null,
       assist: Assist.helped,
       ballast: 0,
+      guards: true,
+      night: false,
       startCold: false,
       antiStall: false,
       sound: true,
@@ -255,6 +263,11 @@ export const useDrive = create<DriveState>()(
       },
       setBallast: (b) => {
         set({ ballast: b })
+        void rebuild()
+      },
+      setNight: (on) => set({ night: on }),
+      setGuards: (on) => {
+        set({ guards: on })
         void rebuild()
       },
       setStartCold: (on) => {
@@ -317,7 +330,7 @@ export const useDrive = create<DriveState>()(
     }),
     {
       name: 'openteardown-titan-drive',
-      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, startCold: s.startCold, antiStall: s.antiStall, sound: s.sound, volume: s.volume }),
+      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, guards: s.guards, startCold: s.startCold, antiStall: s.antiStall, sound: s.sound, volume: s.volume }),
     },
   ),
 )
@@ -369,7 +382,7 @@ async function openWorker() {
   const s = td()
   try {
     const w = new Worker(new URL('./truckWorker.ts', import.meta.url), { type: 'module' })
-    const l = await TruckLink.open(w as unknown as Port, { ballast: s.ballast, startCold: s.startCold }, new URL(WORLD_URL, globalThis.location?.href).href)
+    const l = await TruckLink.open(w as unknown as Port, { ballast: s.ballast, guards: s.guards, startCold: s.startCold }, new URL(WORLD_URL, globalThis.location?.href).href)
     l.sink = { sounds, before: (t) => recording?.before(t), after: linkAfter }
     l.onError = (m) => console.warn(`The truck's physics worker failed (${m}): the truck runs on the page.`)
     link = l
@@ -404,9 +417,9 @@ async function rebuild() {
   if (!ground) return
   const s = td()
   if (link) {
-    link.build({ ballast: s.ballast, startCold: s.startCold })
+    link.build({ ballast: s.ballast, guards: s.guards, startCold: s.startCold })
     truck = link.truck
-  } else truck = new Truck({ ballast: s.ballast, startCold: s.startCold })
+  } else truck = new Truck({ ballast: s.ballast, guards: s.guards, startCold: s.startCold })
   recording = new Recording(truck.buffer.length)
   driver = new Driver(s.assist)
   driver.sw.antiStall = s.antiStall ? 1 : 0
@@ -590,7 +603,7 @@ export async function whenReady() {
 }
 
 /**
- * `?model=titan&drive=<place>[&assist=0|1|2][&camera=<mode>][&ballast=0|1|2]`: opens the test drive at a place (for scripted
+ * `?model=titan&drive=<place>[&assist=0|1|2][&camera=<mode>][&ballast=0|1|2][&night=1]`: opens the test drive at a place (for scripted
  * pictures and drives, as the car's `?testdrive=`), and puts the store where a script can reach it (`__truckDrive`).
  */
 export function openFromUrl(search: string) {
@@ -603,6 +616,7 @@ export function openFromUrl(search: string) {
   if (p.has('assist') && assist >= 0 && assist <= 2) useDrive.setState({ assist })
   const ballast = Number(p.get('ballast'))
   if (p.has('ballast') && ballast >= 0 && ballast <= 2) useDrive.setState({ ballast })
+  if (p.has('night')) useDrive.setState({ night: p.get('night') !== '0' })
   if (SPOTS[spot]) useDrive.setState({ spot })
   const mode = p.get('camera') as CameraMode | null
   if (mode && CAMERAS.includes(mode)) s.setCamera({ mode, yaw: 0, pitch: 0, zoom: 1 })

@@ -40,6 +40,8 @@ export interface DriveVehicle<Lamps = unknown> {
   readonly place: DrivePlace
   /** Its lamps now, for the beam on the island by night. */
   lamps(): Lamps
+  /** Where its headlamps and rear lamps are, model axes, m (left out: the car's). */
+  readonly lampsAt?: { nose: { y: number; z: number }; tail: { y: number; z: number } }
   /** Where the island's loading is told (the vehicle's store). */
   setWorld(world: Partial<WorldStatus>): void
 }

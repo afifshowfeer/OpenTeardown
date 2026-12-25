@@ -127,20 +127,24 @@ export class HeadlampBeam {
     this.rear.color.setRGB(1, 0.02, 0.02)
   }
 
-  /** Follows the car and its lamps; `candela`: how strong a full beam is; `rear`: the brake lamps' light on the road behind. */
-  update(lamps: LampOutput, candela: number, rear = 0) {
+  /**
+   * Follows the car and its lamps; `candela`: how strong a full beam is; `rear`: the brake lamps' light on the road behind; `at`: where
+   * another vehicle has its lamps (left out, the car's).
+   */
+  update(lamps: LampOutput, candela: number, rear = 0, at?: { nose: { y: number; z: number }; tail: { y: number; z: number } }) {
+    const nose = at?.nose ?? NOSE, tail = at?.tail ?? TAIL
     const { light } = this
     light.color.setRGB(lamps.LitDipped * candela, lamps.LitMain * candela * MAIN, 0)
-    light.position.set(0, NOSE.y, NOSE.z).applyMatrix4(carBody)
-    light.target.position.set(0, NOSE.y, NOSE.z + 10).applyMatrix4(carBody)
+    light.position.set(0, nose.y, nose.z).applyMatrix4(carBody)
+    light.target.position.set(0, nose.y, nose.z + 10).applyMatrix4(carBody)
     // The picture rolls with the car.
     light.shadow.camera.up.setFromMatrixColumn(carBody, 1)
 
     const red = rear * (REAR_SHARE.tail * lamps.LitTail + REAR_SHARE.brake * lamps.LitBrakeHigh + REAR_SHARE.fog * lamps.LitFog)
     const white = rear * REAR_SHARE.reverse * lamps.LitReverse
     this.rear.color.setRGB(red * RED.r + white * REVERSE.r, red * RED.g + white * REVERSE.g, red * RED.b + white * REVERSE.b)
-    this.rear.position.set(0, TAIL.y, TAIL.z).applyMatrix4(carBody)
-    this.rear.target.position.set(0, TAIL.y + TAIL.aim.y, TAIL.z + TAIL.aim.z).applyMatrix4(carBody)
+    this.rear.position.set(0, tail.y, tail.z).applyMatrix4(carBody)
+    this.rear.target.position.set(0, tail.y + TAIL.aim.y, tail.z + TAIL.aim.z).applyMatrix4(carBody)
   }
 
   dispose() {

@@ -31,7 +31,7 @@ export const PAD_LABELS: Record<PadAction, string> = {
   gearUp: 'Gear up (+)', gearDown: 'Gear down (−)', neutral: 'Lever to neutral', range: 'Range switch', split: 'Splitter button',
   stalkDown: 'Engine brake stalk: a stage more', stalkUp: 'Engine brake stalk: a stage less', park: 'Spring brake valve',
   locksUp: 'Lock switch: next position', locksDown: 'Lock switch: back a position', front: 'Front drive switch',
-  handUp: 'Hand throttle up', handDown: 'Hand throttle down', horn: 'Horn (while held)', lamps: 'Lamps (off, dipped, main)',
+  handUp: 'Hand throttle up', handDown: 'Hand throttle down', horn: 'Horn (while held)', lamps: 'Headlamp switch',
   key: 'Key: start (hold) or stop', camera: 'Next camera', pause: 'Pause', replay: 'Replay (again to drive on)',
   recover: 'Reset where it is',
 }

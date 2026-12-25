@@ -18,6 +18,7 @@
 import { BODY_STEP, type Controls } from './contracts.ts'
 import { Assist } from './assists.ts'
 import { MAIN_L, MAIN_R } from './gearbox.ts'
+import { HEAD_BITS, HEAD_SWITCH, headAt, LAMP } from './lamps.ts'
 import { selection, slotTarget } from './shifter.ts'
 import type { Truck } from './truck.ts'
 
@@ -31,8 +32,8 @@ export const RATES = {
   steer: 0.85, steerBack: 1.6,
 }
 
-/** The lamps' bits (contracts.ts `Controls.lamps`). */
-export const LAMP = { dipped: 1, main: 2, left: 4, right: 8, hazards: 16, beacon: 32 } as const
+/** The lamps' bits (sim/lamps.ts). */
+export { LAMP }
 
 /** Hand throttle: steps of this, rpm, from its lowest setting; off at 0. */
 export const HAND_THROTTLE = { lowest: 800, step: 100, highest: 1600 }
@@ -78,7 +79,7 @@ export interface Switches {
 }
 
 export const newSwitches = (assist: number = Assist.helped): Switches => ({
-  range: 0, split: 0, engineBrake: 0, parkBrake: 1, locks: 0, frontDrive: 0, handThrottle: 0, key: 1, lamps: 0, autoHold: 0,
+  range: 0, split: 0, engineBrake: 0, parkBrake: 1, locks: 0, frontDrive: 0, handThrottle: 0, key: 1, lamps: LAMP.auto, autoHold: 0,
   antiStall: 0, assist,
 })
 
@@ -242,12 +243,11 @@ export class Driver {
     const next = v === 0 ? (dir > 0 ? ht.lowest : 0) : v + dir * ht.step
     this.sw.handThrottle = next < ht.lowest ? 0 : Math.min(ht.highest, next)
   }
-  /** Off, dipped, main, off. */
-  cycleLamps() {
-    const l = this.sw.lamps
-    const beam = l & 3
-    this.sw.lamps = (l & ~3) | (beam === 0 ? LAMP.dipped : beam === LAMP.dipped ? LAMP.main : 0)
-  }
+  /** The headlamp switch: to a position (0 Auto, 1 Off, 2 Side, 3 Dipped), or on to the next. */
+  setHead(at: number) { this.sw.lamps = (this.sw.lamps & ~HEAD_BITS) | HEAD_SWITCH[at].bits }
+  cycleLamps() { this.setHead((headAt(this.sw.lamps) + 1) % HEAD_SWITCH.length) }
+  /** Main beam while held. */
+  flash(down: boolean) { this.sw.lamps = down ? this.sw.lamps | LAMP.flash : this.sw.lamps & ~LAMP.flash }
   toggleLamp(bit: number) {
     // The indicators cancel each other.
     if (bit === LAMP.left) this.sw.lamps &= ~LAMP.right

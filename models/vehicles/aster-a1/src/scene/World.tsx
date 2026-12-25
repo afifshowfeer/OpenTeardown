@@ -491,7 +491,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
     shadows.place(q, towards.copy(l.sun).applyQuaternion(q), car)
     l.turn.set(0, car.heading - Math.PI, 0)
     l.seaTime.value = performance.now() / 1000
-    beam.update(vehicle.lamps(), dusk.beam, dusk.rear)
+    beam.update(vehicle.lamps(), dusk.beam, dusk.rear, vehicle.lampsAt)
 
     // The camera in build axes, for the levels of detail and the scatter.
     island.worldToLocal(cam.copy(camera.position))

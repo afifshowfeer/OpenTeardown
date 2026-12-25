@@ -9,6 +9,7 @@ import { DRIVE_MESSAGES } from './driveline.ts'
 import { ENGINE_MESSAGES } from './engine.ts'
 import { readout as driveReadout, type Readout } from './driveStore.ts'
 import { CYLINDERS } from './crank.ts'
+import { newLevels, truckLevels, type LampLevels } from './lamps.ts'
 import { newOil, steeringOil, type SteeringOil } from './hydraulics.ts'
 import { strokeOf, valveLift } from './valves.ts'
 import { GEAR_TEETH } from '../spec.ts'
@@ -102,11 +103,14 @@ export interface BenchReadout {
   steering: SteeringOil & { angles: number[]; share: number }
   /** The test drive's own readout of the same truck (its drawer's match meter, driveline and wheels draw from it). */
   drive: Readout
+  /** The lamps' switches (bits) and what is lit now (sim/lamps.ts). */
+  lamps: number
+  lit: LampLevels
   /** A word on the last thing that happened (a refused gear), or ''. */
   note: string
 }
 
-export function readBench(b: Bench, note = ''): BenchReadout {
+export function readBench(b: Bench, note = '', dark = false): BenchReadout {
   const t = b.truck, box = t.gearbox, line = t.driveline, ch = t.chassis, air = t.air, br = t.brakes, d = t.drive
   const stage = t.engine.brakeActive ? Math.round(d.engineBrake) : 0
   const oil = steeringOil(t, b.handRate, newOil())
@@ -140,7 +144,7 @@ export function readBench(b: Bench, note = ''): BenchReadout {
       braking: t.engine.brakeActive, clutch: t.clutch.torque,
     },
     steering: { ...oil, angles: Array.from({ length: 4 }, (_, i) => ch.steerAngle[i]), share: oil.turns / LOCK_TURNS },
-    drive: driveReadout(t), note,
+    drive: driveReadout(t), lamps: b.driver.sw.lamps, lit: truckLevels(t, dark, newLevels()), note,
   }
 }
 
@@ -154,6 +158,10 @@ export interface BenchOptions {
   crawl: boolean
   /** The parts that carry torque lit (Engine and Driveline views). */
   torqueLight: boolean
+  /** The yard dark (the Lights view). */
+  night: boolean
+  /** The guards fitted. */
+  guards: boolean
 }
 
 /** The Suspension view's crawl, km/h. */
@@ -227,7 +235,7 @@ export function benchView<L extends string>(o: { look: L; options: BenchOptions;
     togglePause: () => set((s) => ({ paused: !s.paused })),
     setOption: (key, value) => {
       set((s) => ({ options: { ...s.options, [key]: value } }))
-      if (key === 'crawl' || key === 'torqueLight') return
+      if (key === 'crawl' || key === 'torqueLight' || key === 'night') return
       if (key === 'assist' && bench) bench.driver.setAssist(value as number)
       else get().restart()
     },
@@ -264,7 +272,7 @@ export function benchView<L extends string>(o: { look: L; options: BenchOptions;
       const now = performance.now() / 1000
       const said = get()
       const note = said.note && said.noteUntil > now ? said.note : ''
-      set({ readout: readBench(bench, note), note })
+      set({ readout: readBench(bench, note, get().options.night), note })
     },
   }))
   return { useStore, bench: () => bench }

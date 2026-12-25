@@ -34,6 +34,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shapes  # noqa: E402  (shape helpers for the detailed model)
+import bodyparts  # noqa: E402  (bumper, guards, lamps, chassis details)
 import cabshell  # noqa: E402  (the styled cab's shell, glass and trim)
 import wheel  # noqa: E402  (the tyre, rim, hub and drum the eight wheels share)
 import powertrain  # noqa: E402  (the V6, clutch and gearbox)
@@ -156,6 +157,8 @@ def materials():
         "interior": material("InteriorTrim", "#6B6E72", roughness=0.75),
         "seal": material("RubberSeal", "#111213", roughness=0.7),
         "mirror": material("MirrorGlass", "#C8D0D6", metallic=1.0, roughness=0.02),
+        "reflector": material("Reflector", "#E4E3DC", metallic=0.55, roughness=0.22),  # a lamp's reflector: what glows when it is lit
+        "gauge_white": material("PlateWhite", "#D9D9D2", roughness=0.5),
         "lens": material("Lens", "#EEF3F6", roughness=0.03, alpha=0.35),
         "bumper": material("BumperSteel", "#2C2F33", metallic=0.35, roughness=0.45),
         "brass": material("Brass", "#B08A45", metallic=0.85, roughness=0.35),
@@ -494,53 +497,21 @@ def frame():
     shapes.join(bm, shapes.set_material(bolts, 1))
     rear = b.mesh_object("RearCrossmember", bm, [m["frame"], m["steel"]], top)
     b.empty("Coupling", T(cx, cy, czz), rear, size=0.15, role="coupling point for a later trailer (TRUCK.md 3.12)")
-    # Front bumper across the frame's front ends (its lower edge as the spec's): pressed steel, chamfered corners, a step
-    # pocket each side, the towing eye recessed in the middle (the spec's length is overall, so nothing stands proud).
-    b.mesh_object("FrontBumper", front_bumper(), [m["bumper"], m["plastic"], m["chrome"], m["seal"]], top, smooth=True)
-    b.mesh_object("LowerGrille", lower_grille(), [m["plastic"], m["mesh"]], top, smooth=True)
+    # Front bumper across the frame's front ends (its lower edge as the spec's), the lamp band above it (the spec's length is to
+    # the bumper; the bull bar, a guard, stands ahead of it).
+    F = front()
+    b.mesh_object("FrontBumper", F.bumper(), [m["bumper"], m["plastic"], m["steel"], m["seal"]], top, smooth=True)
+    b.mesh_object("LowerGrille", F.band(), [m["plastic"], m["mesh"]], top, smooth=True)
+    b.mesh_object("ChassisLines", bodyparts.chassis_lines(RAIL_X, RAIL_W, RAIL_TOP), [m["seal"], m["steel"]], top, smooth=True)
     return b
 
 
 BUMPER_TOP = 1.17
 
 
-def front_bumper():
-    low, fz, half = GEO["bumperLow"], GEO["frontZ"], GEO["width"] / 2 - 0.03
-    top = BUMPER_TOP
-    prof = [(fz - 0.28, low), (fz - 0.05, low), (fz, low + 0.07), (fz, top - 0.05), (fz - 0.03, top), (fz - 0.28, top)]
-    bm = shapes.prism(prof, -half, half)
-    corners = [e for e in bm.edges if all(abs(abs(v.co.x) - half) < 1e-6 and -v.co.y > fz - 0.06 for v in e.verts)]
-    shapes.bevel(bm, 0.14, 1, corners)
-    shapes.bevel(bm, 0.012, 2, [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(30)])
-    cut = bmesh.new()
-    for s in (1, -1):  # step pockets
-        shapes.join(cut, shapes.set_material(shapes.plate(shapes.rounded_rect(0.34, 0.1, 0.03), 0.3, shapes.frame_at((s * 0.82, 1.0, fz), (1, 0, 0), (0, 1, 0)), offset=0.0), 1))
-    shapes.join(cut, shapes.set_material(shapes.plate(shapes.rounded_rect(0.26, 0.16, 0.04), 0.16, shapes.frame_at((0, low + 0.14, fz), (1, 0, 0), (0, 1, 0))), 1))
-    bm = shapes.boolean(bm, cut)
-    for s in (1, -1):  # anti-slip treads in the pockets
-        for k in range(4):
-            shapes.join(bm, shapes.set_material(shapes.box(0.3, 0.006, 0.012, (s * 0.82, 0.955, fz - 0.03 - k * 0.025)), 1))
-    # The towing eye: a pin across a jaw in its recess.
-    shapes.join(bm, shapes.set_material(shapes.torus(0.045, 0.016, shapes.axis_matrix((0, low + 0.14, fz - 0.06), (0, 1, 0)), 20, 8), 2))
-    shapes.join(bm, shapes.set_material(shapes.cylinder((0, low + 0.06, fz - 0.06), (0, low + 0.22, fz - 0.06), 0.012, 10), 2))
-    # Rubber end caps on the chamfers.
-    for s in (1, -1):
-        cap = shapes.frame_at((s * (half - 0.07), (low + top) / 2, fz - 0.07), (s * 0.7, 0, -0.7), (0, 1, 0))
-        shapes.join(bm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.14, top - low - 0.08, 0.03), 0.02, cap, offset=0.01), 3))
-    return bm
-
-
-def lower_grille():
-    """The black apron between the bumper and the cab, slatted, the cooling pack behind it."""
-    fz = CAB_FRONT - 0.06
-    m_ = shapes.frame_at((0, (BUMPER_TOP + CAB_FLOOR) / 2, fz), (1, 0, 0), (0, 1, 0))
-    h = CAB_FLOOR - BUMPER_TOP - 0.01
-    bm = shapes.frame_ring(shapes.rounded_rect(2.2, h, 0.03), shapes.rounded_rect(1.9, h - 0.08, 0.02), 0.04, m_)
-    for k in range(4):
-        v = -h / 2 + 0.06 + k * (h - 0.12) / 3
-        shapes.plate(shapes.rounded_rect(1.88, 0.025, 0.01), 0.04, m_ @ Matrix.Translation((0, v, 0)), bm, offset=-0.01)
-    shapes.join(bm, shapes.set_material(shapes.plate(shapes.rounded_rect(1.9, h - 0.06, 0.02), 0.008, m_, offset=-0.04), 1))
-    return bm
+def front():
+    """The bumper, lamp band and headlamps' shape (bodyparts.py), from the spec's numbers."""
+    return bodyparts.Front(cab_shape(), GEO["frontZ"], GEO["width"] / 2 - 0.03, GEO["bumperLow"], BUMPER_TOP)
 
 
 STEERED = (0, 1)  # axles 1 and 2 (index 0 and 1)
@@ -1145,7 +1116,7 @@ def cab():
     b.mesh_object("CabShell", body, mats, cb, smooth=True)
     glass, seals = C.glazing()
     b.mesh_object("CabGlass", glass, mats, cb)
-    trim = shapes.join(seals, C.grille_insert(), C.visor(), C.wipers(), C.grab_handles(), C.mounts(RAIL_X, RAIL_TOP))
+    trim = shapes.join(seals, C.grille_insert(), C.visor(), C.flares(), C.wipers(), C.grab_handles(), C.roof_fittings(), C.mounts(RAIL_X, RAIL_TOP))
     b.mesh_object("CabTrim", trim, mats, cb, smooth=True)
     # Doors on hinges at their front edges, cut from the same skin.
     for s, side in ((1, "L"), (-1, "R")):
@@ -1154,22 +1125,33 @@ def cab():
         dglass, dseals = C.door_glazing(s)
         b.mesh_object(f"DoorPanel_{side}", shapes.join(doors[s], dseals, C.door_hardware(s)), mats, hinge, smooth=True)
         b.mesh_object(f"DoorGlass_{side}", dglass, mats, hinge)
-        # Mirrors on two arms from the front pillar: a main glass and a wide-angle one below it.
-        x0, z0 = s * CAB_HALF, CAB_FRONT - 0.32
-        xm, zm = s * (CAB_HALF + 0.165), CAB_FRONT - 0.2  # its outer edge inside the width plus 0.25 (the outline test)
-        bmm = shapes.tube_path([(x0, 2.95, z0), (s * (CAB_HALF + 0.09), 2.98, z0 + 0.04), (xm, 2.9, zm)], 0.013, 8)
-        shapes.tube_path([(x0, 2.35, z0), (s * (CAB_HALF + 0.09), 2.38, z0 + 0.04), (xm, 2.48, zm)], 0.013, 8, bmm)
+        # Mirrors on two arms from the front pillar: a main glass and a wide-angle one below it, in one tall housing each; a
+        # kerb mirror over the passenger's door and a small one ahead of the windscreen's corner to see close in front.
+        z0, zm = 3.93, 4.2
+        xm = s * (CAB_HALF + 0.158)  # its outer edge inside the width plus 0.25 (the outline test)
+        at = lambda y, z: s * (C.side_x(y, z) - 0.01)
+        bmm = shapes.tube_path([(at(3.16, z0 - 0.1), 3.16, z0 - 0.1), (s * (CAB_HALF + 0.06), 3.16, zm - 0.08), (xm, 3.1, zm + 0.03), (xm, 2.9, zm + 0.03)], 0.013, 8)
+        shapes.tube_path([(at(2.14, z0), 2.14, z0), (s * (CAB_HALF + 0.07), 2.16, zm - 0.05), (xm, 2.22, zm + 0.03), (xm, 2.42, zm + 0.03)], 0.013, 8, bmm)
         shapes.set_material(bmm, cabshell.PLASTIC)
-        housing = shapes.frame_at((xm, 2.73, zm), (1, 0, 0.25 * s), (0, 1, 0))  # its glass looks back on both sides
-        shapes.join(bmm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.2, 0.36, 0.03), 0.07, housing), cabshell.PLASTIC))
-        shapes.join(bmm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.18, 0.34, 0.025), 0.006, housing, offset=-0.036), len(cabshell.MAT)))
-        wide = shapes.frame_at((xm, 2.42, zm), (1, 0, 0.25 * s), (0, 1, 0))  # its glass looks back on both sides
-        shapes.join(bmm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.2, 0.16, 0.03), 0.06, wide), cabshell.PLASTIC))
-        shapes.join(bmm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.18, 0.14, 0.025), 0.006, wide, offset=-0.031), len(cabshell.MAT)))
+        glass_i = len(cabshell.MAT)
+        for y, h in ((2.77, 0.38), (2.45, 0.19)):
+            housing = shapes.frame_at((xm, y, zm), (1, 0, 0.25 * s), (0, 1, 0))  # its glass looks back on both sides
+            body_ = shapes.plate(shapes.rounded_rect(0.215, h, 0.045), 0.075, housing)
+            shapes.bevel(body_, 0.018, 2, [e for e in body_.edges if all(abs((housing.inverted() @ v.co).z - 0.0375) < 1e-4 for v in e.verts)])
+            shapes.join(bmm, shapes.set_material(body_, cabshell.PLASTIC))
+            shapes.join(bmm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.19, h - 0.025, 0.035), 0.005, housing, offset=-0.038), glass_i))
+        if s < 0:
+            kerb = shapes.frame_at((s * (C.half_at(3.2) + 0.13), 3.2, 3.2), (0, 0, 1), (-s * 0.75, 0.65, 0))
+            shapes.join(bmm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.2, 0.15, 0.04), 0.05, kerb), cabshell.PLASTIC))
+            shapes.join(bmm, shapes.set_material(shapes.tube_path([(s * (C.half_at(3.25) - 0.01), 3.25, 3.2), (s * (C.half_at(3.2) + 0.12), 3.22, 3.2)], 0.012, 8), cabshell.PLASTIC))
+            zf = C.surface(1.0, 3.12)
+            front_m = shapes.frame_at((s * 0.92, 3.0, zf + 0.26), (1, 0, 0), (0, 0.6, 0.8))
+            shapes.join(bmm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.2, 0.13, 0.04), 0.045, front_m), cabshell.PLASTIC))
+            shapes.join(bmm, shapes.set_material(shapes.tube_path([(s * 0.98, 3.17, C.surface(0.98, 3.17) - 0.01), (s * 0.95, 3.15, zf + 0.2), (s * 0.92, 3.03, zf + 0.26)], 0.012, 8), cabshell.PLASTIC))
         b.mesh_object(f"Mirror_{side}", bmm, mats + [m["mirror"]], cb, smooth=True)
     # Inside: dashboard, engine tunnel and mats, seats.
     dash_z = CAB_FRONT - 0.5
-    inside = shapes.join(C.dashboard(dash_z, DRIVER_X), C.tunnel(1.25, CAB_BACK + 0.045))
+    inside = shapes.join(C.dashboard(dash_z, DRIVER_X), C.tunnel())
     b.mesh_object("CabInterior", inside, mats, cb, smooth=True)
     for s, side in ((1, "Driver"), (-1, "Passenger")):
         b.mesh_object(f"Seat_{side}", C.seat(s * DRIVER_X, 2.95, CAB_FLOOR), mats, cb, smooth=True)
@@ -1344,6 +1326,11 @@ def fender(radius, half_angle, width, thick, centre, segments=14, bm=None, lip=0
     return shapes.join(bm, out) if bm is not None else out
 
 
+SPARE_POSTS_Z, SPARE_POST_X = 1.9, 0.6  # the spare wheel carrier's posts, outside the V6's heads
+SIDE_RAIL_Z = (-0.93, 0.6)
+SIDE_RAIL_POSTS = (-0.375, 0.64)
+
+
 def tanks():
     """Fuel tank (right), air tanks (between the rails and two small ones outside the right rail), batteries and the
     silencer (left), the exhaust, the air cleaner and its snorkel behind the cab, the spare wheel raised behind the cab,
@@ -1353,8 +1340,8 @@ def tanks():
     fr = node("Frame")
     low = GEO["clearanceFrame"]
     # Fuel tank: 0.6 x 0.65 x 1.03 m rounded, on two straps from brackets on the rail; a filler, a step plate on top.
-    fz0, fz1 = -0.33, 0.7
-    fx, fy = -0.98, low + 0.325
+    fz0, fz1 = -0.33, 0.62
+    fx, fy = -0.91, low + 0.325
     bm = shapes.rounded_box(0.6, 0.65, fz1 - fz0, (fx, fy, (fz0 + fz1) / 2), r=0.09, segments=4)
     for z in (fz0 + 0.12, fz1 - 0.12):  # swaged ribs pressed round it
         shapes.rounded_box(0.61, 0.66, 0.03, (fx, fy, z), r=0.095, segments=4, bm=bm)
@@ -1375,7 +1362,7 @@ def tanks():
     b.mesh_object("FuelTank", bm, [m["tank"], m["dark"], m["chrome"], m["frame"]], fr, smooth=True)
     brk = bmesh.new()
     for z in (fz0 + 0.28, fz1 - 0.28):
-        shapes.rounded_box(0.34, 0.06, 0.08, (-0.6, RAIL_BOTTOM + 0.02, z), r=0.01, bm=brk)
+        shapes.rounded_box(0.3, 0.06, 0.08, (-0.6, RAIL_BOTTOM + 0.02, z), r=0.01, bm=brk)
         shapes.rounded_box(0.06, 0.32, 0.08, (-0.45 - RAIL_W / 2 - 0.03, RAIL_BOTTOM + 0.15, z), r=0.01, bm=brk)
     b.mesh_object("FuelTankBrackets", brk, m["frame"], fr, smooth=True)
     # Air tanks: two 60 l along the frame between the rails, two 20 l across outside the right rail; straps, drain valves.
@@ -1399,31 +1386,31 @@ def tanks():
     shapes.join(bma, shapes.set_material(hw, 1))
     b.mesh_object("AirTanks", bma, [m["tank"], m["dark"]], fr, smooth=True, note="service front and rear (60 l), parking and auxiliary (20 l)")
     # Batteries ahead of axle 3, in a box with a hinged lid and two latches.
-    bb = shapes.rounded_box(0.5, 0.36, 0.55, (0.95, 0.93, -0.72), r=0.02)
-    shapes.rounded_box(0.53, 0.05, 0.58, (0.95, 1.125, -0.72), r=0.015, bm=bb)
+    bb = shapes.rounded_box(0.5, 0.36, 0.55, (0.92, 0.93, -0.72), r=0.02)
+    shapes.rounded_box(0.53, 0.05, 0.58, (0.92, 1.125, -0.72), r=0.015, bm=bb)
     for z in (-0.88, -0.56):
-        shapes.box(0.012, 0.08, 0.04, (0.95 + 0.255, 1.08, z), bb)
+        shapes.box(0.012, 0.08, 0.04, (0.92 + 0.255, 1.08, z), bb)
     shapes.cylinder((0.7, 1.15, -1.0), (0.7, 1.15, -0.44), 0.012, 8, bb)  # lid hinge
     b.mesh_object("BatteryBox", bb, m["dark"], fr, smooth=True)
     # Silencer and aftertreatment behind axle 2: a drum under a slotted heat shield.
-    sil = shapes.set_material(shapes.capsule_tank((0.96, 0.93, -0.25), (0.96, 0.93, 0.65), 0.25, 28, dome=0.25), 0)
-    shield = shapes.boolean(shapes.cylinder((0.96, 0.93, -0.2), (0.96, 0.93, 0.6), 0.28, 28),
-                            shapes.join(shapes.cylinder((0.96, 0.93, -0.3), (0.96, 0.93, 0.7), 0.265, 28), shapes.box(0.7, 0.4, 1.2, (0.96, 0.93 - 0.2, 0.2))))
+    sil = shapes.set_material(shapes.capsule_tank((0.92, 0.93, -0.25), (0.92, 0.93, 0.56), 0.25, 28, dome=0.25), 0)
+    shield = shapes.boolean(shapes.cylinder((0.92, 0.93, -0.2), (0.92, 0.93, 0.52), 0.28, 28),
+                            shapes.join(shapes.cylinder((0.92, 0.93, -0.3), (0.92, 0.93, 0.7), 0.265, 28), shapes.box(0.7, 0.4, 1.2, (0.92, 0.93 - 0.2, 0.2))))
     slots = bmesh.new()
-    for k in range(9):
+    for k in range(8):
         for a_deg in (20, 50, 80):
             a = math.radians(a_deg)
-            shapes.join(slots, shapes.plate(shapes.rounded_rect(0.05, 0.02, 0.01), 0.08, shapes.frame_at((0.96 + 0.28 * math.cos(a), 0.93 + 0.28 * math.sin(a), -0.12 + k * 0.08), (0, 0, 1), (-math.sin(a), math.cos(a), 0))))
+            shapes.join(slots, shapes.plate(shapes.rounded_rect(0.05, 0.02, 0.01), 0.08, shapes.frame_at((0.92 + 0.28 * math.cos(a), 0.93 + 0.28 * math.sin(a), -0.12 + k * 0.08), (0, 0, 1), (-math.sin(a), math.cos(a), 0))))
     shield = shapes.boolean(shield, slots)
     shapes.join(sil, shapes.set_material(shield, 1))
     b.mesh_object("Silencer", sil, [m["steel"], m["chrome"]], fr, smooth=True)
     # Exhaust from the turbo: down behind the engine, back over the rail, into the silencer; the tailpipe out below,
     # a flexible section near the engine.
-    pts = [(0.0, CRANK_Y + 0.545, 2.1), (0.0, CRANK_Y + 0.545, 2.0), (0.12, 1.6, 1.9), (0.42, 1.38, 1.78), (0.5, 1.33, 1.7), (0.5, 1.33, 0.95), (0.75, 1.2, 0.75), (0.9, 1.12, 0.66)]
+    pts = [(0.0, CRANK_Y + 0.545, 2.1), (0.0, CRANK_Y + 0.545, 2.0), (0.12, 1.6, 1.9), (0.42, 1.38, 1.78), (0.5, 1.33, 1.7), (0.5, 1.33, 0.85), (0.53, 1.31, 0.68), (0.62, 1.24, 0.57), (0.8, 1.1, 0.46)]
     ex = shapes.tube_path(pts, 0.05, 14)
     for k in range(6):
         shapes.torus(0.052, 0.006, shapes.axis_matrix((0.5, 1.33, 1.6 - k * 0.03), (0, 0, 1)), 16, 6, ex)
-    shapes.tube_path([(0.96, 0.75, -0.2), (1.05, 0.68, -0.32), (1.22, 0.66, -0.36)], 0.05, 14, ex)
+    shapes.tube_path([(0.92, 0.75, -0.2), (1.05, 0.68, -0.32), (1.2, 0.66, -0.36)], 0.05, 14, ex)
     b.mesh_object("ExhaustPipe", ex, m["dark"], fr, smooth=True)
     # Air cleaner behind the cab on the right, its snorkel up to the roof (a rain cap on top), the hose to the turbo.
     ax_, az_ = -0.95, 2.22
@@ -1441,15 +1428,17 @@ def tanks():
     spare = b.instance("SpareWheel", node("Tyre_1L"), fr, at)
     b.instance("SpareRim", node("Rim_1L"), spare, at)
     bmc = bmesh.new()
+    pz, px = SPARE_POSTS_Z, SPARE_POST_X
     for s in (1, -1):
-        shapes.tube_path([(s * RAIL_X, RAIL_TOP, sp[2] - 0.25), (s * RAIL_X, sp[1] + 0.3, sp[2] - 0.25)], 0.03, 10, bmc)
-        shapes.tube_path([(s * RAIL_X, RAIL_TOP, sp[2] + 0.25), (s * RAIL_X, sp[1] + 0.3, sp[2] + 0.25)], 0.03, 10, bmc)
-        shapes.tube_path([(s * RAIL_X, sp[1] + 0.3, sp[2] - 0.25), (s * RAIL_X, sp[1] + 0.3, sp[2] + 0.25)], 0.03, 10, bmc)
-    shapes.rounded_box(1.0, 0.05, 0.56, (0, 1.85, sp[2]), r=0.01, bm=bmc)
-    shapes.cylinder((0, 1.85, sp[2]), (0, sp[1], sp[2]), 0.035, 12, bmc)
-    shapes.tube_path([(-RAIL_X, sp[1], sp[2]), (RAIL_X, sp[1], sp[2])], 0.025, 10, bmc)
-    shapes.cylinder((0, sp[1], sp[2] - 0.16), (0, sp[1], sp[2] - 0.24), 0.07, 16, bmc)  # clamp plate on the hub
+        shapes.tube_path([(s * px, RAIL_TOP + 0.01, pz), (s * px, 3.22, pz)], 0.03, 12, bmc)
+        shapes.tube_path([(s * px, 1.52, pz), (s * px, 1.83, sp[2] + 0.06)], 0.022, 10, bmc)
+        shapes.rounded_box(px - RAIL_X + 0.09, 0.022, 0.11, (s * (px + RAIL_X) / 2, RAIL_TOP + 0.012, pz), r=0.005, bm=bmc)  # a foot across the rail's top, clear of the drag link beside it
+    shapes.tube_path([(-px, 3.22, pz), (px, 3.22, pz)], 0.03, 12, bmc)
+    shapes.rounded_box(2 * px + 0.06, 0.035, 0.42, (0, sp[1] - 0.6, sp[2] - 0.03), r=0.01, bm=bmc)
+    shapes.tube_path([(-px, sp[1], pz), (px, sp[1], pz)], 0.028, 12, bmc)
+    shapes.cylinder((0, sp[1], pz), (0, sp[1], sp[2] - 0.12), 0.07, 16, bmc)  # clamp plate on the hub
     b.mesh_object("SpareCarrier", bmc, m["frame"], fr, smooth=True)
+    b.mesh_object("Catwalk", bodyparts.catwalk(RAIL_TOP, 0.62, 1.55), m["steel"], fr)
     # Steps below the doors' back edges, between the wheels of axles 1 and 2: three treads between two stringers.
     for s, side in ((1, "L"), (-1, "R")):
         bms = bmesh.new()
@@ -1470,7 +1459,7 @@ def tanks():
         for zz in (z2 - 0.5, z2 + 0.5):
             shapes.rounded_box(0.04, 0.3, 0.05, (s * 0.6, 1.36, zz), r=0.01, bm=bmg)
             shapes.rounded_box(0.42, 0.03, 0.04, (s * 0.8, 1.5, zz), r=0.01, bm=bmg)
-        shapes.join(bmg, shapes.set_material(shapes.rounded_box(0.6, 0.45, 0.012, (x + s * 0.03, 1.05, z2 - 0.74), r=0.01), 1))
+        shapes.join(bmg, shapes.set_material(shapes.rounded_box(0.6, 0.45, 0.012, (x + s * 0.03, 1.05, z2 - 0.722), r=0.01), 1))
         b.mesh_object(f"Mudguard_2{side}", bmg, [m["plastic"], m["seal"]], fr, smooth=True)
         for i in (2, 3):
             zc = AXLE_Z[i]
@@ -1483,53 +1472,61 @@ def tanks():
     return b
 
 
-def lamp_unit(m_, w, h, bowls, lens_mat, bm=None):
-    """A lamp in a housing, placed by m_ (local Z out): black bezel, chrome reflector bowls with bulbs, a lens over them,
-    the housing behind. Materials: 0 plastic, 1 chrome, 2 lens, 3 bulb (lamp), 4 amber, 5 red."""
-    out = shapes.set_material(shapes.frame_ring(shapes.rounded_rect(w + 0.03, h + 0.03, 0.03), shapes.rounded_rect(w - 0.012, h - 0.012, 0.018), 0.02, m_, offset=0.006), 0)
-    shapes.join(out, shapes.set_material(shapes.plate(shapes.rounded_rect(w, h, 0.02), 0.09, m_, offset=-0.075), 0))
-    for u, r in bowls:
-        bowl = shapes.revolve([(0.0, -0.06), (0.25 * r, -0.058), (0.6 * r, -0.045), (0.9 * r, -0.022), (r, -0.006)], 20, m_ @ Matrix.Translation((u, 0, 0)))
-        shapes.join(out, shapes.set_material(bowl, 1))
-        bulb = bmesh.new()
-        bmesh.ops.create_uvsphere(bulb, u_segments=10, v_segments=6, radius=0.012, matrix=m_ @ Matrix.Translation((u, 0, -0.035)))
-        shapes.join(out, shapes.set_material(bulb, 3))
-    shapes.join(out, shapes.set_material(shapes.plate(shapes.rounded_rect(w - 0.01, h - 0.01, 0.018), 0.006, m_, offset=-0.002), lens_mat))
-    return shapes.join(bm, out) if bm is not None else out
+LAMP_MATERIAL = {"turnL": "amber", "turnR": "amber", "sideL": "amber", "sideR": "amber", "beacon": "amber",
+                 "tail": "tail", "brake": "tail", "rearFog": "tail"}  # the others are clear
 
 
 def lamps():
-    """Only the lamps needed to drive by night (2.8): headlamps (dipped, main), indicators, tail and brake, reversing, a
-    beacon on the roof. Each a unit with its bezel, reflectors, bulbs and lens, set into the cab's openings or the rear bar."""
+    """Every lamp of the plan's table (TRUCK_REVAMP.md 4.6): their cases, and each lamp's lit parts, both sides together, as one
+    `Lit_<kind>` mesh with a `lamp` extra the app lights (src/scene/truckPose.ts). The rear lamp bar and number plate."""
     b = Builder("lamps")
     m = b.m
-    mats = [m["plastic"], m["chrome"], m["lens"], m["lamp"], m["amber"], m["tail"]]
+    mats = [m["plastic"], m["chrome"], m["lens"]]
     cb, fr = node("Cab"), node("Frame")
-    C = cab_shape()
+    C, F = cab_shape(), front()
     rz = GEO["rearZ"] - 0.04
-    for s, side in ((1, "L"), (-1, "R")):
-        cx, cy, w, h = C.headlamp
-        b.mesh_object(f"Headlamp_{side}", lamp_unit(C.front_frame(s * cx, cy), w, h, [(-0.07, 0.06), (0.07, 0.06)], 2), mats, cb, lamp="dipped, main", smooth=True)
-        cx, cy, w, h = C.indicator
-        b.mesh_object(f"Indicator_F{side}", lamp_unit(C.front_frame(s * cx, cy), w, h, [(0, 0.035)], 4), mats, cb, lamp="indicator", smooth=True)
-        back = lambda x, y: shapes.frame_at((x, y, rz), (-1, 0, 0), (0, 1, 0))
-        b.mesh_object(f"TailLamp_{side}", lamp_unit(back(s * 0.98, 0.84), 0.2, 0.11, [(-0.05, 0.04), (0.05, 0.04)], 5), mats, fr, lamp="tail, brake", smooth=True)
-        b.mesh_object(f"Indicator_R{side}", lamp_unit(back(s * 1.17, 0.84), 0.11, 0.11, [(0, 0.04)], 4), mats, fr, lamp="indicator", smooth=True)
-        b.mesh_object(f"ReversingLamp_{side}", lamp_unit(back(s * 0.77, 0.84), 0.11, 0.11, [(0, 0.04)], 2), mats, fr, lamp="reversing", smooth=True)
-    # The rear lamp bar: two pressed channels on brackets from the rear crossmember, open in the middle so the coupling
-    # jaw is free, a blank plate holder on the right.
     bar = bmesh.new()
     for s in (1, -1):
-        shapes.rounded_box(1.05, 0.17, 0.06, (s * 0.725, 0.84, GEO["rearZ"] + 0.02), r=0.012, bm=bar)
+        shapes.rounded_box(1.05, 0.17, 0.05, (s * 0.725, 0.84, GEO["rearZ"] + 0.025), r=0.012, bm=bar)
         shapes.box(0.06, 0.2, 0.25, (s * 0.5, 0.97, GEO["rearZ"] + 0.13), bar)
-    shapes.join(bar, shapes.set_material(shapes.rounded_box(0.42, 0.12, 0.012, (-0.44, 0.84, GEO["rearZ"] - 0.016), r=0.005), 1))
-    b.mesh_object("RearLampBar", bar, [m["frame"], m["chrome"]], fr, smooth=True)
-    # Beacon: a base, a rotating reflector under an amber dome.
-    bz = 3.0
-    beacon = shapes.set_material(shapes.revolve([(0.0, 0.0), (0.1, 0.0), (0.1, 0.03), (0.085, 0.04), (0.0, 0.04)], 24, shapes.axis_matrix((0, CAB_ROOF, bz), (0, 1, 0))), 0)
-    shapes.join(beacon, shapes.set_material(shapes.revolve([(0.0, 0.04), (0.08, 0.04), (0.08, 0.13), (0.07, 0.17), (0.04, 0.19), (0.0, 0.195)], 24, shapes.axis_matrix((0, CAB_ROOF, bz), (0, 1, 0))), 4))
-    shapes.join(beacon, shapes.set_material(shapes.box(0.1, 0.07, 0.02, (0, CAB_ROOF + 0.1, bz)), 1))
-    b.mesh_object("Beacon", beacon, mats, cb, lamp="beacon", smooth=True)
+    shapes.join(bar, shapes.set_material(shapes.rounded_box(0.42, 0.12, 0.012, (-0.44, 0.84, GEO["rearZ"] - 0.012), r=0.005), 1))
+    b.mesh_object("RearLampBar", bar, [m["frame"], m["gauge_white"]], fr, smooth=True)
+    lit, cab_cases, frame_cases = bodyparts.lamp_parts(C, F, rz + 0.025, CAB_ROOF + 0.075)
+    b.mesh_object("LampCases_Cab", cab_cases, mats, cb, smooth=True)
+    b.mesh_object("LampCases", frame_cases, mats, fr, smooth=True)
+    on_cab = ("roof", "beacon", "marker", "cab")
+    for kind, bm in lit.items():
+        if kind in ("sideL", "sideR"):
+            pass  # one of each side's lamps is on the cab, the rest on the frame: near enough to move with the frame
+        b.mesh_object(f"Lit_{kind}", bm, m[LAMP_MATERIAL.get(kind, "reflector")], cb if kind in on_cab else fr, lamp=kind, smooth=True)
+    return b
+
+
+SUMP_GUARD_Y = 0.75
+
+
+def guards():
+    """The guards, fitted as standard and taken off by a switch (`guard` extra; the app hides them and their mass leaves the
+    truck): bull bar with two driving lamps, stone guards, sump plate, side rails, the rack behind the cab."""
+    b = Builder("guards")
+    m = b.m
+    fr = node("Frame")
+    F = front()
+    g = b.empty("Guards", T(0, RAIL_TOP, 1.0), fr, size=0.2, rig="guards", note="fitted as standard; hidden when they are off")
+    dark = [m["bumper"], m["steel"]]
+    b.mesh_object("BullBar", bodyparts.bull_bar(F), dark, g, smooth=True, guard="front")
+    b.mesh_object("StoneGuards", bodyparts.stone_guards(F), dark[:1], g, smooth=True, guard="front")
+    b.mesh_object("SumpGuard", bodyparts.sump_guard(F, SUMP_GUARD_Y), dark[:1], g, guard="sump")
+    b.mesh_object("SideRails", bodyparts.side_rails(SIDE_RAIL_Z, SIDE_RAIL_POSTS), dark, g, smooth=True, guard="side")
+    b.mesh_object("Rack", bodyparts.rack(SPARE_POSTS_Z - 0.055, SPARE_POST_X), dark[:1], g, smooth=True, guard="rack")
+    cases, lit = bmesh.new(), bmesh.new()
+    for x, y in bodyparts.BAR_LAMPS:
+        at = (x, y, bodyparts.BAR_Z + 0.075)
+        shapes.join(cases, bodyparts.round_lamp(at, (0, 0, 1), bodyparts.BAR_LAMP_R, 0.1, False))
+        shapes.join(cases, shapes.set_material(shapes.cylinder((x, 1.3, bodyparts.BAR_Z), (x, y - 0.07, bodyparts.BAR_Z + 0.02), 0.014, 8), 0))
+        shapes.join(lit, bodyparts.round_lamp(at, (0, 0, 1), bodyparts.BAR_LAMP_R, 0.1, True))
+    b.mesh_object("DrivingLamps", cases, [m["plastic"], m["chrome"], m["lens"]], g, smooth=True, guard="front")
+    b.mesh_object("Lit_driving", lit, m["reflector"], g, lamp="driving", smooth=True, guard="front")
     return b
 
 
@@ -1606,6 +1603,7 @@ PIECES = {
     "tanks": tanks,
     "air": air,
     "lamps": lamps,
+    "guards": guards,
     "ballast": ballast,
 }
 
@@ -1938,8 +1936,8 @@ def outline_points():
     dirs += [Vector((x, y, z)).normalized() for x in (1, -1) for y in (1, -1) for z in (1, -1)]
     body_parts = ["CabShell", "FrontBumper", "Rail_L", "Rail_R", "RearCrossmember", "Steps_L", "Steps_R", "FuelTank", "BatteryBox",
                   "Silencer", "AirTanks", "TransferCaseShell", "EngineBlock", "SpareWheel", "Mudguard_2L", "Mudguard_2R", "RearLampBar",
-                  "Trunnion", "Mirror_L", "Mirror_R"]
-    groups = {"body": body_parts, "axle_1": ["AxleHousing_1"], "axle_2": ["AxleHousing_2"], "axle_3": ["AxleHousing_3"],
+                  "Trunnion", "Mirror_L", "Mirror_R", "LowerGrille"]
+    groups = {"body": body_parts, "guards": ["BullBar", "SumpGuard", "SideRails", "Rack"], "axle_1": ["AxleHousing_1"], "axle_2": ["AxleHousing_2"], "axle_3": ["AxleHousing_3"],
               "axle_4": ["AxleHousing_4"], "beam_L": ["BeamSpring_L"], "beam_R": ["BeamSpring_R"]}
     pose()
     out = {}
@@ -2026,7 +2024,7 @@ def write_outline():
         "schemaVersion": 1,
         "note": "The Titan's contact outline (TRUCK.md 3.7), written by blender/build.py from the drawn parts: for each part the "
                 "vertices furthest out along 14 directions. Truck frame (X left, Y up, Z forward, m), the model at rest. 'body' "
-                "points move with the frame; 'axle_N' with axle N; 'beam_L/R' with the bogie's beams. build.check() keeps every "
+                "and 'guards' (while they are fitted) points move with the frame; 'axle_N' with axle N; 'beam_L/R' with the bogie's beams. build.check() keeps every "
                 "point on its drawn part within 1 cm.",
         "points": outline_points(),
     }
@@ -2145,8 +2143,8 @@ def previews():
         render(out / f"titan_{name}.png", cam, c, lens=50 if name != "top" else 45)
     # The rigs at their limits. From above, the cab and what sits over the front axles hidden.
     over = ("Cab", "Door", "Mirror_", "Seat_", "SteeringWheel", "Gauge", "Needle_", "Pedal", "GearLever", "RangeSwitch",
-            "SplitterButton", "HandValve", "LockSwitch", "FrontDriveSwitch", "EngineBrakeStalk", "Beacon", "Headlamp",
-            "Indicator_F", "SpareWheel", "SpareCarrier", "Mudguard_2", "Steps_", "CoolingPack", "Fan")
+            "SplitterButton", "HandValve", "LockSwitch", "FrontDriveSwitch", "EngineBrakeStalk", "LampCases", "Lit_",
+            "Guards", "SpareWheel", "SpareCarrier", "Mudguard_2", "Steps_", "CoolingPack", "Fan")
     show(over, False)
     for steer, side in ((1.0, "left"), (-1.0, "right")):
         pose(steer=steer)
