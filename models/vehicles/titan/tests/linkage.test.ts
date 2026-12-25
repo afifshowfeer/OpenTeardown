@@ -10,6 +10,7 @@ import { test } from 'node:test'
 import { Object3D, Quaternion, Vector3 } from 'three'
 import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { TruckPoser } from '../src/scene/truckPose.ts'
+import { BODY_STEP } from '../src/sim/contracts.ts'
 import { LINK_LENGTH, SteeringLinkage } from '../src/sim/linkage.ts'
 import { LOCK_TURNS, wheelAngles } from '../src/sim/steering.ts'
 import { Truck } from '../src/sim/truck.ts'
@@ -166,7 +167,8 @@ test('the engine, gearbox and propshafts are drawn turning one way, the flywheel
   root.updateMatrixWorld(true)
   const names = ['InputShaft', 'Mainshaft', 'OutputShaft', 'Prop_1_Front', 'Prop_1_Rear', 'Prop_4_Front', 'Prop_4_Rear']
   const before = names.map((n) => node(root, n).getWorldQuaternion(new Quaternion()))
-  poser.pose(truck, 1e-3, 0)
+  truck.step(ground) // the shafts behind the gearbox turn with the wheels, so the truck itself moves on
+  poser.pose(truck, BODY_STEP, 0)
   root.updateMatrixWorld(true)
   names.forEach((n, i) => {
     const turn = node(root, n).getWorldQuaternion(new Quaternion()).multiply(before[i].clone().invert())

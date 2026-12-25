@@ -36,6 +36,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shapes  # noqa: E402  (shape helpers for the detailed model)
 import cabshell  # noqa: E402  (the styled cab's shell, glass and trim)
 import wheel  # noqa: E402  (the tyre, rim, hub and drum the eight wheels share)
+import powertrain  # noqa: E402  (the V6, clutch and gearbox)
+import driveparts  # noqa: E402  (what is inside the transfer case, axles, hubs, brakes, steering box; the air system)
+from pack import pack  # noqa: E402  (makes the finished files smaller)
 
 BLENDER_DIR = Path(__file__).resolve().parent
 PACK = BLENDER_DIR.parent  # models/vehicles/titan
@@ -155,6 +158,17 @@ def materials():
         "mirror": material("MirrorGlass", "#C8D0D6", metallic=1.0, roughness=0.02),
         "lens": material("Lens", "#EEF3F6", roughness=0.03, alpha=0.35),
         "bumper": material("BumperSteel", "#2C2F33", metallic=0.35, roughness=0.45),
+        "brass": material("Brass", "#B08A45", metallic=0.85, roughness=0.35),
+        "lining": material("BrakeLining", "#4A4038", roughness=0.95),
+        "burn": material("Burn", "#FFB25A", roughness=0.6),
+        "fuel": material("FuelLine", "#C2B23A", metallic=0.4, roughness=0.4),
+        "fluid": material("SteeringFluid", "#B8402E", roughness=0.45),
+        "fluid_low": material("SteeringReturn", "#6E3A34", roughness=0.6),
+        "pipe_supply": material("PipeSupply", "#5F666D", roughness=0.5),
+        "pipe_front": material("PipeFront", "#C4473A", roughness=0.5),
+        "pipe_rear": material("PipeRear", "#2F7FC1", roughness=0.5),
+        "pipe_park": material("PipeParking", "#3E9A57", roughness=0.5),
+        "pipe_aux": material("PipeAuxiliary", "#C99A2B", roughness=0.5),
         "webbing": material("Webbing", "#C7861F", roughness=0.85),  # the ballast's ratchet straps
     }
 
@@ -191,6 +205,14 @@ class Builder:
         clear_collection(self.col)
         self.m = materials()
 
+    @staticmethod
+    def put(o, props):
+        for k, v in props.items():
+            if k == "by":  # [[shaft, turns], ...]: Blender's lists hold one type, so two lists
+                o["by"], o["turns"] = [q[0] for q in v], [float(q[1]) for q in v]
+            else:
+                o[k] = v
+
     def link(self, o, parent=None, at=None):
         self.col.objects.link(o)
         if parent is not None:
@@ -207,8 +229,7 @@ class Builder:
         o.empty_display_size = size
         o.empty_display_type = "PLAIN_AXES"
         self.link(o, parent, at if isinstance(at, Matrix) else Matrix.Translation(at))
-        for k, v in props.items():
-            o[k] = v
+        self.put(o, props)
         return o
 
     def mesh_object(self, name, bm, mat, parent=None, at=None, smooth=False, **props):
@@ -233,8 +254,7 @@ class Builder:
             shapes.smooth_by_angle(me, 35 if smooth is True else smooth)
         o = bpy.data.objects.new(name, me)
         self.link(o, parent, at if at is not None else Matrix.Identity(4))
-        for k, v in props.items():
-            o[k] = v
+        self.put(o, props)
         return o
 
     def instance(self, name, mesh_obj, parent, at, **props):
@@ -244,8 +264,7 @@ class Builder:
             bpy.data.objects.remove(old, do_unlink=True)
         o = bpy.data.objects.new(name, mesh_obj.data)
         self.link(o, parent, at)
-        for k, v in props.items():
-            o[k] = v
+        self.put(o, props)
         return o
 
 
@@ -394,7 +413,8 @@ def frame():
     length = RAIL_FRONT - RAIL_REAR
     zc = (RAIL_FRONT + RAIL_REAR) / 2
     yc = (RAIL_TOP + RAIL_BOTTOM) / 2
-    stations = (3.85, 2.15, 0.45, -0.75, -1.15, -2.0, -2.75)  # crossmembers, clear of the axles' travel (provisional)
+    # Crossmembers, clear of the axles' travel (provisional). The one at 2.7 hangs below the rails, under the V6's timing case.
+    stations = (4.15, 2.7, 0.45, -0.75, -1.15, -2.0, -2.75)
     web = 0.012
     for side, name in ((1, "Rail_L"), (-1, "Rail_R")):
         # A C-section: web on the outside, flanges top and bottom; the front end's bottom flange swept up to the bumper,
@@ -428,10 +448,18 @@ def frame():
     inner = 2 * (RAIL_X - RAIL_W / 2)
     bm = bmesh.new()
     for z in stations:
-        h, y = 0.22, RAIL_TOP - 0.13
-        shapes.join(bm, shapes.box(inner, h, 0.01, (0, y, z + 0.055)))
+        low = z == 2.7
+        h, y = (0.08, 0.885) if low else (0.22, RAIL_TOP - 0.13)
+        web_ = shapes.box(inner, h, 0.01, (0, y, z + 0.055))
+        if z == 0.45:  # a window in the web for the shaft from the gearbox to the transfer case
+            web_ = shapes.boolean(web_, shapes.plate(shapes.rounded_rect(0.2, 0.17, 0.05), 0.1, shapes.frame_at((0, 1.085, z + 0.055), (1, 0, 0), (0, 1, 0))))
+        shapes.join(bm, web_)
         for fy in (y + h / 2 - 0.005, y - h / 2 + 0.005):
             shapes.join(bm, shapes.box(inner, 0.01, 0.12, (0, fy, z)))
+        if low:  # its ends turned up to the rails
+            for s in (1, -1):
+                shapes.box(0.012, 0.24, 0.12, (s * (inner / 2 - 0.004), 0.965, z), bm)
+            continue
         for s in (1, -1):
             px = s * (RAIL_X + RAIL_W / 2 - web - 0.005)
             plate = shapes.plate([(-0.17, -0.14), (0.17, -0.14), (0.17, 0.14), (-0.17, 0.14)], 0.01,
@@ -930,26 +958,11 @@ def bogie():
 
 
 # ---- The drive line ------------------------------------------------------------------------------------------------------
-# Along the crank's axis (CRANK_Y, X 0), front to back: engine 2.90 to 1.78, flywheel and clutch to 1.45, the gearbox's
-# splitter, main box and range to 0.62, then the transfer case -0.40 to 0.20 below it. provisional stations.
-ENGINE_FRONT, ENGINE_BACK = 2.9, 1.78
-BELL_BACK = 1.45
-GEARBOX_BACK = 0.62
+# Along the crank's axis (CRANK_Y, X 0), front to back: the V6, flywheel and clutch, the gearbox to 0.84 (powertrain.py), then the
+# transfer case -0.40 to 0.20 below it (driveparts.py). provisional stations.
 TC_FRONT, TC_BACK = 0.2, -0.4
 TC_Y = (GEO["clearanceFrame"], 1.12)
 TC_OUT_Y = 0.7
-MODULE = 0.008  # gear teeth size, m (drawn)
-CENTRES = 0.2  # mainshaft to countershaft, m
-COUNTER_X = CENTRES  # the countershaft beside the mainshaft, on the left, so the case clears axle 2's differential
-COUNTER_Y = CRANK_Y
-INPUT_PAIR = 1.4  # countershaft's headset gear over the input gear (direct split)
-
-
-def gear_pair(ratio):
-    """Radii of a mainshaft gear and its countershaft gear for a main-box ratio through the headset pair."""
-    q = ratio / INPUT_PAIR
-    r_main = CENTRES * q / (1 + q)
-    return r_main, CENTRES - r_main
 
 
 def belt(pulleys, z, width=0.022, thick=0.008):
@@ -989,297 +1002,35 @@ def about(bm, point):
     return at
 
 
+THIS = sys.modules[__name__]
+
+
 def engine():
-    """The engine as task 12 drew it, a straight six: task 13 phase 3 draws the V6 of spec ENGINE_LAYOUT in its place. Block with its ribs, six heads under one cover, sump, flywheel housing, the front end's pulleys and
-    belt, alternator, starter, filters, mounts; turbo and its manifold, intake and the boost crossover, air compressor, fan
-    and the cooling package with its shroud and hoses."""
-    b = Builder("engine")
-    m = b.m
-    dt = b.empty("Drivetrain", T(0, 0, 0), root(), size=0.3)
-    eng = b.empty("Engine", T(0, CRANK_Y, (ENGINE_FRONT + ENGINE_BACK) / 2), dt, size=0.3,
-                  note="the engine's mounts; its crank turns the flywheel (node Flywheel)")
-    F, B_ = ENGINE_FRONT, ENGINE_BACK
-    zl = F - B_
-    zc = (F + B_) / 2
-    pitch = (zl - 0.08) / 6
-    CAS, DARK, STEEL, RUB = 0, 1, 2, 3
-    # Block, between the rails' inner faces: ribs between the cylinders, a skirt rail at the crank line.
-    bm = shapes.rounded_box(0.62, 0.62, zl, (0, CRANK_Y, zc), r=0.025, segments=2)
-    for s in (1, -1):
-        shapes.box(0.016, 0.03, zl - 0.04, (s * 0.314, CRANK_Y - 0.2, zc), bm)
-        for k in range(7):
-            shapes.box(0.012, 0.44, 0.024, (s * 0.313, CRANK_Y + 0.04, B_ + 0.04 + k * pitch), bm)
-    # Six heads, one per cylinder, under one ribbed cover bolted down its flange; the oil filler on top.
-    for k in range(6):
-        shapes.rounded_box(0.58, 0.22, pitch - 0.012, (0, CRANK_Y + 0.42, B_ + 0.04 + (k + 0.5) * pitch), r=0.012, segments=1, bm=bm)
-    cover = shapes.rounded_box(0.5, 0.075, zl - 0.16, (0, CRANK_Y + 0.5675 + 0.004, zc - 0.02), r=0.03, segments=3)
-    shapes.box(0.54, 0.012, zl - 0.12, (0, CRANK_Y + 0.536, zc - 0.02), cover)
-    for k in range(5):
-        shapes.box(0.012, 0.012, zl - 0.3, (-0.16 + k * 0.08, CRANK_Y + 0.608, zc - 0.02), cover)
-    shapes.join(bm, shapes.set_material(cover, DARK))
-    pts = [(s * 0.258, CRANK_Y + 0.542, B_ + 0.1 + k * (zl - 0.24) / 7) for s in (1, -1) for k in range(8)]
-    shapes.join(bm, shapes.set_material(bolt_heads(pts, (0, 1, 0), scale=0.6), STEEL))
-    shapes.join(bm, shapes.set_material(shapes.cylinder((0.12, CRANK_Y + 0.6, zc + 0.3), (0.12, CRANK_Y + 0.63, zc + 0.3), 0.032, 12), STEEL))
-    # Sump between the axles' differentials, its flange and a drain plug on the side.
-    shapes.rounded_box(0.5, 0.16, 0.7, (0, CRANK_Y - 0.39, zc + 0.05), r=0.03, segments=2, bm=bm)
-    shapes.box(0.54, 0.014, 0.74, (0, CRANK_Y - 0.317, zc + 0.05), bm)
-    shapes.join(bm, shapes.set_material(shapes.cylinder((0.25, CRANK_Y - 0.42, zc + 0.3), (0.27, CRANK_Y - 0.42, zc + 0.3), 0.014, 6), STEEL))
-    # Flywheel housing: a bell with a flange.
-    shapes.revolve([(0.0, 0.0), (0.3, 0.0), (0.345, 0.012), (0.345, 0.03), (0.33, 0.035), (0.33, 0.08), (0.0, 0.08)], 32,
-                   shapes.axis_matrix((0, CRANK_Y, B_), (0, 0, -1)), bm)
-    # Front end: timing cover, crank damper and pulley, water pump, the alternator high on the left, one belt round them.
-    shapes.rounded_box(0.5, 0.5, 0.06, (0, CRANK_Y + 0.05, F + 0.03), r=0.02, segments=2, bm=bm)
-    bz = F + 0.11  # the belt's plane, on the crank pulley's groove
-    shapes.join(bm, shapes.set_material(shapes.revolve([(0.0, 0.0), (0.13, 0.0), (0.14, 0.01), (0.14, 0.035), (0.11, 0.04), (0.11, 0.07),
-                                                         (0.04, 0.075), (0.0, 0.075)], 32, shapes.axis_matrix((0, CRANK_Y, F + 0.055), (0, 0, 1))), DARK))
-    wp = (-0.12, CRANK_Y + 0.32, 0.07)
-    shapes.cylinder((wp[0], wp[1], F + 0.06), (wp[0], wp[1], bz - 0.012), 0.05, 16, bm)
-    shapes.join(bm, shapes.set_material(shapes.cylinder((wp[0], wp[1], bz - 0.014), (wp[0], wp[1], bz + 0.014), wp[2], 24), DARK))
-    alt = (0.345, CRANK_Y + 0.45, 0.045)
-    body = shapes.cylinder((alt[0], alt[1], F - 0.14), (alt[0], alt[1], F + 0.03), 0.065, 20)
-    for k in range(4):
-        shapes.torus(0.066, 0.006, shapes.axis_matrix((alt[0], alt[1], F - 0.11 + k * 0.04), (0, 0, 1)), 20, 4, body)
-    shapes.cylinder((alt[0], alt[1], F + 0.03), (alt[0], alt[1], bz - 0.012), 0.012, 8, body)
-    shapes.join(bm, shapes.set_material(body, STEEL))
-    shapes.join(bm, shapes.set_material(shapes.cylinder((alt[0], alt[1], bz - 0.014), (alt[0], alt[1], bz + 0.014), alt[2], 20), DARK))
-    shapes.box(0.12, 0.03, 0.05, (0.26, CRANK_Y + 0.4, F - 0.05), bm)  # its bracket
-    shapes.join(bm, shapes.set_material(belt([(0, CRANK_Y, 0.11), wp, alt], bz), RUB))
-    # Starter on the right of the flywheel housing; oil and fuel filters on the right of the block.
-    st = shapes.cylinder((-0.33, CRANK_Y - 0.2, B_ + 0.01), (-0.33, CRANK_Y - 0.2, B_ + 0.3), 0.058, 16)
-    shapes.cylinder((-0.33, CRANK_Y - 0.13, B_ + 0.06), (-0.33, CRANK_Y - 0.13, B_ + 0.22), 0.028, 12, st)
-    shapes.join(bm, shapes.set_material(st, DARK))
-    for fzz, fh in ((zc + 0.22, 0.2), (zc + 0.35, 0.2), (zc - 0.12, 0.15)):
-        shapes.join(bm, shapes.set_material(shapes.capsule_tank((-0.36, CRANK_Y - 0.1, fzz), (-0.36, CRANK_Y - 0.1 - fh, fzz), 0.044, 16, 0.25), DARK))
-        shapes.box(0.06, 0.03, 0.1, (-0.33, CRANK_Y - 0.08, fzz), bm)
-    # Mounts: brackets from the block and the flywheel housing to the rails, rubber blocks between.
-    for s in (1, -1):
-        for mz in (F - 0.06, B_ - 0.04):
-            shapes.box(0.07, 0.1, 0.12, (s * 0.345, CRANK_Y + 0.0, mz), bm)
-            shapes.join(bm, shapes.set_material(shapes.rounded_box(0.05, 0.1, 0.1, (s * 0.405, CRANK_Y + 0.0, mz), r=0.01), RUB))
-            shapes.box(0.04, 0.14, 0.14, (s * 0.45, CRANK_Y + 0.0, mz), bm)
-    b.mesh_object("EngineBlock", bm, [m["casing"], m["dark"], m["steel"], m["rubber"]], eng, smooth=True)
-    # Exhaust manifold on the left: a port from each head into a log, a stub to the turbine.
-    ty, tz = CRANK_Y + 0.38, zc - 0.05
-    bme = bmesh.new()
-    for k in range(6):
-        pz = B_ + 0.04 + (k + 0.5) * pitch
-        shapes.cylinder((0.285, ty, pz), (0.335, ty - 0.02, pz), 0.032, 10, bme)
-    shapes.cylinder((0.335, ty - 0.02, B_ + 0.08), (0.335, ty - 0.02, F - 0.08), 0.042, 12, bme)
-    shapes.cylinder((0.335, ty, tz), (0.39, ty, tz), 0.05, 12, bme)
-    b.mesh_object("ExhaustManifold", bme, m["dark"], eng, smooth=True)
-    # Turbo: turbine housing, centre housing, compressor housing, about its own axis (it spins).
-    tp = (0.38, ty, tz)
-    bmt = shapes.revolve([(0.0, 0.0), (0.06, 0.0), (0.085, 0.01), (0.092, 0.035), (0.085, 0.07), (0.05, 0.078), (0.05, 0.1),
-                          (0.09, 0.108), (0.106, 0.13), (0.1, 0.165), (0.065, 0.175), (0.065, 0.2), (0.0, 0.2)], 24,
-                         shapes.axis_matrix(tp, (1, 0, 0)))
-    at = about(bmt, (0.48, ty, tz))
-    b.mesh_object("Turbo", bmt, m["steel"], eng, at=at, smooth=True, rig="spin", axis=[1, 0, 0],
-                  note="turbine and compressor wheels (the boost readout's); origin on its shaft")
-    # Intake on the right with a runner to each head; the boost crossover from the compressor over the back of the engine.
-    bmi = shapes.rounded_box(0.1, 0.12, zl - 0.25, (-0.34, CRANK_Y + 0.3, zc), r=0.03, segments=2)
-    for k in range(6):
-        pz = B_ + 0.04 + (k + 0.5) * pitch
-        shapes.cylinder((-0.29, CRANK_Y + 0.36, pz), (-0.32, CRANK_Y + 0.33, pz), 0.03, 10, bmi)
-    shapes.tube_path([(0.5, ty + 0.1, tz), (0.5, 1.8, tz), (0.42, 1.8, B_ + 0.3), (-0.34, 1.8, B_ + 0.3), (-0.34, CRANK_Y + 0.36, B_ + 0.3)],
-                     0.035, 12, bmi)
-    b.mesh_object("IntakeManifold", bmi, m["dark"], eng, smooth=True)
-    # Air compressor, gear-driven off the timing case (air.ts's), low on the left inside the rail's channel: finned head.
-    cp = (0.37, CRANK_Y - 0.12)
-    bmc = shapes.cylinder((cp[0], cp[1], F - 0.15), (cp[0], cp[1], F - 0.45), 0.068, 18)
-    for k in range(5):
-        shapes.torus(0.068, 0.007, shapes.axis_matrix((cp[0], cp[1], F - 0.3 - k * 0.03), (0, 0, 1)), 18, 4, bmc)
-    shapes.box(0.08, 0.07, 0.08, (cp[0] - 0.02, cp[1] + 0.07, F - 0.22), bmc)
-    shapes.tube_path([(cp[0] - 0.02, cp[1] + 0.105, F - 0.22), (cp[0] - 0.02, cp[1] + 0.16, F - 0.22), (cp[0] + 0.07, cp[1] + 0.16, F - 0.3)], 0.012, 8, bmc)
-    b.mesh_object("AirCompressor", bmc, m["casing"], eng, smooth=True)
-    # Fan: hub and nine pitched blades, about its own axis (it spins).
-    fz = F + 0.15
-    fc = (0, CRANK_Y + 0.1, fz)
-    bmf = shapes.revolve([(0.0, -0.05), (0.06, -0.05), (0.09, -0.03), (0.09, 0.03), (0.06, 0.05), (0.0, 0.05)], 24,
-                         shapes.axis_matrix((fc[0], fc[1], fz + 0.03), (0, 0, 1)))
-    base = shapes.axis_matrix((fc[0], fc[1], fz + 0.03), (0, 0, 1))
-    for k in range(9):
-        blade = shapes.plate([(0.085, -0.05), (0.355, -0.09), (0.36, 0.08), (0.085, 0.05)], 0.005, Matrix.Identity(4))
-        shapes.transform(blade, Matrix.Rotation(2 * math.pi * k / 9, 4, "Z") @ Matrix.Rotation(math.radians(26), 4, "X"))
-        shapes.transform(blade, base)
-        shapes.join(bmf, blade)
-    at = about(bmf, fc)
-    b.mesh_object("Fan", bmf, m["dark"], eng, at=at, smooth=True, rig="spin", axis=[0, 0, 1], note="origin on its axis")
-    # Cooling package ahead of the engine, under the cab's floor and between the rails: radiator and charge-air cooler, each
-    # a core in a frame with its tanks; the fan's drum shroud on four struts; top and bottom hoses.
-    bmr = bmesh.new()
-    ry = 1.075
-    for cz, cw, ch, cd in ((3.85, 0.8, 0.71, 0.12), (3.72, 0.76, 0.66, 0.08)):
-        mf = shapes.frame_at((0, ry, cz), (1, 0, 0), (0, 1, 0))
-        shapes.frame_ring(shapes.rounded_rect(cw, ch, 0.02), shapes.rounded_rect(cw - 0.08, ch - 0.14, 0.01), cd, mf, bmr)
-        shapes.join(bmr, shapes.set_material(shapes.plate(shapes.rounded_rect(cw - 0.08, ch - 0.14, 0.01), cd - 0.02, mf), 1))
-        for v in (1, -1):
-            shapes.rounded_box(cw - 0.06, 0.06, cd + 0.02, (0, ry + v * (ch / 2 - 0.035), cz), r=0.015, bm=bmr)
-    # The shroud 1 cm round the blades' tips (0.36 m): axle 1's housing passes under it at full bump (0.15 m).
-    shapes.cylinder((fc[0], fc[1], fz - 0.03), (fc[0], fc[1], fz + 0.13), 0.37, 32, bmr, cap=False)
-    shapes.torus(0.37, 0.012, shapes.axis_matrix((fc[0], fc[1], fz + 0.13), (0, 0, 1)), 32, 6, bmr)
-    for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
-        shapes.cylinder((sx * 0.27, fc[1] + sy * 0.27, fz + 0.13), (sx * 0.34, ry + sy * 0.28, 3.67), 0.012, 6, bmr)
-    shapes.tube_path([(0.3, CRANK_Y + 0.5, F - 0.02), (0.3, 1.63, F + 0.25), (0.3, 1.38, 3.6), (0.3, 1.38, 3.68)], 0.03, 10, bmr)
-    shapes.tube_path([(-0.12, CRANK_Y + 0.32, F + 0.03), (-0.32, 1.0, F + 0.1), (-0.32, 0.8, 3.6), (-0.32, 0.8, 3.68)], 0.03, 10, bmr)
-    b.mesh_object("CoolingPack", bmr, [m["dark"], m["mesh"]], node("Frame"), smooth=True)
-    return b
+    return powertrain.engine(THIS)
 
 
 def gearbox():
-    """Clutch and the 18-speed gearbox, cut open: input shaft and splitter, countershaft, mainshaft gears with the main
-    collar, the range planetary and its collar, the output; the casing round them (the Gearbox view shows it see-through)."""
-    b = Builder("gearbox")
-    m = b.m
-    dt = node("Drivetrain")
-    gb = b.empty("Gearbox", T(0, CRANK_Y, (BELL_BACK + GEARBOX_BACK) / 2), dt, size=0.25,
-                 ratios={"main": GEARBOX["main"], "range": GEARBOX["range"], "split": GEARBOX["split"]})
-    y = CRANK_Y
-    # Flywheel (turns with the crank), the two driven plates (with the input shaft), pressure plates, clutch brake.
-    fw = b.empty("Flywheel", T(0, y, ENGINE_BACK - 0.03), node("Engine"), size=0.1, rig="spin", axis=[0, 0, 1],
-                 note="turns with the crank")
-    b.mesh_object("FlywheelDisc", bm_cyl((0, y, ENGINE_BACK - 0.01), (0, y, ENGINE_BACK - 0.06), 0.26, 28), m["steel"], fw)
-    cl = b.empty("Clutch", T(0, y, ENGINE_BACK - 0.12), gb, size=0.1, rig="spin", axis=[0, 0, 1],
-                 note="the driven plates turn with the input shaft; `ClutchPressure` with the flywheel and slides 2 cm as the pedal frees it")
-    r = CLUTCH["diameter"] / 2
-    bmp = bm_cyl((0, y, ENGINE_BACK - 0.08), (0, y, ENGINE_BACK - 0.095), r, 28)
-    bm_cyl((0, y, ENGINE_BACK - 0.13), (0, y, ENGINE_BACK - 0.145), r, 28, bmp)
-    b.mesh_object("ClutchPlates", bmp, m["trim"], cl)
-    bmq = bm_cyl((0, y, ENGINE_BACK - 0.1), (0, y, ENGINE_BACK - 0.125), r - 0.01, 28)
-    bm_cyl((0, y, ENGINE_BACK - 0.15), (0, y, ENGINE_BACK - 0.19), r + 0.01, 28, bmq)
-    b.mesh_object("ClutchPressure", bmq, m["steel"], fw, rig="slide", axis=[0, 0, -1], travel=0.02)
-    b.mesh_object("ClutchBrake", bm_cyl((0, y, BELL_BACK + 0.06), (0, y, BELL_BACK + 0.04), 0.1, 18), m["collar"], gb,
-                  rig="fixed", note="squeezes the input shaft in the pedal's last 5 %")
-    # Casing: bell, main case, range housing (one node; the view draws it see-through).
-    bmc = bm_cyl((0, y, ENGINE_BACK - 0.08), (0, y, BELL_BACK), 0.33, 32, r1=0.29)
-    shapes.torus(0.33, 0.014, shapes.axis_matrix((0, y, ENGINE_BACK - 0.09), (0, 0, 1)), 32, 6, bmc)  # bell's flange
-    case_front = BELL_BACK + 0.14  # the main case reaches over the splitter pair
-    # The main case, its right side (over axle 2's differential at full bump) 3 cm shallower: only the mainshaft's gears are
-    # there, the countershaft is on the left.
-    shapes.rounded_box(0.44, 0.5, case_front - 0.95, (0.16, y + 0.02, (case_front + 0.95) / 2), r=0.03, segments=2, bm=bmc)
-    shapes.rounded_box(0.24, 0.47, case_front - 0.95, (-0.15, y + 0.035, (case_front + 0.95) / 2), r=0.03, segments=2, bm=bmc)
-    for k in range(6):  # ribs down both sides of the main case
-        rz = 0.99 + k * (case_front - 1.03) / 5
-        for sx in (0.055 + 0.327, 0.055 - 0.327):
-            shapes.box(0.014, 0.42, 0.022, (sx, y + 0.02, rz), bmc)
-    shapes.rounded_box(0.2, 0.012, 0.24, (0.055, y - 0.237, 1.2), r=0.01, bm=bmc)  # the PTO's cover underneath
-    shapes.revolve([(0.0, 0.0), (0.25, 0.0), (0.265, 0.015), (0.265, 0.03), (0.25, 0.035), (0.25, 0.95 - GEARBOX_BACK - 0.04),
-                    (0.0, 0.95 - GEARBOX_BACK - 0.04)], 32, shapes.axis_matrix((0, y, 0.95), (0, 0, -1)), bmc)  # range housing
-    pts = [(0.335 * math.cos(2 * math.pi * (k + 0.5) / 14), y + 0.335 * math.sin(2 * math.pi * (k + 0.5) / 14), ENGINE_BACK - 0.104)
-           for k in range(14)]
-    shapes.join(bmc, bolt_heads(pts, (0, 0, -1), scale=0.7))
-    b.mesh_object("GearboxCase", bmc, m["casing"], gb, role="casing", smooth=True)
-    # Shafts.
-    z_split = BELL_BACK - 0.06
-    inp = b.empty("InputShaft", T(0, y, z_split), gb, size=0.06, rig="spin", axis=[0, 0, 1])
-    b.mesh_object("InputShaftBody", bm_cyl((0, y, ENGINE_BACK - 0.1), (0, y, BELL_BACK - 0.16), 0.03, 12), m["gear"], inp)
-    cs = b.empty("Countershaft", T(COUNTER_X, COUNTER_Y, 1.1), gb, size=0.06, rig="spin", axis=[0, 0, 1],
-                 note=f"turns at the input's speed over {INPUT_PAIR} (direct split) or over {INPUT_PAIR * GEARBOX['split']['hi']:.3f} (overdrive)")
-    b.mesh_object("CountershaftBody", bm_cyl((COUNTER_X, COUNTER_Y, BELL_BACK - 0.02), (COUNTER_X, COUNTER_Y, 0.78), 0.03, 12), m["gear"], cs)
-    ms = b.empty("Mainshaft", T(0, y, 1.0), gb, size=0.06, rig="spin", axis=[0, 0, 1])
-    b.mesh_object("MainshaftBody", bm_cyl((0, y, BELL_BACK - 0.14), (0, y, 0.72), 0.032, 12), m["gear"], ms)
-    # Splitter: two headset pairs (direct and overdrive), the splitter collar between their input gears.
-    split = [("Lo", 1.0, BELL_BACK - 0.08), ("Hi", GEARBOX["split"]["hi"], BELL_BACK - 0.16)]
-    for tag, ratio, z in split:
-        k = INPUT_PAIR * ratio
-        r_in = CENTRES / (1 + k)
-        r_cs = CENTRES - r_in
-        b.mesh_object(f"SplitGear{tag}", bm_toothed(r_in - MODULE, r_in + MODULE, 0.04, max(14, round(2 * r_in / MODULE)), matrix=along((0, y, z)), r_bore=0.034),
-                      m["gear"], inp if tag == "Lo" else ms, rig="spin", axis=[0, 0, 1])
-        b.mesh_object(f"SplitCounter{tag}", bm_toothed(r_cs - MODULE, r_cs + MODULE, 0.04, max(14, round(2 * r_cs / MODULE)), matrix=along((COUNTER_X, COUNTER_Y, z)), r_bore=0.032),
-                      m["gear"], cs)
-    zc_split = BELL_BACK - 0.12
-    b.mesh_object("CollarSplit", bm_toothed(0.05, 0.065, 0.03, 18, matrix=along((0, y, zc_split)), r_bore=0.034), m["collar"], ms,
-                  rig="slide", axis=[0, 0, 1], stations={"lo": 0.025, "hi": -0.025},
-                  note="air-shifted: forward joins the direct headset gear, back the overdrive one")
-    # Main box: L, 1 to 4 and reverse on the mainshaft, each meshing with its countershaft gear (reverse through an idler).
-    stations = {}
-    z = BELL_BACK - 0.26
-    for gear in ("4", "3", "2", "1", "L", "R"):
-        r_m, r_c = gear_pair(GEARBOX["main"][gear])
-        b.mesh_object(f"MainGear_{gear}", bm_toothed(r_m - MODULE, r_m + MODULE, 0.04, max(12, round(2 * r_m / MODULE)), matrix=along((0, y, z)), r_bore=0.034),
-                      m["gear"], ms, rig="spin", axis=[0, 0, 1], ratio=GEARBOX["main"][gear],
-                      note="rides free on the mainshaft until the main collar joins it")
-        if gear == "R":
-            ri = 0.05
-            b.mesh_object("ReverseIdler", bm_toothed(ri - MODULE, ri + MODULE, 0.04, 12, matrix=along((COUNTER_X - 0.08, COUNTER_Y - 0.13, z)), r_bore=0.02), m["gear"], gb,
-                          rig="spin", axis=[0, 0, 1])
-            r_c = CENTRES - r_m  # drawn as if meshing directly; the idler sits beside them
-        b.mesh_object(f"CounterGear_{gear}", bm_toothed(r_c - MODULE, r_c + MODULE, 0.04, max(10, round(2 * r_c / MODULE)), matrix=along((COUNTER_X, COUNTER_Y, z)), r_bore=0.032),
-                      m["gear"], cs)
-        stations[gear] = round(z - 1.0 + 0.035, 4)
-        z -= 0.075
-    stations["N"] = round((stations["2"] + stations["1"]) / 2, 4)
-    b.mesh_object("CollarMain", bm_toothed(0.05, 0.068, 0.025, 18, matrix=along((0, y, 1.0 + stations["N"])), r_bore=0.034), m["collar"], ms,
-                  rig="slide", axis=[0, 0, 1], stations=stations,
-                  note="the main box's dog collar (gearbox.ts's one main collar): at a gear's station it joins that gear to the mainshaft; N between 1 and 2")
-    # Range: a planetary at the back; low holds its ring to the case (3.73), high locks it to the carrier (1.00).
-    zr = 0.8
-    sun = 0.06
-    ring = sun * (GEARBOX["range"]["low"] - 1)
-    planet = (ring - sun) / 2
-    rg = b.empty("RangePlanetary", T(0, y, zr), gb, size=0.08, ratio=GEARBOX["range"])
-    b.mesh_object("RangeSun", bm_toothed(sun - MODULE, sun + MODULE, 0.06, round(2 * sun / MODULE), matrix=along((0, y, zr)), r_bore=0.034), m["gear"], ms,
-                  rig="spin", axis=[0, 0, 1])
-    car = b.empty("RangeCarrier", T(0, y, zr), rg, size=0.06, rig="spin", axis=[0, 0, 1], note="turns with the output")
-    bmcar = bm_cyl((0, y, zr - 0.04), (0, y, zr - 0.055), ring - 0.01, 24)
-    b.mesh_object("RangeCarrierPlate", bmcar, m["steel"], car)
-    for k in range(4):
-        a = 2 * math.pi * k / 4 + math.pi / 4
-        px, py = (sun + planet) * math.cos(a), (sun + planet) * math.sin(a)
-        b.mesh_object(f"RangePlanet_{k + 1}", bm_toothed(planet - MODULE, planet + MODULE, 0.06, max(8, round(2 * planet / MODULE)), matrix=along((px, y + py, zr)), r_bore=0.012),
-                      m["gear"], car, rig="spin", axis=[0, 0, 1], note="turns on its pin in the carrier")
-    b.mesh_object("RangeRing", bm_revolve([(ring + MODULE, -0.03), (ring + 0.03, -0.03), (ring + 0.03, 0.03), (ring + MODULE, 0.03), (ring + MODULE, -0.03)], 40,
-                                          matrix=along((0, y, zr))), m["gear"], rg, rig="spin", axis=[0, 0, 1], note="held by the range collar in low, turns with the carrier in high")
-    b.mesh_object("CollarRange", bm_revolve([(ring - 0.02, -0.015), (ring + 0.045, -0.015), (ring + 0.045, 0.015), (ring - 0.02, 0.015), (ring - 0.02, -0.015)], 32,
-                                            matrix=along((0, y, zr - 0.09))), m["collar"], rg,
-                  rig="slide", axis=[0, 0, 1], stations={"low": 0.03, "high": -0.03},
-                  note="air-shifted synchronised collar: forward holds the ring to the case (low), back locks it to the carrier (high)")
-    out = b.empty("OutputShaft", T(0, y, GEARBOX_BACK), gb, size=0.06, rig="spin", axis=[0, 0, 1])
-    b.mesh_object("OutputFlange", bm_cyl((0, y, zr - 0.05), (0, y, GEARBOX_BACK - 0.04), 0.04, 12), m["gear"], out)
-    b.empty("GearboxOut", T(0, y, GEARBOX_BACK - 0.05), gb, size=0.06, role="propshaft joint")
-    return b
+    return powertrain.gearbox(THIS)
 
 
 def transfer():
-    """Transfer case: drop gears, the centre differential (40:60), its lock and the front drive collar."""
-    b = Builder("transfer")
-    m = b.m
-    dt = node("Drivetrain")
-    y0, y1 = TC_Y
-    zc = (TC_FRONT + TC_BACK) / 2
-    tc = b.empty("TransferCase", T(0, (y0 + y1) / 2, zc), dt, size=0.2, frontShare=SPEC["DRIVELINE"]["centreFront"])
-    # The case: two castings bolted at a split flange, ribbed front and back, hung from the rails on two brackets.
-    yc, h, ln = (y0 + y1) / 2, y1 - y0, TC_FRONT - TC_BACK
-    bm = shapes.rounded_box(0.7, h, ln, (0, yc, zc), r=0.035, segments=2)
-    shapes.rounded_box(0.73, h + 0.03, 0.03, (0, yc, zc), r=0.01, bm=bm)  # the split flange
-    for x in (-0.25, 0.0, 0.25):
-        for fz_, d in ((TC_FRONT, 1), (TC_BACK, -1)):
-            shapes.box(0.025, h - 0.08, 0.012, (x + 0.12, yc, fz_ + d * 0.006), bm)
-    pts = [(x_, y1 + 0.004, zc + 0.015) for x_ in (-0.3, -0.18, -0.06, 0.06, 0.18, 0.3)]
-    pts += [(sx * 0.357, yc + dy, zc + 0.015) for sx in (1, -1) for dy in (-0.15, 0.0, 0.15)]
-    for p_ in pts:
-        shapes.join(bm, shapes.set_material(bolt_heads([p_], (0, 0, 1), scale=0.7), 1))
-    for sx in (1, -1):
-        shapes.box(0.08, 0.1, 0.16, (sx * 0.385, 1.0, zc), bm)
-    b.mesh_object("TransferCaseShell", bm, [m["casing"], m["steel"]], tc, role="casing", smooth=True)
-    b.mesh_object("DropGears", bm_toothed(0.1, 0.115, 0.05, 28, matrix=along((0, 1.0, zc + 0.05)), r_bore=0.03), m["gear"], tc, rig="spin", axis=[0, 0, 1])
-    cd = b.empty("CentreDiff", T(0, TC_OUT_Y, zc), tc, size=0.08, rig="spin", axis=[0, 0, 1])
-    b.mesh_object("CentreDiffCase", bm_sphere((0, TC_OUT_Y, zc), 0.11, None, 16, 8, scale=(1, 1, 1.3)), m["gear"], cd)
-    b.mesh_object("CollarCentreLock", bm_toothed(0.06, 0.075, 0.03, 16, matrix=along((0, TC_OUT_Y, TC_BACK + 0.08)), r_bore=0.03), m["collar"], tc,
-                  rig="slide", axis=[0, 0, 1], stations={"open": 0.0, "locked": 0.03})
-    b.mesh_object("CollarFrontDrive", bm_toothed(0.05, 0.065, 0.03, 16, matrix=along((FRONT_DIFF_X, TC_OUT_Y, TC_FRONT - 0.06)), r_bore=0.03), m["collar"], tc,
-                  rig="slide", axis=[0, 0, 1], stations={"8x4": 0.0, "8x8": -0.03})
-    b.empty("TransferIn", T(0, 1.0, TC_FRONT + 0.04), tc, size=0.06, role="propshaft joint")
-    b.empty("TransferFront", T(FRONT_DIFF_X, TC_OUT_Y, TC_FRONT + 0.04), tc, size=0.06, role="propshaft joint")
-    b.empty("TransferRear", T(0, TC_OUT_Y, TC_BACK - 0.04), tc, size=0.06, role="propshaft joint")
-    for name, at in (("TransferInStub", (0, 1.0, TC_FRONT)), ("TransferFrontStub", (FRONT_DIFF_X, TC_OUT_Y, TC_FRONT)), ("TransferRearStub", (0, TC_OUT_Y, TC_BACK))):
-        sgn = 1 if at[2] > 0 else -1
-        stub = shapes.revolve([(0.0, 0.0), (0.06, 0.0), (0.06, 0.012), (0.045, 0.02), (0.045, 0.04), (0.0, 0.04)], 20,
-                              shapes.axis_matrix(at, (0, 0, sgn)))
-        bolts = [(at[0] + 0.05 * math.cos(a), at[1] + 0.05 * math.sin(a), at[2] + sgn * 0.012) for a in (0.785, 2.356, 3.927, 5.498)]
-        shapes.join(stub, shapes.set_material(bolt_heads(bolts, (0, 0, sgn), scale=0.5), 1))
-        b.mesh_object(name, stub, [m["casing"], m["steel"]], tc, smooth=True)
-    return b
+    return driveparts.transfer(THIS)
+
+
+def axleinsides():
+    return driveparts.axle_insides(THIS)
+
+
+def brakes():
+    return driveparts.brakes(THIS)
+
+
+def steeringinsides():
+    return driveparts.steering_insides(THIS)
+
+
+def air():
+    return driveparts.air(THIS)
 
 
 PROPS = [
@@ -1533,7 +1284,7 @@ def steering():
     bm_box(0.08, 0.02, 0.24, (0.46, RAIL_TOP + 0.01, pivot[2]), bmb)
     shapes.join(bmb, shapes.cylinder((0.5, *pivot[1:]), tuple(pivot), 0.028, 16))  # the sector shaft
     b.mesh_object("SteeringBox", bmb, m["casing"], fr)
-    b.mesh_object("SteeringPump", bm_cyl((0.35, 1.05, 3.0), (0.35, 1.05, 3.12), 0.06, 12), m["casing"], node("Engine"))
+    b.mesh_object("SteeringPump", bm_cyl((0.324, 1.1, 2.665), (0.324, 1.1, 2.775), 0.05, 16), m["casing"], node("Engine"), note="on the front of the timing case, turned by the air compressor's gear")
     arm("PitmanArm", pivot, (("PitmanLow", L["pitmanDrag"]), ("PitmanHigh", L["pitmanRelay"])), "turned by the box; swings about X")
     arm("RelayLever", relay, (("RelayLow", L["relayDrag"]), ("RelayHigh", L["relayIn"])), "swings about X on the left rail, between the front axles")
     b.mesh_object("RelayBracket", merge(bm_box(0.016, 0.16, 0.12, (0.505, relay[1] - 0.06, relay[2])), shapes.cylinder((0.5, relay[1], relay[2]), tuple(relay), 0.024, 16)), m["frame"], fr)
@@ -1657,10 +1408,10 @@ def tanks():
     b.mesh_object("Silencer", sil, [m["steel"], m["chrome"]], fr, smooth=True)
     # Exhaust from the turbo: down behind the engine, back over the rail, into the silencer; the tailpipe out below,
     # a flexible section near the engine.
-    pts = [(0.42, CRANK_Y + 0.3, 2.29), (0.46, 1.38, 2.12), (0.52, 1.33, 1.9), (0.5, 1.33, 0.95), (0.75, 1.2, 0.75), (0.9, 1.12, 0.66)]
+    pts = [(0.0, CRANK_Y + 0.545, 2.1), (0.0, CRANK_Y + 0.545, 2.0), (0.12, 1.6, 1.9), (0.42, 1.38, 1.78), (0.5, 1.33, 1.7), (0.5, 1.33, 0.95), (0.75, 1.2, 0.75), (0.9, 1.12, 0.66)]
     ex = shapes.tube_path(pts, 0.05, 14)
     for k in range(6):
-        shapes.torus(0.052, 0.006, shapes.axis_matrix((0.51, 1.33, 1.7 - k * 0.03), (0, 0, 1)), 16, 6, ex)
+        shapes.torus(0.052, 0.006, shapes.axis_matrix((0.5, 1.33, 1.6 - k * 0.03), (0, 0, 1)), 16, 6, ex)
     shapes.tube_path([(0.96, 0.75, -0.2), (1.05, 0.68, -0.32), (1.22, 0.66, -0.36)], 0.05, 14, ex)
     b.mesh_object("ExhaustPipe", ex, m["dark"], fr, smooth=True)
     # Air cleaner behind the cab on the right, its snorkel up to the roof (a rain cap on top), the hose to the turbo.
@@ -1670,9 +1421,8 @@ def tanks():
     shapes.join(ac, shapes.revolve([(0.0, -0.02), (0.11, -0.02), (0.11, 0.07), (0.08, 0.1), (0.0, 0.11)], 20, shapes.axis_matrix((ax_, 3.42, az_), (0, 1, 0))))
     for yy in (2.05, 2.5):
         shapes.torus(0.162, 0.008, shapes.axis_matrix((ax_, yy, az_), (0, 1, 0)), 24, 6, ac)
-    # The clean-air hose across behind the cab, under the spare wheel, to the turbo's compressor inlet (outboard, left).
-    shapes.tube_path([(ax_, 1.98, az_ - 0.05), (-0.75, 1.93, 1.88), (0.55, 1.93, 1.88), (0.68, 1.62, 2.1), (0.68, CRANK_Y + 0.38, 2.29),
-                      (0.585, CRANK_Y + 0.38, 2.29)], 0.055, 12, ac)
+    # The clean-air hose across behind the cab, under the spare wheel, to the turbo's compressor inlet (in the V6's valley).
+    shapes.tube_path([(ax_, 1.98, az_ - 0.02), (-0.72, 1.9, 2.28), (-0.4, 1.79, 2.35), (-0.05, CRANK_Y + 0.56, 2.41), (0.0, CRANK_Y + 0.545, 2.4), (0.0, CRANK_Y + 0.545, 2.355)], 0.05, 14, ac)
     b.mesh_object("AirCleaner", ac, m["dark"], fr, smooth=True)
     # Spare wheel on a raised carrier behind the cab, clear of the engine below it: the wheels' own tyre and rim.
     sp = (0, 2.45, 2.15)
@@ -1837,9 +1587,13 @@ PIECES = {
     "gearbox": gearbox,
     "transfer": transfer,
     "propshafts": propshafts,
+    "axleinsides": axleinsides,
+    "brakes": brakes,
     "cab": cab,
     "steering": steering,
+    "steeringinsides": steeringinsides,
     "tanks": tanks,
+    "air": air,
     "lamps": lamps,
     "ballast": ballast,
 }
@@ -2054,8 +1808,10 @@ def in_studio(o):
 
 
 def is_sprung_fixed(o):
-    if o.type != "MESH" or in_studio(o) or o.name in MOVING_NAMES or o.name.startswith(("Spring_", "Prop_")):
+    if o.type != "MESH" or in_studio(o) or o.name in MOVING_NAMES or o.name.startswith(("Spring_", "Prop_", "Pipe_Chamber_", "Pipe_Spring_")):
         return False
+    if is_inside(o) and piece_of(o) not in ("Air", "Steeringinsides"):
+        return False  # inside a casing, which is checked itself
     return not any(a.name.startswith(MOVING_ROOTS) for a in ancestors(o))
 
 
@@ -2081,7 +1837,7 @@ def world_bvh(objs):
 def carried(n):
     """The meshes axle n carries: everything under Axle_n but the links, which join it to the frame."""
     root = node(f"Axle_{n}")
-    return [o for o in bpy.data.objects if o.type == "MESH" and o.name not in MOVING_NAMES and root in set(ancestors(o))]
+    return [o for o in bpy.data.objects if o.type == "MESH" and o.name not in MOVING_NAMES and not is_inside(o) and root in set(ancestors(o))]
 
 
 def clearance(min_gap=0.0):
@@ -2108,7 +1864,7 @@ def clearance(min_gap=0.0):
         return all(a[0][k] - reach <= b_[1][k] and b_[0][k] - reach <= a[1][k] for k in range(3))
 
     # An arm on its own shaft: it meets its bearing by design.
-    bearings = {("PitmanArmBody", "SteeringBox"), ("RelayLeverBody", "RelayBracket")}
+    bearings = {("PitmanArmBody", "SteeringBox"), ("PitmanArmBody", "SteeringSector"), ("RelayLeverBody", "RelayBracket")}
 
     def test(movers, label):
         for mv in movers:
@@ -2217,15 +1973,17 @@ def check_outline(path=None):
 
 
 def budget():
-    tris = 0
-    meshes = 0
+    """Triangles and meshes of the model everyone loads, and of the insides."""
+    count = {"triangles": 0, "meshes": 0, "insides": 0, "inside meshes": 0}
     for o in bpy.data.objects:
         if o.type != "MESH" or in_studio(o):
             continue
-        meshes += 1
         o.data.calc_loop_triangles()
-        tris += len(o.data.loop_triangles)
-    return {"triangles": tris, "meshes": meshes, "ok": tris <= 300000 and meshes <= 400}
+        k = ("insides", "inside meshes") if is_inside(o) else ("triangles", "meshes")
+        count[k[0]] += len(o.data.loop_triangles)
+        count[k[1]] += 1
+    count["ok"] = count["triangles"] <= 300000 and count["meshes"] <= 400 and count["insides"] <= 350000
+    return count
 
 
 def check():
@@ -2398,10 +2156,10 @@ def previews():
     pose()
     # Inside: the gearbox cut open (case hidden), the cab with its door open.
     show(("GearboxCase", "Rail_L", "CabShell", "CabInterior", "Seat_", "Door", "Mirror_", "CabGlass", "SpareWheel", "SpareCarrier",
-          "Silencer", "ExhaustPipe", "BatteryBox", "Steps_", "Tyre_2L", "Rim_2L", "Hub_2L", "Drum_2L", "Mudguard_2L", "Turbo", "EngineBlock"), False)
+          "Silencer", "ExhaustPipe", "BatteryBox", "Steps_", "Tyre_2L", "Rim_2L", "Hub_2L", "Drum_2L", "Mudguard_2L", "Turbo", "EngineBlock", "ClutchCover"), False)
     render(out / "gearbox_cutaway.png", (2.2, -1.1, 1.9), (0, -1.05, 1.1), lens=45)
     show(("GearboxCase", "Rail_L", "CabShell", "CabInterior", "Seat_", "Door", "Mirror_", "CabGlass", "SpareWheel", "SpareCarrier",
-          "Silencer", "ExhaustPipe", "BatteryBox", "Steps_", "Tyre_2L", "Rim_2L", "Hub_2L", "Drum_2L", "Mudguard_2L", "Turbo", "EngineBlock"), True)
+          "Silencer", "ExhaustPipe", "BatteryBox", "Steps_", "Tyre_2L", "Rim_2L", "Hub_2L", "Drum_2L", "Mudguard_2L", "Turbo", "EngineBlock", "ClutchCover"), True)
     door = node("Door_L")
     rest = door.matrix_basis.copy()
     door.matrix_basis = rest @ Matrix.Rotation(math.radians(-65), 4, "Z")  # outward (its rig: limitsDeg [-70, 0])
@@ -2421,9 +2179,23 @@ def finish():
 
 
 # Parts nobody sees until a casing is opened: exported to insides.glb, which the page loads only when something shows them
-# (ModelPack.insides). Each named node goes with everything under it.
-INSIDES = ("Flywheel", "Clutch", "ClutchBrake", "InputShaft", "Countershaft", "Mainshaft", "ReverseIdler", "RangePlanetary",
-           "DropGears", "CentreDiff", "CollarCentreLock", "CollarFrontDrive")
+# (ModelPack.insides). Whole pieces, and of the engine, gearbox and transfer case all but their outsides. Each goes with
+# everything under it.
+INSIDE_PIECES = ("Axleinsides", "Brakes", "Steeringinsides", "Air")
+OPENED_PIECES = ("Engine", "Gearbox", "Transfer")
+OUTSIDES = ("Drivetrain", "Engine", "EngineBlock", "ExhaustManifold", "Turbo", "IntakeManifold", "AirCompressor", "FuelPump", "Fan", "CoolingPack",
+            "Gearbox", "GearboxCase", "GearboxOut", "OutputFlange", "RangeCylinder", "SplitCylinder", "ClutchServo",
+            "TransferCase", "TransferCaseShell", "TransferIn", "TransferFront", "TransferRear", "TransferInStub", "TransferFrontStub", "TransferRearStub")
+
+
+def piece_of(o):
+    """The piece an object belongs to, by its collection."""
+    return next((c.name.split(" ", 1)[1] if c.name.startswith("Titan ") else c.name[6:] for c in o.users_collection if c.name.startswith(("Titan ", "Draft_"))), "")
+
+
+def is_inside(o):
+    p_ = piece_of(o)
+    return p_ in INSIDE_PIECES or (p_ in OPENED_PIECES and o.name not in OUTSIDES)
 
 
 def write_glb(path, objects):
@@ -2435,7 +2207,7 @@ def write_glb(path, objects):
                               export_extras=True, export_morph=True, export_animations=False, use_selection=True)
     for o in objects:
         o.select_set(False)
-    return path.stat().st_size
+    return pack(path)
 
 
 def export(render_previews=True):
@@ -2449,10 +2221,11 @@ def export(render_previews=True):
     if STUDIO in bpy.data.collections:
         show_studio(False)
     truck = [o for o in bpy.data.objects if not in_studio(o)]
-    inside = [o for o in truck if o.name in INSIDES or any(a.name in INSIDES for a in ancestors(o))]
-    outside = [o for o in truck if o not in inside]
-    for name in INSIDES:
-        node(name)["under"] = node(name).parent.name  # where the page hangs it in the model
+    inside = [o for o in truck if is_inside(o)]
+    outside = [o for o in truck if not is_inside(o)]
+    for o in inside:
+        if not is_inside(o.parent):
+            o["under"] = o.parent.name  # where the page hangs it in the model
     size = write_glb(PACK / "model.glb", outside)
     inside_size = write_glb(PACK / "insides.glb", inside)
     show(("Ballast",), False)

@@ -225,6 +225,30 @@ export const ENGINE_LAYOUT = {
   ] as readonly { name: string; mass: number; bank: -1 | 0 | 1; at: readonly [number, number, number]; size: readonly [number, number, number] }[],
 }
 
+/**
+ * The valve gear (task 13 phase 3, *provisional*): one camshaft in the valley over the crank, driven gear to gear at half its
+ * speed, twelve lobes, pushrods and rockers; each rocker opens a pair of valves through a bridge. src/sim/valves.ts works out the
+ * lift, blender/powertrain.py grinds the lobes from the same figures. Opening and closing are crank degrees after the top of the
+ * firing stroke; the engine brake opens the exhaust valves a little about that top (compression release).
+ */
+export const VALVE_GEAR = {
+  exhaust: { opens: 135, closes: 370, lift: 0.013 },
+  intake: { opens: 345, closes: 590, lift: 0.012 },
+  brake: { opens: -60, closes: 40, lift: 0.002 },
+  /** The rocker: valve side over pushrod side; its valve arm, m. */
+  rocker: 1.5,
+  valveArm: 0.051,
+  /** The camshaft over the crank's centre line, its lobes' base circle and the followers' rollers, m. */
+  camY: 0.192,
+  camBase: 0.024,
+  roller: 0.011,
+  /** Along the engine from its cylinder's middle: the exhaust and the intake lobe of a right-bank and of a left-bank cylinder, m. */
+  lobes: { right: [-0.04, -0.012], left: [-0.02, 0.008] },
+  /** The pairs of valves along the engine from their cylinder's middle (exhaust −, intake +), and across it, m. */
+  pairZ: 0.03,
+  valveX: 0.032,
+}
+
 /** Turbo (2.2, 3.1). */
 export const TURBO = {
   /** Boost at full load, bar above the air: reached in steady running at each rpm. 2.4 bar from 1,200 rpm. */
@@ -339,6 +363,27 @@ export const GEARBOX = {
   reverseKmh: 2,
 }
 
+/**
+ * The gearbox's teeth (task 13 phase 3, *provisional*): what the drawing turns by. A front box with two countershafts either side of
+ * the mainshaft, and a back box with two more. Each pair is [on the middle shaft, on each countershaft]. In the front box a gear's
+ * ratio is `input` × its pair, reverse through an idler; in the back box the splitter's collar joins the mainshaft to `drive`
+ * (direct) or `splitter` (overdrive), and the range's joins the output to `drive` (high) or `reduction` (low). Chosen by a search
+ * for whole teeth (even on the middle shaft, so both countershafts mesh alike): every ratio within 1.5 % of `GEARBOX`
+ * (tests/insides.test.ts), which stays what is felt.
+ */
+export const GEAR_TEETH = {
+  module: 0.004,
+  /** Mainshaft to countershaft, front and back box, m. */
+  centres: 0.132,
+  auxCentres: 0.13,
+  input: [22, 44],
+  main: { L: [44, 23], 1: [36, 31], 2: [30, 37], 3: [24, 41], 4: [20, 46], R: [28, 16] } as Record<MainGear, readonly [number, number]>,
+  idler: 14,
+  drive: [22, 43],
+  splitter: [24, 40],
+  reduction: [42, 22],
+}
+
 /** The 18 forward gears, 1 to 18, as lever, range and split (2.4's table). */
 export const FORWARD: readonly { gear: number; lever: MainGear; range: Range; split: Split }[] = (() => {
   const out: { gear: number; lever: MainGear; range: Range; split: Split }[] = []
@@ -424,6 +469,21 @@ export const DRIVELINE = {
   diffLoss: 0.01,
   /** Oil churning, N·m per rad/s, per shaft. provisional */
   churning: 0.002,
+}
+
+/**
+ * Teeth behind the gearbox (task 13 phase 4, *provisional*), exact to the ratios above. Transfer case: three equal drop gears; an
+ * epicyclic centre differential whose sun drives the front and whose ring drives the rear, so its teeth set the 40:60 split; three
+ * equal gears across to the front output. Axles: bevel differentials; a hub's sun on the half-shaft, its ring held, its planets
+ * carrying the wheel: 1 + ring / sun = 3.
+ */
+export const DRIVE_TEETH = {
+  drop: 30,
+  centre: { sun: 40, planet: 10, ring: 60, planets: 5 },
+  across: 24,
+  side: 16,
+  spider: 10,
+  hub: { sun: 24, planet: 12, ring: 48, planets: 4 },
 }
 
 /** Axle ratio: crown wheel times hub reduction. */
@@ -757,7 +817,8 @@ export const TARGETS = {
 
 /** Everything above in one object, for the Blender build's JSON export (phase 8). */
 export const TITAN_SPEC = {
-  AXLE_Z, GEOMETRY, BALLAST, MASS, PARTS, ENGINE, ENGINE_LAYOUT, TURBO, ENGINE_BRAKE, CLUTCH, GEARBOX, FORWARD, REVERSE, DRIVELINE, AXLE_RATIO,
+  AXLE_Z, GEOMETRY, BALLAST, MASS, PARTS, ENGINE, ENGINE_LAYOUT, VALVE_GEAR, TURBO, ENGINE_BRAKE, CLUTCH, GEARBOX, GEAR_TEETH, FORWARD, REVERSE,
+  DRIVELINE, DRIVE_TEETH, AXLE_RATIO,
   SUSPENSION, CHASSIS, STEERING, LINKAGE, TYRE, AIR, BRAKES, ELECTRICS, AERO, TARGETS, G,
 }
 

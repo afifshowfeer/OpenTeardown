@@ -306,7 +306,7 @@ test('the model has every node the poser and the cameras name', () => {
   const wanted = [
     'Cab', 'Ballast', 'Seat_Driver', 'SteeringWheel', 'Gearbox', 'Engine', 'PitmanArm', 'RelayLever', 'GearLever',
     'RangeSwitch', 'SplitterButton', 'EngineBrakeStalk', 'FrontDriveSwitch', 'LockSwitch', 'HandValve',
-    'Pedal_Accelerator', 'Pedal_Brake', 'Pedal_Clutch', 'CollarMain', 'CollarSplit', 'CollarRange', 'CollarCentreLock',
+    'Pedal_Accelerator', 'Pedal_Brake', 'Pedal_Clutch', 'CollarMain_34', 'CollarMain_12', 'CollarMain_LR', 'CollarSplit', 'CollarRange', 'CollarCentreLock',
     'CollarFrontDrive', 'Needle_Rpm', 'Needle_Speed', 'Needle_AirFront', 'Needle_AirRear', 'Needle_Fuel', 'Needle_Temp',
     'Beam_L', 'Beam_R',
   ]

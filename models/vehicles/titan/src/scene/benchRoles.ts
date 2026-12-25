@@ -21,21 +21,21 @@ function roleBy(parts: RegExp, casings: RegExp, hidden?: RegExp) {
 }
 
 /** The gearbox on its stand: the box with its clutch and flywheel, the case see-through. */
-export const gearboxRole = roleBy(/^(Gearbox|Clutch|ClutchBrake|Flywheel)$/, /^GearboxCase$/)
+export const gearboxRole = roleBy(/^(Gearbox|Flywheel)$/, /^(GearboxCase|ClutchCover)$/)
 
 export const GEARBOX_LOOKS: Record<GearboxLook, Look> = {
   all: { label: 'The whole box', frame: ['Gearbox', 'Clutch', 'Flywheel'], from: [1, 0.55, 0.35] },
   // From above, so the main collar's travel between the gears shows.
-  main: { label: 'Main box collar', frame: ['CollarMain', 'MainGear_1', 'MainGear_4'], from: [0.35, 1, 0.15] },
-  splitter: { label: 'Splitter', frame: ['CollarSplit', 'SplitGearLo', 'SplitGearHi'], from: [0.8, 0.8, 0.6] },
-  range: { label: 'Range planetary', frame: ['RangePlanetary', 'CollarRange'], from: [0.9, 0.5, -0.7] },
-  clutch: { label: 'Clutch and brake', frame: ['Clutch', 'Flywheel', 'ClutchBrake'], from: [1, 0.45, 0.9] },
+  main: { label: 'Main box collars', frame: ['MainGear_L', 'MainGear_1', 'MainGear_4'], from: [0.35, 1, 0.15] },
+  splitter: { label: 'Splitter', frame: ['CollarSplit', 'SplitterGear', 'DriveGear'], from: [0.8, 0.8, 0.6] },
+  range: { label: 'Range', frame: ['ReductionGear', 'CollarRange', 'DriveGear'], from: [0.9, 0.5, -0.7] },
+  clutch: { label: 'Clutch and brake', frame: ['Clutch', 'Flywheel', 'ReleaseBearing'], from: [1, 0.45, 0.9] },
 }
 
 /** The driveline on rollers: shafts, transfer case, axles' centres and the wheels; the cases see-through. */
 export const drivelineRole = roleBy(
-  /^(Gearbox|Prop_\d|TransferCase|Pinion_\d|ThroughOut_\d|AxleHousing_\d|Wheel_\d[LR])$/,
-  /^(GearboxCase|TransferCaseShell|CentreDiffCase|AxleHousing_\d)$/,
+  /^(Gearbox|Flywheel|Prop_\d|TransferCase|AxleHousing_\d|DiffCarrier_\d|PinionGear_\d|ThroughShaft_\d|InterAxle(Case)?_\d|HalfShaft_\d[LR]|JointFork_\d[LR]|StubShaft_\d[LR]|Hub(Carrier|Ring)_\d[LR]|Wheel_\d[LR])$/,
+  /^(GearboxCase|ClutchCover|TransferCaseShell|AxleHousing_\d|(Tyre|Rim|Drum|Hub)_\d[LR])$/,
 )
 
 export const DRIVELINE_LOOKS: Record<DrivelineLook, Look> = {

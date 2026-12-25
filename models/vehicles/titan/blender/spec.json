@@ -651,6 +651,40 @@
    }
   ]
  },
+ "VALVE_GEAR": {
+  "exhaust": {
+   "opens": 135,
+   "closes": 370,
+   "lift": 0.013
+  },
+  "intake": {
+   "opens": 345,
+   "closes": 590,
+   "lift": 0.012
+  },
+  "brake": {
+   "opens": -60,
+   "closes": 40,
+   "lift": 0.002
+  },
+  "rocker": 1.5,
+  "valveArm": 0.051,
+  "camY": 0.192,
+  "camBase": 0.024,
+  "roller": 0.011,
+  "lobes": {
+   "right": [
+    -0.04,
+    -0.012
+   ],
+   "left": [
+    -0.02,
+    0.008
+   ]
+  },
+  "pairZ": 0.03,
+  "valveX": 0.032
+ },
  "TURBO": {
   "boostFull": {
    "rpm": [
@@ -779,6 +813,54 @@
   "splitMinBar": 5,
   "splitTorque": 100,
   "reverseKmh": 2
+ },
+ "GEAR_TEETH": {
+  "module": 0.004,
+  "centres": 0.132,
+  "auxCentres": 0.13,
+  "input": [
+   22,
+   44
+  ],
+  "main": {
+   "1": [
+    36,
+    31
+   ],
+   "2": [
+    30,
+    37
+   ],
+   "3": [
+    24,
+    41
+   ],
+   "4": [
+    20,
+    46
+   ],
+   "L": [
+    44,
+    23
+   ],
+   "R": [
+    28,
+    16
+   ]
+  },
+  "idler": 14,
+  "drive": [
+   22,
+   43
+  ],
+  "splitter": [
+   24,
+   40
+  ],
+  "reduction": [
+   42,
+   22
+  ]
  },
  "FORWARD": [
   {
@@ -956,6 +1038,24 @@
   },
   "diffLoss": 0.01,
   "churning": 0.002
+ },
+ "DRIVE_TEETH": {
+  "drop": 30,
+  "centre": {
+   "sun": 40,
+   "planet": 10,
+   "ring": 60,
+   "planets": 5
+  },
+  "across": 24,
+  "side": 16,
+  "spider": 10,
+  "hub": {
+   "sun": 24,
+   "planet": 12,
+   "ring": 48,
+   "planets": 4
+  }
  },
  "AXLE_RATIO": 5.8,
  "SUSPENSION": {

@@ -1228,7 +1228,8 @@ pack is still not a ModelPack (phase 9).
 - `Beam_L/R`: `beam` about local X, ±9.8°.
 - `Prop_N`: `prop`, two halves aimed at each other between its `ends` nodes.
 - Links (`DragLink_*`, `TieRod_*`, `RelayLink`, `DamperBody/Rod_*`, `ReactionRod_*`, `RollLink_*`): `link`, `ends`.
-- Collars: `slide` along local Z with `stations` (CollarMain has N).
+- Collars: `slide` along local Z with `stations`. (Task 13 drew the insides again: three main collars, twin countershafts, a V6 with its valve
+  gear, differentials and brakes. Turning parts name their shafts in `by` and `turns`; `src/scene/trains.ts` explains them.)
 - Pedals, doors and the hand valve: `hinge`.
 - `GearLever`: `lever` with its gate.
 - `Needle_*`: `needle`.
