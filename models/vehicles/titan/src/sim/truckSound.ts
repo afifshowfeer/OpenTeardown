@@ -227,6 +227,14 @@ export function truckMix(t: Truck, out: TruckMix = newTruckMix()): TruckMix {
  * in a replay, which runs the same steps). The sound engine plays them and calls `clear`; `reset` after a jump (a reset, a
  * replay's seek) so the jump itself makes no sound.
  */
+/** The one-shot sounds' figures, in the order the physics worker packs them (TRUCK.md phase 5). */
+export const SOUND_KEYS = [
+  'grind', 'knocks', 'collarIn', 'collarOut', 'range', 'split', 'purge', 'springOn', 'springOff', 'locksIn', 'locksOut',
+  'frontIn', 'frontOut', 'clutchBrake', 'release', 'dump',
+] as const
+/** Of those, the ones that are the strongest heard rather than a count or a sum. */
+const STRONGEST = new Set<string>(['grind', 'dump'])
+
 export class SoundEvents {
   /** The strongest gear grind (0 to 1) and how many knocks. */
   grind = 0
@@ -272,6 +280,19 @@ export class SoundEvents {
     this.grind = this.knocks = this.collarIn = this.collarOut = this.range = this.split = this.purge = 0
     this.springOn = this.springOff = this.locksIn = this.locksOut = this.frontIn = this.frontOut = this.clutchBrake = 0
     this.release = this.dump = 0
+  }
+
+  /** These figures into `out` from `at` (the worker's side). */
+  pack(out: Float64Array, at: number) {
+    for (let i = 0; i < SOUND_KEYS.length; i++) out[at + i] = this[SOUND_KEYS[i]]
+  }
+
+  /** Figures packed by `pack` added to these (the page's side: counts and sums added, the strongest kept). */
+  addFrom(src: Float64Array, at: number) {
+    for (let i = 0; i < SOUND_KEYS.length; i++) {
+      const k = SOUND_KEYS[i]
+      this[k] = STRONGEST.has(k) ? Math.max(this[k], src[at + i]) : this[k] + src[at + i]
+    }
   }
 
   /** After a body step: what happened in it. */

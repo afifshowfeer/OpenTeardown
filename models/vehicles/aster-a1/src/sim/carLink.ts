@@ -11,7 +11,8 @@
  * should; the store restarts its chase camera when the frame from the new place is in.
  */
 
-import { Dictionary, FramePacker } from './framePack.ts'
+import { Dictionary, FramePacker } from '@openteardown/drive/sim/framePack.ts'
+import { START_LIMIT_MS, type Port } from '@openteardown/drive/sim/workerPort.ts'
 import { INPUTS, MOVES, type CarCommand, type CarStart, type FromWorker, type ToWorker } from './carProtocol.ts'
 import type { Recording } from './bugRecorder.ts'
 import type { DriveInputs, TestDriveEvent, TestDriveFrame } from './testDrive.ts'
@@ -46,17 +47,9 @@ export interface CarSim {
   setLoad(load: Load): void
 }
 
-/** What carries the messages: a browser `Worker`, or a Node worker thread made to look like one (tests). */
-export interface Port {
-  postMessage(message: unknown, transfer?: Transferable[]): void
-  onmessage: ((e: { data: unknown }) => void) | null
-  /** A browser worker's: its script would not load, or threw outside the message handler. */
-  onerror?: ((e: { message?: string }) => void) | null
-  terminate?(): void
-}
-
-/** How long the worker may take to load the island and answer before the physics run on the page instead, ms (*provisional*). */
-export const START_LIMIT_MS = 15000
+/** What carries the messages, and how long the worker may take to start (both shared at the join: packages/drive). */
+export type { Port }
+export { START_LIMIT_MS }
 
 interface Mirror {
   done: number

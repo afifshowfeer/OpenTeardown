@@ -20,14 +20,11 @@ import { BODY_STEP } from './contracts.ts'
 import { Assist, ASSIST_NAMES } from './assists.ts'
 import { Driver, stepsFor } from './driveHand.ts'
 import { Recording } from './driveRecord.ts'
-import { ENGINE_MESSAGES, EngineEvent } from './engine.ts'
-import { GEAR_MESSAGES } from './gearbox.ts'
-import { AIR_MESSAGES } from './air.ts'
-import { BRAKE_MESSAGES } from './brakes.ts'
-import { CLUTCH_MESSAGES } from './clutch.ts'
-import { DRIVE_MESSAGES } from './driveline.ts'
 import { GEARBOX } from '../spec.ts'
 import { SoundEvents } from './truckSound.ts'
+import { TruckMessages } from './truckMessages.ts'
+import { TruckLink } from './truckLink.ts'
+import type { Port } from '@openteardown/drive/sim/workerPort.ts'
 
 /** Where the world export is served (apps/explorer/worldAssets.ts), as the car's worldData.ts `WORLD_URL` says. */
 export const WORLD_URL = 'worlds/aster-a1/'
@@ -182,7 +179,15 @@ let loading: Promise<void> | null = null
 const carry = { t: 0 }
 let publishAt = 0
 let messageId = 1
-let lastEngineMode = -1
+const messages = new TruckMessages()
+/**
+ * The truck's physics worker (TRUCK.md phase 5, the join; truckLink.ts), when it runs there: `truck` is then the page's
+ * copy, which the worker's frames are copied into. Null: the truck runs on the page (no workers here, `?truckWorker=0`,
+ * or the worker failed).
+ */
+let link: TruckLink | null = null
+/** The page's truck stops waiting for the worker after this long without an answer, ms (*provisional*, as the car's). */
+const WORKER_QUIET_MS = 3000
 /** The live state while a replay plays, and the frame a replay is at. */
 let liveState: Float64Array | null = null
 let replayFrame = 0
@@ -197,6 +202,8 @@ const near = [0, 0]
 export const currentTruck = () => truck
 export const currentDriver = () => driver
 export const currentGround = () => ground
+/** Where the truck's physics run: 'worker' or 'page'. */
+export const physicsWhere = () => (link ? 'worker' : 'page')
 
 type GroundLoader = () => Promise<Ground>
 let loadGround: GroundLoader = async () => {
@@ -284,6 +291,8 @@ export const useDrive = create<DriveState>()(
       cycleTimeScale: () => set((s) => ({ timeScale: SCALES[(SCALES.indexOf(s.timeScale) + 1) % SCALES.length] })),
       startReplay: () => {
         if (!truck || !recording || !ground) return
+        // Every frame the worker has answered read in first: the replay takes the page's truck from where it stands.
+        link?.flush()
         const span = recording.span(truck.time)
         if (!span || span.end - span.start < 1) return get().say('Nothing to replay yet.')
         liveState = truck.snapshot()
@@ -346,7 +355,50 @@ async function start() {
   }
   await loading
   if (!ground || truck) return
-  await rebuild()
+  // Once, however many times the drive is opened meanwhile: two workers started at once left the page reading the other's truck.
+  await (building ??= openWorker().then(() => (truck ? undefined : rebuild())).finally(() => { building = null }))
+}
+/** The worker starting and the first truck being built. */
+let building: Promise<void> | null = null
+
+/** Whether to run the truck in a worker: where there are workers, unless the address says `truckWorker=0`. */
+let useWorker = () => typeof Worker !== 'undefined' && !/[?&]truckWorker=0\b/.test(globalThis.location?.search ?? '')
+
+/** Tests choose (a Node worker thread in a test is truckWorker.test.ts's, not the store's). */
+export function setWorkerChoice(choose: () => boolean) {
+  useWorker = choose
+}
+
+/** Starts the truck's physics worker; on any failure the truck runs on the page. */
+async function openWorker() {
+  if (link || !useWorker()) return
+  useDrive.setState({ sim: { state: 'loading', message: 'Starting the physics…' } })
+  const s = td()
+  try {
+    const w = new Worker(new URL('./truckWorker.ts', import.meta.url), { type: 'module' })
+    const l = await TruckLink.open(w as unknown as Port, { ballast: s.ballast, startCold: s.startCold }, new URL(WORLD_URL, globalThis.location?.href).href)
+    l.sink = { sounds, before: (t) => recording?.before(t), after: linkAfter }
+    l.onError = (m) => console.warn(`The truck's physics worker failed (${m}): the truck runs on the page.`)
+    link = l
+  } catch (e) {
+    console.warn(`The truck's physics worker did not start (${(e as Error).message}): the truck runs on the page.`)
+  }
+}
+
+/** Each frame the worker answered, as the page reads it: recorded for the replay, and what the steps said is said. */
+function linkAfter(t: Truck, from: number, steps: number, said: string[] | null, record: boolean) {
+  if (record) recording?.add(from, steps, t.controls)
+  if (said) for (const text of said) td().say(text)
+}
+
+/** Back to the page: the worker failed or went quiet. The truck goes on from the last frame read. */
+function leaveWorker() {
+  if (!link) return
+  link.close()
+  truck = link.truck
+  link = null
+  messages.reset(truck)
+  sounds.reset(truck)
 }
 
 /** The first words to the driver, said once the island is drawn (so a slow load does not hide them). */
@@ -358,7 +410,10 @@ let welcomeShown: string | null = null
 async function rebuild() {
   if (!ground) return
   const s = td()
-  truck = new Truck({ ballast: s.ballast, startCold: s.startCold })
+  if (link) {
+    link.build({ ballast: s.ballast, startCold: s.startCold })
+    truck = link.truck
+  } else truck = new Truck({ ballast: s.ballast, startCold: s.startCold })
   recording = new Recording(truck.buffer.length)
   driver = new Driver(s.assist)
   driver.sw.antiStall = s.antiStall ? 1 : 0
@@ -377,13 +432,15 @@ function putAt(spot: Spot) {
   const h = simHeading(spot.heading)
   const fits = truck.placeNear(ground, spot.x, spot.y, h, near)
   const x = fits ? near[0] : spot.x, y = fits ? near[1] : spot.y
-  truck.reset(ground, x, y, h, { gear: 0, running: true, parked: true, assist: td().assist })
+  const o = { gear: 0, running: true, parked: true, assist: td().assist }
+  if (link) link.reset(ground, x, y, h, o)
+  else truck.reset(ground, x, y, h, o)
   driver.letGo()
   driver.takeFrom(truck)
   recording?.clear()
   sounds.reset(truck)
   carry.t = 0
-  lastEngineMode = truck.engine.mode
+  messages.reset(truck)
   writePlace()
 }
 
@@ -393,7 +450,9 @@ function putAt(spot: Spot) {
  */
 export function carryTo(x: number, y: number, heading: number) {
   if (!truck || !ground) return
-  truck.reset(ground, x, y, heading, { gear: 0, running: true, parked: true, assist: td().assist })
+  const o = { gear: 0, running: true, parked: true, assist: td().assist }
+  if (link) link.reset(ground, x, y, heading, o)
+  else truck.reset(ground, x, y, heading, o)
   writePlace()
 }
 
@@ -406,25 +465,6 @@ function writePlace() {
   place.y = p[1]
   place.z = p[2]
   place.heading = compass(ch.heading)
-}
-
-/** The messages each part may have for the driver this step (their `event`s). */
-function events(t: Truck, say: (s: string) => void) {
-  const m = (table: Record<number, string>, ev: number) => {
-    const text = ev ? table[ev] : undefined
-    if (text) say(text)
-  }
-  m(GEAR_MESSAGES, t.gearbox.event)
-  m(AIR_MESSAGES, t.air.event)
-  m(BRAKE_MESSAGES, t.brakes.event)
-  m(CLUTCH_MESSAGES, t.clutch.event)
-  m(DRIVE_MESSAGES, t.driveline.event)
-  const mode = t.engine.mode
-  if (mode !== lastEngineMode) {
-    if (lastEngineMode === 2 && mode === 0) say(ENGINE_MESSAGES[t.controls.key === 0 ? EngineEvent.switchedOff : EngineEvent.stalled])
-    if (mode === 2 && lastEngineMode !== -1) say(ENGINE_MESSAGES[EngineEvent.started])
-    lastEngineMode = mode
-  }
 }
 
 /** The most body steps one frame runs (0.1 s): a long frame is not caught up all at once. */
@@ -468,10 +508,19 @@ export function tick(dt: number): boolean {
     return true
   }
   const n = Math.min(MOST_STEPS, stepsFor(simDt, carry))
-  driver.write(n * BODY_STEP, t, t.controls)
+  if (link && (link.failed || link.waitedMs > WORKER_QUIET_MS)) leaveWorker()
+  driver.write(n * BODY_STEP, t, link ? link.controls : t.controls)
   if (driver.note) {
     s.say(driver.note)
     driver.note = ''
+  }
+  if (link) {
+    // The worker runs the steps; the frames it answered are read in (recorded, said, heard: `linkAfter`).
+    link.update(n)
+    physicsMs += (link.physicsMs - physicsMs) * 0.1
+    writePlace()
+    publish(link.truck, now)
+    return n > 0
   }
   recording?.before(t)
   const from = t.time
@@ -480,8 +529,7 @@ export function tick(dt: number): boolean {
   for (let k = 0; k < n; k++) {
     t.step(g)
     sounds.take(t)
-    events(t, say)
-    for (const e of t.events) say(e.kind === 'sea' ? 'Back on dry land.' : 'Set back on its wheels.')
+    messages.after(t, say)
   }
   physicsMs += (performance.now() - p0 - physicsMs) * 0.1
   recording?.add(from, n, t.controls)
@@ -530,6 +578,9 @@ export function readout(t: Truck): Readout {
 
 /** For tests: forgets the drive (the next `open` loads and builds again). */
 export function resetDriveForTests() {
+  link?.close()
+  link = null
+  building = null
   truck = null
   ground = null
   loading = null
@@ -553,7 +604,7 @@ export function openFromUrl(search: string) {
   const p = new URLSearchParams(search)
   const spot = p.get('drive')
   if (spot === null) return
-  ;(globalThis as { __truckDrive?: unknown }).__truckDrive = { useDrive, truck: currentTruck, driver: currentDriver, ground: currentGround, writePlace }
+  ;(globalThis as { __truckDrive?: unknown }).__truckDrive = { useDrive, truck: currentTruck, driver: currentDriver, ground: currentGround, writePlace, physicsWhere }
   const s = td()
   const assist = Number(p.get('assist'))
   if (p.has('assist') && assist >= 0 && assist <= 2) useDrive.setState({ assist })
