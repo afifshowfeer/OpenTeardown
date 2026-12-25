@@ -383,6 +383,10 @@ Below 8 m/s more and more of the slip counts at once, so nothing shakes at walki
 
 Rolling resistance (from the surface, 3.3) and the tyre's self-aligning torque (shown only as a readout) are added.
 
+Where the forces act (task 10 phase 4): each tyre's push reaches the body through its corner at the wheel centre, so it turns
+the body only as much as the arms carry, and the load each tyre feels comes from the car's real mass and centre of mass
+(4.1). The tyre curves themselves did not change in task 10.
+
 ### 4.5 Driveline: engine to the front wheels
 
 The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the test drive it is extended
@@ -428,6 +432,13 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
   pushes square to its dome), one driven into its side is pushed back out of the side. A point that came into a boulder or
   a trunk from beyond its middle (a boulder under the car's rear half, met by the tail) goes back out that way, and one on a
   wall belongs to the length of wall it met, not to the next length round a corner.
+- **Shaped from the drawing** (task 10 phases 2 and 3, `wb/collision.py`, `docs/collision/kinds.md`): solids are no longer
+  placed by hand. The build cuts each solid object of the island into convex pieces (about 7,400 from 60 objects, in
+  `collision.bin`) and each sight into its own (about 5,200 and 33 grids of climbable tops, in `collision_sights.bin`, loaded
+  after the first view); a table of kinds says for each thing whether it is solid, ground, drive-through or movable. So
+  what is drawn is what is felt: doorways, gaps in ruined walls, the gateway and the space under the arches are open where
+  the car fits; steps, plinths, low walls and fallen stones can be climbed; sheep and the rocking stone push back
+  (`world/collision_audit.py` checks drawn against felt; every sight passes a drive from four sides at 20 km/h).
 - **The body against the ground** (world revamp 8B, `src/sim/vehicle.ts` `BODY_OUTLINE`, `tests/bodyContact.test.ts`): the
   six underbody points (the sump, the gearbox, the rear beam, the sills) and about 90 more on the body's lower outline as
   measured from `model.glb` (bumpers and their faces, the front underside and arch liners, the floor and its rails, the

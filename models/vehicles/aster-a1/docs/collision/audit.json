@@ -10,19 +10,20 @@
    "iou": 0.9,
    "gap": 0.1
   },
-  "objects": 443,
+  "objects": 449,
   "verdicts": {
    "drive-through": 5,
-   "passes": 337,
+   "passes": 385,
    "ground": 7,
-   "fails IoU and gap": 44,
-   "fails gap": 19,
-   "nothing felt": 3,
+   "fails gap": 5,
+   "moving": 5,
+   "fails IoU": 1,
+   "animal": 13,
    "movable": 28
   },
-  "solids": 44375,
-  "solidsNotScatter": 7488,
-  "nothingDrawn": 22,
+  "solids": 49465,
+  "solidsNotScatter": 12578,
+  "nothingDrawn": 8,
   "flatMeshes": {
    "WB_concrete": 2,
    "WB_ground_rough": 13,
@@ -325,7 +326,8 @@
     0
    ],
    "solids": 1,
-   "verdict": "passes"
+   "verdict": "passes",
+   "picture": "worst/07.png"
   },
   {
    "object": "scatter outcrop",
@@ -349,7 +351,8 @@
     0
    ],
    "solids": 1,
-   "verdict": "passes"
+   "verdict": "passes",
+   "picture": "worst/08.png"
   },
   {
    "object": "scatter fir",
@@ -373,7 +376,8 @@
     0
    ],
    "solids": 1,
-   "verdict": "passes"
+   "verdict": "passes",
+   "picture": "worst/09.png"
   },
   {
    "object": "scatter fir_young",
@@ -397,7 +401,8 @@
     0
    ],
    "solids": 1,
-   "verdict": "passes"
+   "verdict": "passes",
+   "picture": "worst/10.png"
   },
   {
    "object": "scatter broadleaf",
@@ -761,343 +766,435 @@
   },
   {
    "object": "sight keep",
-   "near": "solid:sight_keep",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -281.0,
+    -282.2,
     137.0
    ],
    "size": [
-    26.8,
-    18.9
+    23.2,
+    16.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.45418684029133066,
-   "iou1": 0.6420849442899322,
-   "gap": null,
-   "uncovered": 0.09470129612156726,
-   "depth": null,
-   "solids": 2,
+   "iou": 0.9629951184352783,
+   "iou1": 0.9987065332587851,
+   "gap": 0.12,
+   "uncovered": 0.00047606903000935137,
+   "depth": 0.04,
+   "solids": 194,
    "from": [
-    "solid:sight_keep@z0"
+    "solid:keep_0"
    ],
    "parts": 1,
-   "key": "sight keep @ -281,137",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/02.png"
+   "moving": false,
+   "animal": false,
+   "key": "sight keep @ -282,137",
+   "verdict": "fails gap",
+   "picture": "worst/06.png",
+   "picture_sight": "sights/keep.png"
   },
   {
    "object": "sight standing_stones",
-   "near": "solid:sight_standing_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -106.2,
     291.9
    ],
    "size": [
-    2.6,
-    2.6
+    2.0,
+    2.3
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7925021795989537,
-   "iou1": 0.9474708171206225,
-   "gap": 0.24,
-   "uncovered": 0.03297872340425532,
-   "depth": 0.12,
+   "iou": 0.9641025641025641,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
    "solids": 1,
    "from": [
-    "solid:sight_standing_stones@z0"
+    "solid:standing_stones_1"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight standing_stones @ -106,292",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/standing_stones_-106_292.png"
   },
   {
    "object": "sight standing_stones",
-   "near": "solid:sight_standing_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -99.4,
     298.2
    ],
    "size": [
-    2.3,
-    2.3
+    2.0,
+    2.0
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.8943181818181818,
-   "iou1": 0.9856028794241152,
-   "gap": 0.16,
-   "uncovered": 0.044902912621359224,
-   "depth": 0.08,
+   "iou": 0.9614935822637106,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
    "solids": 1,
    "from": [
-    "solid:sight_standing_stones@z0"
+    "solid:standing_stones_2"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight standing_stones @ -99,298",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/standing_stones_-99_298.png"
   },
   {
    "object": "sight standing_stones",
-   "near": "solid:sight_standing_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -90.2,
-    300.7
+    -90.3,
+    300.6
    ],
    "size": [
-    2.9,
-    2.9
+    2.2,
+    2.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7014725568942436,
-   "iou1": 0.8788355625491738,
-   "gap": 0.4,
-   "uncovered": 0.060089686098654706,
-   "depth": 0.12,
-   "solids": 1,
-   "from": [
-    "solid:sight_standing_stones@z0"
-   ],
-   "parts": 1,
-   "key": "sight standing_stones @ -90,301",
-   "verdict": "fails IoU and gap"
-  },
-  {
-   "object": "sight standing_stones",
-   "near": "solid:sight_standing_stones",
-   "source": "sights_near.glb",
-   "at": [
-    -83.1,
-    306.9
-   ],
-   "size": [
-    2.5,
-    2.7
-   ],
-   "written": "solid",
-   "drawn": true,
-   "cell": 0.04,
-   "iou": 0.6892464013547841,
-   "iou1": 0.8927318295739348,
-   "gap": 0.16,
-   "uncovered": 0.16427104722792607,
-   "depth": 0.32,
-   "solids": 1,
-   "from": [
-    "solid:sight_standing_stones@z0"
-   ],
-   "parts": 1,
-   "key": "sight standing_stones @ -83,307",
-   "verdict": "fails IoU and gap"
-  },
-  {
-   "object": "sight standing_stones",
-   "near": "solid:sight_standing_stones",
-   "source": "sights_near.glb",
-   "at": [
-    -73.4,
-    310.9
-   ],
-   "size": [
-    3.0,
-    3.0
-   ],
-   "written": "solid",
-   "drawn": true,
-   "cell": 0.04,
-   "iou": 0.6688353936239427,
-   "iou1": 0.8619883040935673,
-   "gap": 0.36,
-   "uncovered": 0.0009718172983479105,
+   "iou": 0.9729257641921397,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0008968609865470852,
    "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_standing_stones@z0"
+    "solid:standing_stones_3"
    ],
    "parts": 1,
-   "key": "sight standing_stones @ -73,311",
-   "verdict": "fails IoU and gap"
+   "moving": false,
+   "animal": false,
+   "key": "sight standing_stones @ -90,301",
+   "verdict": "passes",
+   "picture_sight": "sights/standing_stones_-90_301.png"
   },
   {
    "object": "sight standing_stones",
-   "near": "solid:sight_standing_stones",
+   "near": "",
+   "source": "sights_near.glb",
+   "at": [
+    -83.2,
+    306.8
+   ],
+   "size": [
+    1.9,
+    2.6
+   ],
+   "written": "solid",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.9577187807276303,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
+   "solids": 1,
+   "from": [
+    "solid:standing_stones_4"
+   ],
+   "parts": 1,
+   "moving": false,
+   "animal": false,
+   "key": "sight standing_stones @ -83,307",
+   "verdict": "passes",
+   "picture_sight": "sights/standing_stones_-83_307.png"
+  },
+  {
+   "object": "sight standing_stones",
+   "near": "",
+   "source": "sights_near.glb",
+   "at": [
+    -73.4,
+    311.0
+   ],
+   "size": [
+    2.4,
+    2.2
+   ],
+   "written": "solid",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.9671052631578947,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
+   "solids": 1,
+   "from": [
+    "solid:standing_stones_5"
+   ],
+   "parts": 1,
+   "moving": false,
+   "animal": false,
+   "key": "sight standing_stones @ -73,311",
+   "verdict": "passes",
+   "picture_sight": "sights/standing_stones_-73_311.png"
+  },
+  {
+   "object": "sight standing_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -63.5,
     314.6
    ],
    "size": [
-    2.3,
-    2.3
+    1.8,
+    2.0
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7903430749682337,
-   "iou1": 0.9559971611071683,
-   "gap": 0.16,
-   "uncovered": 0.04160246533127889,
-   "depth": 0.12,
+   "iou": 0.9515418502202643,
+   "iou1": 1.0,
+   "gap": 0.08,
+   "uncovered": 0.0015408320493066256,
+   "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_standing_stones@z0"
+    "solid:standing_stones_6"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight standing_stones @ -64,315",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/standing_stones_-64_315.png"
   },
   {
    "object": "sight standing_stones",
-   "near": "solid:sight_standing_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -54.5,
-    320.7
+    320.6
    ],
    "size": [
-    2.5,
-    2.5
+    2.0,
+    1.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7073170731707317,
-   "iou1": 0.8906593406593407,
-   "gap": 0.32,
-   "uncovered": 0.0575,
-   "depth": 0.08,
+   "iou": 0.9684848484848485,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.00125,
+   "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_standing_stones@z0"
+    "solid:standing_stones_7"
    ],
    "parts": 1,
-   "key": "sight standing_stones @ -54,321",
-   "verdict": "fails IoU and gap"
+   "moving": false,
+   "animal": false,
+   "key": "sight standing_stones @ -55,321",
+   "verdict": "passes",
+   "picture_sight": "sights/standing_stones_-54_321.png"
   },
   {
    "object": "sight standing_stones",
-   "near": "solid:sight_standing_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -38.7,
-    325.1
+    325.0
    ],
    "size": [
-    3.1,
-    3.0
+    3.0,
+    2.7
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.687434554973822,
-   "iou1": 0.879304995345951,
-   "gap": 0.2,
-   "uncovered": 0.1631612492033142,
-   "depth": 0.4,
+   "iou": 0.9560707748627212,
+   "iou1": 1.0,
+   "gap": 0.08,
+   "uncovered": 0.0012746972594008922,
+   "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_standing_stones@z0"
+    "solid:standing_stones_8"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight standing_stones @ -39,325",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/standing_stones_-39_325.png"
   },
   {
    "object": "sight lighthouse",
-   "near": "solid:sight_lighthouse",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -441.2,
-    498.2
+    -441.3,
+    499.0
    ],
    "size": [
-    15.9,
-    15.8
+    15.6,
+    14.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.1453162566620044,
-   "iou1": 0.2761463862393742,
-   "gap": null,
-   "uncovered": 0.06675277402688898,
-   "depth": 0.36,
-   "solids": 1,
+   "iou": 0.8213188798554653,
+   "iou1": 0.9883940085308998,
+   "gap": 0.28,
+   "uncovered": 0.016230253191949793,
+   "depth": 0.08,
+   "solids": 131,
    "from": [
-    "solid:sight_lighthouse@z0"
+    "solid:lighthouse_9"
    ],
    "parts": 1,
-   "key": "sight lighthouse @ -441,498",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/05.png"
+   "moving": false,
+   "animal": false,
+   "key": "sight lighthouse @ -441,499",
+   "verdict": "fails gap",
+   "picture": "worst/02.png",
+   "picture_sight": "sights/lighthouse_-441_499.png"
   },
   {
    "object": "sight lighthouse",
-   "near": "solid:sight_lighthouse",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -465.4,
+    -466.2,
+    485.7
+   ],
+   "size": [
+    18.2,
+    7.2
+   ],
+   "written": "solid",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.9797233574347689,
+   "iou1": 0.9996559481275639,
+   "gap": 0.08,
+   "uncovered": 0.0007214428857715431,
+   "depth": 0.08,
+   "solids": 70,
+   "from": [
+    "solid:lighthouse_10"
+   ],
+   "parts": 1,
+   "moving": false,
+   "animal": false,
+   "key": "sight lighthouse @ -466,486",
+   "verdict": "passes",
+   "picture_sight": "sights/lighthouse_-466_486.png"
+  },
+  {
+   "object": "sight lighthouse",
+   "near": "",
+   "source": "sights_near.glb",
+   "at": [
+    -457.3,
     485.8
    ],
    "size": [
-    23.0,
-    7.5
+    2.9,
+    2.9
    ],
-   "written": "solid",
+   "written": "drive-through",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.5626810976649054,
-   "iou1": 0.7401903307610503,
-   "gap": 1.92,
-   "uncovered": 0.0494757300189553,
-   "depth": 0.88,
-   "solids": 11,
-   "from": [
-    "solid:sight_lighthouse@z0"
-   ],
-   "parts": 2,
-   "key": "sight lighthouse @ -465,486",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/09.png"
+   "iou": 0.0,
+   "iou1": 0.0,
+   "gap": 0.0,
+   "uncovered": 1.0,
+   "depth": null,
+   "solids": 0,
+   "from": [],
+   "parts": 1,
+   "moving": true,
+   "animal": false,
+   "key": "sight lighthouse @ -457,486",
+   "verdict": "moving",
+   "picture_sight": "sights/lighthouse_-457_486.png"
   },
   {
    "object": "sight ship_bow",
-   "near": "solid:sight_ship_bow",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -515.7,
-    -502.1
+    -517.1,
+    -502.4
    ],
    "size": [
-    23.0,
-    31.6
+    19.2,
+    27.6
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.08994236846997583,
-   "iou1": 0.18334974025087963,
-   "gap": null,
-   "uncovered": 0.17145373587121399,
-   "depth": 1.4000000000000001,
-   "solids": 4,
+   "iou": 0.9358064193580642,
+   "iou1": 0.9993543388429752,
+   "gap": 0.08,
+   "uncovered": 0.004785197788175244,
+   "depth": 0.08,
+   "solids": 217,
    "from": [
-    "solid:sight_ship_bow@z0"
+    "solid:ship_bow_12"
    ],
-   "parts": 8,
-   "key": "sight ship_bow @ -516,-502",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/03.png"
+   "parts": 1,
+   "moving": false,
+   "animal": false,
+   "key": "sight ship_bow @ -517,-502",
+   "verdict": "passes",
+   "picture_sight": "sights/ship_bow_-517_-502.png"
+  },
+  {
+   "object": "sight ship_bow",
+   "near": "",
+   "source": "sights_near.glb",
+   "at": [
+    -521.2,
+    -512.2
+   ],
+   "size": [
+    4.6,
+    3.0
+   ],
+   "written": "drive-through",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.0,
+   "iou1": 0.0,
+   "gap": 0.0,
+   "uncovered": 1.0,
+   "depth": null,
+   "solids": 0,
+   "from": [],
+   "parts": 7,
+   "moving": true,
+   "animal": false,
+   "key": "sight ship_bow @ -521,-512",
+   "verdict": "moving",
+   "picture_sight": "sights/ship_bow_-521_-512.png"
   },
   {
    "object": "sight sea_arch",
@@ -1111,45 +1208,56 @@
     94.0,
     55.0
    ],
-   "written": "drive-through",
+   "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.0,
-   "iou1": 0.0,
-   "gap": 0.0,
-   "uncovered": 1.0,
+   "iou": 0.7993380365008824,
+   "iou1": 0.893941995750485,
+   "gap": 0.08,
+   "uncovered": 0.19768086641182042,
    "depth": null,
-   "solids": 0,
-   "from": [],
+   "solids": 161,
+   "from": [
+    "solid:sea_arch_20"
+   ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight sea_arch @ -627,-105",
-   "verdict": "nothing felt"
+   "verdict": "fails IoU",
+   "picture": "worst/01.png",
+   "picture_sight": "sights/sea_arch_-627_-105.png"
   },
   {
    "object": "sight sea_arch",
    "near": "",
    "source": "sights_near.glb",
    "at": [
-    -675.4,
+    -675.3,
     -101.5
    ],
    "size": [
     9.6,
-    4.3
+    4.4
    ],
-   "written": "drive-through",
+   "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.0,
-   "iou1": 0.0,
-   "gap": 0.0,
-   "uncovered": 1.0,
-   "depth": null,
-   "solids": 0,
-   "from": [],
+   "iou": 0.6091476091476091,
+   "iou1": 0.9987080103359173,
+   "gap": 0.08,
+   "uncovered": 0.006779661016949152,
+   "depth": 0.04,
+   "solids": 36,
+   "from": [
+    "solid:sea_arch_21"
+   ],
    "parts": 1,
-   "key": "sight sea_arch @ -675,-102",
-   "verdict": "nothing felt"
+   "moving": false,
+   "animal": false,
+   "key": "sight sea_arch @ -675,-101",
+   "verdict": "passes",
+   "picture_sight": "sights/sea_arch_-675_-102.png"
   },
   {
    "object": "sight swan_pond",
@@ -1174,518 +1282,691 @@
    "solids": 0,
    "from": [],
    "parts": 5,
+   "moving": true,
+   "animal": false,
    "key": "sight swan_pond @ -118,-445",
-   "verdict": "nothing felt"
+   "verdict": "moving",
+   "picture_sight": "sights/swan_pond.png"
   },
   {
    "object": "sight ship_stern",
    "near": "",
    "source": "sights_near.glb",
    "at": [
-    258.7,
-    -536.3
+    261.0,
+    -539.2
    ],
    "size": [
-    28.2,
-    21.3
+    23.3,
+    14.4
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.12913378845642345,
-   "iou1": 0.24769906392143445,
-   "gap": null,
-   "uncovered": 0.07515420899854862,
-   "depth": 0.64,
-   "solids": 2,
+   "iou": 0.9535681937359965,
+   "iou1": 0.9999267935578331,
+   "gap": 0.08,
+   "uncovered": 0.0032389874426948374,
+   "depth": 0.08,
+   "solids": 267,
    "from": [
-    "solid:sight_ship_stern@z0"
+    "solid:ship_stern_32"
    ],
-   "parts": 5,
-   "key": "sight ship_stern @ 259,-536",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/04.png"
+   "parts": 1,
+   "moving": false,
+   "animal": false,
+   "key": "sight ship_stern @ 261,-539",
+   "verdict": "passes",
+   "picture_sight": "sights/ship_stern_261_-539.png"
+  },
+  {
+   "object": "sight ship_stern",
+   "near": "",
+   "source": "sights_near.glb",
+   "at": [
+    268.3,
+    -540.3
+   ],
+   "size": [
+    2.9,
+    4.6
+   ],
+   "written": "drive-through",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.0,
+   "iou1": 0.0,
+   "gap": 0.0,
+   "uncovered": 1.0,
+   "depth": null,
+   "solids": 0,
+   "from": [],
+   "parts": 4,
+   "moving": true,
+   "animal": false,
+   "key": "sight ship_stern @ 268,-540",
+   "verdict": "moving",
+   "picture_sight": "sights/ship_stern_268_-540.png"
   },
   {
    "object": "sight windmill",
-   "near": "solid:sight_windmill",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     566.0,
     -489.0
    ],
    "size": [
-    11.0,
+    11.1,
     11.1
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.3169672488668904,
-   "iou1": 0.5134422924616603,
-   "gap": 1.84,
-   "uncovered": 0.18312887933141098,
-   "depth": 0.32,
-   "solids": 1,
+   "iou": 0.9479668529581807,
+   "iou1": 0.9976503759398496,
+   "gap": 0.12,
+   "uncovered": 0.00035563684397703604,
+   "depth": 0.04,
+   "solids": 41,
    "from": [
-    "solid:sight_windmill@z0"
+    "solid:windmill_37"
    ],
-   "parts": 2,
+   "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight windmill @ 566,-489",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/08.png"
+   "verdict": "fails gap",
+   "picture": "worst/05.png",
+   "picture_sight": "sights/windmill_566_-489.png"
+  },
+  {
+   "object": "sight windmill",
+   "near": "",
+   "source": "sights_near.glb",
+   "at": [
+    565.9,
+    -488.8
+   ],
+   "size": [
+    2.6,
+    6.7
+   ],
+   "written": "drive-through",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.0,
+   "iou1": 0.0,
+   "gap": 0.0,
+   "uncovered": 1.0,
+   "depth": null,
+   "solids": 0,
+   "from": [],
+   "parts": 1,
+   "moving": true,
+   "animal": false,
+   "key": "sight windmill @ 566,-489",
+   "verdict": "moving",
+   "picture_sight": "sights/windmill_566_-489.png"
   },
   {
    "object": "sight chapel",
-   "near": "solid:sight_chapel",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    379.9,
-    391.0
+    379.6,
+    390.6
    ],
    "size": [
-    17.8,
-    17.5
+    17.2,
+    14.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.3251063202143612,
-   "iou1": 0.5184216384683883,
-   "gap": null,
-   "uncovered": 0.027358976244759872,
-   "depth": 0.32,
-   "solids": 1,
+   "iou": 0.9454906884285416,
+   "iou1": 0.9986914044994174,
+   "gap": 0.12,
+   "uncovered": 0.0005898182622479448,
+   "depth": 0.04,
+   "solids": 66,
    "from": [
-    "solid:sight_chapel@z0"
+    "solid:chapel_39"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight chapel @ 380,391",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/06.png"
+   "verdict": "fails gap",
+   "picture": "worst/04.png",
+   "picture_sight": "sights/chapel.png"
   },
   {
    "object": "sight croft",
-   "near": "solid:sight_croft",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -386.3,
-    -130.7
+    -130.6
    ],
    "size": [
-    9.5,
-    9.5
+    7.0,
+    8.7
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.4097802671262387,
-   "iou1": 0.6244307936798997,
-   "gap": 1.36,
-   "uncovered": 0.008754559666492965,
+   "iou": 0.9386575208231259,
+   "iou1": 0.9993934492519208,
+   "gap": 0.08,
+   "uncovered": 0.0016675351745700886,
    "depth": 0.08,
-   "solids": 1,
+   "solids": 76,
    "from": [
-    "solid:sight_croft@z0"
+    "solid:croft_40"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight croft @ -386,-131",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/10.png"
+   "verdict": "passes",
+   "picture_sight": "sights/croft.png"
   },
   {
    "object": "sight arches",
-   "near": "solid:sight_arches",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    152.5,
-    -210.4
+    152.4,
+    -210.5
    ],
    "size": [
-    13.0,
-    21.1
+    12.6,
+    20.5
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.8738477172098424,
-   "iou1": 0.9660675550046482,
-   "gap": 0.28,
-   "uncovered": 0.05010257219504497,
-   "depth": 0.16,
-   "solids": 4,
+   "iou": 0.9548411497730711,
+   "iou1": 0.9986069728746663,
+   "gap": 0.08,
+   "uncovered": 0.0006333623624416119,
+   "depth": 0.24,
+   "solids": 98,
    "from": [
-    "solid:sight_arches@z0"
+    "solid:arches_41"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight arches @ 152,-210",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/arches.png"
   },
   {
    "object": "sight whale",
-   "near": "solid:sight_whale",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    44.7,
-    -522.8
+    44.1,
+    -522.0
    ],
    "size": [
-    31.2,
-    11.8
+    30.0,
+    9.7
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.1538835817506528,
-   "iou1": 0.27743341064024174,
-   "gap": null,
-   "uncovered": 0.6281548832105346,
-   "depth": null,
-   "solids": 2,
+   "iou": 0.9133633771728134,
+   "iou1": 0.9976446837146703,
+   "gap": 0.08,
+   "uncovered": 0.03843919442292796,
+   "depth": 0.24,
+   "solids": 452,
    "from": [
-    "solid:sight_whale@z0"
+    "solid:whale_42"
    ],
    "parts": 1,
-   "key": "sight whale @ 45,-523",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/01.png"
+   "moving": false,
+   "animal": false,
+   "key": "sight whale @ 44,-522",
+   "verdict": "passes",
+   "picture_sight": "sights/whale.png"
   },
   {
    "object": "sight gateway",
-   "near": "solid:sight_gateway",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     14.0,
     20.1
    ],
    "size": [
-    5.7,
-    6.4
+    5.6,
+    6.3
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7785087719298246,
-   "iou1": 0.9193235864012683,
+   "iou": 0.9467889908256881,
+   "iou1": 0.9998429154885329,
    "gap": 0.08,
-   "uncovered": 0.21086059066370277,
-   "depth": 0.56,
-   "solids": 2,
+   "uncovered": 0.0012903225806451613,
+   "depth": 0.04,
+   "solids": 34,
    "from": [
-    "solid:sight_gateway@z0"
+    "solid:gateway_43"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight gateway @ 14,20",
-   "verdict": "passes"
+   "verdict": "passes",
+   "picture_sight": "sights/gateway.png"
   },
   {
    "object": "sight well",
-   "near": "solid:sight_well",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     45.3,
     99.3
    ],
    "size": [
-    3.8,
-    3.8
+    3.7,
+    3.7
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.9138366000388124,
-   "iou1": 0.9869194889474752,
-   "gap": 0.12,
-   "uncovered": 0.0,
-   "depth": 0.0,
+   "iou": 0.9827404756893285,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.00849437247823317,
+   "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_well@z0"
+    "solid:well_44"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight well @ 45,99",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/well.png"
   },
   {
    "object": "sight dolmen",
-   "near": "solid:sight_dolmen",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    109.8,
-    183.0
+    109.7,
+    182.9
    ],
    "size": [
-    6.8,
-    6.8
+    4.3,
+    5.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.1976010661928032,
-   "iou1": 0.36404777802507604,
-   "gap": 1.16,
-   "uncovered": 0.0,
-   "depth": 0.0,
-   "solids": 1,
+   "iou": 0.959412780656304,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0008992805755395684,
+   "depth": 0.04,
+   "solids": 4,
    "from": [
-    "solid:sight_dolmen@z0"
+    "solid:dolmen_45"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight dolmen @ 110,183",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/dolmen.png"
   },
   {
    "object": "sight carved_stones",
-   "near": "solid:sight_carved_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     99.7,
     300.5
    ],
    "size": [
-    2.7,
-    2.7
+    2.5,
+    1.3
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7494802494802495,
-   "iou1": 0.928698752228164,
-   "gap": 0.16,
-   "uncovered": 0.006887052341597796,
-   "depth": 0.04,
+   "iou": 0.952755905511811,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
    "solids": 1,
    "from": [
-    "solid:sight_carved_stones@z0"
+    "solid:carved_stones_46"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight carved_stones @ 100,301",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/carved_stones_100_300.png"
   },
   {
    "object": "sight carved_stones",
-   "near": "solid:sight_carved_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     102.8,
     301.7
    ],
    "size": [
-    2.7,
-    2.7
+    2.6,
+    1.5
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.797979797979798,
-   "iou1": 0.9657303370786516,
-   "gap": 0.12,
-   "uncovered": 0.037758830694275276,
-   "depth": 0.08,
+   "iou": 0.945852534562212,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
    "solids": 1,
    "from": [
-    "solid:sight_carved_stones@z0"
+    "solid:carved_stones_47"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight carved_stones @ 103,302",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/carved_stones_103_302.png"
   },
   {
    "object": "sight carved_stones",
-   "near": "solid:sight_carved_stones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     96.6,
     301.5
    ],
    "size": [
-    2.7,
-    2.7
+    2.5,
+    1.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7944214876033058,
-   "iou1": 0.9631548647092688,
-   "gap": 0.12,
-   "uncovered": 0.012836970474967908,
-   "depth": 0.04,
+   "iou": 0.934052757793765,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
    "solids": 1,
    "from": [
-    "solid:sight_carved_stones@z0"
+    "solid:carved_stones_48"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight carved_stones @ 97,301",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/carved_stones_97_302.png"
   },
   {
    "object": "sight wind_thorn",
-   "near": "solid:sight_wind_thorn",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -134.9,
-    234.6
+    -135.2,
+    234.3
    ],
    "size": [
-    1.9,
-    1.9
+    1.4,
+    1.4
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.2565947242206235,
-   "iou1": 0.4761450381679389,
-   "gap": 0.52,
-   "uncovered": 0.20446096654275092,
-   "depth": 0.24,
+   "iou": 0.9143835616438356,
+   "iou1": 1.0,
+   "gap": 0.08,
+   "uncovered": 0.007434944237918215,
+   "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_wind_thorn@z0"
+    "solid:wind_thorn_49"
    ],
    "parts": 1,
-   "key": "sight wind_thorn @ -135,235",
-   "verdict": "fails IoU and gap"
+   "moving": false,
+   "animal": false,
+   "key": "sight wind_thorn @ -135,234",
+   "verdict": "passes",
+   "picture_sight": "sights/wind_thorn.png"
   },
   {
    "object": "sight rocking_stone",
-   "near": "solid:sight_rocking_stone",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -308.2,
+    -308.8,
     263.2
    ],
    "size": [
-    9.8,
+    7.8,
     10.7
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7065898734762797,
-   "iou1": 0.8391184722353994,
-   "gap": 1.96,
-   "uncovered": 0.05221680990350904,
-   "depth": 0.92,
-   "solids": 1,
+   "iou": 0.905145352804695,
+   "iou1": 0.9978508489146787,
+   "gap": 0.08,
+   "uncovered": 0.015293244246473645,
+   "depth": 0.2,
+   "solids": 57,
    "from": [
-    "solid:sight_rocking_stone@z0"
+    "solid:rocking_stone_50"
    ],
    "parts": 1,
-   "key": "sight rocking_stone @ -308,263",
-   "verdict": "fails IoU and gap",
-   "picture": "worst/07.png"
+   "moving": false,
+   "animal": false,
+   "key": "sight rocking_stone @ -309,263",
+   "verdict": "passes",
+   "picture_sight": "sights/rocking_stone.png"
   },
   {
    "object": "sight beacon",
-   "near": "solid:sight_beacon",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -372.4,
     430.0
    ],
    "size": [
-    5.9,
+    5.8,
     5.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.33180850224781133,
-   "iou1": 0.5940424019898141,
-   "gap": 1.08,
-   "uncovered": 0.04883563192403346,
-   "depth": 0.2,
-   "solids": 1,
+   "iou": 0.9341432225063938,
+   "iou1": 0.9998898071625344,
+   "gap": 0.08,
+   "uncovered": 0.009043635541487679,
+   "depth": 0.04,
+   "solids": 290,
    "from": [
-    "solid:sight_beacon@z0"
+    "solid:beacon_51"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight beacon @ -372,430",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/beacon.png"
   },
   {
    "object": "sight leaning_stone",
-   "near": "solid:sight_leaning_stone",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -224.2,
-    406.7
+    -224.0,
+    406.8
    ],
    "size": [
-    3.1,
-    3.1
+    2.8,
+    2.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7420066152149944,
-   "iou1": 0.9044303797468355,
-   "gap": 0.4,
-   "uncovered": 0.08373042886317222,
-   "depth": 0.24,
+   "iou": 0.963887065003283,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0006807351940095302,
+   "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_leaning_stone@z0"
+    "solid:leaning_stone_52"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight leaning_stone @ -224,407",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/leaning_stone.png"
   },
   {
    "object": "sight cairn",
-   "near": "solid:sight_cairn",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -242.4,
+    -242.3,
     493.3
    ],
    "size": [
-    4.4,
-    4.3
+    4.2,
+    4.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7953321364452424,
-   "iou1": 0.91725,
-   "gap": 0.48,
-   "uncovered": 0.05711245122383824,
-   "depth": 0.32,
-   "solids": 1,
+   "iou": 0.975735294117647,
+   "iou1": 0.9997208783029401,
+   "gap": 0.08,
+   "uncovered": 0.0026305900037579856,
+   "depth": 0.08,
+   "solids": 33,
    "from": [
-    "solid:sight_cairn@z0"
+    "solid:cairn_53"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight cairn @ -242,493",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/cairn.png"
   },
   {
    "object": "sight sheepfold",
    "near": "solid:sight_sheepfold",
    "source": "sights_near.glb",
    "at": [
-    -192.1,
+    -192.2,
     453.6
    ],
    "size": [
-    6.9,
+    6.8,
     6.6
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.9794597636465954,
-   "iou1": 0.9970433546552949,
+   "iou": 0.9395048814504882,
+   "iou1": 0.9980224719101124,
    "gap": 0.08,
-   "uncovered": 0.00605333790189024,
-   "depth": 0.64,
-   "solids": 3,
+   "uncovered": 0.008463661453541858,
+   "depth": 0.28,
+   "solids": 35,
+   "from": [
+    "solid:sheepfold_54"
+   ],
+   "parts": 1,
+   "moving": false,
+   "animal": true,
+   "key": "sight sheepfold @ -192,454",
+   "verdict": "animal",
+   "picture_sight": "sights/sheepfold_-192_454.png"
+  },
+  {
+   "object": "sight sheepfold",
+   "near": "solid:sight_sheepfold",
+   "source": "sights_near.glb",
+   "at": [
+    -193.1,
+    453.9
+   ],
+   "size": [
+    1.8,
+    2.6
+   ],
+   "written": "solid",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.6161504424778761,
+   "iou1": 0.8281998631074606,
+   "gap": 0.16,
+   "uncovered": 0.29224904701397714,
+   "depth": 0.56,
+   "solids": 1,
    "from": [
     "solid:sight_sheepfold@z0"
    ],
-   "parts": 3,
-   "key": "sight sheepfold @ -192,454",
-   "verdict": "passes"
+   "parts": 1,
+   "moving": false,
+   "animal": true,
+   "key": "sight sheepfold @ -193,454",
+   "verdict": "animal",
+   "picture_sight": "sights/sheepfold_-193_454.png"
+  },
+  {
+   "object": "sight sheepfold",
+   "near": "solid:sight_sheepfold",
+   "source": "sights_near.glb",
+   "at": [
+    -193.2,
+    452.1
+   ],
+   "size": [
+    2.5,
+    1.8
+   ],
+   "written": "solid",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.6245772266065389,
+   "iou1": 0.8376127689104789,
+   "gap": 0.16,
+   "uncovered": 0.2786458333333333,
+   "depth": 0.44,
+   "solids": 1,
+   "from": [
+    "solid:sight_sheepfold@z0"
+   ],
+   "parts": 1,
+   "moving": false,
+   "animal": true,
+   "key": "sight sheepfold @ -193,452",
+   "verdict": "animal",
+   "picture_sight": "sights/sheepfold_-193_452.png"
   },
   {
    "object": "sight sheepfold",
@@ -1712,204 +1993,228 @@
     "solid:sight_sheepfold@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight sheepfold @ -192,459",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/sheepfold_-192_459.png"
   },
   {
    "object": "sight watch_corner",
-   "near": "solid:sight_watch_corner",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -159.0,
-    408.1
+    -158.7,
+    407.9
    ],
    "size": [
-    7.6,
-    6.0
+    6.5,
+    5.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.864403374849337,
-   "iou1": 0.9720935244046978,
-   "gap": 0.2,
-   "uncovered": 0.07202932930774207,
-   "depth": 1.84,
-   "solids": 2,
+   "iou": 0.92350173859685,
+   "iou1": 0.9984049340706083,
+   "gap": 0.08,
+   "uncovered": 0.0006640106241699867,
+   "depth": 0.04,
+   "solids": 32,
    "from": [
-    "solid:sight_watch_corner@z0"
+    "solid:watch_corner_58"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight watch_corner @ -159,408",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/watch_corner.png"
   },
   {
    "object": "sight high_cross",
-   "near": "solid:sight_high_cross",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -35.7,
+    -35.6,
     432.7
    ],
    "size": [
     3.4,
-    3.4
+    3.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.9445568595710239,
-   "iou1": 0.9995837669094693,
-   "gap": 0.0,
-   "uncovered": 0.05544314042897612,
-   "depth": 0.08,
+   "iou": 0.9547913446676971,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
    "solids": 1,
    "from": [
-    "solid:sight_high_cross@z0"
+    "solid:high_cross_59"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight high_cross @ -36,433",
-   "verdict": "passes"
+   "verdict": "passes",
+   "picture_sight": "sights/high_cross.png"
   },
   {
    "object": "sight stair",
-   "near": "solid:sight_stair",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    62.2,
-    460.9
+    61.8,
+    460.6
    ],
    "size": [
-    7.1,
-    7.1
+    5.3,
+    6.4
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.567929547747913,
-   "iou1": 0.7669084952024339,
-   "gap": 0.84,
-   "uncovered": 0.024424834541443428,
-   "depth": 0.2,
-   "solids": 1,
+   "iou": 0.9602788586251622,
+   "iou1": 0.9992556446944008,
+   "gap": 0.08,
+   "uncovered": 0.0008434547908232119,
+   "depth": 0.04,
+   "solids": 32,
    "from": [
-    "solid:sight_stair@z0"
+    "solid:stair_60"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight stair @ 62,461",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/stair.png"
   },
   {
    "object": "sight headstones",
-   "near": "solid:sight_headstones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     268.2,
-    418.7
+    418.6
    ],
    "size": [
-    7.8,
-    7.8
+    6.4,
+    3.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.1595618942557718,
-   "iou1": 0.3235933677629791,
-   "gap": 0.96,
-   "uncovered": 0.00832517140058766,
-   "depth": 0.08,
-   "solids": 1,
+   "iou": 0.9379310344827586,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0009794319294809011,
+   "depth": 0.04,
+   "solids": 32,
    "from": [
-    "solid:sight_headstones@z0"
+    "solid:headstones_61"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight headstones @ 268,419",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/headstones.png"
   },
   {
    "object": "sight hollow_trunk",
-   "near": "solid:sight_hollow_trunk",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    191.5,
+    191.4,
     484.5
    ],
    "size": [
-    12.3,
-    12.2
+    12.1,
+    6.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7983022071307301,
-   "iou1": 0.9119551143720328,
-   "gap": 1.4000000000000001,
-   "uncovered": 0.018722795301413155,
-   "depth": 0.56,
-   "solids": 1,
+   "iou": 0.9822596805563741,
+   "iou1": 1.0,
+   "gap": 0.08,
+   "uncovered": 0.00029992202027472856,
+   "depth": 0.04,
+   "solids": 46,
    "from": [
-    "solid:sight_hollow_trunk@z0"
+    "solid:hollow_trunk_62"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight hollow_trunk @ 191,484",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/hollow_trunk.png"
   },
   {
    "object": "sight lime_kiln",
-   "near": "solid:sight_lime_kiln",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    449.4,
+    449.3,
     266.3
    ],
    "size": [
-    5.8,
-    5.8
+    3.8,
+    5.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7269413051403573,
-   "iou1": 0.8799521497431567,
-   "gap": 0.48,
-   "uncovered": 0.08082360172095882,
-   "depth": 0.24,
-   "solids": 1,
+   "iou": 0.9713432835820895,
+   "iou1": 0.9986371895820715,
+   "gap": 0.08,
+   "uncovered": 0.0,
+   "depth": 0.0,
+   "solids": 32,
    "from": [
-    "solid:sight_lime_kiln@z0"
+    "solid:lime_kiln_63"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight lime_kiln @ 449,266",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/lime_kiln.png"
   },
   {
    "object": "sight window_wall",
-   "near": "solid:sight_window_wall",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     387.5,
     168.4
    ],
    "size": [
-    5.7,
+    1.7,
     5.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.8497765555173599,
-   "iou1": 0.9717524623675897,
+   "iou": 0.9447731755424064,
+   "iou1": 0.9991548343475322,
    "gap": 0.08,
-   "uncovered": 0.14226231783483692,
-   "depth": 0.32,
-   "solids": 1,
+   "uncovered": 0.0,
+   "depth": 0.0,
+   "solids": 10,
    "from": [
-    "solid:sight_window_wall@z0"
+    "solid:window_wall_64"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight window_wall @ 387,168",
-   "verdict": "passes"
+   "verdict": "passes",
+   "picture_sight": "sights/window_wall.png"
   },
   {
    "object": "sight deer",
@@ -1936,8 +2241,11 @@
     "solid:sight_deer@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight deer @ 327,81",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/deer_327_81.png"
   },
   {
    "object": "sight deer",
@@ -1964,8 +2272,11 @@
     "solid:sight_deer@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight deer @ 329,79",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/deer_328_79.png"
   },
   {
    "object": "sight deer",
@@ -1992,12 +2303,15 @@
     "solid:sight_deer@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight deer @ 330,83",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/deer_330_83.png"
   },
   {
    "object": "sight hives",
-   "near": "solid:sight_hives",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     162.9,
@@ -2005,331 +2319,367 @@
    ],
    "size": [
     7.9,
-    7.7
+    3.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.3583990297149788,
-   "iou1": 0.5763392857142857,
-   "gap": 0.72,
-   "uncovered": 0.16584333098094567,
-   "depth": 0.24,
-   "solids": 1,
+   "iou": 0.9563894523326572,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0017642907551164433,
+   "depth": 0.04,
+   "solids": 35,
    "from": [
-    "solid:sight_hives@z0"
+    "solid:hives_68"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight hives @ 163,-3",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/hives.png"
   },
   {
    "object": "sight keepers_door",
-   "near": "solid:sight_keepers_door",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -521.3,
     442.9
    ],
    "size": [
-    7.9,
+    2.6,
     9.4
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.6378107944208611,
-   "iou1": 0.8158844765342961,
-   "gap": 0.16,
-   "uncovered": 0.322435174746336,
-   "depth": 1.12,
-   "solids": 2,
+   "iou": 0.9570275849127416,
+   "iou1": 0.9992329082366478,
+   "gap": 0.08,
+   "uncovered": 0.00019603999215840032,
+   "depth": 0.04,
+   "solids": 11,
    "from": [
-    "solid:sight_keepers_door@z0"
+    "solid:keepers_door_69"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "sight keepers_door @ -521,443",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/keepers_door.png"
   },
   {
    "object": "sight bellcote",
-   "near": "solid:sight_bellcote",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -471.5,
     249.4
    ],
    "size": [
-    4.8,
-    4.6
+    4.6,
+    3.3
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.8064429530201342,
-   "iou1": 0.9374349829097934,
-   "gap": 0.16,
-   "uncovered": 0.1754048860828987,
-   "depth": 0.2,
-   "solids": 1,
+   "iou": 0.9582423580786026,
+   "iou1": 0.9998606271777003,
+   "gap": 0.08,
+   "uncovered": 0.0017059994313335229,
+   "depth": 0.04,
+   "solids": 32,
    "from": [
-    "solid:sight_bellcote@z0"
+    "solid:bellcote_71"
    ],
    "parts": 1,
-   "key": "sight bellcote @ -472,249",
-   "verdict": "fails gap"
+   "moving": false,
+   "animal": false,
+   "key": "sight bellcote @ -471,249",
+   "verdict": "passes",
+   "picture_sight": "sights/bellcote.png"
   },
   {
    "object": "sight seven_crosses",
-   "near": "solid:sight_seven_crosses",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -425.8,
     153.9
    ],
    "size": [
-    1.3,
-    1.5
+    1.2,
+    1.3
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.14741035856573706,
-   "iou1": 0.40625,
-   "gap": 0.16,
-   "uncovered": 0.7063492063492064,
-   "depth": 0.4,
-   "solids": 1,
+   "iou": 0.7386363636363636,
+   "iou1": 0.9738562091503268,
+   "gap": 0.04,
+   "uncovered": 0.13333333333333333,
+   "depth": 0.12,
+   "solids": 11,
    "from": [
-    "solid:sight_seven_crosses@z0"
+    "solid:seven_crosses_73"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight seven_crosses @ -426,154",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/seven_crosses_-426_154.png"
   },
   {
    "object": "sight seven_crosses",
-   "near": "solid:sight_seven_crosses",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -430.9,
-    153.8
+    153.9
    ],
    "size": [
-    1.2,
-    1.2
+    0.9,
+    0.9
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.20987654320987653,
-   "iou1": 0.5102040816326531,
-   "gap": 0.16,
+   "iou": 0.9142857142857143,
+   "iou1": 1.0,
+   "gap": 0.04,
    "uncovered": 0.0,
    "depth": 0.0,
-   "solids": 1,
+   "solids": 6,
    "from": [
-    "solid:sight_seven_crosses@z0"
+    "solid:seven_crosses_74"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight seven_crosses @ -431,154",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/seven_crosses_-431_154.png"
   },
   {
    "object": "sight seven_crosses",
-   "near": "solid:sight_seven_crosses",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -437.3,
-    151.8
+    -437.4,
+    151.7
    ],
    "size": [
-    1.5,
-    1.2
+    1.3,
+    1.0
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.16019417475728157,
-   "iou1": 0.45188284518828453,
-   "gap": 0.2,
-   "uncovered": 0.5657894736842105,
-   "depth": 0.28,
-   "solids": 1,
+   "iou": 0.703125,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.08163265306122448,
+   "depth": 0.04,
+   "solids": 7,
    "from": [
-    "solid:sight_seven_crosses@z0"
+    "solid:seven_crosses_75"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight seven_crosses @ -437,152",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/seven_crosses_-437_152.png"
   },
   {
    "object": "sight seven_crosses",
-   "near": "solid:sight_seven_crosses",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -443.2,
-    152.0
+    151.9
    ],
    "size": [
-    1.5,
-    1.4
+    1.2,
+    1.3
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.17374517374517376,
-   "iou1": 0.4473684210526316,
-   "gap": 0.16,
-   "uncovered": 0.6875,
-   "depth": 0.4,
-   "solids": 1,
+   "iou": 0.8018018018018018,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.07291666666666667,
+   "depth": 0.04,
+   "solids": 10,
    "from": [
-    "solid:sight_seven_crosses@z0"
+    "solid:seven_crosses_76"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight seven_crosses @ -443,152",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/seven_crosses_-443_152.png"
   },
   {
    "object": "sight seven_crosses",
-   "near": "solid:sight_seven_crosses",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -450.1,
     152.4
    ],
    "size": [
-    1.2,
-    1.2
+    0.8,
+    0.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.2222222222222222,
-   "iou1": 0.5252525252525253,
-   "gap": 0.16,
+   "iou": 1.0,
+   "iou1": 1.0,
+   "gap": 0.0,
    "uncovered": 0.0,
    "depth": 0.0,
    "solids": 1,
    "from": [
-    "solid:sight_seven_crosses@z0"
+    "solid:seven_crosses_77"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight seven_crosses @ -450,152",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/seven_crosses_-450_152.png"
   },
   {
    "object": "sight seven_crosses",
-   "near": "solid:sight_seven_crosses",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -456.4,
+    -456.5,
     150.6
    ],
    "size": [
-    1.5,
-    1.2
+    1.2,
+    1.1
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.23853211009174313,
-   "iou1": 0.5555555555555556,
-   "gap": 0.16,
-   "uncovered": 0.5185185185185185,
-   "depth": 0.32,
-   "solids": 1,
+   "iou": 0.9027777777777778,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.015151515151515152,
+   "depth": 0.04,
+   "solids": 6,
    "from": [
-    "solid:sight_seven_crosses@z0"
+    "solid:seven_crosses_78"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight seven_crosses @ -456,151",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/seven_crosses_-456_151.png"
   },
   {
    "object": "sight seven_crosses",
-   "near": "solid:sight_seven_crosses",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -464.1,
-    150.5
+    150.4
    ],
    "size": [
-    1.4,
-    1.5
+    1.3,
+    1.3
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.17803030303030304,
-   "iou1": 0.4630225080385852,
-   "gap": 0.16,
-   "uncovered": 0.6845637583892618,
-   "depth": 0.4,
-   "solids": 1,
+   "iou": 0.9022556390977443,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.01639344262295082,
+   "depth": 0.04,
+   "solids": 9,
    "from": [
-    "solid:sight_seven_crosses@z0"
+    "solid:seven_crosses_79"
    ],
    "parts": 1,
-   "key": "sight seven_crosses @ -464,151",
-   "verdict": "fails IoU and gap"
+   "moving": false,
+   "animal": false,
+   "key": "sight seven_crosses @ -464,150",
+   "verdict": "passes",
+   "picture_sight": "sights/seven_crosses_-464_150.png"
   },
   {
    "object": "sight ammonite",
-   "near": "solid:sight_ammonite",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -349.1,
-    -14.3
+    -349.0,
+    -14.4
    ],
    "size": [
-    5.2,
-    5.2
-   ],
-   "written": "solid",
-   "drawn": true,
-   "cell": 0.04,
-   "iou": 0.7082176568573015,
-   "iou1": 0.8761579717211117,
-   "gap": 0.36,
-   "uncovered": 0.1266689489900719,
-   "depth": 0.32,
-   "solids": 1,
-   "from": [
-    "solid:sight_ammonite@z0"
-   ],
-   "parts": 1,
-   "key": "sight ammonite @ -349,-14",
-   "verdict": "fails IoU and gap"
-  },
-  {
-   "object": "sight hut",
-   "near": "solid:sight_hut",
-   "source": "sights_near.glb",
-   "at": [
-    -230.6,
-    -3.6
-   ],
-   "size": [
-    5.4,
+    3.2,
     4.8
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.9033661845641879,
-   "iou1": 0.9747831349606617,
+   "iou": 0.9416938110749186,
+   "iou1": 0.9979869149471565,
    "gap": 0.08,
-   "uncovered": 0.09280205655526992,
-   "depth": 1.16,
-   "solids": 1,
+   "uncovered": 0.010270455323519343,
+   "depth": 0.08,
+   "solids": 26,
    "from": [
-    "solid:sight_hut@z0"
+    "solid:ammonite_80"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
+   "key": "sight ammonite @ -349,-14",
+   "verdict": "passes",
+   "picture_sight": "sights/ammonite.png"
+  },
+  {
+   "object": "sight hut",
+   "near": "",
+   "source": "sights_near.glb",
+   "at": [
+    -231.0,
+    -3.5
+   ],
+   "size": [
+    4.6,
+    4.6
+   ],
+   "written": "solid",
+   "drawn": true,
+   "cell": 0.04,
+   "iou": 0.9840514469453376,
+   "iou1": 0.9998703487618307,
+   "gap": 0.04,
+   "uncovered": 0.00026133542401672545,
+   "depth": 0.56,
+   "solids": 4,
+   "from": [
+    "solid:hut_81"
+   ],
+   "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight hut @ -231,-4",
-   "verdict": "passes"
+   "verdict": "passes",
+   "picture_sight": "sights/hut.png"
   },
   {
    "object": "sight west_flock",
@@ -2356,8 +2706,11 @@
     "solid:sight_west_flock@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight west_flock @ -124,-60",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/west_flock_-124_-60.png"
   },
   {
    "object": "sight west_flock",
@@ -2384,8 +2737,11 @@
     "solid:sight_west_flock@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight west_flock @ -126,-59",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/west_flock_-126_-59.png"
   },
   {
    "object": "sight west_flock",
@@ -2412,8 +2768,11 @@
     "solid:sight_west_flock@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight west_flock @ -121,-60",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/west_flock_-121_-60.png"
   },
   {
    "object": "sight west_flock",
@@ -2440,8 +2799,11 @@
     "solid:sight_west_flock@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight west_flock @ -126,-54",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/west_flock_-126_-54.png"
   },
   {
    "object": "sight west_flock",
@@ -2468,8 +2830,11 @@
     "solid:sight_west_flock@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight west_flock @ -120,-66",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/west_flock_-120_-66.png"
   },
   {
    "object": "sight west_flock",
@@ -2496,68 +2861,77 @@
     "solid:sight_west_flock@z0"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": true,
    "key": "sight west_flock @ -133,-58",
-   "verdict": "fails IoU and gap"
+   "verdict": "animal",
+   "picture_sight": "sights/west_flock_-133_-58.png"
   },
   {
    "object": "sight millstones",
-   "near": "solid:sight_millstones",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -433.7,
-    -229.5
+    -434.1,
+    -229.7
    ],
    "size": [
-    4.4,
-    5.5
+    3.8,
+    5.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.8764596378405821,
-   "iou1": 0.9698773448773449,
-   "gap": 0.24,
-   "uncovered": 0.06143530264588619,
-   "depth": 0.12,
-   "solids": 2,
+   "iou": 0.976232706633558,
+   "iou1": 0.9995512475318614,
+   "gap": 0.08,
+   "uncovered": 0.0025371511417180137,
+   "depth": 0.04,
+   "solids": 32,
    "from": [
-    "solid:sight_millstones@z0"
+    "solid:millstones_88"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight millstones @ -434,-230",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/millstones.png"
   },
   {
    "object": "sight scarecrow",
-   "near": "solid:sight_scarecrow",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -228.6,
     -250.5
    ],
    "size": [
-    1.5,
+    1.3,
     1.5
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7481108312342569,
-   "iou1": 0.9322766570605188,
-   "gap": 0.12,
-   "uncovered": 0.006688963210702341,
-   "depth": 0.04,
-   "solids": 1,
+   "iou": 0.9492063492063492,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0,
+   "depth": 0.0,
+   "solids": 3,
    "from": [
-    "solid:sight_scarecrow@z0"
+    "solid:scarecrow_89"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight scarecrow @ -229,-251",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/scarecrow.png"
   },
   {
    "object": "sight boat_shed",
-   "near": "solid:sight_boat_shed",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     -98.1,
@@ -2565,191 +2939,213 @@
    ],
    "size": [
     6.7,
-    6.7
+    6.4
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.8861731138268861,
-   "iou1": 0.9598929049531459,
-   "gap": 0.2,
-   "uncovered": 0.08317659352142111,
-   "depth": 0.44,
-   "solids": 1,
+   "iou": 0.976219636660543,
+   "iou1": 1.0,
+   "gap": 0.08,
+   "uncovered": 0.0005224660397074191,
+   "depth": 0.04,
+   "solids": 32,
    "from": [
-    "solid:sight_boat_shed@z0"
+    "solid:boat_shed_90"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight boat_shed @ -98,-187",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/boat_shed.png"
   },
   {
    "object": "sight cargo",
-   "near": "solid:sight_cargo",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    -294.6,
-    -494.9
+    -295.2,
+    -494.7
    ],
    "size": [
-    11.1,
-    11.1
+    8.5,
+    8.1
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.495037772181899,
-   "iou1": 0.7032596849301496,
-   "gap": 1.16,
-   "uncovered": 0.025229692285255942,
-   "depth": 0.4,
-   "solids": 1,
+   "iou": 0.9572321800750313,
+   "iou1": 0.9987221535971377,
+   "gap": 0.08,
+   "uncovered": 0.0012178148921363954,
+   "depth": 0.04,
+   "solids": 37,
    "from": [
-    "solid:sight_cargo@z0"
+    "solid:cargo_91"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight cargo @ -295,-495",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/cargo.png"
   },
   {
    "object": "sight old_boat",
-   "near": "solid:sight_old_boat",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    154.9,
-    -495.6
+    155.0,
+    -495.5
    ],
    "size": [
-    10.7,
-    10.7
+    8.4,
+    7.1
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.1385914560105972,
-   "iou1": 0.329390663628872,
-   "gap": 1.28,
-   "uncovered": 0.02862669245647969,
-   "depth": 0.2,
-   "solids": 1,
+   "iou": 0.8499151103565366,
+   "iou1": 0.9985315712187959,
+   "gap": 0.12,
+   "uncovered": 0.01920062695924765,
+   "depth": 0.08,
+   "solids": 180,
    "from": [
-    "solid:sight_old_boat@z0"
+    "solid:old_boat_92"
    ],
    "parts": 1,
-   "key": "sight old_boat @ 155,-496",
-   "verdict": "fails IoU and gap"
+   "moving": false,
+   "animal": false,
+   "key": "sight old_boat @ 155,-495",
+   "verdict": "fails gap",
+   "picture": "worst/03.png",
+   "picture_sight": "sights/old_boat.png"
   },
   {
    "object": "sight anchor",
-   "near": "solid:sight_anchor",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     385.0,
-    -467.3
+    -466.9
    ],
    "size": [
-    3.5,
-    4.9
+    3.3,
+    3.6
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.4144486692015209,
-   "iou1": 0.6550179211469535,
-   "gap": 0.64,
-   "uncovered": 0.0,
-   "depth": 0.0,
-   "solids": 2,
+   "iou": 0.9549444119368051,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.001834862385321101,
+   "depth": 0.04,
+   "solids": 25,
    "from": [
-    "solid:sight_anchor@z0"
+    "solid:anchor_93"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight anchor @ 385,-467",
-   "verdict": "fails IoU and gap"
+   "verdict": "passes",
+   "picture_sight": "sights/anchor.png"
   },
   {
    "object": "sight boats",
-   "near": "solid:sight_boats",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    482.9,
-    -356.9
+    482.5,
+    -357.1
    ],
    "size": [
-    6.9,
-    6.9
+    5.2,
+    6.2
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.8105906313645621,
-   "iou1": 0.9225832065109508,
-   "gap": 0.76,
-   "uncovered": 0.04610179049767376,
-   "depth": 0.16,
+   "iou": 0.978743961352657,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.00028196813760045117,
+   "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_boats@z0"
+    "solid:boats_94"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight boats @ 483,-357",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/boats.png"
   },
   {
    "object": "sight tall_stone",
-   "near": "solid:sight_tall_stone",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
     371.1,
-    -352.6
+    -352.7
    ],
    "size": [
-    2.9,
-    2.9
+    2.4,
+    2.5
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.8389221556886227,
-   "iou1": 0.9579941387170303,
-   "gap": 0.24,
-   "uncovered": 0.04628999319264806,
-   "depth": 0.08,
+   "iou": 0.9812834224598931,
+   "iou1": 1.0,
+   "gap": 0.04,
+   "uncovered": 0.0006807351940095302,
+   "depth": 0.04,
    "solids": 1,
    "from": [
-    "solid:sight_tall_stone@z0"
+    "solid:tall_stone_95"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight tall_stone @ 371,-353",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/tall_stone.png"
   },
   {
    "object": "sight field_wall",
-   "near": "solid:sight_field_wall",
+   "near": "",
    "source": "sights_near.glb",
    "at": [
-    48.9,
-    -196.0
+    49.0,
+    -196.2
    ],
    "size": [
-    13.4,
-    16.5
+    9.9,
+    15.1
    ],
    "written": "solid",
    "drawn": true,
    "cell": 0.04,
-   "iou": 0.7124859673194461,
-   "iou1": 0.9115012018355306,
-   "gap": 0.56,
-   "uncovered": 0.0718232044198895,
-   "depth": 0.64,
-   "solids": 2,
+   "iou": 0.9356072193331294,
+   "iou1": 0.9999209798498617,
+   "gap": 0.08,
+   "uncovered": 0.00293398533007335,
+   "depth": 0.08,
+   "solids": 64,
    "from": [
-    "solid:sight_field_wall@z0"
+    "solid:field_wall_96"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "sight field_wall @ 49,-196",
-   "verdict": "fails gap"
+   "verdict": "passes",
+   "picture_sight": "sights/field_wall.png"
   },
   {
    "object": "WB_plain_metal",
@@ -2776,6 +3172,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 186,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -502,68",
    "verdict": "passes"
   },
@@ -2804,6 +3202,8 @@
     "solid:Challenge_7_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -514,-3",
    "verdict": "passes"
   },
@@ -2832,6 +3232,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 166,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -499,65",
    "verdict": "passes"
   },
@@ -2861,6 +3263,8 @@
     "solid:Town_Metal"
    ],
    "parts": 44,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -325,-385",
    "verdict": "passes"
   },
@@ -2890,6 +3294,8 @@
     "solid:Town_Metal"
    ],
    "parts": 44,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -435,-385",
    "verdict": "passes"
   },
@@ -2919,6 +3325,8 @@
     "solid:Town_Metal"
    ],
    "parts": 44,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -325,-275",
    "verdict": "passes"
   },
@@ -2948,6 +3356,8 @@
     "solid:Town_Metal"
    ],
    "parts": 44,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -435,-275",
    "verdict": "passes"
   },
@@ -2976,6 +3386,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -316,-391",
    "verdict": "passes"
   },
@@ -3004,6 +3416,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -317,-393",
    "verdict": "passes"
   },
@@ -3032,6 +3446,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -319,-394",
    "verdict": "passes"
   },
@@ -3060,6 +3476,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -327,-386",
    "verdict": "passes"
   },
@@ -3088,6 +3506,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -326,-386",
    "verdict": "passes"
   },
@@ -3116,6 +3536,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -324,-384",
    "verdict": "passes"
   },
@@ -3144,6 +3566,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -324,-383",
    "verdict": "passes"
   },
@@ -3172,6 +3596,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -436,-394",
    "verdict": "passes"
   },
@@ -3200,6 +3626,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -444,-386",
    "verdict": "passes"
   },
@@ -3228,6 +3656,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -436,-383",
    "verdict": "passes"
   },
@@ -3256,6 +3686,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -436,-384",
    "verdict": "passes"
   },
@@ -3284,6 +3716,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -434,-386",
    "verdict": "passes"
   },
@@ -3312,6 +3746,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -433,-386",
    "verdict": "passes"
   },
@@ -3340,6 +3776,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -316,-274",
    "verdict": "passes"
   },
@@ -3368,6 +3806,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -324,-277",
    "verdict": "passes"
   },
@@ -3396,6 +3836,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -324,-276",
    "verdict": "passes"
   },
@@ -3424,6 +3866,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -326,-274",
    "verdict": "passes"
   },
@@ -3452,6 +3896,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -327,-274",
    "verdict": "passes"
   },
@@ -3480,6 +3926,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -324,-266",
    "verdict": "passes"
   },
@@ -3508,6 +3956,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -433,-274",
    "verdict": "passes"
   },
@@ -3536,6 +3986,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -434,-274",
    "verdict": "passes"
   },
@@ -3564,6 +4016,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -436,-276",
    "verdict": "passes"
   },
@@ -3592,6 +4046,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -436,-277",
    "verdict": "passes"
   },
@@ -3620,6 +4076,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -444,-270",
    "verdict": "passes"
   },
@@ -3648,6 +4106,8 @@
     "solid:Town_Bollards"
    ],
    "parts": 23,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -436,-266",
    "verdict": "passes"
   },
@@ -3676,6 +4136,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -383,-276",
    "verdict": "passes"
   },
@@ -3704,6 +4166,8 @@
     "solid:Town_Metal"
    ],
    "parts": 8,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -377,-274",
    "verdict": "passes"
   },
@@ -3733,6 +4197,8 @@
     "solid:Town_Metal"
    ],
    "parts": 44,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -380,-275",
    "verdict": "passes"
   },
@@ -3762,6 +4228,8 @@
     "solid:Town_Wood"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -326,-340",
    "verdict": "passes"
   },
@@ -3791,6 +4259,8 @@
     "solid:Town_Wood"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -314,-318",
    "verdict": "passes"
   },
@@ -3819,6 +4289,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -324,-351",
    "verdict": "passes"
   },
@@ -3847,6 +4319,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -326,-311",
    "verdict": "passes"
   },
@@ -3875,6 +4349,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -324,-309",
    "verdict": "passes"
   },
@@ -3903,6 +4379,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -314,-374",
    "verdict": "passes"
   },
@@ -3931,6 +4409,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -316,-372",
    "verdict": "passes"
   },
@@ -3959,6 +4439,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -316,-330",
    "verdict": "passes"
   },
@@ -3987,6 +4469,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -314,-290",
    "verdict": "passes"
   },
@@ -4015,6 +4499,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -316,-288",
    "verdict": "passes"
   },
@@ -4044,6 +4530,8 @@
     "solid:Town_Wood"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -446,-340",
    "verdict": "passes"
   },
@@ -4073,6 +4561,8 @@
     "solid:Town_Wood"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -434,-318",
    "verdict": "passes"
   },
@@ -4101,6 +4591,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -444,-351",
    "verdict": "passes"
   },
@@ -4129,6 +4621,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -446,-311",
    "verdict": "passes"
   },
@@ -4157,6 +4651,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -444,-309",
    "verdict": "passes"
   },
@@ -4185,6 +4681,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -434,-374",
    "verdict": "passes"
   },
@@ -4213,6 +4711,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -436,-372",
    "verdict": "passes"
   },
@@ -4241,6 +4741,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -436,-330",
    "verdict": "passes"
   },
@@ -4269,6 +4771,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -434,-290",
    "verdict": "passes"
   },
@@ -4297,6 +4801,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -436,-288",
    "verdict": "passes"
   },
@@ -4326,6 +4832,8 @@
     "solid:Town_Wood"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -370,-396",
    "verdict": "passes"
   },
@@ -4355,6 +4863,8 @@
     "solid:Town_Wood"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -392,-384",
    "verdict": "passes"
   },
@@ -4383,6 +4893,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -359,-394",
    "verdict": "passes"
   },
@@ -4411,6 +4923,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -399,-396",
    "verdict": "passes"
   },
@@ -4439,6 +4953,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -401,-394",
    "verdict": "passes"
   },
@@ -4467,6 +4983,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -336,-384",
    "verdict": "passes"
   },
@@ -4495,6 +5013,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -338,-386",
    "verdict": "passes"
   },
@@ -4523,6 +5043,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -380,-386",
    "verdict": "passes"
   },
@@ -4551,6 +5073,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -420,-384",
    "verdict": "passes"
   },
@@ -4579,6 +5103,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -422,-386",
    "verdict": "passes"
   },
@@ -4608,6 +5134,8 @@
     "solid:Town_Wood"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -370,-276",
    "verdict": "passes"
   },
@@ -4637,6 +5165,8 @@
     "solid:Town_Wood"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -392,-264",
    "verdict": "passes"
   },
@@ -4665,6 +5195,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -359,-274",
    "verdict": "passes"
   },
@@ -4693,6 +5225,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -399,-276",
    "verdict": "passes"
   },
@@ -4721,6 +5255,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -401,-274",
    "verdict": "passes"
   },
@@ -4749,6 +5285,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -336,-264",
    "verdict": "passes"
   },
@@ -4777,6 +5315,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -338,-266",
    "verdict": "passes"
   },
@@ -4805,6 +5345,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -380,-266",
    "verdict": "passes"
   },
@@ -4833,6 +5375,8 @@
     "solid:Town_Bins"
    ],
    "parts": 27,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -420,-264",
    "verdict": "passes"
   },
@@ -4861,6 +5405,8 @@
     "solid:Town_Metal"
    ],
    "parts": 21,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -422,-266",
    "verdict": "passes"
   },
@@ -4890,6 +5436,8 @@
     "solid:Straight_Gantries_mt_sign_back"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -400,-487",
    "verdict": "passes"
   },
@@ -4919,6 +5467,8 @@
     "solid:Straight_Gantries_mt_sign_back"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -400,-473",
    "verdict": "passes"
   },
@@ -4950,6 +5500,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -350,-474",
    "verdict": "passes"
   },
@@ -4981,6 +5533,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 8,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -300,-474",
    "verdict": "passes"
   },
@@ -5012,6 +5566,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 6,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -300,-486",
    "verdict": "passes"
   },
@@ -5040,6 +5596,8 @@
     "solid:Potholes_signs"
    ],
    "parts": 11,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -437,-260",
    "verdict": "passes"
   },
@@ -5068,6 +5626,8 @@
     "solid:Challenge_9_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -446,-257",
    "verdict": "passes"
   },
@@ -5096,6 +5656,8 @@
     "solid:Challenge_10_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -460,-487",
    "verdict": "passes"
   },
@@ -5124,6 +5686,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -503,-2",
    "verdict": "passes"
   },
@@ -5152,6 +5716,8 @@
     "solid:RockGarden_key"
    ],
    "parts": 88,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -482,-15",
    "verdict": "passes"
   },
@@ -5180,6 +5746,8 @@
     "solid:RockGarden_key"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -482,-14",
    "verdict": "passes"
   },
@@ -5208,6 +5776,8 @@
     "solid:RockGarden_gauge"
    ],
    "parts": 87,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -398,-37",
    "verdict": "passes"
   },
@@ -5236,6 +5806,8 @@
     "solid:Potholes_signs"
    ],
    "parts": 11,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -386,-54",
    "verdict": "passes"
   },
@@ -5264,6 +5836,8 @@
     "solid:Challenge_4_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -493,-21",
    "verdict": "passes"
   },
@@ -5292,6 +5866,8 @@
     "solid:Challenge_4_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -395,-46",
    "verdict": "passes"
   },
@@ -5320,6 +5896,8 @@
     "solid:Challenge_4_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -393,-39",
    "verdict": "passes"
   },
@@ -5348,6 +5926,8 @@
     "solid:Challenge_4_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -487,-22",
    "verdict": "passes"
   },
@@ -5376,6 +5956,8 @@
     "solid:Challenge_4_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -486,-15",
    "verdict": "passes"
   },
@@ -5404,6 +5986,8 @@
     "solid:Challenge_3_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -388,-58",
    "verdict": "passes"
   },
@@ -5432,6 +6016,8 @@
     "solid:Challenge_3_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -446,-247",
    "verdict": "passes"
   },
@@ -5460,6 +6046,8 @@
     "solid:Challenge_3_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -438,-246",
    "verdict": "passes"
   },
@@ -5488,6 +6076,8 @@
     "solid:Challenge_3_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -384,-63",
    "verdict": "passes"
   },
@@ -5516,6 +6106,8 @@
     "solid:Challenge_3_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -376,-61",
    "verdict": "passes"
   },
@@ -5544,6 +6136,8 @@
     "solid:Mountain_EscapeLane_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -329,148",
    "verdict": "passes"
   },
@@ -5575,6 +6169,8 @@
     "solid:Mountain_EscapeLane_mt_sign_white"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -328,149",
    "verdict": "passes"
   },
@@ -5603,6 +6199,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -402,241",
    "verdict": "passes"
   },
@@ -5634,6 +6232,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -401,242",
    "verdict": "passes"
   },
@@ -5662,6 +6262,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 46,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -455,255",
    "verdict": "passes"
   },
@@ -5690,6 +6292,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 210,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -287,297",
    "verdict": "passes"
   },
@@ -5718,6 +6322,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 230,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -288,293",
    "verdict": "passes"
   },
@@ -5746,6 +6352,8 @@
     "solid:Challenge_7_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -507,2",
    "verdict": "passes"
   },
@@ -5777,6 +6385,8 @@
     "solid:Mountain_Lookout_mt_sign_white"
    ],
    "parts": 30,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -300,389",
    "verdict": "passes"
   },
@@ -5806,6 +6416,8 @@
     "solid:Mountain_Lookout_mt_wood"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -298,392",
    "verdict": "passes"
   },
@@ -5834,6 +6446,8 @@
     "solid:Mountain_Lookout_mt_galvanised"
    ],
    "parts": 97,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -309,391",
    "verdict": "passes"
   },
@@ -5862,6 +6476,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -486,263",
    "verdict": "passes"
   },
@@ -5890,6 +6506,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -486,264",
    "verdict": "passes"
   },
@@ -5918,6 +6536,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -510,453",
    "verdict": "passes"
   },
@@ -5946,6 +6566,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -509,452",
    "verdict": "passes"
   },
@@ -5974,6 +6596,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -260,412",
    "verdict": "passes"
   },
@@ -6002,6 +6626,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -261,412",
    "verdict": "passes"
   },
@@ -6032,6 +6658,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -272,414",
    "verdict": "passes"
   },
@@ -6062,6 +6690,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -272,414",
    "verdict": "passes"
   },
@@ -6093,6 +6723,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -279,421",
    "verdict": "passes"
   },
@@ -6124,6 +6756,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -280,421",
    "verdict": "passes"
   },
@@ -6152,6 +6786,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -275,483",
    "verdict": "passes"
   },
@@ -6182,6 +6818,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -276,483",
    "verdict": "passes"
   },
@@ -6213,6 +6851,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -284,488",
    "verdict": "passes"
   },
@@ -6244,6 +6884,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -285,488",
    "verdict": "passes"
   },
@@ -6275,6 +6917,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -295,487",
    "verdict": "passes"
   },
@@ -6306,6 +6950,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -295,486",
    "verdict": "passes"
   },
@@ -6337,6 +6983,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -303,480",
    "verdict": "passes"
   },
@@ -6368,6 +7016,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -303,479",
    "verdict": "passes"
   },
@@ -6396,6 +7046,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -295,444",
    "verdict": "passes"
   },
@@ -6424,6 +7076,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -376,455",
    "verdict": "passes"
   },
@@ -6452,6 +7106,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -396,456",
    "verdict": "passes"
   },
@@ -6480,6 +7136,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -334,412",
    "verdict": "passes"
   },
@@ -6508,6 +7166,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -337,389",
    "verdict": "passes"
   },
@@ -6536,6 +7196,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -298,308",
    "verdict": "passes"
   },
@@ -6564,6 +7226,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -313,317",
    "verdict": "passes"
   },
@@ -6593,6 +7257,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -260,413",
    "verdict": "passes"
   },
@@ -6622,6 +7288,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -261,413",
    "verdict": "passes"
   },
@@ -6650,6 +7318,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -352,430",
    "verdict": "passes"
   },
@@ -6678,6 +7348,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 34,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -454,262",
    "verdict": "passes"
   },
@@ -6706,6 +7378,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 70,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -366,431",
    "verdict": "passes"
   },
@@ -6734,6 +7408,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 72,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -262,437",
    "verdict": "passes"
   },
@@ -6762,6 +7438,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 18,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -296,452",
    "verdict": "passes"
   },
@@ -6790,6 +7468,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 76,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -288,463",
    "verdict": "passes"
   },
@@ -6818,6 +7498,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 18,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -313,414",
    "verdict": "passes"
   },
@@ -6846,6 +7528,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 20,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -319,419",
    "verdict": "passes"
   },
@@ -6874,6 +7558,8 @@
     "solid:Challenge_6_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -294,435",
    "verdict": "passes"
   },
@@ -6902,6 +7588,8 @@
     "solid:Challenge_6_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -295,446",
    "verdict": "passes"
   },
@@ -6930,6 +7618,8 @@
     "solid:Challenge_6_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -305,446",
    "verdict": "passes"
   },
@@ -6958,6 +7648,8 @@
     "solid:Challenge_7_Board"
    ],
    "parts": 6,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -335,417",
    "verdict": "passes"
   },
@@ -6986,6 +7678,8 @@
     "solid:Challenge_7_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -344,425",
    "verdict": "passes"
   },
@@ -7014,6 +7708,8 @@
     "solid:Challenge_7_Gantries"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -351,419",
    "verdict": "passes"
   },
@@ -7042,6 +7738,8 @@
     "solid:Challenge_5_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -328,380",
    "verdict": "passes"
   },
@@ -7070,6 +7768,8 @@
     "solid:Challenge_5_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -338,380",
    "verdict": "passes"
   },
@@ -7101,6 +7801,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 8,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -250,-474",
    "verdict": "passes"
   },
@@ -7132,6 +7834,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -200,-474",
    "verdict": "passes"
   },
@@ -7163,6 +7867,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -100,-474",
    "verdict": "passes"
   },
@@ -7194,6 +7900,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 10,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 0,-474",
    "verdict": "passes"
   },
@@ -7225,6 +7933,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 9,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -100,-486",
    "verdict": "passes"
   },
@@ -7256,6 +7966,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 9,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -200,-486",
    "verdict": "passes"
   },
@@ -7284,6 +7996,8 @@
     "solid:Zone_Yard_Gate_Board"
    ],
    "parts": 13,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -9,-39",
    "verdict": "passes"
   },
@@ -7312,6 +8026,8 @@
     "solid:Zone_Yard_Fingerposts"
    ],
    "parts": 1841,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -8,-78",
    "verdict": "passes"
   },
@@ -7340,6 +8056,8 @@
     "solid:Zone_Yard_Fingerposts"
    ],
    "parts": 1839,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -8,-43",
    "verdict": "passes"
   },
@@ -7368,6 +8086,8 @@
     "solid:Zone_Yard_Fence"
    ],
    "parts": 300,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal + WB_yk_concrete_box @ -18,-48",
    "verdict": "passes"
   },
@@ -7396,6 +8116,8 @@
     "solid:Zone_Yard_Fence"
    ],
    "parts": 177,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -25,-74",
    "verdict": "passes"
   },
@@ -7424,6 +8146,8 @@
     "solid:Zone_Yard_Fence"
    ],
    "parts": 185,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 2,-80",
    "verdict": "passes"
   },
@@ -7452,6 +8176,8 @@
     "solid:Zone_Yard_Workshop"
    ],
    "parts": 69,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal + WB_yk_concrete_box + WB_yk_glass @ -21,-46",
    "verdict": "passes"
   },
@@ -7480,6 +8206,8 @@
     "solid:Challenge_5_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -4,-10",
    "verdict": "passes"
   },
@@ -7508,6 +8236,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -200,214",
    "verdict": "passes"
   },
@@ -7536,6 +8266,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -215,197",
    "verdict": "passes"
   },
@@ -7566,6 +8298,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -200,214",
    "verdict": "passes"
   },
@@ -7596,6 +8330,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -131,482",
    "verdict": "passes"
   },
@@ -7627,6 +8363,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -131,482",
    "verdict": "passes"
   },
@@ -7655,6 +8393,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -139,487",
    "verdict": "passes"
   },
@@ -7683,6 +8423,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -140,488",
    "verdict": "passes"
   },
@@ -7713,6 +8455,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -151,486",
    "verdict": "passes"
   },
@@ -7744,6 +8488,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -152,486",
    "verdict": "passes"
   },
@@ -7775,6 +8521,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -159,480",
    "verdict": "passes"
   },
@@ -7806,6 +8554,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -159,479",
    "verdict": "passes"
   },
@@ -7837,6 +8587,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -155,418",
    "verdict": "passes"
   },
@@ -7868,6 +8620,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -155,417",
    "verdict": "passes"
   },
@@ -7899,6 +8653,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -164,413",
    "verdict": "passes"
   },
@@ -7930,6 +8686,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -165,412",
    "verdict": "passes"
   },
@@ -7961,6 +8719,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -175,414",
    "verdict": "passes"
   },
@@ -7992,6 +8752,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -176,414",
    "verdict": "passes"
   },
@@ -8023,6 +8785,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -183,421",
    "verdict": "passes"
   },
@@ -8054,6 +8818,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -184,421",
    "verdict": "passes"
   },
@@ -8082,6 +8848,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -179,483",
    "verdict": "passes"
   },
@@ -8111,6 +8879,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -180,483",
    "verdict": "passes"
   },
@@ -8142,6 +8912,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -188,488",
    "verdict": "passes"
   },
@@ -8173,6 +8945,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -189,488",
    "verdict": "passes"
   },
@@ -8204,6 +8978,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -200,486",
    "verdict": "passes"
   },
@@ -8235,6 +9011,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -201,486",
    "verdict": "passes"
   },
@@ -8266,6 +9044,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -207,479",
    "verdict": "passes"
   },
@@ -8297,6 +9077,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -208,478",
    "verdict": "passes"
   },
@@ -8325,6 +9107,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -203,417",
    "verdict": "passes"
   },
@@ -8353,6 +9137,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -204,417",
    "verdict": "passes"
   },
@@ -8384,6 +9170,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -213,412",
    "verdict": "passes"
   },
@@ -8415,6 +9203,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -213,412",
    "verdict": "passes"
   },
@@ -8446,6 +9236,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -223,413",
    "verdict": "passes"
   },
@@ -8477,6 +9269,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -224,414",
    "verdict": "passes"
   },
@@ -8508,6 +9302,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -231,420",
    "verdict": "passes"
   },
@@ -8539,6 +9335,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -231,421",
    "verdict": "passes"
   },
@@ -8567,6 +9365,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -227,482",
    "verdict": "passes"
   },
@@ -8595,6 +9395,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -227,483",
    "verdict": "passes"
   },
@@ -8625,6 +9427,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -236,487",
    "verdict": "passes"
   },
@@ -8656,6 +9460,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -236,488",
    "verdict": "passes"
   },
@@ -8687,6 +9493,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -247,486",
    "verdict": "passes"
   },
@@ -8718,6 +9526,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -248,486",
    "verdict": "passes"
   },
@@ -8749,6 +9559,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -255,480",
    "verdict": "passes"
   },
@@ -8780,6 +9592,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -255,479",
    "verdict": "passes"
   },
@@ -8810,6 +9624,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -251,418",
    "verdict": "passes"
   },
@@ -8840,6 +9656,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -252,417",
    "verdict": "passes"
   },
@@ -8868,6 +9686,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -127,444",
    "verdict": "passes"
   },
@@ -8896,6 +9716,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -9,321",
    "verdict": "passes"
   },
@@ -8924,6 +9746,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -30,308",
    "verdict": "passes"
   },
@@ -8953,6 +9777,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -204,417",
    "verdict": "passes"
   },
@@ -8982,6 +9808,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -227,482",
    "verdict": "passes"
   },
@@ -9011,6 +9839,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -9,322",
    "verdict": "passes"
   },
@@ -9041,6 +9871,8 @@
     "solid:Mountain_Signs_mt_sign_white"
    ],
    "parts": 3,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -30,308",
    "verdict": "passes"
   },
@@ -9069,6 +9901,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -157,437",
    "verdict": "passes"
   },
@@ -9097,6 +9931,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 58,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -209,436",
    "verdict": "passes"
   },
@@ -9125,6 +9961,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 46,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -143,477",
    "verdict": "passes"
   },
@@ -9153,6 +9991,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 68,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -189,463",
    "verdict": "passes"
   },
@@ -9181,6 +10021,8 @@
     "solid:Mountain_Barriers_mt_galvanised"
    ],
    "parts": 68,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -237,463",
    "verdict": "passes"
   },
@@ -9209,6 +10051,8 @@
     "solid:Challenge_6_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -137,450",
    "verdict": "passes"
   },
@@ -9237,6 +10081,8 @@
     "solid:Challenge_6_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -127,450",
    "verdict": "passes"
   },
@@ -9265,6 +10111,8 @@
     "solid:Challenge_8_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ -123,416",
    "verdict": "passes"
   },
@@ -9293,6 +10141,8 @@
     "solid:Challenge_8_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -115,410",
    "verdict": "passes"
   },
@@ -9321,6 +10171,8 @@
     "solid:Challenge_8_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ -110,416",
    "verdict": "passes"
   },
@@ -9352,6 +10204,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 100,-474",
    "verdict": "passes"
   },
@@ -9383,6 +10237,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 200,-474",
    "verdict": "passes"
   },
@@ -9414,6 +10270,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 8,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 250,-486",
    "verdict": "passes"
   },
@@ -9445,6 +10303,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 9,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 200,-486",
    "verdict": "passes"
   },
@@ -9476,6 +10336,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 100,-486",
    "verdict": "passes"
   },
@@ -9507,6 +10369,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 8,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 0,-486",
    "verdict": "passes"
   },
@@ -9535,6 +10399,8 @@
     "solid:Zone_SkidPad_Board"
    ],
    "parts": 13,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 248,-255",
    "verdict": "passes"
   },
@@ -9563,6 +10429,8 @@
     "solid:Zone_SkidPad_TimingGates"
    ],
    "parts": 10,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 236,-278",
    "verdict": "passes"
   },
@@ -9591,6 +10459,8 @@
     "solid:Zone_SkidPad_TimingGates"
    ],
    "parts": 10,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 241,-270",
    "verdict": "passes"
   },
@@ -9619,6 +10489,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 6,-28",
    "verdict": "passes"
   },
@@ -9648,6 +10520,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 6,-28",
    "verdict": "passes"
   },
@@ -9676,6 +10550,8 @@
     "solid:Zone_Yard_Fence"
    ],
    "parts": 1189,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 62,-70",
    "verdict": "passes"
   },
@@ -9704,6 +10580,8 @@
     "solid:Zone_Yard_Fence"
    ],
    "parts": 266,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal + WB_yk_concrete_box @ 18,-45",
    "verdict": "passes"
   },
@@ -9732,6 +10610,8 @@
     "solid:Zone_Yard_Ramp_Sign"
    ],
    "parts": 13,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 31,-78",
    "verdict": "passes"
   },
@@ -9760,6 +10640,8 @@
     "solid:Zone_Yard_Ramp_Barrier"
    ],
    "parts": 402,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 60,-72",
    "verdict": "passes"
   },
@@ -9788,6 +10670,8 @@
     "solid:Zone_Yard_Ramp_Barrier"
    ],
    "parts": 402,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 60,-76",
    "verdict": "passes"
   },
@@ -9816,6 +10700,8 @@
     "solid:Zone_SkidPad_TimingGates"
    ],
    "parts": 10,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 62,-198",
    "verdict": "passes"
   },
@@ -9844,6 +10730,8 @@
     "solid:Zone_SkidPad_TimingGates"
    ],
    "parts": 10,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 68,-190",
    "verdict": "passes"
   },
@@ -9872,6 +10760,8 @@
     "solid:Challenge_1_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 25,-79",
    "verdict": "passes"
   },
@@ -9900,6 +10790,8 @@
     "solid:Challenge_5_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 8,-20",
    "verdict": "passes"
   },
@@ -9928,6 +10820,8 @@
     "solid:Challenge_5_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 6,-10",
    "verdict": "passes"
   },
@@ -9956,6 +10850,8 @@
     "solid:Challenge_8_Gantries"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 58,-47",
    "verdict": "passes"
   },
@@ -9984,6 +10880,8 @@
     "solid:Challenge_8_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 61,-54",
    "verdict": "passes"
   },
@@ -10012,6 +10910,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 122,163",
    "verdict": "passes"
   },
@@ -10040,6 +10940,8 @@
     "solid:Mountain_Signs_mt_post_grey"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 122,189",
    "verdict": "passes"
   },
@@ -10069,6 +10971,8 @@
     "solid:Mountain_Signs_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 122,189",
    "verdict": "passes"
   },
@@ -10098,6 +11002,8 @@
     "solid:Straight_Gantries_mt_sign_back"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 400,-487",
    "verdict": "passes"
   },
@@ -10127,6 +11033,8 @@
     "solid:Straight_Gantries_mt_sign_back"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain_metal @ 400,-473",
    "verdict": "passes"
   },
@@ -10158,6 +11066,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 300,-474",
    "verdict": "passes"
   },
@@ -10189,6 +11099,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 350,-487",
    "verdict": "passes"
   },
@@ -10220,6 +11132,8 @@
     "solid:Straight_Boards_mt_sign_white"
    ],
    "parts": 8,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 300,-486",
    "verdict": "passes"
   },
@@ -10246,6 +11160,8 @@
    "solids": 0,
    "from": [],
    "parts": 17,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 344,-285",
    "verdict": "movable"
   },
@@ -10272,6 +11188,8 @@
    "solids": 0,
    "from": [],
    "parts": 17,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 336,-285",
    "verdict": "movable"
   },
@@ -10300,6 +11218,8 @@
     "solid:Challenge_2_Board"
    ],
    "parts": 7,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain + WB_plain_metal @ 323,-327",
    "verdict": "passes"
   },
@@ -10328,6 +11248,8 @@
     "solid:Challenge_7_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -514,-4",
    "verdict": "passes"
   },
@@ -10356,6 +11278,8 @@
     "solid:Challenge_7_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -507,2",
    "verdict": "passes"
   },
@@ -10385,6 +11309,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -385,229",
    "verdict": "passes"
   },
@@ -10414,6 +11340,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -384,217",
    "verdict": "passes"
   },
@@ -10442,6 +11370,8 @@
     "solid:Town_Wood"
    ],
    "parts": 6,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -380,-276",
    "verdict": "passes"
   },
@@ -10471,6 +11401,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -330,158",
    "verdict": "passes"
   },
@@ -10500,6 +11432,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -336,166",
    "verdict": "passes"
   },
@@ -10529,6 +11463,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -342,173",
    "verdict": "passes"
   },
@@ -10558,6 +11494,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -348,181",
    "verdict": "passes"
   },
@@ -10587,6 +11525,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -354,189",
    "verdict": "passes"
   },
@@ -10616,6 +11556,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -360,197",
    "verdict": "passes"
   },
@@ -10645,6 +11587,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -366,205",
    "verdict": "passes"
   },
@@ -10674,6 +11618,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -372,213",
    "verdict": "passes"
   },
@@ -10703,6 +11649,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -378,221",
    "verdict": "passes"
   },
@@ -10732,6 +11680,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -336,153",
    "verdict": "passes"
   },
@@ -10761,6 +11711,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -342,161",
    "verdict": "passes"
   },
@@ -10790,6 +11742,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -348,169",
    "verdict": "passes"
   },
@@ -10819,6 +11773,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -354,177",
    "verdict": "passes"
   },
@@ -10848,6 +11804,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -360,185",
    "verdict": "passes"
   },
@@ -10877,6 +11835,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -366,193",
    "verdict": "passes"
   },
@@ -10906,6 +11866,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -372,201",
    "verdict": "passes"
   },
@@ -10935,6 +11897,8 @@
     "solid:Mountain_EscapeLane_mt_sign_red"
    ],
    "parts": 2,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -378,209",
    "verdict": "passes"
   },
@@ -10965,6 +11929,8 @@
     "solid:Mountain_Lookout_mt_wood"
    ],
    "parts": 90,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -303,383",
    "verdict": "passes"
   },
@@ -10993,6 +11959,8 @@
     "solid:Challenge_5_Gantries"
    ],
    "parts": 1,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -338,380",
    "verdict": "passes"
   },
@@ -11021,6 +11989,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -29,-77",
    "verdict": "passes"
   },
@@ -11049,6 +12019,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -27,-79",
    "verdict": "passes"
   },
@@ -11077,6 +12049,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -29,-79",
    "verdict": "passes"
   },
@@ -11105,6 +12079,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -12,-48",
    "verdict": "passes"
   },
@@ -11133,6 +12109,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -12,-43",
    "verdict": "passes"
   },
@@ -11161,6 +12139,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -12,-42",
    "verdict": "passes"
   },
@@ -11189,6 +12169,8 @@
     "solid:Zone_Yard_Fence"
    ],
    "parts": 102,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -7,-40",
    "verdict": "passes"
   },
@@ -11217,6 +12199,8 @@
     "solid:Zone_Yard_Workshop"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -13,-41",
    "verdict": "passes"
   },
@@ -11245,6 +12229,8 @@
     "solid:Zone_Yard_Workshop"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -29,-41",
    "verdict": "passes"
   },
@@ -11273,6 +12259,8 @@
     "solid:Zone_Yard_Workshop"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -13,-50",
    "verdict": "passes"
   },
@@ -11301,6 +12289,8 @@
     "solid:Zone_Yard_Workshop"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ -29,-50",
    "verdict": "passes"
   },
@@ -11327,6 +12317,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 78,-202",
    "verdict": "movable"
   },
@@ -11353,6 +12345,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 94,-210",
    "verdict": "movable"
   },
@@ -11379,6 +12373,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 110,-216",
    "verdict": "movable"
   },
@@ -11405,6 +12401,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 127,-223",
    "verdict": "movable"
   },
@@ -11433,6 +12431,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 98,-79",
    "verdict": "passes"
   },
@@ -11461,6 +12461,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 99,-79",
    "verdict": "passes"
   },
@@ -11489,6 +12491,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 99,-63",
    "verdict": "passes"
   },
@@ -11517,6 +12521,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 34,-79",
    "verdict": "passes"
   },
@@ -11545,6 +12551,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 27,-42",
    "verdict": "passes"
   },
@@ -11573,6 +12581,8 @@
     "solid:Zone_Yard_Tyres"
    ],
    "parts": 5,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 29,-41",
    "verdict": "passes"
   },
@@ -11601,6 +12611,8 @@
     "solid:Zone_Yard_Fence"
    ],
    "parts": 102,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 7,-40",
    "verdict": "passes"
   },
@@ -11627,6 +12639,8 @@
    "solids": 0,
    "from": [],
    "parts": 53,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 211,-256",
    "verdict": "movable"
   },
@@ -11653,6 +12667,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 226,-265",
    "verdict": "movable"
   },
@@ -11679,6 +12695,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 144,-228",
    "verdict": "movable"
   },
@@ -11705,6 +12723,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 161,-234",
    "verdict": "movable"
   },
@@ -11731,6 +12751,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 178,-240",
    "verdict": "movable"
   },
@@ -11757,6 +12779,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 195,-247",
    "verdict": "movable"
   },
@@ -11783,6 +12807,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 337,-292",
    "verdict": "movable"
   },
@@ -11809,6 +12835,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 331,-306",
    "verdict": "movable"
   },
@@ -11835,6 +12863,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 321,-316",
    "verdict": "movable"
   },
@@ -11861,6 +12891,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 307,-322",
    "verdict": "movable"
   },
@@ -11887,6 +12919,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 293,-322",
    "verdict": "movable"
   },
@@ -11913,6 +12947,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 279,-316",
    "verdict": "movable"
   },
@@ -11939,6 +12975,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 269,-306",
    "verdict": "movable"
   },
@@ -11965,6 +13003,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 263,-292",
    "verdict": "movable"
   },
@@ -11991,6 +13031,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 263,-278",
    "verdict": "movable"
   },
@@ -12017,6 +13059,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 269,-264",
    "verdict": "movable"
   },
@@ -12043,6 +13087,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 331,-264",
    "verdict": "movable"
   },
@@ -12069,6 +13115,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 337,-278",
    "verdict": "movable"
   },
@@ -12095,6 +13143,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 279,-254",
    "verdict": "movable"
   },
@@ -12121,6 +13171,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 293,-248",
    "verdict": "movable"
   },
@@ -12147,6 +13199,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 307,-248",
    "verdict": "movable"
   },
@@ -12173,6 +13227,8 @@
    "solids": 0,
    "from": [],
    "parts": 50,
+   "moving": false,
+   "animal": false,
    "key": "WB_plain @ 321,-254",
    "verdict": "movable"
   },
@@ -12201,6 +13257,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 @ -356,-308",
    "verdict": "passes"
   },
@@ -12229,6 +13287,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 @ -404,-352",
    "verdict": "passes"
   },
@@ -12257,6 +13317,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 @ -306,-291",
    "verdict": "passes"
   },
@@ -12285,6 +13347,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 28,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 + WB_town_facade_1 + WB_town_facade_2 @ -307,-340",
    "verdict": "passes"
   },
@@ -12313,6 +13377,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 @ -334,-403",
    "verdict": "passes"
   },
@@ -12341,6 +13407,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 32,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 + WB_town_facade_1 + WB_town_facade_2 + WB_town_facade_3 @ -385,-404",
    "verdict": "passes"
   },
@@ -12369,6 +13437,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 22,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 + WB_town_facade_1 + WB_town_facade_3 @ -403,-257",
    "verdict": "passes"
   },
@@ -12397,6 +13467,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 24,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 + WB_town_facade_2 + WB_town_facade_4 @ -333,-330",
    "verdict": "passes"
   },
@@ -12425,6 +13497,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 @ -428,-302",
    "verdict": "passes"
   },
@@ -12453,6 +13527,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 20,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 + WB_town_facade_2 + WB_town_facade_4 @ -428,-339",
    "verdict": "passes"
   },
@@ -12481,6 +13557,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 36,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_0 + WB_town_facade_1 + WB_town_facade_2 + WB_town_facade_3 + WB_town_facade_4 @ -380,-283",
    "verdict": "passes"
   },
@@ -12509,6 +13587,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 12,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_1 + WB_town_facade_2 + WB_town_facade_4 @ -454,-304",
    "verdict": "passes"
   },
@@ -12537,6 +13617,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 30,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_1 + WB_town_facade_3 + WB_town_facade_4 @ -355,-256",
    "verdict": "passes"
   },
@@ -12565,6 +13647,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 28,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_1 + WB_town_facade_2 + WB_town_facade_3 + WB_town_facade_4 @ -374,-377",
    "verdict": "passes"
   },
@@ -12593,6 +13677,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_2 @ -380,-330",
    "verdict": "passes"
   },
@@ -12621,6 +13707,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_3 @ -352,-352",
    "verdict": "passes"
   },
@@ -12649,6 +13737,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 16,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_3 + WB_town_facade_4 @ -454,-351",
    "verdict": "passes"
   },
@@ -12677,6 +13767,8 @@
     "solid:Town_Buildings"
    ],
    "parts": 4,
+   "moving": false,
+   "animal": false,
    "key": "WB_town_facade_4 @ -423,-378",
    "verdict": "passes"
   }
@@ -12723,154 +13815,34 @@
    "area": 0.16
   },
   {
-   "solid": "box",
-   "from": "solid:sight_keep@z0",
+   "solid": "hull",
+   "from": "solid:keep_0",
    "at": [
-    -285.0,
-    137.0
+    -272.6,
+    133.0
    ],
-   "covered": 0.49,
-   "area": 165.05
+   "covered": 0.0,
+   "area": 0.0
   },
   {
-   "solid": "cylinder",
-   "from": "solid:sight_lighthouse@z0",
+   "solid": "hull",
+   "from": "solid:lighthouse_9",
    "at": [
-    -441.0,
-    498.0
-   ],
-   "covered": 0.2,
-   "area": 173.25
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_lighthouse@z0",
-   "at": [
-    -473.4,
-    486.1
-   ],
-   "covered": 0.35,
-   "area": 9.93
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_ship_bow@z0",
-   "at": [
-    -520.6,
-    -511.2
-   ],
-   "covered": 0.11,
-   "area": 73.91
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_ship_bow@z0",
-   "at": [
-    -517.3,
-    -505.1
-   ],
-   "covered": 0.1,
-   "area": 73.91
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_ship_bow@z0",
-   "at": [
-    -514.1,
-    -499.0
-   ],
-   "covered": 0.16,
-   "area": 73.91
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_ship_bow@z0",
-   "at": [
-    -510.9,
-    -493.0
-   ],
-   "covered": 0.14,
-   "area": 73.91
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_ship_stern@z0",
-   "at": [
-    264.5,
-    -538.6
-   ],
-   "covered": 0.21,
-   "area": 125.0
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_ship_stern@z0",
-   "at": [
-    252.9,
-    -533.9
-   ],
-   "covered": 0.14,
-   "area": 125.0
-  },
-  {
-   "solid": "cylinder",
-   "from": "solid:sight_windmill@z0",
-   "at": [
-    566.0,
-    -489.0
-   ],
-   "covered": 0.39,
-   "area": 78.41
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_chapel@z0",
-   "at": [
-    380.0,
-    391.0
-   ],
-   "covered": 0.4,
-   "area": 129.0
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_whale@z0",
-   "at": [
-    42.7,
-    -523.3
-   ],
-   "covered": 0.01,
-   "area": 42.59
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_dolmen@z0",
-   "at": [
-    109.8,
-    183.0
-   ],
-   "covered": 0.28,
-   "area": 18.0
-  },
-  {
-   "solid": "cylinder",
-   "from": "solid:sight_wind_thorn@z0",
-   "at": [
-    -134.9,
-    234.6
+    -436.6,
+    494.7
    ],
    "covered": 0.42,
-   "area": 1.25
+   "area": 0.1
   },
   {
-   "solid": "box",
-   "from": "solid:sight_headstones@z0",
+   "solid": "hull",
+   "from": "solid:lighthouse_9",
    "at": [
-    268.2,
-    418.7
+    -439.6,
+    492.8
    ],
-   "covered": 0.28,
-   "area": 20.29
+   "covered": 0.36,
+   "area": 0.11
   },
   {
    "solid": "cylinder",
@@ -12881,26 +13853,6 @@
    ],
    "covered": 0.5,
    "area": 3.16
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_hives@z0",
-   "at": [
-    162.9,
-    -3.1
-   ],
-   "covered": 0.48,
-   "area": 9.8
-  },
-  {
-   "solid": "box",
-   "from": "solid:sight_old_boat@z0",
-   "at": [
-    154.9,
-    -495.6
-   ],
-   "covered": 0.32,
-   "area": 28.89
   }
  ]
 }

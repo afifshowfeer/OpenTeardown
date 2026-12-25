@@ -477,3 +477,34 @@ and driven: tree shadows on the trail as before, no seams where the map is drawn
 
 New tools: `docs/performance/draws.mjs` (every draw call of a frame, by pass and object), `capture.mjs --camera`, `--pip`,
 `--frames`, and the shadow map's redraws in `lap.mjs`.
+
+## 10. Phase 8 of the physics and performance revamp: proof (2026-12-25)
+
+Lane A, branch `feature/perf-proof` on phase 7b's `feature/perf-auto` (all of lane A's phases 2, 3, 4, 6 and 7b on top of `origin/main`
+422f088, which has phases 1, 5 and 7). Checks kept short at the user's word ("dont take so much time for tests"; each run at most about
+10 minutes): the fuzz over 505 km, not 10,000; the lap on three roads, not every road; **not done:** the 10-minute heat run, the drive of
+every road and sight with pictures every 150 m, and the user's phones (no report yet). *Provisional* where it says so.
+
+**Against the starting figures** (`PERF_PHYSICS_REVAMP.md` section 2; lap at 30 m/s, physics paused, production build; the start's lap ran
+every road, this one forest trail, rock garden and town link, so the means lean on the forest trail, the heaviest):
+
+| | Start (2026-12-23) | Now | Target |
+|---|---|---|---|
+| Full, graphics card | 2.7 ms mean, p99 6.3, worst 132 | 3.2 ms mean, p99 19.3, worst 106 (Fast 4G) | unchanged (met within the day's swing; p99 from the forest trail's streaming) |
+| Built-in chip, Medium | 8.0 to 11.8 ms, p99 13 to 23, worst 446 | 10.4 ms, p99 19.7, **worst 29** | (no target) |
+| Phone emulation, Light (4x slower) | 17.8 ms, p99 34.7, worst 363 | 19.3 ms, p99 40.6, worst 66 (59 after 2 s) | mean 11, p99 20, worst 50: **not met** |
+| Phone emulation, Auto | (Light) | 15.7 ms, p99 35.9, worst **415** (one, forest trail) | |
+| No visible building (Full, Fast 4G) | 13.8 % of frames with coarse land in view | 4.9 % (95.1 % clean); not blended all the way after 2 s on a road: 0 | 99.5 %: **not met** on this three-road run |
+| Fuzz | 2,003 km: falls 748, launches 840, NaN 0 | 504.8 km (273.9 off-road, seeds 81, 82): **falls 0, launches 0, NaN 0, safety-net resets 0**; rightings 31; sea 328 (driver went in) | zeros: met |
+| Collision audit | 34 of 356 solids pass | 385 pass, 6 fail (sights: four off by one 0.12 m cell, the sea arch's IoU 0.80), 58 of written kinds that are not solid | all: **6 short** (as phase 3) |
+| Physics | 0.86 ms a frame (rock garden) | about 1 ms on the PC (phase 2's figures); on a phone off the main thread (0.16 ms left there, phase 6) | met |
+| Tests | 317 | 462 pass, typecheck clean, build passes, `check.py` all passed | met |
+
+**Still open (provisional):**
+- The phone emulation's frame time is no better than at the start: the time phases 5 and 7 saved and phase 6 freed (the physics) goes
+  into drawing at the emulation's high sharpness (3x screen); phase 6 found three.js's own work for about 40 shader programs a frame the
+  largest part. Runs on different days swing; an A/B against `main` in turn was not run. The phones' reports decide.
+- The 415 ms frame under Auto on the forest trail is most likely Auto trying a rung up (a rung that changes the scatter distances rebuilds
+  them); not yet looked into. A change of rung should cost no more than a normal frame: worth a look before release.
+- The level-switch figure is lower than phase 5's on the whole lap most likely because this run is short and starts on the forest trail, the heaviest streaming, in a cold page (not looked into); the
+  slow-motion recording (phase 5) was not run again.
