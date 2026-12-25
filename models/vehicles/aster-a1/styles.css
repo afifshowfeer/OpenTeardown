@@ -285,6 +285,13 @@
   animation: td-spin 0.9s linear infinite; pointer-events: none;
 }
 @keyframes td-spin { to { rotate: 1turn; } }
+/* After a long wait, words instead (ui/LoadingPanel.tsx): what is loading, the errors, the device; a screenshot of it says what is stuck. */
+.td-loading { top: 3.6rem; width: min(32rem, 94%); max-height: calc(100% - 4.4rem); font-size: 0.82rem; line-height: 1.4; }
+.td-loading ul { margin: 0.4rem 0; padding-left: 1.1rem; }
+.td-loading-head { margin: 0.4rem 0 0.1rem; font-weight: 700; color: #ffcf9c; }
+.td-loading-errors { margin: 0; padding-left: 1.3rem; color: #ffd0c4; overflow-wrap: anywhere; font-size: 0.75rem; }
+.td-loading-device { margin: 0.4rem 0; color: #98a4b5; font-size: 0.7rem; overflow-wrap: anywhere; }
+.td-loading .td-menu-buttons button { min-height: 2.2rem; padding: 0.2rem 0.8rem; }
 
 /* What the car did, in the Readouts panel (ui/OffCourse.tsx). */
 .td-moments { margin: 0; padding-left: 1.1rem; font-size: 0.82rem; line-height: 1.4; }
