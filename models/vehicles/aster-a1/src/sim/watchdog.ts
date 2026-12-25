@@ -3,13 +3,17 @@
  * and says when something happens that never should. The bug recorder saves the drive when it does; the fuzz driver
  * counts them. No 3D code, nothing allocated unless something is found.
  *
- * - **fall**: a wheel's centre or a point of the body's outline more than `FALL_DEPTH` under the ground (`height()`) for
- *   longer than `FALL_TIME`: the car has gone through what it stands on.
+ * - **fall**: a wheel's centre or a point of the body's outline more than `FALL_DEPTH` inside the ground for longer than
+ *   `FALL_TIME`: the car has gone through what it stands on. Inside is under `height()` and as far from open air sideways
+ *   (`sideways`): a bumper pressed 2 mm into the face of a 0.9 m step is 2 mm in, not 0.9 m (phase 1, *provisional*
+ *   2026-12-24; before, measured straight down only, a car nosed against the side of the ramp at (40, -76) was a fall).
  * - **launch**: the car has gained more than `LAUNCH_ENERGY` in `LAUNCH_WINDOW` beyond what its engine gave it. The energy
- *   counted is the body's motion and spin, its height (so a slope's or a drop's energy is its own), and the wheels' and
- *   engine's spin. What the tyres' and springs' squeeze give back is not counted, and is well under the limit.
+ *   counted is the body's motion and spin, its height (so a slope's or a drop's energy is its own), each corner's own
+ *   motion along the body's up axis (phase 1, *provisional* 2026-12-24), and the wheels' and engine's spin. What the tyres'
+ *   and springs' squeeze give back is not counted, and is well under the limit (0.6 kJ in a 31 m/s crash).
  * - **nan**: a number in the body's state is not finite.
- * - **reset**: the simulation put the car somewhere by itself: back from the sea, or set upright after tipping over.
+ * - **reset**: the simulation put the car somewhere by itself: back from the sea, set upright after tipping over, or moved out
+ *   of the ground or a solid by the safety net (`CONTACT.net`, task 10 phase 1).
  *
  * Figures *provisional* (2026-12-23), from section 3 of the brief: 0.3 m for 50 ms; 6 kJ (the car lifted 0.53 m) in 0.5 s.
  */
@@ -25,6 +29,15 @@ export const LAUNCH_WINDOW = 0.5
 /** The same kind of event is not raised again within this, s (a fall is one event however long it lasts). */
 const QUIET = 2
 
+/** How far sideways from (x, y) the ground is below z (open air), in 5 cm steps up to `FALL_DEPTH`; Infinity past that. */
+function sideways(ground: Ground, x: number, y: number, z: number): number {
+  for (let r = 0.05; r <= FALL_DEPTH + 1e-9; r += 0.05) {
+    for (let a = 0; a < 8; a++) if (ground.height(x + r * AROUND[2 * a], y + r * AROUND[2 * a + 1]) <= z) return r
+  }
+  return Infinity
+}
+const AROUND = new Float64Array(16).map((_, i) => (i % 2 ? Math.sin : Math.cos)((Math.PI / 4) * (i >> 1)))
+
 export type WatchKind = 'fall' | 'launch' | 'nan' | 'reset'
 export interface WatchEvent {
   kind: WatchKind
@@ -33,7 +46,7 @@ export interface WatchEvent {
   x: number
   y: number
   z: number
-  /** fall: how deep, m; launch: the energy gained beyond the engine's, J; reset: 1 sea, 2 set upright. */
+  /** fall: how deep, m; launch: the energy gained beyond the engine's, J; reset: 1 sea, 2 set upright, 3 the safety net. */
   value: number
   /** What it was: the point that fell, how fast the car rose (m/s) for a launch, or the reset's kind. */
   what: string
@@ -60,8 +73,9 @@ export class Watchdog {
   private readonly w = new Float64Array(RING)
   private head = 0
   private filled = 0
-  /** The engine's work so far, J, and when it was last added. */
+  /** The engine's work so far, J, and the drivetrain's sum of it when it was last added. */
   private work = 0
+  private given = NaN
   private lastTime = 0
   private resets = 0
   private wasRighting = false
@@ -83,6 +97,17 @@ export class Watchdog {
     let e = 0.5 * VEHICLE.mass * (v.vel[0] ** 2 + v.vel[1] ** 2 + v.vel[2] ** 2)
     e += 0.5 * (pitch * o[0] * o[0] + yaw * o[1] * o[1] + roll * o[2] * o[2])
     e += VEHICLE.mass * G * v.pos[2]
+    // Each corner is a mass of its own along the body's up axis (vehicle.ts): its motion there is the body's plus its travel's,
+    // and its height the body's plus its travel. Before (phase 1), counted as moving with the body: a car that fell 70 m off
+    // the sea cliff and struck the face below nose first at 31 m/s ((-579, 380), fuzz seed 1101133930) was stopped while its
+    // wheels went on into their stops, which gave their motion back to it: 9.5 kJ "gained", a launch, with all the car's
+    // energy, counted whole, falling throughout.
+    const R = v.R
+    const vu = v.vel[0] * R[1] + v.vel[1] * R[4] + v.vel[2] * R[7]
+    for (let i = 0; i < 4; i++) {
+      const m = v.unsprung[i], rate = v.travelRate[i]
+      e += m * rate * (vu + 0.5 * rate) + m * G * v.travel[i] * R[7]
+    }
     for (let i = 0; i < 4; i++) e += 0.5 * J_WHEEL * v.wheelSpeed[i] ** 2
     e += 0.5 * J_ENGINE * d.engine * d.engine
     return e
@@ -108,6 +133,7 @@ export class Watchdog {
     for (const ev of td.frame.events) {
       if (ev.kind === 'sea') this.raise('reset', 1, 'sea', true)
       else if (ev.kind === 'righted') this.raise('reset', 2, 'righted', true)
+      else if (ev.kind === 'rescue') this.raise('reset', 3, 'net', true)
     }
     const jumped = v.resets !== this.resets || v.isRighting || this.wasRighting
     this.resets = v.resets
@@ -134,7 +160,8 @@ export class Watchdog {
       const x = p[0] + R[0] * bx + R[1] * by + R[2] * bz
       const y = p[1] + R[3] * bx + R[4] * by + R[5] * bz
       const z = p[2] + R[6] * bx + R[7] * by + R[8] * bz
-      const d = ground.height(x, y) - z
+      let d = ground.height(x, y) - z
+      if (d > FALL_DEPTH) d = Math.min(d, sideways(ground, x, y, z))
       if (d > deepest) { deepest = d; what = WHEELS[i] }
     }
     const pts = v.points
@@ -144,7 +171,8 @@ export class Watchdog {
       const x = p[0] + R[0] * bx + R[1] * by + R[2] * bz
       const y = p[1] + R[3] * bx + R[4] * by + R[5] * bz
       const z = p[2] + R[6] * bx + R[7] * by + R[8] * bz
-      const d = ground.height(x, y) - z
+      let d = ground.height(x, y) - z
+      if (d > FALL_DEPTH) d = Math.min(d, sideways(ground, x, y, z))
       if (d > deepest) { deepest = d; what = pts[k].name }
     }
     this.deepest = deepest
@@ -158,8 +186,14 @@ export class Watchdog {
   private launchCheck(dt: number, jumped: boolean) {
     const td = this.td
     const d = td.drivetrain
-    // The engine's work since the last check: its combustion power, which is all it gives.
-    this.work += Math.max(0, d.combustionTorque * d.engine) * dt
+    // The engine's work since the last check: its combustion work, which is all it gives, as the drivetrain sums it each of
+    // its steps. Before (task 10 phase 1), the combustion power of the frame's last step times the frame: on the rev limiter,
+    // which cuts and fires about every other step, that last step was a cut one frame after frame, so the engine was counted
+    // as giving nothing: a car stuck on its floor in fifth at full throttle, a front wheel spinning in the air, was seen to make
+    // 6 kJ in half a second while the engine gave it 30 kJ a second (fuzz seed 1400042205, (94, 215), a launch).
+    const given = d.combustionWork - this.given
+    this.given = d.combustionWork
+    if (given > 0) this.work += given
     const e = this.energy()
     const h = this.head
     this.t[h] = td.time

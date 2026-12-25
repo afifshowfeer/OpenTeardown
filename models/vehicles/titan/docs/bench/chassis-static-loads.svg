@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<rect width="900" height="440" fill="#ffffff"/>
+<text x="70" y="24" font-size="16" font-weight="600" fill="#191919">Static axle loads on the flat, parked: the simulation against the spec's table (2.1)</text>
+<text x="70" y="44" font-size="12" fill="#666666">Eight wheel loads over the weight: 1.0000, 1.0000, 1.0000; each axle within 0.9 % of the table (target 2 %)</text>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="362.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0</text>
+<line x1="70" x2="876" y1="326.8" y2="326.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="326.8" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1,000</text>
+<line x1="70" x2="876" y1="291.5" y2="291.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="291.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">2,000</text>
+<line x1="70" x2="876" y1="256.3" y2="256.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="256.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">3,000</text>
+<line x1="70" x2="876" y1="221.0" y2="221.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="221.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">4,000</text>
+<line x1="70" x2="876" y1="185.8" y2="185.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="185.8" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">5,000</text>
+<line x1="70" x2="876" y1="150.5" y2="150.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="150.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">6,000</text>
+<line x1="70" x2="876" y1="115.3" y2="115.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="115.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">7,000</text>
+<line x1="70" x2="876" y1="80.0" y2="80.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="80.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">8,000</text>
+<text x="170.8" y="380" font-size="11" fill="#666666" text-anchor="middle">axle 1</text>
+<path d="M95.2,362.0 V191.1 Q95.2,187.1 99.2,187.1 H114.7 Q118.7,187.1 118.7,191.1 V362.0 Z" fill="#257de0"/>
+<text x="106.9" y="181.1" font-size="10" fill="#191919" text-anchor="middle">empty, simulated</text>
+<path d="M120.7,362.0 V191.2 Q120.7,187.2 124.7,187.2 H140.2 Q144.2,187.2 144.2,191.2 V362.0 Z" fill="#f47230"/>
+<text x="132.5" y="181.2" font-size="10" fill="#191919" text-anchor="middle">empty, table</text>
+<path d="M146.2,362.0 V156.0 Q146.2,152.0 150.2,152.0 H165.8 Q169.8,152.0 169.8,156.0 V362.0 Z" fill="#00b894"/>
+<text x="158.0" y="146.0" font-size="10" fill="#191919" text-anchor="middle">half ballast, simulated</text>
+<path d="M171.8,362.0 V155.2 Q171.8,151.2 175.8,151.2 H191.3 Q195.3,151.2 195.3,155.2 V362.0 Z" fill="#f2a600"/>
+<text x="183.5" y="145.2" font-size="10" fill="#191919" text-anchor="middle">half ballast, table</text>
+<path d="M197.3,362.0 V120.7 Q197.3,116.7 201.3,116.7 H216.8 Q220.8,116.7 220.8,120.7 V362.0 Z" fill="#ee7fac"/>
+<text x="209.0" y="110.7" font-size="10" fill="#191919" text-anchor="middle">full ballast, simulated</text>
+<path d="M222.8,362.0 V118.3 Q222.8,114.3 226.8,114.3 H242.3 Q246.3,114.3 246.3,118.3 V362.0 Z" fill="#008a17"/>
+<text x="234.6" y="108.3" font-size="10" fill="#191919" text-anchor="middle">full ballast, table</text>
+<text x="372.3" y="380" font-size="11" fill="#666666" text-anchor="middle">axle 2</text>
+<path d="M296.7,362.0 V191.1 Q296.7,187.1 300.7,187.1 H316.2 Q320.2,187.1 320.2,191.1 V362.0 Z" fill="#257de0"/>
+<path d="M322.2,362.0 V191.2 Q322.2,187.2 326.2,187.2 H341.7 Q345.7,187.2 345.7,191.2 V362.0 Z" fill="#f47230"/>
+<path d="M347.7,362.0 V140.8 Q347.7,136.8 351.7,136.8 H367.3 Q371.3,136.8 371.3,140.8 V362.0 Z" fill="#00b894"/>
+<path d="M373.3,362.0 V140.6 Q373.3,136.6 377.3,136.6 H392.8 Q396.8,136.6 396.8,140.6 V362.0 Z" fill="#f2a600"/>
+<path d="M398.8,362.0 V92.4 Q398.8,88.4 402.8,88.4 H418.3 Q422.3,88.4 422.3,92.4 V362.0 Z" fill="#ee7fac"/>
+<path d="M424.3,362.0 V91.4 Q424.3,87.4 428.3,87.4 H443.8 Q447.8,87.4 447.8,91.4 V362.0 Z" fill="#008a17"/>
+<text x="573.8" y="380" font-size="11" fill="#666666" text-anchor="middle">axle 3</text>
+<path d="M498.2,362.0 V290.6 Q498.2,286.6 502.2,286.6 H517.7 Q521.7,286.6 521.7,290.6 V362.0 Z" fill="#257de0"/>
+<path d="M523.7,362.0 V290.6 Q523.7,286.6 527.7,286.6 H543.2 Q547.2,286.6 547.2,290.6 V362.0 Z" fill="#f47230"/>
+<path d="M549.2,362.0 V192.3 Q549.2,188.3 553.2,188.3 H568.8 Q572.8,188.3 572.8,192.3 V362.0 Z" fill="#00b894"/>
+<path d="M574.8,362.0 V192.8 Q574.8,188.8 578.8,188.8 H594.3 Q598.3,188.8 598.3,192.8 V362.0 Z" fill="#f2a600"/>
+<path d="M600.3,362.0 V93.2 Q600.3,89.2 604.3,89.2 H619.8 Q623.8,89.2 623.8,93.2 V362.0 Z" fill="#ee7fac"/>
+<path d="M625.8,362.0 V94.9 Q625.8,90.9 629.8,90.9 H645.3 Q649.3,90.9 649.3,94.9 V362.0 Z" fill="#008a17"/>
+<text x="775.3" y="380" font-size="11" fill="#666666" text-anchor="middle">axle 4</text>
+<path d="M699.7,362.0 V290.6 Q699.7,286.6 703.7,286.6 H719.2 Q723.2,286.6 723.2,290.6 V362.0 Z" fill="#257de0"/>
+<path d="M725.2,362.0 V290.6 Q725.2,286.6 729.2,286.6 H744.7 Q748.7,286.6 748.7,290.6 V362.0 Z" fill="#f47230"/>
+<path d="M750.7,362.0 V192.3 Q750.7,188.3 754.7,188.3 H770.3 Q774.3,188.3 774.3,192.3 V362.0 Z" fill="#00b894"/>
+<path d="M776.3,362.0 V192.8 Q776.3,188.8 780.3,188.8 H795.8 Q799.8,188.8 799.8,192.8 V362.0 Z" fill="#f2a600"/>
+<path d="M801.8,362.0 V93.2 Q801.8,89.2 805.8,89.2 H821.3 Q825.3,89.2 825.3,93.2 V362.0 Z" fill="#ee7fac"/>
+<path d="M827.3,362.0 V94.9 Q827.3,90.9 831.3,90.9 H846.8 Q850.8,90.9 850.8,94.9 V362.0 Z" fill="#008a17"/>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="473" y="402" font-size="12" fill="#666666" text-anchor="middle">axle</text>
+<text transform="translate(18 221) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">load, kg</text>
+<rect x="70" y="415" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="86" y="421" font-size="12" fill="#191919" dominant-baseline="middle">empty, simulated</text>
+<rect x="205.6" y="415" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="221.6" y="421" font-size="12" fill="#191919" dominant-baseline="middle">empty, table</text>
+<rect x="314.79999999999995" y="415" width="10" height="10" rx="2" fill="#00b894"/>
+<text x="330.79999999999995" y="421" font-size="12" fill="#191919" dominant-baseline="middle">half ballast, simulated</text>
+<rect x="496.5999999999999" y="415" width="10" height="10" rx="2" fill="#f2a600"/>
+<text x="512.5999999999999" y="421" font-size="12" fill="#191919" dominant-baseline="middle">half ballast, table</text>
+<rect x="651.9999999999999" y="415" width="10" height="10" rx="2" fill="#ee7fac"/>
+<text x="667.9999999999999" y="421" font-size="12" fill="#191919" dominant-baseline="middle">full ballast, simulated</text>
+<rect x="833.7999999999998" y="415" width="10" height="10" rx="2" fill="#008a17"/>
+<text x="849.7999999999998" y="421" font-size="12" fill="#191919" dominant-baseline="middle">full ballast, table</text>
+</svg>

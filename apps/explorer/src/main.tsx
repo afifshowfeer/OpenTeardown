@@ -10,9 +10,14 @@ import { registerServiceWorker } from './install.ts'
 
 registerServiceWorker()
 
-/** `?model=<id>` opens a model; without it, the picker (or the only model, if there is just one). */
+/**
+ * `?model=<id>` opens a model; without it, the picker (or the only model, if there is just one). The car's own addresses
+ * (`?testdrive=…`, from before there were two models: its scripts and pictures use them) still open the car
+ * (TRUCK.md phase 9, *provisional*).
+ */
 function modelFromUrl() {
-  const id = new URLSearchParams(location.search).get('model')
+  const params = new URLSearchParams(location.search)
+  const id = params.get('model') ?? (params.has('testdrive') ? 'aster-a1' : null)
   return MODELS.find((m) => m.id === id) ?? (MODELS.length === 1 ? MODELS[0] : null)
 }
 

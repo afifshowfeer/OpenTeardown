@@ -56,7 +56,7 @@ export function ballastPart(setting: number): Part | null {
   return {
     name: 'ballast',
     mass,
-    pos: [0, GEOMETRY.frameTop + height / 2, BALLAST.z],
+    pos: [0, GEOMETRY.frameTop + BALLAST.bed + height / 2, BALLAST.z],
     size: [BALLAST.width, height, BALLAST.length],
   }
 }

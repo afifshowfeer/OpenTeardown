@@ -1,0 +1,548 @@
+/**
+ * The truck's test drive (TRUCK.md phase 9): its own store, as the car's testDriveStore.ts is the car's, and a copy of its
+ * pattern, not of its code (shared at the join, TRUCK.md phase 5 and section 8). It owns:
+ *
+ * - the ground (the island's terrain, loaded from the world export as the car's is: aster-a1 src/world/terrain.ts);
+ * - the truck (truck.ts) and the driver (driveHand.ts), run in whole body steps each frame, scaled and paused as set;
+ * - where the truck is drawn (`place`, build axes and compass heading, for the car's World through its one seam);
+ * - the camera, the replay (driveRecord.ts), the messages, the settings (kept in the browser) and the readouts (published
+ *   ten times a second; the dashboard reads the truck itself each frame).
+ *
+ * Axes: the world export's build axes, X east, Y north, Z up, metres. The truck measures its heading from +X towards +Y; the
+ * world and the places a compass heading (0 north, π/2 east): `compass` turns one into the other. No 3D code.
+ */
+
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import type { Ground } from '../../../aster-a1/src/world/ground.ts'
+import { Truck } from './truck.ts'
+import { BODY_STEP } from './contracts.ts'
+import { Assist, ASSIST_NAMES } from './assists.ts'
+import { Driver, stepsFor } from './driveHand.ts'
+import { Recording } from './driveRecord.ts'
+import { ENGINE_MESSAGES, EngineEvent } from './engine.ts'
+import { GEAR_MESSAGES } from './gearbox.ts'
+import { AIR_MESSAGES } from './air.ts'
+import { BRAKE_MESSAGES } from './brakes.ts'
+import { CLUTCH_MESSAGES } from './clutch.ts'
+import { DRIVE_MESSAGES } from './driveline.ts'
+import { GEARBOX } from '../spec.ts'
+import { SoundEvents } from './truckSound.ts'
+
+/** Where the world export is served (apps/explorer/worldAssets.ts), as the car's worldData.ts `WORLD_URL` says. */
+export const WORLD_URL = 'worlds/aster-a1/'
+
+export const compass = (simHeading: number) => Math.PI / 2 - simHeading
+export const simHeading = (compassHeading: number) => Math.PI / 2 - compassHeading
+const deg = (d: number) => (d * Math.PI) / 180
+
+/** Places to start from (the car's SPOTS where the truck fits, aster-a1 testDriveStore.ts), build axes, compass heading. */
+export interface Spot { label: string; x: number; y: number; heading: number }
+export const SPOTS: Record<string, Spot> = {
+  yard: { label: 'Yard', x: 0, y: -60, heading: 0 },
+  straight: { label: 'Long straight', x: -401, y: -480, heading: deg(90) },
+  town: { label: 'Town', x: -380, y: -270, heading: deg(90) },
+  rocks: { label: 'Rock garden', x: -492.269, y: -17.017, heading: deg(104.6) },
+  forest: { label: 'Forest trail', x: 411.923, y: 328.744, heading: deg(146) },
+  summit: { label: 'Summit lookout', x: -330, y: 400, heading: deg(140) },
+  beach: { label: 'Beach', x: 0, y: -535, heading: deg(200) },
+}
+
+/** The cameras (TRUCK.md phase 9 step 5): driving ones, then the truck's systems. */
+export const DRIVING_CAMERAS = ['chase', 'cab', 'orbit'] as const
+export const SYSTEM_CAMERAS = ['axle1', 'axle2', 'axle3', 'axle4', 'under', 'gearbox', 'engine', 'steering', 'brakes'] as const
+export type CameraMode = (typeof DRIVING_CAMERAS)[number] | (typeof SYSTEM_CAMERAS)[number]
+export const CAMERAS: readonly CameraMode[] = [...DRIVING_CAMERAS, ...SYSTEM_CAMERAS]
+export const CAMERA_LABELS: Record<CameraMode, string> = {
+  chase: 'Chase', cab: "Driver's seat", orbit: 'Orbit', axle1: 'Axle 1 from the side', axle2: 'Axle 2 from the side',
+  axle3: 'Axle 3 from the side', axle4: 'Axle 4 from the side', under: 'Under the truck', gearbox: 'Gearbox cut open',
+  engine: 'Engine', steering: 'Steering', brakes: 'Brakes',
+}
+export const isSystemCamera = (m: CameraMode) => (SYSTEM_CAMERAS as readonly string[]).includes(m)
+
+export interface CameraState {
+  mode: CameraMode
+  /** Looking round: yaw (rad, positive to the left) and pitch (rad, up) from the camera's own direction; distance scale. */
+  yaw: number
+  pitch: number
+  zoom: number
+}
+
+export interface WorldStatus {
+  state: 'idle' | 'loading' | 'ready' | 'missing' | 'error'
+  message: string
+  stats?: unknown
+}
+
+export interface SimStatus {
+  state: 'idle' | 'loading' | 'ready' | 'error'
+  message: string
+}
+
+export interface Message { id: number; text: string; until: number }
+
+/** Ten times a second, for the readouts drawer. */
+export interface Readout {
+  kmh: number
+  rpm: number
+  gear: number
+  /** The match meter: speed across the teeth of the gear the lever heads for, rpm, and the window it goes in within. */
+  match: number
+  window: number
+  /** Torque through each propshaft (driveline.ts Prop), each lock (Lock) and the front drive, N·m; locks in (bits). */
+  props: number[]
+  locks: number[]
+  lockLamps: number
+  frontIn: boolean
+  frontShifting: boolean
+  /** Wind-up: each propshaft's twist, rad. */
+  twist: number[]
+  /** Eight wheel loads, kN; drum temperatures, °C; service chamber pressures, bar. */
+  loads: number[]
+  drums: number[]
+  chambers: number[]
+  /** Tanks: front and rear service, parking, auxiliary, bar. */
+  tanks: number[]
+  boost: number
+  clutchC: number
+  fuel: number
+  phase: string
+}
+
+export interface Replay { start: number; end: number; t: number }
+
+export interface DriveState {
+  // ViewState (core views.ts)
+  active: boolean
+  look: string
+  xray: boolean
+  open: () => void
+  close: () => void
+
+  world: WorldStatus
+  sim: SimStatus
+  /** Where the truck is drawn: its origin (on the ground between axles 1 and 4) in build axes, compass heading. */
+  place: { x: number; y: number; z: number; heading: number }
+  camera: CameraState
+  spot: string
+  paused: boolean
+  timeScale: number
+  replay: Replay | null
+  messages: Message[]
+  readout: Readout | null
+  /** The settings (kept). */
+  assist: number
+  ballast: number
+  startCold: boolean
+  antiStall: boolean
+  /** The truck's sound on or off, and its volume 0 to 1. */
+  sound: boolean
+  volume: number
+  /** The menu is open (the drive pauses behind it). */
+  menu: boolean
+
+  setWorld: (w: Partial<WorldStatus>) => void
+  setCamera: (c: Partial<CameraState>) => void
+  cycleCamera: (dir: 1 | -1) => void
+  setAssist: (level: number) => void
+  setBallast: (b: number) => void
+  setStartCold: (on: boolean) => void
+  setAntiStall: (on: boolean) => void
+  setSound: (on: boolean) => void
+  setVolume: (v: number) => void
+  goTo: (spot: string) => void
+  recover: () => void
+  togglePause: () => void
+  cycleTimeScale: () => void
+  startReplay: () => void
+  scrubReplay: (t: number) => void
+  stopReplay: () => void
+  setMenu: (open: boolean) => void
+  /** A message for `seconds` (4.5 by default). */
+  say: (text: string, seconds?: number) => void
+}
+
+/** The time scales the slow-motion key steps through. */
+export const SCALES = [1, 0.25, 0.1]
+/** Messages stay this long, s (real time). */
+const MESSAGE_SECONDS = 4.5
+/** The match meter's windows, rpm (spec GEARBOX.dog): under `clean` a collar slides in; up to `grind` it grinds; above it is refused. */
+export const MATCH_WINDOW = GEARBOX.dog.clean
+export const MATCH_GRIND = GEARBOX.dog.grind
+
+// ---- The drive itself (outside the store: changed in place each frame) -------------------------------------------------
+
+let ground: Ground | null = null
+let truck: Truck | null = null
+let driver = new Driver()
+let recording: Recording | null = null
+let loading: Promise<void> | null = null
+const carry = { t: 0 }
+let publishAt = 0
+let messageId = 1
+let lastEngineMode = -1
+/** The live state while a replay plays, and the frame a replay is at. */
+let liveState: Float64Array | null = null
+let replayFrame = 0
+/** The mechanisms' sounds since the last frame, from every body step, live or replayed (truckSound.ts). */
+const sounds = new SoundEvents()
+const takeSound = (t: Truck) => sounds.take(t)
+/** The sound events for the sound engine to play and clear (scene/truckSound.ts). */
+export const currentSounds = () => sounds
+const placeOut = [0, 0, 0]
+const near = [0, 0]
+
+export const currentTruck = () => truck
+export const currentDriver = () => driver
+export const currentGround = () => ground
+
+type GroundLoader = () => Promise<Ground>
+let loadGround: GroundLoader = async () => {
+  const { loadTerrain } = await import('../../../aster-a1/src/world/terrain.ts')
+  return loadTerrain(WORLD_URL)
+}
+/** Tests give their own ground (the terrain read from disk, or a flat one). */
+export function setGroundLoader(loader: GroundLoader) {
+  loadGround = loader
+}
+
+export const useDrive = create<DriveState>()(
+  persist(
+    (set, get) => ({
+      active: false,
+      look: 'chase',
+      xray: false,
+      open: () => {
+        set({ active: true, paused: false, replay: null, menu: false })
+        void start()
+      },
+      close: () => {
+        set({ active: false, replay: null })
+        liveState = null
+      },
+
+      world: { state: 'idle', message: '' },
+      sim: { state: 'idle', message: '' },
+      place: { x: SPOTS.yard.x, y: SPOTS.yard.y, z: 10, heading: SPOTS.yard.heading },
+      camera: { mode: 'chase', yaw: 0, pitch: 0, zoom: 1 },
+      spot: 'yard',
+      paused: false,
+      timeScale: 1,
+      replay: null,
+      messages: [],
+      readout: null,
+      assist: Assist.helped,
+      ballast: 0,
+      startCold: false,
+      antiStall: false,
+      sound: true,
+      volume: 0.7,
+      menu: false,
+
+      setWorld: (w) => set((s) => ({ world: { ...s.world, ...w } })),
+      setCamera: (c) => set((s) => ({ camera: { ...s.camera, ...c } })),
+      cycleCamera: (dir) => {
+        const i = CAMERAS.indexOf(get().camera.mode)
+        const mode = CAMERAS[(i + dir + CAMERAS.length) % CAMERAS.length]
+        set({ camera: { mode, yaw: 0, pitch: 0, zoom: 1 } })
+      },
+      setAssist: (level) => {
+        driver.setAssist(level)
+        set({ assist: level })
+        get().say(`${ASSIST_NAMES[level]}: ${ASSIST_HINTS[level]}`)
+      },
+      setBallast: (b) => {
+        set({ ballast: b })
+        void rebuild()
+      },
+      setStartCold: (on) => {
+        set({ startCold: on })
+        void rebuild()
+      },
+      setAntiStall: (on) => {
+        driver.sw.antiStall = on ? 1 : 0
+        set({ antiStall: on })
+      },
+      setSound: (on) => set({ sound: on }),
+      setVolume: (v) => set({ volume: Math.max(0, Math.min(1, v)) }),
+      goTo: (spot) => {
+        set({ spot, replay: null })
+        liveState = null
+        putAt(SPOTS[spot] ?? SPOTS.yard)
+      },
+      recover: () => {
+        if (!truck || !ground) return
+        set({ replay: null })
+        liveState = null
+        const ch = truck.chassis
+        const p = ch.toWorld(0, 0, 0, placeOut)
+        putAt({ label: '', x: p[0], y: p[1], heading: compass(ch.heading) })
+      },
+      togglePause: () => set((s) => ({ paused: !s.paused })),
+      cycleTimeScale: () => set((s) => ({ timeScale: SCALES[(SCALES.indexOf(s.timeScale) + 1) % SCALES.length] })),
+      startReplay: () => {
+        if (!truck || !recording || !ground) return
+        const span = recording.span(truck.time)
+        if (!span || span.end - span.start < 1) return get().say('Nothing to replay yet.')
+        liveState = truck.snapshot()
+        const t = Math.max(span.start, span.end - 12)
+        replayFrame = recording.seek(truck, ground, t)
+        sounds.reset(truck)
+        set({ replay: { start: span.start, end: span.end, t: truck.time }, paused: false })
+      },
+      scrubReplay: (t) => {
+        const r = get().replay
+        if (!r || !truck || !recording || !ground) return
+        replayFrame = recording.seek(truck, ground, Math.max(r.start, Math.min(r.end, t)))
+        sounds.reset(truck)
+        set({ replay: { ...r, t: truck.time } })
+      },
+      stopReplay: () => {
+        if (truck && liveState) truck.restore(liveState)
+        liveState = null
+        if (truck) sounds.reset(truck)
+        set({ replay: null })
+      },
+      setMenu: (open) => set({ menu: open }),
+      say: (text, seconds = MESSAGE_SECONDS) => {
+        const now = performance.now() / 1000
+        set((s) => ({
+          messages: [...s.messages.filter((m) => m.text !== text && m.until > now).slice(-2), { id: messageId++, text, until: now + seconds }],
+        }))
+      },
+    }),
+    {
+      name: 'openteardown-titan-drive',
+      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, startCold: s.startCold, antiStall: s.antiStall, sound: s.sound, volume: s.volume }),
+    },
+  ),
+)
+
+/** What each level means, said when it is chosen. */
+export const ASSIST_HINTS = [
+  'the clutch, the lever, the range switch and the splitter are all yours.',
+  'the clutch and the revs are worked for you; you move the lever (or + / −).',
+  'the gearbox shifts itself; the lever is the selector (D, N, R, L).',
+]
+
+const td = () => useDrive.getState()
+
+/** Loads the ground (once) and builds the truck at the chosen place. */
+async function start() {
+  if (truck) return
+  if (!loading) {
+    useDrive.setState({ sim: { state: 'loading', message: 'Loading the ground…' } })
+    loading = loadGround().then(
+      (g) => {
+        ground = g
+      },
+      (e: Error) => {
+        loading = null
+        useDrive.setState({ sim: { state: 'error', message: `The ground could not be loaded: ${e.message}` } })
+      },
+    )
+  }
+  await loading
+  if (!ground || truck) return
+  await rebuild()
+}
+
+/** The first words to the driver, said once the island is drawn (so a slow load does not hide them). */
+let welcome: string | null = null
+/** The welcome said, taken down once the spring brakes are off (it would tell a moving driver they are parked). */
+let welcomeShown: string | null = null
+
+/** A new truck (a new drive: tanks and drums as the settings say) at the place chosen. */
+async function rebuild() {
+  if (!ground) return
+  const s = td()
+  truck = new Truck({ ballast: s.ballast, startCold: s.startCold })
+  recording = new Recording(truck.buffer.length)
+  driver = new Driver(s.assist)
+  driver.sw.antiStall = s.antiStall ? 1 : 0
+  liveState = null
+  useDrive.setState({ replay: null })
+  putAt(SPOTS[s.spot] ?? SPOTS.yard)
+  useDrive.setState({ sim: { state: 'ready', message: '' } })
+  welcome = s.startCold
+    ? 'Cold start: the tanks are empty. Let the engine run until the low air lamp goes out, then release the spring brakes (Space, or Switches).'
+    : 'Parked on the spring brakes: release them (Space, or Switches), then W or the right pedal to go. How to drive is in the menu.'
+}
+
+/** Puts the truck at rest at (or near) a place: in neutral, the engine running, parked. */
+function putAt(spot: Spot) {
+  if (!truck || !ground) return
+  const h = simHeading(spot.heading)
+  const fits = truck.placeNear(ground, spot.x, spot.y, h, near)
+  const x = fits ? near[0] : spot.x, y = fits ? near[1] : spot.y
+  truck.reset(ground, x, y, h, { gear: 0, running: true, parked: true, assist: td().assist })
+  driver.letGo()
+  driver.takeFrom(truck)
+  recording?.clear()
+  sounds.reset(truck)
+  carry.t = 0
+  lastEngineMode = truck.engine.mode
+  writePlace()
+}
+
+function writePlace() {
+  if (!truck) return
+  const ch = truck.chassis
+  const p = ch.toWorld(0, 0, 0, placeOut)
+  const place = td().place
+  place.x = p[0]
+  place.y = p[1]
+  place.z = p[2]
+  place.heading = compass(ch.heading)
+}
+
+/** The messages each part may have for the driver this step (their `event`s). */
+function events(t: Truck, say: (s: string) => void) {
+  const m = (table: Record<number, string>, ev: number) => {
+    const text = ev ? table[ev] : undefined
+    if (text) say(text)
+  }
+  m(GEAR_MESSAGES, t.gearbox.event)
+  m(AIR_MESSAGES, t.air.event)
+  m(BRAKE_MESSAGES, t.brakes.event)
+  m(CLUTCH_MESSAGES, t.clutch.event)
+  m(DRIVE_MESSAGES, t.driveline.event)
+  const mode = t.engine.mode
+  if (mode !== lastEngineMode) {
+    if (lastEngineMode === 2 && mode === 0) say(ENGINE_MESSAGES[t.controls.key === 0 ? EngineEvent.switchedOff : EngineEvent.stalled])
+    if (mode === 2 && lastEngineMode !== -1) say(ENGINE_MESSAGES[EngineEvent.started])
+    lastEngineMode = mode
+  }
+}
+
+/** The most body steps one frame runs (0.1 s): a long frame is not caught up all at once. */
+const MOST_STEPS = 100
+
+/**
+ * One frame: the driver's hands and feet go in, the truck runs `dt` seconds of real time (scaled and paused as set), the
+ * place is copied out for the world, the readouts are published now and then. A replay runs its recorded frames instead.
+ * Returns whether the truck moved.
+ */
+export function tick(dt: number): boolean {
+  const t = truck, g = ground
+  if (!t || !g) return false
+  const s = td()
+  if (s.menu) return false
+  const now = performance.now() / 1000
+  if (welcome && s.world.state === 'ready') {
+    s.say(welcome, 14)
+    welcomeShown = welcome
+    welcome = null
+  }
+  if (welcomeShown && t.controls.parkBrake === 0) {
+    const text = welcomeShown
+    welcomeShown = null
+    useDrive.setState({ messages: s.messages.filter((m) => m.text !== text) })
+  }
+  if (s.messages.length && s.messages[0].until < now) useDrive.setState({ messages: s.messages.filter((m) => m.until >= now) })
+  if (s.paused) return false
+  const simDt = Math.min(0.1, dt) * s.timeScale
+  if (s.replay && recording) {
+    const r = s.replay
+    const goal = Math.min(r.end, r.t + simDt)
+    while (replayFrame < recording.frameCount && recording.frameTime(replayFrame) < goal - 1e-9) replayFrame = recording.play(t, g, replayFrame, takeSound)
+    writePlace()
+    if (goal >= r.end - 1e-6 || replayFrame >= recording.frameCount) {
+      // At the end: the live drive again, where it stood.
+      td().stopReplay()
+    } else useDrive.setState({ replay: { ...r, t: goal } })
+    publish(t, now)
+    return true
+  }
+  const n = Math.min(MOST_STEPS, stepsFor(simDt, carry))
+  driver.write(n * BODY_STEP, t, t.controls)
+  if (driver.note) {
+    s.say(driver.note)
+    driver.note = ''
+  }
+  recording?.before(t)
+  const from = t.time
+  const say = s.say
+  for (let k = 0; k < n; k++) {
+    t.step(g)
+    sounds.take(t)
+    events(t, say)
+    for (const e of t.events) say(e.kind === 'sea' ? 'Back on dry land.' : 'Set back on its wheels.')
+  }
+  recording?.add(from, n, t.controls)
+  writePlace()
+  publish(t, now)
+  return n > 0
+}
+
+function publish(t: Truck, now: number) {
+  if (now < publishAt) return
+  publishAt = now + 0.1
+  useDrive.setState({ readout: readout(t) })
+}
+
+const PHASES = ['', 'out of gear', 'matching the revs', 'into gear', 'letting the clutch in', 'splitting', 'at a standstill']
+
+/** The readouts drawer's figures now (allocates: ten times a second). */
+export function readout(t: Truck): Readout {
+  const line = t.driveline, ch = t.chassis, b = t.brakes, air = t.air
+  const r = (v: number, k = 1) => Math.round(v * k) / k
+  return {
+    kmh: r(t.speedKmh, 10),
+    rpm: Math.round(t.rpm),
+    gear: t.gearbox.gear,
+    match: Math.round(t.gearbox.match),
+    window: MATCH_WINDOW,
+    props: [0, 1, 2, 3, 4].map((p) => Math.round(line.propTorque(p))),
+    locks: [0, 1, 2, 3, 4, 5, 6].map((k) => Math.round(line.lockTorque(k))),
+    lockLamps: line.lockLamps,
+    frontIn: line.frontIn,
+    frontShifting: line.frontShifting,
+    twist: [0, 1, 2, 3, 4].map((p) => r(line.propTwist(p), 1000)),
+    loads: Array.from(ch.load, (v) => r(v / 1000, 10)),
+    drums: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => Math.round(b.drumTemp(i))),
+    chambers: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => r(b.chamber(i), 10)),
+    tanks: [air.frontService, air.rearService, air.parking, air.auxiliary].map((v) => r(v, 10)),
+    boost: r(t.engine.turbo.boost, 100),
+    clutchC: Math.round(t.clutch.temperature),
+    fuel: r(t.engine.fuelUsed, 100),
+    phase: PHASES[t.assists.phase] ?? '',
+  }
+}
+
+/** For tests: forgets the drive (the next `open` loads and builds again). */
+export function resetDriveForTests() {
+  truck = null
+  ground = null
+  loading = null
+  recording = null
+  driver = new Driver()
+  liveState = null
+  carry.t = 0
+  useDrive.setState({ active: false, replay: null, paused: false, menu: false, timeScale: 1, messages: [], readout: null, sim: { state: 'idle', message: '' } })
+}
+
+/** Waits until the drive is ready (tests). */
+export async function whenReady() {
+  await start()
+}
+
+/**
+ * `?model=titan&drive=<place>[&assist=0|1|2][&camera=<mode>][&ballast=0|1|2]`: opens the test drive at a place (for scripted
+ * pictures and drives, as the car's `?testdrive=`), and puts the store where a script can reach it (`__truckDrive`).
+ */
+export function openFromUrl(search: string) {
+  const p = new URLSearchParams(search)
+  const spot = p.get('drive')
+  if (spot === null) return
+  ;(globalThis as { __truckDrive?: unknown }).__truckDrive = { useDrive, truck: currentTruck, driver: currentDriver, ground: currentGround }
+  const s = td()
+  const assist = Number(p.get('assist'))
+  if (p.has('assist') && assist >= 0 && assist <= 2) useDrive.setState({ assist })
+  const ballast = Number(p.get('ballast'))
+  if (p.has('ballast') && ballast >= 0 && ballast <= 2) useDrive.setState({ ballast })
+  if (SPOTS[spot]) useDrive.setState({ spot })
+  const mode = p.get('camera') as CameraMode | null
+  if (mode && CAMERAS.includes(mode)) s.setCamera({ mode, yaw: 0, pitch: 0, zoom: 1 })
+  s.open()
+}
