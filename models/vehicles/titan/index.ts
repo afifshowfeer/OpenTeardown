@@ -2,6 +2,7 @@ import type { ModelPack } from '@openteardown/core/views'
 import dataUrl from './data.json?url'
 import insidesUrl from './insides.glb?url'
 import modelUrl from './model.glb?url'
+import { layCabFaces } from './src/scene/cabFaces.ts'
 import { dressTruck } from './src/scene/truckTextures.ts'
 import { views } from './src/views.ts'
 // The test drive's touch controls, bar and settings, shared by the car and the truck: loaded once, before their own.
@@ -41,7 +42,13 @@ export const titan: ModelPack = {
       { name: 'Anthracite', colour: '#33373C', metalness: 0.8, roughness: 0.36 },
     ],
   },
-  dress: dressTruck,
+  dress: (root) => {
+    const undress = dressTruck(root), bare = layCabFaces(root)
+    return () => {
+      bare()
+      undress()
+    }
+  },
 }
 
 export default titan

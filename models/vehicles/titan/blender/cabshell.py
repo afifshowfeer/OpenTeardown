@@ -1,6 +1,6 @@
 """The Titan's styled cab (the looks pass): the pressed-steel skin with its openings, the doors split from the same skin,
-glass and rubber seals, the grille, the visor, wipers, grab handles, the wheelhouses, and the inside (dashboard, seats, door
-trims). Geometry only, as bmeshes in the truck's frame; build.py's cab() turns them into the named, rigged nodes.
+glass and rubber seals, the grille, the visor, wipers, grab handles, the wheelhouses, the engine tunnel and door
+trims (the rest of the inside is cabinside.py's). Geometry only, as bmeshes in the truck's frame; build.py's cab() turns them into the named, rigged nodes.
 
 An original design (task 13 phase 7): a cab-over day cab with a bowed front and raked, curved windscreen, sides leaning in to a
 crowned roof, a layered black nose, wheel arches cut into the lower sides over axle 1. Nothing is taken from the reference
@@ -444,61 +444,13 @@ class Cab:
 
     # Inside -------------------------------------------------------------------------------------------------------------------
 
-    def dashboard(self, dash_z, driver_x):
-        """The dash moulding round the gauges: a sloping top under the windscreen, a hood over the driver's instruments, vents,
-        the glovebox, a centre stack. Its face sits just ahead of the gauges' faces (at dash_z)."""
-        face = dash_z + 0.008
-        prof = [(face, 1.82), (face, 2.36), (face + 0.07, 2.41), (4.4, 2.26), (4.4, 1.82)]
-        dash = S.prism(prof, -(self.half - SKIN - 0.01), self.half - SKIN - 0.01)
-        S.bevel(dash, 0.02, 2)
-        dash = S.boolean(dash, self.envelope(SKIN + 0.006), "INTERSECT")  # its ends follow the front's curve
-        S.set_material(dash, INTERIOR)
-        # Hood over the driver's six gauges.
-        S.join(dash, S.set_material(S.rounded_box(0.86, 0.075, 0.22, (driver_x, 2.44, face + 0.05), r=0.03), PLASTIC))
-        # Vents, the glovebox, the centre stack's switch panel.
-        for x in (-0.95, -0.32, driver_x + 0.52):
-            S.join(dash, S.set_material(S.plate(S.rounded_rect(0.16, 0.08, 0.02), 0.012, self.front_frame(x, 2.28, face - 0.004)), MESH))
-        S.join(dash, S.set_material(S.plate(S.rounded_rect(0.5, 0.2, 0.03), 0.01, self.front_frame(-0.62, 2.03, face - 0.003)), PLASTIC))
-        S.join(dash, S.set_material(S.rounded_box(0.34, 0.42, 0.14, (0.05, 2.08, face - 0.05), r=0.03), PLASTIC))
-        for k in range(6):
-            S.join(dash, S.set_material(S.box(0.035, 0.022, 0.012, (-0.06 + (k % 3) * 0.11, 2.2 - (k // 3) * 0.07, face - 0.125)), SEAL))
-        return dash
-
     def tunnel(self):
         """The engine tunnel: a hollow cover from the back wall forward, wide at the back where the V6's heads are, a cubby on
-        top, rubber mats in both footwells."""
+        top (the footwells are cabinside.py's)."""
         half, z1 = self.tunnel_wide
         g, y0, top, back = 0.03, self.floor + 0.01, self.tunnel_top, self.back + 0.02
         outer = S.boolean(S.rounded_box(2 * self.tunnel_half + 0.02, top - y0, self.tunnel_end - back, (0, (y0 + top) / 2, (back + self.tunnel_end) / 2), r=0.05, segments=3),
                           S.rounded_box(2 * half + 0.05, top - y0 - 0.004, z1 + 0.03 - back, (0, (y0 + top) / 2 - 0.002, (back + z1 + 0.03) / 2), r=0.05, segments=3), "UNION")
         out = S.set_material(S.boolean(outer, S.set_material(self.tunnel_cutter(-0.002), SEAL)), INTERIOR)
         S.join(out, S.set_material(S.rounded_box(0.36, 0.05, 0.4, (-0.12, top + 0.02, 2.95), r=0.02), PLASTIC))
-        for x0, x1 in ((0.46, 1.05), (-1.05, -0.46)):
-            S.join(out, S.set_material(S.rounded_box(x1 - x0, 0.012, 0.3, ((x0 + x1) / 2, self.floor + SKIN + 0.006, 3.86), r=0.005), SEAL))
-        return out
-
-    def seat(self, x, z, floor):
-        """A suspension seat: a pedestal with its bellows, cushion and backrest with side bolsters, a headrest, an armrest."""
-        out = bmesh.new()
-        S.join(out, S.set_material(S.rounded_box(0.34, 0.08, 0.36, (x, floor + 0.07, z), r=0.015), PLASTIC))
-        for k in range(4):  # the bellows round the air spring
-            S.torus(0.15, 0.03, Matrix.Translation(T(x, floor + 0.15 + k * 0.05, z)) @ Matrix.Rotation(math.radians(90), 4, "X"), 20, 6, out)
-        for f in out.faces:
-            if f.material_index == 0:
-                f.material_index = SEAL
-        S.join(out, S.set_material(S.rounded_box(0.4, 0.06, 0.42, (x, floor + 0.38, z), r=0.015), PLASTIC))
-        cushion_y = floor + 0.47
-        S.join(out, S.set_material(S.rounded_box(0.5, 0.11, 0.5, (x, cushion_y, z), r=0.045, segments=3), FABRIC))
-        for s in (1, -1):
-            S.join(out, S.set_material(S.rounded_box(0.07, 0.08, 0.46, (x + s * 0.24, cushion_y + 0.05, z), r=0.03), FABRIC))
-        back = Matrix.Translation(T(x, cushion_y + 0.43, z - 0.29)) @ Matrix.Rotation(math.radians(-12), 4, "X")
-        bk = S.rounded_box(0.5, 0.74, 0.11, (0, 0, 0), r=0.045, segments=3)
-        for s in (1, -1):
-            S.rounded_box(0.08, 0.6, 0.12, (s * 0.23, -0.03, 0.03), r=0.03, bm=bk)
-        S.rounded_box(0.3, 0.17, 0.1, (0, 0.5, 0.01), r=0.04, bm=bk)  # headrest
-        for s in (-0.07, 0.07):
-            S.cylinder((s, 0.36, 0.01), (s, 0.42, 0.01), 0.008, 8, bk)
-        S.transform(bk, back)
-        S.join(out, S.set_material(bk, FABRIC))
-        S.join(out, S.set_material(S.rounded_box(0.06, 0.06, 0.32, (x - math.copysign(0.29, x), cushion_y + 0.2, z + 0.02), r=0.025), PLASTIC))
         return out

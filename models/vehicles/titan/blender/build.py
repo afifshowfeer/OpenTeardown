@@ -35,6 +35,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shapes  # noqa: E402  (shape helpers for the detailed model)
 import bodyparts  # noqa: E402  (bumper, guards, lamps, chassis details)
+import cabinside  # noqa: E402  (the cab's inside: dash, instruments, switches, seats)
 import cabshell  # noqa: E402  (the styled cab's shell, glass and trim)
 import wheel  # noqa: E402  (the tyre, rim, hub and drum the eight wheels share)
 import powertrain  # noqa: E402  (the V6, clutch and gearbox)
@@ -143,7 +144,8 @@ def materials():
         "glass": material("Glass", "#1E2B2F", roughness=0.05, alpha=0.3),
         "trim": material("Trim", "#2E3033", roughness=0.7),
         "seat": material("Seat", "#3A3D42", roughness=0.8),
-        "gauge": material("Gauge", "#0E0F10", roughness=0.3),
+        "gauge": material("Gauge", "#0E0F10", roughness=0.5),
+        "needle": material("Needle", "#FF5A1F", roughness=0.5),
         "lamp": material("Lamp", "#F3F1E6", roughness=0.1, emission=0.0),
         "tail": material("TailLamp", "#B3201B", roughness=0.2),
         "amber": material("Amber", "#E08A12", roughness=0.2),
@@ -155,6 +157,7 @@ def materials():
         "mesh": material("GrilleMesh", "#0A0B0C", roughness=0.8),
         "fabric": material("SeatFabric", "#3B3F45", roughness=0.95),
         "interior": material("InteriorTrim", "#6B6E72", roughness=0.75),
+        "interior_light": material("InteriorLight", "#8B8579", roughness=0.85),  # the seats' middles
         "seal": material("RubberSeal", "#111213", roughness=0.7),
         "mirror": material("MirrorGlass", "#C8D0D6", metallic=1.0, roughness=0.02),
         "reflector": material("Reflector", "#E4E3DC", metallic=0.55, roughness=0.22),  # a lamp's reflector: what glows when it is lit
@@ -1149,13 +1152,18 @@ def cab():
             shapes.join(bmm, shapes.set_material(shapes.plate(shapes.rounded_rect(0.2, 0.13, 0.04), 0.045, front_m), cabshell.PLASTIC))
             shapes.join(bmm, shapes.set_material(shapes.tube_path([(s * 0.98, 3.17, C.surface(0.98, 3.17) - 0.01), (s * 0.95, 3.15, zf + 0.2), (s * 0.92, 3.03, zf + 0.26)], 0.012, 8), cabshell.PLASTIC))
         b.mesh_object(f"Mirror_{side}", bmm, mats + [m["mirror"]], cb, smooth=True)
-    # Inside: dashboard, engine tunnel and mats, seats.
-    dash_z = CAB_FRONT - 0.5
-    inside = shapes.join(C.dashboard(dash_z, DRIVER_X), C.tunnel())
-    b.mesh_object("CabInterior", inside, mats, cb, smooth=True)
+    # Inside: the dash, engine tunnel and footwells, seats (cabinside.py).
+    I = cabinside.Inside(C, DRIVER_X)
+    inner = mats + [m["interior_light"]]
+    b.mesh_object("CabInterior", shapes.join(I.dash(), C.tunnel(), I.footwells(), I.overhead()), inner, cb, smooth=True)
     for s, side in ((1, "Driver"), (-1, "Passenger")):
-        b.mesh_object(f"Seat_{side}", C.seat(s * DRIVER_X, 2.95, CAB_FLOOR), mats, cb, smooth=True)
-    # Steering wheel on its column, tilted toward the driver: a rim on four spokes and a padded boss.
+        x, z = s * DRIVER_X, 2.95
+        b.mesh_object(f"Seat_{side}", I.seat_base(x, z, CAB_FLOOR), inner, cb, smooth=True)
+        air = b.empty(f"SeatAir_{side}", T(x, CAB_FLOOR + 0.11, z), cb, size=0.05, rig="seatair", note="the air spring's bellows: squeezed along Y as the seat sinks")
+        b.mesh_object(f"SeatBellows_{side}", I.seat_bellows(x, z, CAB_FLOOR), inner, air, smooth=True)
+        top = b.empty(f"SeatTop_{side}", T(x, CAB_FLOOR + 0.39, z), cb, size=0.05, rig="seat", height=0.28, note="rides on its air spring: up and down along Y")
+        b.mesh_object(f"SeatCushions_{side}", I.seat_top(x, z, CAB_FLOOR), inner, top, smooth=True)
+    # Steering wheel on its column, tilted toward the driver.
     wc = Vector((DRIVER_X, 2.3, 3.62))
     col_low = Vector((DRIVER_X, 1.55, 4.0))
     d = (wc - col_low).normalized()
@@ -1163,26 +1171,20 @@ def cab():
     sw = b.empty("SteeringWheel", wheel_at, cb, size=0.1, rig="spin", axis=[0, 1, 0],
                  turnsLockToLock=STEER["turnsLockToLock"], ratio=STEER["ratio"],
                  note="turns about its column: its own Z in Blender, its own Y in the glTF (`axis`); positive turns the truck left")
-    wbm = shapes.torus(0.235, 0.019, wheel_at, 40, 10)
-    for a_deg in (20, 160, 250, 290):
-        a = math.radians(a_deg)
-        spoke = bmesh.new()
-        bmesh.ops.create_cube(spoke, size=1.0, matrix=wheel_at @ Matrix.Rotation(a, 4, "Z") @ Matrix.Translation((0.125, 0, -0.025)) @ Matrix.Rotation(math.radians(-12), 4, "Y") @ Matrix.Diagonal((0.23, 0.035, 0.012, 1)))
-        shapes.join(wbm, spoke)
-    shapes.revolve([(0.0, -0.03), (0.075, -0.03), (0.08, 0.0), (0.06, 0.03), (0.0, 0.035)], 24, wheel_at, wbm)  # the boss, toward the driver
-    b.mesh_object("SteeringWheelRim", wbm, m["trim"], sw, smooth=True)
+    b.mesh_object("SteeringWheelRim", I.wheel(wheel_at), [m["trim"], m["plastic"], m["chrome"]], sw, smooth=True)
     col = shapes.cylinder(tuple(col_low), tuple(wc - d * 0.07), 0.035, 12)
     shroud_at = wc - d * 0.16
-    shapes.join(col, shapes.revolve([(0.0, -0.09), (0.07, -0.09), (0.075, 0.0), (0.06, 0.08), (0.0, 0.08)], 16,
+    shapes.join(col, shapes.revolve([(0.0, -0.13), (0.055, -0.13), (0.075, -0.05), (0.078, 0.02), (0.066, 0.09), (0.0, 0.095)], 20,
                                     Matrix.Translation(T(*shroud_at)) @ TD(*d).to_track_quat("Z", "Y").to_matrix().to_4x4()))
-    b.mesh_object("SteeringColumn", col, m["dark"], cb, smooth=True)
-    # The engine brake stalk on the column's right (four positions: off, 0, 1, 2).
+    b.mesh_object("SteeringColumn", col, m["plastic"], cb, smooth=True)
+    # The stalks: the engine brake's on the right (four positions: off, 0, 1, 2), the indicators' and main beam's on the left.
     stalk_at = wc - d * 0.12
     st = b.empty("EngineBrakeStalk", T(*stalk_at), cb, size=0.04, rig="positions", axis=[1, 0, 0],
                  positionsDeg={"off": 0, "0": 10, "1": 20, "2": 30}, note="swings down a step per position")
-    stalk = shapes.cylinder(tuple(stalk_at), (stalk_at.x - 0.16, stalk_at.y - 0.02, stalk_at.z - 0.02), 0.008, 8)
-    shapes.cylinder((stalk_at.x - 0.13, stalk_at.y - 0.016, stalk_at.z - 0.016), (stalk_at.x - 0.18, stalk_at.y - 0.022, stalk_at.z - 0.022), 0.013, 10, stalk)
-    b.mesh_object("EngineBrakeStalkBody", stalk, m["trim"], st)
+    b.mesh_object("EngineBrakeStalkBody", I.stalk(tuple(stalk_at), -1), [m["trim"], m["gauge_white"]], st, smooth=True)
+    ls = b.empty("LampStalk", T(*stalk_at), cb, size=0.04, rig="positions", axis=[0, 0, 1], positionsDeg={"right": 9, "off": 0, "left": -9},
+                 note="up to indicate right, down for left (about Z); pushed forward for main beam, pulled to flash (about Y)")
+    b.mesh_object("LampStalkBody", I.stalk(tuple(stalk_at), 1), [m["trim"], m["gauge_white"]], ls, smooth=True)
     # Pedals hanging from under the dash: clutch, brake, accelerator (ribbed rubber pads).
     for name, x in (("Clutch", DRIVER_X + 0.18), ("Brake", DRIVER_X), ("Accelerator", DRIVER_X - 0.18)):
         pivot = (x, 2.0, 4.15)
@@ -1201,44 +1203,63 @@ def cab():
     lv = b.empty("GearLever", T(*lp), cb, size=0.05, rig="lever",
                  gate={"across": [0, 0, 1], "along": [1, 0, 0], "acrossDeg": 12, "alongDeg": 14},
                  note="swings across the gate about Z and along a slot about X (shifter.ts's gate)")
-    bml = shapes.cylinder(lp, knob, 0.014, 10)
-    shapes.join(bml, bm_sphere(knob, 0.045, None, 16, 10, scale=(1, 1.3, 1)))
-    b.mesh_object("GearLeverBody", bml, m["trim"], lv, smooth=True)
+    bml = shapes.set_material(shapes.cylinder(lp, knob, 0.012, 10), 1)
+    k_at = shapes.axis_matrix(knob, (0, 1, -0.16))
+    shapes.join(bml, shapes.revolve([(0.0, -0.075), (0.02, -0.075), (0.026, -0.05), (0.031, -0.02), (0.04, 0.012), (0.041, 0.03), (0.034, 0.04), (0.0, 0.043)], 20, k_at))
+    b.mesh_object("GearLeverBody", bml, [m["trim"], m["chrome"]], lv, smooth=True)
+    b.empty("KnobPlate", cabinside.node_of(shapes.frame_at(tuple(Vector(knob) + Vector((0, 0.0445, -0.007))), (1, 0, 0), (0, 0.16, 1))), lv, size=0.02, size_m=[0.058, 0.058],
+            note="the gate's pattern on top of the knob, drawn by the app")
     boot = shapes.revolve([(0.0, 0.0), (0.09, 0.0), (0.075, 0.04), (0.06, 0.06), (0.045, 0.1), (0.02, 0.16), (0.0, 0.16)], 16,
                           shapes.axis_matrix((lp[0], CAB_FLOOR + 0.42, lp[2]), (0, 1, 0)))
     b.mesh_object("GearLeverBoot", boot, m["seal"], cb, smooth=True)
-    b.mesh_object("RangeSwitch", bm_box(0.02, 0.025, 0.018, (knob[0], knob[1] - 0.01, knob[2] + 0.045)), m["collar"], lv,
+    b.mesh_object("RangeSwitch", bm_box(0.018, 0.026, 0.016, (knob[0], knob[1] - 0.012, knob[2] + 0.037)), m["collar"], lv,
                   rig="slide", axis=[0, 1, 0], stations={"low": -0.008, "high": 0.008})
-    b.mesh_object("SplitterButton", bm_box(0.012, 0.02, 0.02, (knob[0] + 0.045, knob[1], knob[2])), m["collar"], lv,
+    b.mesh_object("SplitterButton", bm_box(0.014, 0.02, 0.02, (knob[0] + 0.037, knob[1] - 0.002, knob[2])), m["collar"], lv,
                   rig="slide", axis=[1, 0, 0], stations={"lo": 0.0, "hi": -0.006})
-    # Gauges with chrome rims and needles, hand valve, lock switch, front drive switch.
-    gauges = [("Speed", DRIVER_X + 0.15, 2.32, 0.075), ("Rpm", DRIVER_X - 0.15, 2.32, 0.075), ("AirFront", DRIVER_X + 0.33, 2.33, 0.045),
-              ("AirRear", DRIVER_X + 0.33, 2.21, 0.045), ("Fuel", DRIVER_X - 0.33, 2.3, 0.04), ("Temp", DRIVER_X - 0.33, 2.2, 0.04)]
-    for name, x, yy, r in gauges:
-        g = b.empty(f"Gauge_{name}", T(x, yy, dash_z), cb, size=0.03)
-        face = bm_cyl((x, yy, dash_z + 0.005), (x, yy, dash_z - 0.003), r, 32)
-        shapes.set_material(face, 0)
-        rim = shapes.torus(r, 0.006, Matrix.Translation(T(x, yy, dash_z - 0.003)) @ Matrix.Rotation(math.radians(90), 4, "X"), 32, 6)
-        for k in range(9):  # tick marks over the 260 degree sweep
-            a = math.radians(-130 + 260 * k / 8)
-            tick = bmesh.new()
-            bmesh.ops.create_cube(tick, size=1.0, matrix=Matrix.Translation(T(x - math.sin(a) * r * 0.82, yy + math.cos(a) * r * 0.82, dash_z - 0.0035)) @ Matrix.Rotation(-a, 4, "Y") @ Matrix.Diagonal((0.003, 0.001, r * 0.18, 1)))
-            shapes.join(rim, tick)
-        shapes.join(face, shapes.set_material(rim, 1))
-        b.mesh_object(f"GaugeFace_{name}", face, [m["gauge"], m["chrome"]], g)
-        b.mesh_object(f"Needle_{name}", bm_box(0.006, r * 0.85, 0.004, (x, yy + r * 0.42, dash_z - 0.006)), m["amber"], g,
-                      rig="needle", axis=[0, 0, 1], sweepDeg=260)
-    hv = b.empty("HandValve", T(DRIVER_X - 0.42, 2.12, dash_z + 0.02), cb, size=0.03, rig="hinge", axis=[1, 0, 0], limitsDeg=[0, 60],
-                 note="the spring brakes' hand valve: back is parked")
-    hvl = shapes.cylinder((DRIVER_X - 0.42, 2.12, dash_z + 0.02), (DRIVER_X - 0.42, 2.2, dash_z - 0.05), 0.01, 8)
-    shapes.join(hvl, bm_sphere((DRIVER_X - 0.42, 2.2, dash_z - 0.05), 0.02, None, 12, 8))
-    b.mesh_object("HandValveLever", hvl, m["collar"], hv, smooth=True)
-    ls = b.empty("LockSwitch", T(DRIVER_X - 0.55, 2.25, dash_z), cb, size=0.03, rig="positions", axis=[0, 0, 1],
-                 positionsDeg={"0": 0, "1": -40, "2": -80, "3": -120}, note="the differential locks' rotary switch")
-    b.mesh_object("LockSwitchKnob", bm_cyl((DRIVER_X - 0.55, 2.25, dash_z), (DRIVER_X - 0.55, 2.25, dash_z - 0.03), 0.025, 16), m["trim"], ls)
-    fd = b.empty("FrontDriveSwitch", T(DRIVER_X - 0.55, 2.13, dash_z), cb, size=0.03, rig="positions", axis=[1, 0, 0],
-                 positionsDeg={"8x4": -15, "8x8": 15})
-    b.mesh_object("FrontDriveSwitchToggle", bm_box(0.015, 0.035, 0.02, (DRIVER_X - 0.55, 2.13, dash_z - 0.015)), m["collar"], fd)
+    # The instruments: rims, stops and needles; the numbers, the screen and the tell-tales are the app's (src/scene/cabFaces.ts), drawn
+    # at the places these nodes and extras give. A needle's mesh keeps the panel's axes, so it turns about its own Z.
+    plate_ = I.cluster(0.003)
+    on_panel = lambda f: cabinside.node_of(f)
+    w, h = cabinside.PANEL
+    cl = b.empty("Cluster", on_panel(I.cluster(0.0045)), cb, size=0.05, size_m=[w, h], dials={k: list(v) for k, v in cabinside.DIALS.items()},
+                 screen=list(cabinside.SCREEN), tells=list(cabinside.TELLS), sweepDeg=cabinside.SWEEP, note="the instrument panel: X left, Y up, Z into it; the app draws its faces")
+    for name, (x, y, r) in cabinside.DIALS.items():
+        f = plate_ @ Matrix.Translation((x, y, 0))
+        g = b.empty(f"Gauge_{name}", on_panel(f), cl, size=0.03)
+        ring = shapes.revolve([(r - 0.001, 0.0), (r + 0.001, -0.007), (r + 0.004, -0.008), (r + 0.007, -0.005), (r + 0.007, 0.0)], 40 if r > 0.05 else 24, f)
+        shapes.join(ring, shapes.set_material(shapes.revolve([(0.0, 0.0), (r, 0.0), (r, 0.002), (0.0, 0.002)], 40 if r > 0.05 else 24, f), 1))
+        b.mesh_object(f"GaugeFace_{name}", ring, [m["chrome"], m["gauge"]], g, smooth=True)
+        a = math.radians(-cabinside.SWEEP / 2)
+        needle = shapes.plate([(-0.0022, -0.2 * r), (0.0022, -0.2 * r), (0.0008, 0.84 * r), (-0.0008, 0.84 * r)], 0.0016, f @ Matrix.Rotation(a, 4, "Z"), offset=-0.0055)
+        hub = shapes.revolve([(0.0, -0.0085), (0.1 * r + 0.0025, -0.0085), (0.12 * r + 0.003, -0.002), (0.0, -0.002)], 16, f)
+        shapes.join(needle, shapes.set_material(hub, 1))
+        home = on_panel(f)
+        shapes.transform(needle, home.inverted())
+        b.mesh_object(f"Needle_{name}", needle, [m["needle"], m["seal"]], g, at=home, rig="needle", axis=[0, 0, 1], sweepDeg=cabinside.SWEEP)
+    # Switches: the rockers beside the driver, each with the lamp or drive it works (`switch`); the headlamps' and locks' knobs.
+    for name, f, w, h in I.rockers():
+        q = b.empty("FrontDriveSwitch" if name == "frontDrive" else f"Switch_{name}", on_panel(f), cb, size=0.03, rig="positions", axis=[1, 0, 0],
+                    positionsDeg={"off": -7, "on": 7}, switch=name, size_m=[w, h])
+        b.mesh_object(f"{q.name}_Rocker", I.rocker(f, w, h), mats, q)
+    head = I.lower(1.0, 2.245, 0.0)
+    hs = b.empty("HeadSwitch", on_panel(head), cb, size=0.03, rig="positions", axis=[0, 0, 1], positionsDeg={"auto": -40, "off": 0, "side": 40, "dipped": 80},
+                 switch="head", note="the headlamp switch: Auto, Off, Side, Dipped")
+    b.mesh_object("HeadSwitchKnob", I.knob(head, 0.026, 0.026), [m["plastic"], m["gauge_white"]], hs, smooth=True)
+    locks = I.lower(-0.02, 2.2, 0.0)
+    ls = b.empty("LockSwitch", on_panel(locks), cb, size=0.03, rig="positions", axis=[0, 0, 1],
+                 positionsDeg={"0": 0, "1": -40, "2": -80, "3": -120}, switch="locks", note="the differential locks' rotary switch")
+    b.mesh_object("LockSwitchKnob", I.knob(locks, 0.022, 0.024), [m["plastic"], m["gauge_white"]], ls, smooth=True)
+    # The spring brakes' hand valve, on the upright face beside the driver's knee: a stubby lever in a gate.
+    vf = I.lower(0.16, 2.2, 0.0)
+    hv = b.empty("HandValve", on_panel(vf @ Matrix.Translation((0, 0, 0.012))), cb, size=0.03, rig="hinge", axis=[1, 0, 0], limitsDeg=[-60, 0],
+                 note="the spring brakes' hand valve: down is parked")
+    lever = shapes.revolve([(0.0, 0.0), (0.0065, 0.0), (0.006, -0.06), (0.0, -0.06)], 10, vf @ Matrix.Rotation(math.radians(25), 4, "X"))
+    shapes.set_material(lever, 1)
+    shapes.revolve([(0.0, -0.1), (0.014, -0.096), (0.019, -0.08), (0.016, -0.062), (0.0, -0.056)], 16, vf @ Matrix.Rotation(math.radians(25), 4, "X"), lever)
+    b.mesh_object("HandValveLever", lever, [m["tail"], m["chrome"]], hv, smooth=True)
+    gate = shapes.plate(shapes.rounded_rect(0.06, 0.1, 0.012), 0.014, vf)
+    shapes.join(gate, shapes.set_material(shapes.plate(shapes.rounded_rect(0.018, 0.07, 0.008), 0.017, vf), 1))
+    b.mesh_object("HandValveGate", gate, [m["plastic"], m["seal"]], cb, smooth=True)
     return b
 
 
@@ -2143,7 +2164,7 @@ def previews():
         render(out / f"titan_{name}.png", cam, c, lens=50 if name != "top" else 45)
     # The rigs at their limits. From above, the cab and what sits over the front axles hidden.
     over = ("Cab", "Door", "Mirror_", "Seat_", "SteeringWheel", "Gauge", "Needle_", "Pedal", "GearLever", "RangeSwitch",
-            "SplitterButton", "HandValve", "LockSwitch", "FrontDriveSwitch", "EngineBrakeStalk", "LampCases", "Lit_",
+            "SplitterButton", "HandValve", "LockSwitch", "FrontDriveSwitch", "EngineBrakeStalk", "LampStalk", "Switch_", "HeadSwitch", "SeatTop", "SeatAir", "LampCases", "Lit_",
             "Guards", "SpareWheel", "SpareCarrier", "Mudguard_2", "Steps_", "CoolingPack", "Fan")
     show(over, False)
     for steer, side in ((1.0, "left"), (-1.0, "right")):

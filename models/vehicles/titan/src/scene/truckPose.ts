@@ -3,8 +3,10 @@ import { AXLES, WHEELS } from '../sim/contracts.ts'
 import type { Truck } from '../sim/truck.ts'
 import { AXLE_Z, CHASSIS, VALVE_GEAR } from '../spec.ts'
 import { SteeringLinkage } from '../sim/linkage.ts'
-import { newLevels, truckLevels, type LampKind } from '../sim/lamps.ts'
+import { headAt, LAMP, newLevels, truckLevels, type LampKind } from '../sim/lamps.ts'
 import { truckNight } from './truckNight.ts'
+import { cabFacesOf } from './cabFaces.ts'
+import { DIAL_IDS, dialShare, dialValue } from '../sim/dash.ts'
 import { Lock } from '../sim/driveline.ts'
 import { rodStroke, TOUCH_BAR } from '../sim/brakes.ts'
 import { CYLINDERS, phaseOf, pinX, pinY, pistonPin, type Cylinder } from '../sim/crank.ts'
@@ -21,7 +23,7 @@ import { PROP_SHAFT, Trains } from './trains.ts'
  * - links, dampers and the halves of each propshaft re-aimed between their end nodes each frame, the propshafts spun at
  *   their pinions' speed; the steering linkage solved from the road wheels (sim/linkage.ts), so every link meets its joints;
  * - the gear lever in its gate (shifter.ts), the range switch and splitter button, the pedals as the parts feel them, the
- *   engine brake stalk, lock and front drive switches, the spring brake valve, the steering wheel and the dial needles;
+ *   two stalks, every switch on the dash, the spring brake valve, the steering wheel, the dial needles (sim/dash.ts), the seats on their air springs;
  * - every shaft and gear of the drive by its tooth counts (scene/trains.ts), collars and forks at their stations; the engine's
  *   pistons, rods and valve gear at the crank's angle (sim/crank.ts, sim/valves.ts), its fuel burning; the clutch's release;
  * - in the brakes, each chamber's rod, slack adjuster and cam, shoes and springs; in the steering box, the worm and the piston;
@@ -56,6 +58,13 @@ const SECTOR_RADIUS = 0.046
 /** The main box's collars and forks: every gear is a station of one of them, the other two stand in neutral. */
 const MAIN_COLLARS = ['34', '12', 'LR'].flatMap((k) => [`CollarMain_${k}`, `ShiftFork_${k}`])
 
+const NEEDLE = Object.fromEntries(DIAL_IDS.map((id) => [id, `Needle_${id}`])) as Record<(typeof DIAL_IDS)[number], string>
+/** The rocker switches that work a lamp. */
+const ROCKERS: [string, number][] = [['Switch_driving', LAMP.driving], ['Switch_roof', LAMP.roof], ['Switch_fog', LAMP.fog], ['Switch_rearFog', LAMP.rearFog],
+  ['Switch_work', LAMP.work], ['Switch_hazard', LAMP.hazards], ['Switch_beacon', LAMP.beacon], ['Switch_cab', LAMP.cab]]
+/** The air springs' height in the seats, m (blender/cabinside.py). */
+const SEAT_AIR = 0.28
+
 export class TruckPoser {
   private readonly rest = new Map<string, Rest>()
   private readonly aims: Aim[] = []
@@ -87,6 +96,10 @@ export class TruckPoser {
   readonly engine = new Vector3()
   readonly axleAt = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]
   readonly cabNode: Object3D | null
+  /** The faces drawn in the cab (cabFaces.ts), if the model has them. */
+  private readonly faces: ReturnType<typeof cabFacesOf>
+  /** The seats' place on their air springs, m, its rate, and the frame's last vertical speed. */
+  private readonly seat = { at: 0, rate: 0, vy: 0, fresh: true }
   /** The steering wheel's axis, in its own axes. */
   private readonly column: Vector3
 
@@ -188,6 +201,7 @@ export class TruckPoser {
     const ballast = this.node('Ballast')
     this.ballast = ballast ? { node: ballast, full: Number(((extras(ballast).heights ?? {}) as Record<string, number>).full ?? 1) } : null
     this.cabNode = this.node('Cab')
+    this.faces = cabFacesOf(root)
     this.measure()
   }
 
@@ -206,6 +220,7 @@ export class TruckPoser {
       l.mesh.material = l.original
       l.own.dispose()
     }
+    this.faces?.rest()
   }
 
   private node(name: string) {
@@ -243,7 +258,7 @@ export class TruckPoser {
       this.rootPos(wheel, this.eye)
       // The driver's eyes: behind the wheel and above it, over the seat.
       const s = seat ? this.rootPos(seat, this.v) : this.v.copy(this.eye)
-      this.eye.set(s.x, this.eye.y + 0.55, this.eye.z - 0.6)
+      this.eye.set(s.x, this.eye.y + 0.6, this.eye.z - 0.6)
     }
     const cab = this.node('Cab')
     this.eyeInCab.copy(this.eye)
@@ -361,9 +376,17 @@ export class TruckPoser {
     this.slideTo('RangeSwitch', d.range ? 'high' : 'low', 1)
     this.slideTo('SplitterButton', d.split ? 'hi' : 'lo', 1)
     this.turn('EngineBrakeStalk', X, [0, 10, 20, 30][Math.round(d.engineBrake)] * DEG)
-    this.turn('FrontDriveSwitch', X, (d.frontDrive ? 15 : -15) * DEG)
+    this.turn('FrontDriveSwitch', X, (d.frontDrive ? 7 : -7) * DEG)
     this.turn('LockSwitch', Z, -40 * Math.round(d.locks) * DEG)
-    this.turn('HandValve', X, d.parkBrake * 60 * DEG)
+    this.turn('HandValve', X, -d.parkBrake * 60 * DEG)
+    this.turn('HeadSwitch', Z, [-40, 0, 40, 80][headAt(d.lamps)] * DEG)
+    for (const [name, bit] of ROCKERS) this.turn(name, X, ((d.lamps & bit) !== 0 ? 7 : -7) * DEG)
+    // The left stalk: up for right, down for left; pushed away for main beam, pulled to flash.
+    this.set('LampStalk', (_, n) => {
+      const side = d.lamps & LAMP.right ? 1 : d.lamps & LAMP.left ? -1 : 0, push = d.lamps & LAMP.flash ? 1 : d.lamps & LAMP.main ? -1 : 0
+      n.quaternion.multiply(this.q.setFromAxisAngle(Z, side * 9 * DEG)).multiply(this.q2.setFromAxisAngle(Y, push * 7 * DEG))
+    })
+    this.seats(t, dt)
     // Dials: a sweep of 260° from their rest (zero).
     const sweep = (name: string, frac: number) => {
       const r = this.rest.get(name)
@@ -372,12 +395,7 @@ export class TruckPoser {
       if (!c) this.needlePivots.set(name, (c = parentOrigin(r)))
       this.turnAbout(name, Z, Math.max(0, Math.min(1, frac)) * 260 * DEG, c)
     }
-    sweep('Needle_Rpm', t.rpm / 3000)
-    sweep('Needle_Speed', Math.abs(t.speedKmh) / 125)
-    sweep('Needle_AirFront', t.air.frontService / 12)
-    sweep('Needle_AirRear', t.air.rearService / 12)
-    sweep('Needle_Fuel', 0.85 - t.engine.fuelUsed / 400)
-    sweep('Needle_Temp', t.engine.running ? 0.5 : 0.2)
+    for (const id of DIAL_IDS) sweep(NEEDLE[id], dialShare(id, dialValue(id, t)))
     // The drive: every shaft at its angle and every part it turns.
     const trains = this.trains, angle = trains.angle
     trains.update(t, dt)
@@ -546,6 +564,28 @@ export class TruckPoser {
     this.set('Cab', (_, n) => n.quaternion.multiply(this.q.setFromAxisAngle(X, c.pitch)).multiply(this.q2.setFromAxisAngle(Z, c.roll)))
   }
 
+  /**
+   * The seats on their air springs: each sinks and rises with the frame's heave (a damped spring, about 1.2 Hz, ±6 cm), its bellows
+   * squeezed as much. The driver's weighs more than the empty one's, which stands higher. Drawn only, *provisional*.
+   */
+  private seats(t: Truck, dt: number) {
+    const s = this.seat, vy = t.chassis.vel[1]
+    if (dt > 0) {
+      if (s.fresh) { s.vy = vy; s.fresh = false }
+      const push = clamp((vy - s.vy) / dt, 30), w = 2 * Math.PI * 1.2, steps = Math.max(1, Math.ceil(dt / 0.004)), h = dt / steps
+      s.vy = vy
+      for (let k = 0; k < steps; k++) {
+        s.rate += (-w * w * s.at - 2 * 0.35 * w * s.rate - push) * h
+        s.at = clamp(s.at + s.rate * h, 0.06)
+      }
+    }
+    for (const [side, rest] of [['Driver', -0.02], ['Passenger', 0.02]] as const) {
+      const at = rest + s.at * (side === 'Driver' ? 1 : 0.8)
+      this.set(`SeatTop_${side}`, (_, n) => { n.position.y += at })
+      this.set(`SeatAir_${side}`, (_, n) => { n.scale.y *= 1 + at / SEAT_AIR })
+    }
+  }
+
   /** The cab's drawn pitch and roll now, rad (for the cab camera). */
   get cabTilt() { return this.cab }
 
@@ -555,6 +595,7 @@ export class TruckPoser {
   /** Lights the lamps as the truck's switches, pedal and gear have them; `dark` outside, for Auto and for how strong they look. */
   private light(t: Truck, dark: boolean) {
     truckLevels(t, dark, this.levels)
+    this.faces?.update(t, this.levels)
     for (const l of this.lamps) {
       const look = LAMP_LOOK[l.kind]
       l.own.emissive.copy(look.colour)

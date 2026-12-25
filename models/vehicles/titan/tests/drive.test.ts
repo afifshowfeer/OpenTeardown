@@ -309,6 +309,8 @@ test('the model has every node the poser and the cameras name', () => {
     'RangeSwitch', 'SplitterButton', 'EngineBrakeStalk', 'FrontDriveSwitch', 'LockSwitch', 'HandValve',
     'Pedal_Accelerator', 'Pedal_Brake', 'Pedal_Clutch', 'CollarMain_34', 'CollarMain_12', 'CollarMain_LR', 'CollarSplit', 'CollarRange', 'CollarCentreLock',
     'CollarFrontDrive', 'Needle_Rpm', 'Needle_Speed', 'Needle_AirFront', 'Needle_AirRear', 'Needle_Fuel', 'Needle_Temp',
+    'Cluster', 'CabInterior', 'GearLeverBody', 'KnobPlate', 'HeadSwitch', 'LampStalk', 'SeatTop_Driver', 'SeatAir_Driver', 'SeatTop_Passenger',
+    'SeatAir_Passenger', 'Lit_cab',
     'Beam_L', 'Beam_R',
   ]
   for (let a = 1; a <= 4; a++) wanted.push(`Axle_${a}`, `AxleHousing_${a}`, `Wheel_${a}L`, `Wheel_${a}R`)

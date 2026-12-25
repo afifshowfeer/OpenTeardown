@@ -13,7 +13,7 @@ import type { Ground } from '@openteardown/drive/world/ground.ts'
  * - **axle 1 to 4:** each axle from the left side, level with it, following its heave;
  * - **under:** low beside the gap between axles 2 and 3, looking up at the transfer case and propshafts (casings see-through,
  *   the locks that are in lit);
- * - **gearbox:** close to the gearbox from below, its case see-through; **engine**, **steering**, **brakes**: the car's
+ * - **gearbox:** close to the gearbox from above and behind, clear of the tyres, its case see-through; **engine**, **steering**, **brakes**: the car's
  *   system cameras where the truck has them.
  *
  * Every camera stays above the ground. Plain three.js; allocates nothing per frame.
@@ -122,14 +122,14 @@ export function placeCamera(i: CameraInputs) {
     }
     case 'gearbox': {
       at(target.copy(poser.gearbox))
-      offset.set(1.5 * zoom, -0.55, -1.1 * zoom).applyAxisAngle(up, state.yaw)
+      offset.set(1.05 * zoom, 0.4, -0.95 * zoom).applyAxisAngle(up, state.yaw)
       offset.y += state.pitch * 2
       lookFrom(camera, target, offset, i)
       break
     }
     case 'engine': {
       at(target.copy(poser.engine))
-      offset.set(2.6 * zoom, 0.9, 1.6 * zoom).applyAxisAngle(up, state.yaw)
+      offset.set(1.6 * zoom, 0.95, 1.1 * zoom).applyAxisAngle(up, state.yaw)
       offset.y += state.pitch * 3
       lookFrom(camera, target, offset, i)
       break
