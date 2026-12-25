@@ -82,8 +82,24 @@ export const newSwitches = (assist: number = Assist.helped): Switches => ({
   antiStall: 0, assist,
 })
 
-/** The names of the six slots and neutral, as the lever's knob is marked. */
-export const SLOT_NAMES: Record<number, string> = { 0: 'N', [MAIN_L]: 'L', 2: '1/5', 3: '2/6', 4: '3/7', 5: '4/8', [MAIN_R]: 'R' }
+/** What a slot of the lever gives with the range switch low (0) or high (1): N, L, R, 1 to 4 or 5 to 8. */
+export function slotName(main: number, range: number) {
+  if (main === MAIN_L) return 'L'
+  if (main === MAIN_R) return 'R'
+  return main >= 2 && main <= 5 ? String(main - 1 + (range ? 4 : 0)) : 'N'
+}
+
+/**
+ * A gear as drivers say it (TRUCK_REVAMP.md 4.3): LL, LH, 1L, 1H … 8L, 8H for 1 to 18; RL, RH for reverse, and R2L, R2H for
+ * the two reverse gears of the high range; N for none.
+ */
+export function gearName(gear: number) {
+  if (gear === 0) return 'N'
+  const s = selection(gear)
+  return `${slotName(s.main, s.range)}${gear < 0 && s.range ? '2' : ''}${s.split ? 'H' : 'L'}`
+}
+/** The same with its number among the 18, for the readouts. */
+export const gearText = (gear: number) => (gear > 0 ? `${gearName(gear)} (${gear} of 18)` : gearName(gear))
 /** The slots in the order a driver learns them (keys 1 to 4, then L and R). */
 export const SLOTS = [2, 3, 4, 5, MAIN_L, MAIN_R] as const
 
@@ -204,7 +220,17 @@ export class Driver {
     if (holding && this.sw.assist === Assist.automatic) h.slot = -2
   }
 
-  toggleRange() { this.sw.range = this.sw.range ? 0 : 1; this.hand.wish = 0 }
+  /**
+   * The range switch: a preselection, the box changes as the lever passes neutral. At Helped with the clutch down in 1 to 8,
+   * the hand also takes the lever to neutral, ready for the next slot.
+   */
+  toggleRange(truck?: Truck | null) {
+    this.sw.range = this.sw.range ? 0 : 1
+    this.hand.wish = 0
+    const main = truck?.gearbox.main
+    const clutch = Math.max(this.kClutch, this.pad.clutch, this.touch.clutch)
+    if (truck && main && this.sw.assist === Assist.helped && clutch > 0.5 && main.engaged && main.gear >= 2 && main.gear <= 5) this.slot(0, truck)
+  }
   toggleSplit() { this.sw.split = this.sw.split ? 0 : 1; this.hand.wish = 0 }
   /** The stalk: 0 off, 1 exhaust brake (stage 0), 2 stage 1, 3 stage 2. */
   stalk(dir: 1 | -1) { this.sw.engineBrake = Math.max(0, Math.min(3, this.sw.engineBrake + dir)) }

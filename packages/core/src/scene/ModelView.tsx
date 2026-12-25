@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import {
@@ -49,15 +49,50 @@ function componentIdFor(index: Index, object: Object3D | null): string | null {
   return null
 }
 
+/** Loads a pack's insides (ModelPack.insides) and hands them over; shows nothing itself. */
+function Insides({ url, onLoad }: { url: string; onLoad: (scene: Object3D) => void }) {
+  const { scene } = useGLTF(url, DRACO_DECODER)
+  useEffect(() => onLoad(scene), [scene, onLoad])
+  return null
+}
+
+/** Hangs a copy of the insides in the model, each top node under the node its extras name. Both must be at rest. */
+function addInsides(root: Object3D, insides: Object3D) {
+  root.updateMatrixWorld(true)
+  const copy = insides.clone(true)
+  copy.updateMatrixWorld(true)
+  for (const node of [...copy.children]) {
+    const under = root.getObjectByName(String(node.userData.under))
+    if (under) under.attach(node)
+    else console.warn(`Model has no node ${node.userData.under} for its inside part ${node.name}`)
+  }
+}
+
 /** The model itself: picking, highlighting, exploding, the drawing style, and each working view's rig. */
 export default function ModelView({ index, pack }: { index: Index; pack: ModelPack }) {
   const gltf = useGLTF(pack.modelUrl, DRACO_DECODER)
   const views = pack.views
   const workingView = () => activeView(views) !== null
+  const { view: working, xray } = useActiveView(views)
+  const focusId = useStore((s) => s.focusId)
+  const selectedId = useStore((s) => s.selectedId)
+
+  // The insides, while something shows them. A view that has once asked keeps them until it closes, so turning its casings
+  // see-through and back (the test drive's cameras) does not build the model again each time.
+  const inner = pack.insides
+  const asked = !!inner && (working ? inner.views.includes(working.id) || xray
+    : [focusId, selectedId].some((id) => pathTo(index, id).some((c) => inner.components.includes(c.id))))
+  const keptBy = useRef<string | null>(null)
+  if (working && asked) keptBy.current = working.id
+  else if (keptBy.current !== working?.id) keptBy.current = null
+  const wanted = asked || keptBy.current !== null
+  const [loaded, setLoaded] = useState<Object3D | null>(null)
+  const insides = wanted ? loaded : null
 
   // Clone so that tinting and moving parts never mutates the cached asset.
   const { root, meshes, parts, centres, middle, paint } = useMemo(() => {
     const root = gltf.scene.clone(true)
+    if (insides) addInsides(root, insides)
     const meshes: {
       mesh: Mesh
       material: MeshStandardMaterial
@@ -92,7 +127,7 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     const parts = [...index.byId.values()].flatMap((component) => {
       const object = component.meshName ? root.getObjectByName(component.meshName) : undefined
       if (!object) {
-        if (component.meshName) console.warn(`Model has no node named ${component.meshName}`)
+        if (component.meshName && (insides || !pack.insides)) console.warn(`Model has no node named ${component.meshName}`)
         return []
       }
       object.userData.home = object.position.clone()
@@ -106,7 +141,10 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     }))
     const middle = new Box3().setFromObject(root).getCenter(new Vector3())
     return { root, meshes, parts, centres, middle, paint: paint as MeshStandardMaterial | null }
-  }, [gltf.scene, index, views, pack.paintOver, pack.paints])
+  }, [gltf.scene, insides, index, views, pack.insides, pack.paintOver, pack.paints])
+  useLayoutEffect(() => {
+    useStore.setState({ insidesShown: insides !== null })
+  }, [insides])
 
   // What the pack adds to its model beyond the glTF (ModelPack.dress).
   const gl = useThree((s) => s.gl)
@@ -122,13 +160,10 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     return { body, roof: roofOn && paints.roof ? finishOf(paints.roof.finish) : body }
   }, [pack.paints, picked, roofOn])
 
-  const focusId = useStore((s) => s.focusId)
-  const selectedId = useStore((s) => s.selectedId)
   const hoveredId = useStore((s) => s.hoveredId)
   const select = useStore((s) => s.select)
   const hover = useStore((s) => s.hover)
   const drawing = useStore((s) => s.drawing)
-  const { view: working, xray } = useActiveView(views)
 
   // The model's pose in the scene, which the open view's rig may set (pitch, roll, bounce, a place in a world).
   // It sits above the model, so the model keeps its own frame. Left alone while the view is open; put back when
@@ -240,6 +275,7 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
 
   return (
     <>
+    {inner && wanted && <Suspense fallback={null}><Insides url={inner.url} onLoad={setLoaded} /></Suspense>}
     {views.map((view) => <view.Rig key={view.id} root={root} pose={pose} />)}
     <primitive object={pose}>
     <primitive

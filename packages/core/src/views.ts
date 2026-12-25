@@ -141,6 +141,13 @@ export interface ModelPack {
   /** URLs of the parts data (see data/schema.ts) and the glTF binary model. */
   dataUrl: string
   modelUrl: string
+  /**
+   * Parts hidden inside others until something opens them, in a glTF file of their own that is loaded only when needed: by
+   * the working views named in `views` (and any view while its casings are see-through), and with nothing open while one of
+   * `components` (ids) or a part of it is focused or picked. Each of its top nodes names the node it hangs from in `modelUrl`
+   * in its extras (`under`), and stands where it should in the model's frame.
+   */
+  insides?: { url: string; views: string[]; components: string[] }
   views: WorkingView[]
   /**
    * Materials drawn in another material's colour, except while a component is open: the car's body

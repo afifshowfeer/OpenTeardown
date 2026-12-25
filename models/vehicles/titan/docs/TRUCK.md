@@ -180,7 +180,7 @@ place every module and the Blender build read them from. A change later is made 
 
 | | Value |
 |---|---|
-| Kind | 12.8 l straight six, four valves, turbocharged and intercooled, common rail; firing order 1-5-3-6-2-4 |
+| Kind | 12.8 l, six cylinders, four valves, turbocharged and intercooled, common rail; a 90° V6 firing 1-4-2-5-3-6 since task 13 (it was a straight six, 1-5-3-6-2-4) |
 | Torque, power | 2,300 N·m from 1,000 to 1,400 rpm; 338 kW (460 hp) at 1,800 rpm; curve as a table in `spec.ts` |
 | Speeds | idle 600 rpm; green band 1,000 to 1,500; peak power 1,800; governor from 1,900, cut 2,150 no load |
 | Turbo | 2.4 bar boost at full load from 1,200 rpm; without boost the engine makes about 45 % of its torque (smoke limit); spool time about 1.2 s at 1,000 rpm, 0.4 s at 1,800 |

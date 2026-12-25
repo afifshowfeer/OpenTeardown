@@ -16,8 +16,9 @@ import { Truck } from '../src/sim/truck.ts'
 import { GearEvent, MAIN_L, MAIN_R } from '../src/sim/gearbox.ts'
 import { DOWNHILL, slopeGround } from './bench/lib/truckGround.ts'
 import { selection, slotTarget } from '../src/sim/shifter.ts'
-import { Driver, HAND_THROTTLE, LAMP, RATES, stepsFor } from '../src/sim/driveHand.ts'
+import { Driver, gearName, gearText, HAND_THROTTLE, LAMP, RATES, slotName, stepsFor } from '../src/sim/driveHand.ts'
 import { Recording } from '../src/sim/driveRecord.ts'
+import { readGlb } from './helpers/modelFile.ts'
 import { PAD_DEFAULTS, bindings, firstMoved, readPad, usePadBindings, type PadRaw } from '../src/sim/padBindings.ts'
 
 const FLAT = flatGround(0)
@@ -43,6 +44,57 @@ function drive(truck: Truck, driver: Driver, seconds: number, carry: { t: number
     rec?.add(from, n, truck.controls)
   }
 }
+
+test('gears are named as drivers say them, and a slot by the range switch', () => {
+  assert.deepEqual(Array.from({ length: 23 }, (_, k) => gearName(k - 4)), ['R2H', 'R2L', 'RH', 'RL', 'N', 'LL', 'LH',
+    '1L', '1H', '2L', '2H', '3L', '3H', '4L', '4H', '5L', '5H', '6L', '6H', '7L', '7H', '8L', '8H'])
+  assert.equal(gearText(12), '5H (12 of 18)')
+  assert.equal(gearText(-1), 'RL')
+  assert.deepEqual([2, 3, 4, 5, MAIN_L, MAIN_R, 0].map((m) => slotName(m, 0)), ['1', '2', '3', '4', 'L', 'R', 'N'])
+  assert.deepEqual([2, 3, 4, 5, MAIN_L, MAIN_R, 0].map((m) => slotName(m, 1)), ['5', '6', '7', '8', 'L', 'R', 'N'])
+})
+
+test('the range switch in 4 with the clutch down: the box waits for neutral, which Helped takes the lever to; then 1 is 5th', () => {
+  /** Rolling in 4L at 20 km/h. */
+  const inFourth = (assist: number) => {
+    const truck = new Truck(), driver = new Driver(assist), carry = { t: 0 }
+    truck.reset(FLAT, 0, 0, Math.PI / 2, { gear: 9, kmh: 20, running: true, parked: false, assist })
+    driver.takeFrom(truck)
+    drive(truck, driver, 0.3, carry)
+    assert.equal(gearName(truck.gearbox.gear), '4L')
+    return { truck, driver, carry }
+  }
+  for (const assist of [Assist.helped, Assist.real]) {
+    const { truck, driver, carry } = inFourth(assist)
+    driver.keys.clutch = true
+    drive(truck, driver, 0.3, carry)
+    driver.toggleRange(truck)
+    assert.equal(driver.sw.range, 1, 'the switch (and the gate with it) goes over at once')
+    drive(truck, driver, 1.2, carry)
+    if (assist === Assist.real) {
+      assert.equal(gearName(truck.gearbox.gear), '4L', 'at Real the lever is the driver\'s: still in 4, the range waiting')
+    } else {
+      assert.ok(truck.gearbox.neutral, 'at Helped the hand pulls the lever out')
+      assert.equal(truck.gearbox.range.actual, 1)
+    }
+    // Out through neutral (the range goes over there), then into the first slot: 5th.
+    driver.slot(0, truck)
+    drive(truck, driver, 1, carry)
+    assert.equal(truck.gearbox.range.actual, 1)
+    driver.slot(2, truck)
+    assert.equal(slotName(driver.hand.slot, driver.sw.range), '5')
+    if (assist === Assist.helped) {
+      driver.keys.clutch = false
+      drive(truck, driver, 4, carry)
+      assert.equal(gearName(truck.gearbox.gear), '5L')
+    }
+  }
+  // With the clutch up the switch only preselects, at any help.
+  const { truck, driver, carry } = inFourth(Assist.helped)
+  driver.toggleRange(truck)
+  drive(truck, driver, 1, carry)
+  assert.equal(gearName(truck.gearbox.gear), '4L')
+})
 
 test('the keys: the accelerator comes in at its rate and goes faster than it came; the wheel slows with speed', () => {
   const { truck, driver } = parked(Assist.helped)
@@ -250,9 +302,7 @@ test('the pad: a rebinding takes its input from the action that had it; reset br
 })
 
 test('the model has every node the poser and the cameras name', () => {
-  const buffer = readFileSync(new URL('../model.glb', import.meta.url))
-  const gltf = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12))) as { nodes: { name: string }[] }
-  const names = new Set(gltf.nodes.map((n) => n.name))
+  const names = new Set(['model.glb', 'insides.glb'].flatMap((f) => readGlb(f).gltf.nodes.map((n) => n.name)))
   const wanted = [
     'Cab', 'Ballast', 'Seat_Driver', 'SteeringWheel', 'Gearbox', 'Engine', 'PitmanArm', 'RelayLever', 'GearLever',
     'RangeSwitch', 'SplitterButton', 'EngineBrakeStalk', 'FrontDriveSwitch', 'LockSwitch', 'HandValve',

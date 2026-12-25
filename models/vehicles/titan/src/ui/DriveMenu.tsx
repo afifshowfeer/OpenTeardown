@@ -145,14 +145,16 @@ function PadPanel() {
 function Help({ assist, touch }: { assist: number; touch: boolean }) {
   return (
     <div className="tk-help">
-      <p>The Titan is an 8x8 with an 18-speed range-splitter box: a lever with six slots (L, R and 1/5 to 4/8), a range switch
-        (low for 1 to 4, high for 5 to 8) and a splitter button (lo and hi) on the knob.</p>
+      <p>The Titan is an 8x8 with an 18-speed range-splitter box: a lever with six slots (R, L and four that are 1 to 4 or 5 to 8),
+        and two buttons beside it. Range{touch ? '' : <> (<kbd>Z</kbd>)</>} picks 1 to 4 or 5 to 8, and goes over as the lever passes neutral.
+        Split{touch ? '' : <> (<kbd>X</kbd>)</>} picks the low or high half of any gear, and goes over as you ease the accelerator or dip the
+        clutch. A button pulses while the gearbox has yet to follow. The gear reads as drivers say it: 3H is third, high split.</p>
       <ol>
         <li>It starts parked on its spring brakes: {touch ? 'Switches, then tap Parked to release them' : <><kbd>Space</kbd> releases them</>}.</li>
         {assist === 2 && <li>Automatic: the lever is the selector. {touch ? 'Drag the knob up to D' : <>Press <kbd>1</kbd> for drive</>}, then
           accelerate; {touch ? 'R' : <kbd>R</kbd>} reverses. + and − ask for one gear up or down.</li>}
         {assist === 1 && <li>Helped: {touch ? 'tap +' : <>press <kbd>E</kbd> (+)</>} for a starting gear, then accelerate; the clutch
-          lets in by itself. + and − step through the 18 gears; you may also move the lever, switch and button yourself.</li>}
+          lets in by itself. + and − step through the 18 gears; you may also move the lever and press Range and Split yourself.</li>}
         {assist === 0 && <li>Real: clutch down ({touch ? 'the clutch bar' : <kbd>Shift</kbd>}), lever into a slot ({touch ? 'drag the knob' : <>
           <kbd>1</kbd> to <kbd>5</kbd>, <kbd>R</kbd></>}), let the clutch up slowly with a little accelerator. To change up:
           accelerator off, clutch, neutral, clutch up, let the revs fall to the new gear's, clutch, into the slot. Watch the

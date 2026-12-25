@@ -3,7 +3,8 @@
  * `scene/truckSound.ts` plays it through Web Audio; `scene/truckWorklet.ts` runs the engine's voice.
  *
  * - **The engine** is the car's physical voice (aster-a1 `sim/engineVoice.ts`, imported: it takes any engine's figures)
- *   given the truck's: six cylinders firing 1-5-3-6-2-4, one every 120° of crank, two manifolds into the turbine, the
+ *   given the truck's: six cylinders firing 1-5-3-6-2-4, one every 120° of crank (still the straight six of task 12: the V6 it
+ *   became, sim/crank.ts, is heard once its sound is chosen, task 13 phase 10), two manifolds into the turbine, the
  *   downpipe with the exhaust brake's flap, the big silencer box and the tailpipe; the intake through the compressor,
  *   intercooler and air cleaner; a diesel's knock in the block (`TITAN_ACOUSTICS`).
  * - **The engine brake:** the compression-release stages make each cylinder bark as its compressed air is let out (the
@@ -28,8 +29,9 @@ import { AirEvent } from './air.ts'
 import type { Truck } from './truck.ts'
 
 /**
- * The Titan's engine for the voice (all *provisional*, from the drawing and the usual layout of a big inline six). Crank
- * angle at which each cylinder fires, cylinders 1 to 6 in a 720° cycle, for the order 1-5-3-6-2-4.
+ * The Titan's engine for the voice (all *provisional*, from the usual layout of a big inline six; task 13 phase 10 takes the
+ * V6's angles from sim/crank.ts `CYLINDERS`). Crank angle at which each cylinder fires, cylinders 1 to 6 in a 720° cycle, for
+ * the order 1-5-3-6-2-4.
  */
 export const FIRING_ORDER = [1, 5, 3, 6, 2, 4]
 const firingAngles = () => {

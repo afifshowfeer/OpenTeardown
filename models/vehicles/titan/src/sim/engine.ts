@@ -1,6 +1,6 @@
 /**
- * The Titan's engine (TRUCK.md 2.2, 3.1): a 12.8 l turbo diesel straight six with electronic control, an exhaust brake and
- * a two-stage compression-release engine brake (the "Jake brake").
+ * The Titan's engine (TRUCK.md 2.2, 3.1): a 12.8 l turbo diesel V6 (crank.ts its layout) with electronic control, an
+ * exhaust brake and a two-stage compression-release engine brake (the "Jake brake").
  *
  * Each step:
  * - **Torque asked for:** the accelerator through the pedal map, cut by the road speed limiter above 88 km/h; the idle
@@ -9,8 +9,8 @@
  * - **Torque given:** the lesser of that and the smoke limit (turbo.ts: what the air allows), times the high-speed
  *   governor, which fades the fuel from 1,900 rpm so that with no load the engine settles at 2,150 rpm (spec cutRpm).
  * - **Friction and pumping** against the crank, from spec ENGINE.friction.
- * - **Engine brake:** the stalk picks stage 0 (the exhaust brake's flap), 1 (plus compression release on three cylinders)
- *   or 2 (on all six). It acts only with the accelerator off, the clutch up and the engine above 900 rpm (on again above
+ * - **Engine brake:** the stalk picks stage 0 (the exhaust brake's flap), 1 (plus compression release on one bank)
+ *   or 2 (on both). It acts only with the accelerator off, the clutch up and the engine above 900 rpm (on again above
  *   950); then no fuel is injected and the stage's torque, growing with rpm, holds the crank back. The solenoids and the
  *   flap take about 0.03 s (a time constant) to act, so touching the accelerator or pressing the clutch cuts it within
  *   0.1 s and it comes back when they are let go.
@@ -18,10 +18,12 @@
  * - **Stall** below 300 rpm. **Fuel** from the specific consumption map, plus what idling against friction burns.
  *
  * The crank's speed is integrated here with the clutch's torque (clutch.ts) taken from it; the driveline joins the rest.
+ * Its angle (`crank`) follows it, one crank for the drawing, the readouts and the sound; nothing that is felt depends on it.
  * State lives in the truck's buffer (contracts.ts). No allocation in a step; the same inputs give the same results.
  */
 
 import { ENGINE, ENGINE_BRAKE } from '../spec.ts'
+import { CYCLE } from './crank.ts'
 import { lookup, RPM } from './table.ts'
 import { Turbo, smokeShare } from './turbo.ts'
 import type { StateLayout, StateSlice } from './contracts.ts'
@@ -128,7 +130,8 @@ const FUEL_RATE = 10
 const EVENT = 11
 const DEMAND = 12
 const RUN_UP = 13
-const SIZE = 14
+const CRANK = 14
+const SIZE = 15
 
 export class Engine {
   readonly turbo: Turbo
@@ -149,6 +152,8 @@ export class Engine {
   get omega() { return this.s[OMEGA] }
   set omega(w: number) { this.s[OMEGA] = w }
   get rpm() { return this.s[OMEGA] * RPM }
+  /** The crank's angle in its four-stroke cycle, rad, 0 to 4π: 0 with cylinder 1 at the top of its firing stroke (crank.ts). */
+  get crank() { return this.s[CRANK] }
   get mode() { return this.s[MODE] }
   get running() { return this.s[MODE] === ENGINE_RUNNING }
   /** Torque from burning fuel, N·m. */
@@ -280,6 +285,8 @@ export class Engine {
   integrate(h: number, clutchTorque: number, load = 0, extraInertia = 0) {
     const s = this.s
     s[OMEGA] += (h * (s[NET] - clutchTorque - load)) / (ENGINE.inertia + extraInertia)
+    const angle = s[CRANK] + h * s[OMEGA]
+    s[CRANK] = angle - CYCLE * Math.floor(angle / CYCLE)
     const rpm = s[OMEGA] * RPM
     // Just fired, it runs up from the starter's speed to idle: it stalls then only if it falls back below the firing speed.
     if (s[RUN_UP] > 0 && rpm >= ENGINE.stallRpm) s[RUN_UP] = 0

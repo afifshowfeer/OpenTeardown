@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { currentDriver, currentTruck, useDrive } from '../sim/driveStore.ts'
 import { Assist } from '../sim/assists.ts'
-import type { Driver } from '../sim/driveHand.ts'
+import { gearName, slotName, type Driver } from '../sim/driveHand.ts'
+import { gearNumber, MAIN_L, MAIN_R } from '../sim/gearbox.ts'
 import type { Truck } from '../sim/truck.ts'
 
 /** Whose lever the gate works: the test drive's by default; a working view's bench (TRUCK.md phase 11) when given. */
@@ -22,26 +23,24 @@ function useSource(source?: LeverSource) {
 }
 
 /**
- * The gear lever's gate on the screen (TRUCK.md phase 9 step 2): six slots in an H, R and L on the left, 1/5 and 2/6 in
- * the middle, 3/7 and 4/8 on the right. The thumb (or the mouse) drags the knob: the hand pulls the lever where it is put
- * and shifter.ts moves it as far as the gate and the collars let it, so the knob drawn is the lever itself. On the knob,
- * the range switch (a slide, low and high) and the splitter button (lo and hi), as on the real lever. At Automatic the
- * gate is the selector: D forward, R reverse, L low held, N the middle.
+ * The gear lever's gate on the screen (TRUCK.md phase 9 step 2): six slots in an H, R and L on the left, 1 and 2 in the
+ * middle, 3 and 4 on the right, which read 5 to 8 as soon as the range switch is up (TRUCK_REVAMP.md 4.3). The thumb (or the
+ * mouse) drags the knob: the hand pulls the lever where it is put and shifter.ts moves it as far as the gate and the collars
+ * let it, so the knob drawn is the lever itself; on it, the gear that is in. The range switch and splitter button are beside
+ * the gate (`RangeSplit`). At Automatic the gate is the selector: D forward, R reverse, L low held, N the middle.
  */
 export default function HGate({ size = 'normal', source }: { size?: 'normal' | 'large'; source?: LeverSource }) {
   const { assist, src } = useSource(source)
   const gate = useRef<HTMLDivElement>(null)
   const knob = useRef<HTMLDivElement>(null)
-  const rangeBtn = useRef<HTMLButtonElement>(null)
-  const splitBtn = useRef<HTMLButtonElement>(null)
   const auto = assist === Assist.automatic
   // A touch that starts on the range switch or the splitter button is a press of it unless it moves a few pixels, when it
   // becomes a drag of the lever (the thumb finds the knob and its switches in one place, as the hand does).
-  const press = useRef({ onButton: false, x: 0, y: 0, dragging: false })
 
-  // The knob follows the lever (and the switch and button their positions) every frame.
+  // The knob follows the lever, and the numbers the range switch, every frame.
   useEffect(() => {
     let raf = 0
+    const numbers = [...gate.current!.querySelectorAll<SVGTextElement>('[data-main]')]
     const frame = () => {
       raf = requestAnimationFrame(frame)
       const t = src.current.truck()
@@ -51,15 +50,16 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
       const y = auto ? t.controls.leverY : t.shifter.y
       k.style.left = `${50 + x * 36}%`
       k.style.top = `${50 - y * 36}%`
-      const d = src.current.driver()?.sw
-      if (!d) return
-      if (rangeBtn.current) {
-        rangeBtn.current.textContent = d.range ? 'HI' : 'LO'
-        rangeBtn.current.setAttribute('aria-pressed', String(d.range === 1))
+      const box = t.gearbox
+      const gear = gearName(gearNumber(box.main.engaged ? box.main.gear : 0, box.range.actual, box.split.actual))
+      if (k.textContent !== gear) {
+        k.textContent = gear
+        gate.current!.setAttribute('aria-valuetext', gear)
       }
-      if (splitBtn.current) {
-        splitBtn.current.textContent = d.split ? 'hi' : 'lo'
-        splitBtn.current.setAttribute('aria-pressed', String(d.split === 1))
+      const range = src.current.driver()?.sw.range ?? 0
+      for (const n of numbers) {
+        const name = slotName(Number(n.dataset.main), range)
+        if (n.textContent !== name) n.textContent = name
       }
     }
     raf = requestAnimationFrame(frame)
@@ -73,9 +73,10 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
     return { x, y }
   }
 
-  const labels = auto
+  // Each label, its place, and (for the numbers that follow the range switch) its main collar gear.
+  const labels: [string, number, number, number?][] = auto
     ? [['R', -1, 1], ['L', -1, -1], ['D', 0, 1], ['N', 0, 0], ['D', 1, 1]]
-    : [['R', -1, 1], ['L', -1, -1], ['1/5', 0, 1], ['2/6', 0, -1], ['3/7', 1, 1], ['4/8', 1, -1]]
+    : [['R', -1, 1, MAIN_R], ['L', -1, -1, MAIN_L], ['1', 0, 1, 2], ['2', 0, -1, 3], ['3', 1, 1, 4], ['4', 1, -1, 5]]
 
   return (
     <div
@@ -83,30 +84,19 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
       className={`tk-gate ${size}${auto ? ' auto' : ''}`}
       role="slider"
       aria-label={auto ? 'Selector: drag the knob to D, N, R or L' : 'Gear lever: drag the knob into a slot'}
-      aria-valuetext="lever"
+      aria-valuetext="N"
       onPointerDown={(e) => {
         if (e.button !== 0) return
-        const onButton = !!(e.target as HTMLElement).closest('button')
-        press.current = { onButton, x: e.clientX, y: e.clientY, dragging: !onButton }
-        if (onButton) return
         e.currentTarget.setPointerCapture(e.pointerId)
         const p = at(e)
         src.current.driver()?.drag(p.x, p.y, true)
       }}
       onPointerMove={(e) => {
-        const pr = press.current
-        if (pr.onButton && !pr.dragging && (e.buttons & 1) && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) > 8) {
-          pr.dragging = true
-          e.currentTarget.setPointerCapture(e.pointerId)
-        }
         if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
         const p = at(e)
         src.current.driver()?.drag(p.x, p.y, true)
       }}
       onPointerUp={(e) => {
-        const pr = press.current
-        setTimeout(() => { press.current = { onButton: false, x: 0, y: 0, dragging: false } }, 0)
-        if (!pr.dragging) return
         const p = at(e)
         // Let go in a slot: the detent holds it; at Automatic the selector stays where it was put.
         src.current.driver()?.drag(auto ? Math.round(p.x) : p.x, auto ? Math.round(p.y) : p.y, false)
@@ -115,21 +105,59 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
     >
       <svg viewBox="0 0 100 100" aria-hidden>
         <path d="M 14 14 V 86 M 50 14 V 86 M 86 14 V 86 M 14 50 H 86" className="tk-gate-slots" />
-        {labels.map(([l, x, y], i) => (
-          <text key={i} x={50 + (x as number) * 36 + ((x as number) < 0 ? -9 : 9)} y={50 - (y as number) * 36 + ((y as number) > 0 ? -2 : (y as number) < 0 ? 9 : 4)}
+        {labels.map(([l, x, y, main], i) => (
+          <text key={i} x={50 + x * 35 + (x < 0 ? -9 : 10)} y={50 - y * 36 + (y > 0 ? 6 : y < 0 ? 4 : -5)} data-main={main}
             className="tk-gate-label" textAnchor="middle">{l}</text>
         ))}
       </svg>
-      <div ref={knob} className="tk-knob">
-        {!auto && (
-          <>
-            <button ref={rangeBtn} className="tk-knob-range" aria-label="Range switch (low, high)" title="Range switch"
-              onClick={() => { if (!press.current.dragging || !press.current.onButton) src.current.driver()?.toggleRange() }}>LO</button>
-            <button ref={splitBtn} className="tk-knob-split" aria-label="Splitter button (lo, hi)" title="Splitter button"
-              onClick={() => { if (!press.current.dragging || !press.current.onButton) src.current.driver()?.toggleSplit() }}>lo</button>
-          </>
-        )}
-      </div>
+      <div ref={knob} className="tk-knob">N</div>
+    </div>
+  )
+}
+
+/**
+ * The lever's range switch and splitter button, big enough for a thumb, beside the gate (TRUCK_REVAMP.md 4.3): each lit on
+ * the side it is set to, and pulsing while the gearbox has yet to follow (the range waits for neutral, the split for the
+ * accelerator to ease or the clutch to dip). Not at Automatic, which works them itself.
+ */
+export function RangeSplit({ source, rangeKey, splitKey }: { source?: LeverSource; rangeKey?: string; splitKey?: string }) {
+  const { assist, src } = useSource(source)
+  const range = useRef<HTMLButtonElement>(null)
+  const split = useRef<HTMLButtonElement>(null)
+  const shown = assist !== Assist.automatic
+  useEffect(() => {
+    if (!shown) return
+    let raf = 0
+    const show = (b: HTMLButtonElement | null, want: number, box: { actual: number; shifting: boolean }) => {
+      if (!b) return
+      b.dataset.side = want ? 'high' : 'low'
+      b.setAttribute('aria-pressed', String(want === 1))
+      b.classList.toggle('waiting', want !== box.actual || box.shifting)
+    }
+    const frame = () => {
+      raf = requestAnimationFrame(frame)
+      const t = src.current.truck(), d = src.current.driver()
+      if (!t || !d) return
+      show(range.current, d.sw.range, t.gearbox.range)
+      show(split.current, d.sw.split, t.gearbox.split)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [shown, src])
+  if (!shown) return null
+  // Pressed as the thumb lands: a second finger on a phone gets no click. A key on the button still clicks (detail 0).
+  const button = (ref: React.RefObject<HTMLButtonElement | null>, name: string, title: string, key: string | undefined, press: () => void) => (
+    <button ref={ref} className="tk-rs" aria-label={title} title={key ? `${title} (${key})` : title}
+      onPointerDown={(e) => { if (e.button === 0) { e.preventDefault(); press() } }}
+      onClick={(e) => { if (e.detail === 0) press() }}>
+      <span className="tk-rs-name">{name}{key && <kbd>{key}</kbd>}</span>
+      <span className="tk-rs-sides"><i>L</i><i>H</i></span>
+    </button>
+  )
+  return (
+    <div className="tk-rangesplit" role="group" aria-label="Range and split">
+      {button(range, 'Range', 'Range switch: low (L, 1 to 4) or high (5 to 8)', rangeKey, () => src.current.driver()?.toggleRange(src.current.truck()))}
+      {button(split, 'Split', 'Splitter button: the low or the high half of each gear', splitKey, () => src.current.driver()?.toggleSplit())}
     </div>
   )
 }

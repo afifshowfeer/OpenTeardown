@@ -136,10 +136,20 @@ export const PARTS: readonly Part[] = [
 // ---------------------------------------------------------------------------------------------------------------------
 
 export const ENGINE = {
-  /** 12.8 l straight six, four valves a cylinder, turbocharged and intercooled, common rail. */
+  /** 12.8 l 90° V6 (task 13: the user's choice, in place of the straight six of task 12, whose pull it keeps), four valves a
+   *  cylinder, one turbo between the banks, intercooled, common rail. Its layout is worked out in src/sim/crank.ts. */
   displacement: 0.0128,
   cylinders: 6,
-  firingOrder: [1, 5, 3, 6, 2, 4],
+  bore: 0.132,
+  stroke: 0.156,
+  /** Connecting rod, centre to centre, m. provisional */
+  rod: 0.26,
+  /** Angle between the banks, degrees: cylinders 1 to 3 (1 at the front) on the right bank, 4 to 6 on the left. */
+  bankAngle: 90,
+  firingOrder: [1, 4, 2, 5, 3, 6],
+  /** The crank's three throws, two rods on each (1 and 4, 2 and 5, 3 and 6): where each stands with the crank at 0 (cylinder
+   *  1 at the top of its firing stroke), degrees from straight up, clockwise seen from the front as the crank turns. */
+  throws: [-45, 75, -165],
   /** Full-load torque with full boost, N·m, against rpm (before the high-speed governor): 2,300 N·m from 1,000 to
    *  1,400 rpm, then constant power, 337 to 338 kW, to 1,800 rpm. Linear between points. */
   torqueCurve: {
@@ -176,6 +186,43 @@ export const ENGINE = {
   /** Specific fuel consumption, g/kWh: best at `bestRpm` and `bestLoad` (share of full torque), rising to `worst` at
    *  the corners of the map; idle burns `idleLph` litres an hour. */
   bsfc: { best: 190, worst: 230, bestRpm: 1200, bestLoad: 0.75, idleLph: 2.5 },
+}
+
+/**
+ * The room the V6 takes, blocked out before it is drawn (task 13 phase 2, *provisional* until phase 3 draws it): boxes, m, that
+ * tests/enginefit.test.ts holds clear of the rails, the front axle at full travel and the steering at every angle. `bank` −1 is
+ * the right bank, 1 the left, 0 neither; `at` is each box's centre and `size` its extent: across, up, and along the truck (Z).
+ * A bank's box is measured in the bank's own axes from the crank's centre line (up along the cylinders, across away from the
+ * other bank); the others from the crank's centre line in the truck's axes.
+ *
+ * It stands 25 cm further forward than the six did: shorter, it would else move the truck's centre of mass back. `mass`, kg,
+ * is a first estimate of each box's share with what hangs on it (the front: compressor, alternator, pumps; the back: flywheel
+ * and clutch cover), which puts the engine's centre within 5 cm of where the mass table has it (PARTS, Z 2.35), so that table
+ * and the drive stay as they were.
+ */
+export const ENGINE_LAYOUT = {
+  /** The crank's centre line, height; the block's rear face (the flywheel's side); the cylinders' pitch; how far the left
+   *  bank's cylinders stand ahead of the right's (two rods side by side on a throw); the rearmost cylinder ahead of the face. */
+  crankY: 1.15,
+  backZ: 2.03,
+  pitch: 0.16,
+  bankOffset: 0.036,
+  firstZ: 0.115,
+  /** From the crank's centre line along a cylinder to the head's gasket. */
+  deck: 0.428,
+  envelope: [
+    { name: 'crankcase', mass: 330, bank: 0, at: [0, -0.02, 2.31], size: [0.44, 0.28, 0.56] },
+    { name: 'sump', mass: 75, bank: 0, at: [0, -0.31, 2.34], size: [0.44, 0.3, 0.46] },
+    { name: 'right cylinders and head', mass: 165, bank: -1, at: [0, 0.34, 2.287], size: [0.26, 0.4, 0.52] },
+    { name: 'left cylinders and head', mass: 165, bank: 1, at: [0, 0.34, 2.323], size: [0.26, 0.4, 0.52] },
+    { name: 'right valve cover', mass: 12, bank: -1, at: [-0.01, 0.58, 2.287], size: [0.2, 0.08, 0.5] },
+    { name: 'left valve cover', mass: 12, bank: 1, at: [-0.01, 0.58, 2.323], size: [0.2, 0.08, 0.5] },
+    { name: 'right intake manifold', mass: 14, bank: -1, at: [0.15, 0.49, 2.287], size: [0.04, 0.09, 0.46] },
+    { name: 'left intake manifold', mass: 14, bank: 1, at: [0.15, 0.49, 2.323], size: [0.04, 0.09, 0.46] },
+    { name: 'exhaust, turbo and boost pipe between the banks', mass: 95, bank: 0, at: [0, 0.51, 2.31], size: [0.3, 0.34, 0.52] },
+    { name: 'timing gears, damper and belt', mass: 190, bank: 0, at: [0, 0.06, 2.69], size: [0.52, 0.5, 0.2] },
+    { name: 'flywheel housing', mass: 215, bank: 0, at: [0, 0, 1.99], size: [0.66, 0.66, 0.08] },
+  ] as readonly { name: string; mass: number; bank: -1 | 0 | 1; at: readonly [number, number, number]; size: readonly [number, number, number] }[],
 }
 
 /** Turbo (2.2, 3.1). */
@@ -502,6 +549,27 @@ export const STEERING = {
   maxTurnsPerSecond: 1.5,
 }
 
+/**
+ * The steering linkage's joints at rest, wheels straight and axles level: truck frame, m (task 13 phase 1, *provisional*).
+ * src/sim/linkage.ts solves it for the drawing and blender/build.py draws it from the same figures. The box sits on the left
+ * rail and turns the pitman arm: its low end pulls axle 1's drag link, a short arm above its shaft the relay link, which runs
+ * back over the rail to the relay lever between the front axles; that lever's low end pulls axle 2's drag link.
+ *
+ * Chosen by a search over the whole lock and the axles' whole travel: every link reaches its joints, the links stay clear of
+ * the tyres and dampers, and the relay link need not change its length by more than 2 cm (5 mm with the axles level).
+ * `dragBall` and `tieBall` are on the left knuckles; the right ones mirror `tieBall`.
+ */
+export const LINKAGE = {
+  pitman: [0.594, 1.34, 3.882],
+  pitmanDrag: [0.594, 1.027, 3.885],
+  pitmanRelay: [0.561, 1.408, 3.864],
+  relay: [0.612, 1.297, 2.416],
+  relayIn: [0.561, 1.387, 2.393],
+  relayDrag: [0.612, 1.007, 2.415],
+  dragBall: [[0.655, 1.18, 3.221], [0.71, 1.07, 1.55]],
+  tieBall: [[0.932, 0.5, 2.808], [0.895, 0.5, 1.119]],
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 2.7 Tyres and wheels
 // ---------------------------------------------------------------------------------------------------------------------
@@ -689,8 +757,8 @@ export const TARGETS = {
 
 /** Everything above in one object, for the Blender build's JSON export (phase 8). */
 export const TITAN_SPEC = {
-  AXLE_Z, GEOMETRY, BALLAST, MASS, PARTS, ENGINE, TURBO, ENGINE_BRAKE, CLUTCH, GEARBOX, FORWARD, REVERSE, DRIVELINE, AXLE_RATIO,
-  SUSPENSION, CHASSIS, STEERING, TYRE, AIR, BRAKES, ELECTRICS, AERO, TARGETS, G,
+  AXLE_Z, GEOMETRY, BALLAST, MASS, PARTS, ENGINE, ENGINE_LAYOUT, TURBO, ENGINE_BRAKE, CLUTCH, GEARBOX, FORWARD, REVERSE, DRIVELINE, AXLE_RATIO,
+  SUSPENSION, CHASSIS, STEERING, LINKAGE, TYRE, AIR, BRAKES, ELECTRICS, AERO, TARGETS, G,
 }
 
 export { G }

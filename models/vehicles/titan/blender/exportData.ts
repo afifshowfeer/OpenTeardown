@@ -62,9 +62,9 @@ export function dataJson(): ModelFile {
 
   // Powertrain
   add({ id: 'engine', name: 'Engine', category: 'powertrain', meshName: 'Engine', group: 'Powertrain',
-    description: 'A straight-six turbo diesel under the cab, mounted lengthways.',
-    specs: [partMass('engine'), s('Displacement', round(ENGINE.displacement * 1000, 1), 'l'), s('Cylinders', ENGINE.cylinders), s('Peak torque', Math.max(...ENGINE.torqueCurve.nm), 'N·m'), s('Peak power at', ENGINE.peakPowerRpm, 'rpm'), s('Idle', ENGINE.idleRpm, 'rpm')] })
-  c.push(part('engine', 'engine_block', 'Block and head', 'EngineBlock', 'powertrain', 'Six cylinders in line.'))
+    description: 'A turbo diesel V6 under the cab, mounted lengthways: two banks of three cylinders at 90°.',
+    specs: [partMass('engine'), s('Displacement', round(ENGINE.displacement * 1000, 1), 'l'), s('Cylinders', ENGINE.cylinders), s('Bore and stroke', `${mm(ENGINE.bore)} x ${mm(ENGINE.stroke)}`, 'mm'), s('Firing order', ENGINE.firingOrder.join('-')), s('Peak torque', Math.max(...ENGINE.torqueCurve.nm), 'N·m'), s('Peak power at', ENGINE.peakPowerRpm, 'rpm'), s('Idle', ENGINE.idleRpm, 'rpm')] })
+  c.push(part('engine', 'engine_block', 'Block and head', 'EngineBlock', 'powertrain', 'Six cylinders in two banks of three, four valves each. Two connecting rods share each of the crank\'s three throws, so it fires in pairs: 90° apart, then 150°.'))
   c.push(part('engine', 'turbo', 'Turbocharger', 'Turbo', 'powertrain', 'Exhaust gas spins a turbine that drives a compressor, pushing more air into the cylinders; it takes a moment to spin up.'))
   c.push(part('engine', 'air_compressor', 'Air compressor', 'AirCompressor', 'powertrain', 'Driven by the engine, it fills the air tanks that work the brakes, the shifts and the differential locks.'))
   c.push(part('engine', 'cooling', 'Cooling pack', 'CoolingPack', 'powertrain', 'Radiator and intercooler ahead of the engine, with the fan behind them.', [partMass('cooling package')]))

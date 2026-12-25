@@ -1,6 +1,7 @@
 /**
- * Phase 8: the plain model. model.glb, data.json and outline.json, as blender/build.py and blender/exportData.ts write
- * them, agree with src/spec.ts and with each other: every part named in data.json is in the model, every moving part
+ * Phase 8: the plain model. model.glb, insides.glb (its engine, gearbox and transfer case insides, fetched when a view shows
+ * them: task 13), data.json and outline.json, as blender/build.py and blender/exportData.ts write them, agree with
+ * src/spec.ts and with each other: every part named in data.json is in the model, every moving part
  * carries its rig, the eight wheels share their meshes, the outline covers the parts it should. The drawn-versus-outline
  * 1 cm check and the clearance check at full lock and full articulation run in Blender (build.check()); the headless
  * build exits non-zero if either fails.
@@ -13,25 +14,14 @@ import { validateModel, type ModelFile } from '@openteardown/core/data'
 import { BALLAST, GEOMETRY, STEERING, SUSPENSION } from '../src/spec.ts'
 import { specJson } from '../blender/exportSpec.ts'
 import { dataJson } from '../blender/exportData.ts'
+import { packDir, readGlb } from './helpers/modelFile.ts'
 
-const packDir = new URL('../', import.meta.url)
 const read = (path: string) => readFileSync(new URL(path, packDir))
 
-interface GltfNode { name: string; mesh?: number; children?: number[]; extras?: Record<string, any> }
-interface Gltf {
-  nodes: GltfNode[]
-  meshes: { name: string; extras?: { targetNames?: string[] }; primitives: { indices?: number; targets?: unknown[] }[] }[]
-  accessors: { count: number }[]
-}
-
-function gltf(): Gltf {
-  const buffer = read('model.glb')
-  assert.equal(buffer.toString('utf8', 0, 4), 'glTF')
-  return JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))
-}
-
-const model = gltf()
-const nodes = new Map(model.nodes.map(n => [n.name, n]))
+const model = readGlb('model.glb').gltf
+const insides = readGlb('insides.glb').gltf
+const everyNode = [...model.nodes, ...insides.nodes]
+const nodes = new Map(everyNode.map(n => [n.name, n]))
 const data = JSON.parse(read('data.json').toString('utf8')) as ModelFile
 const outline = JSON.parse(read('outline.json').toString('utf8')) as {
   schemaVersion: number
@@ -48,9 +38,27 @@ test('data.json is up to date with src/spec.ts and valid', () => {
   assert.deepEqual(validateModel(data), [])
 })
 
-test('every part data.json names is a node in model.glb', () => {
+test('every part data.json names is a node in model.glb or insides.glb', () => {
   const missing = data.components.filter(c => c.meshName && !nodes.has(c.meshName)).map(c => c.meshName)
   assert.deepEqual(missing, [])
+})
+
+test('insides.glb hangs in model.glb: each top part names a node there, none is in both files, and the big file has none of them', () => {
+  const outside = new Set(model.nodes.map(n => n.name))
+  assert.deepEqual(insides.nodes.filter(n => outside.has(n.name)).map(n => n.name), [])
+  for (const i of insides.scenes[0].nodes) {
+    const under = insides.nodes[i].extras?.under
+    assert.ok(outside.has(under), `${insides.nodes[i].name}: under ${under}`)
+  }
+  for (const name of ['Mainshaft', 'Countershaft', 'ClutchPlates', 'CollarMain', 'CentreDiff']) assert.ok(!outside.has(name) && nodes.has(name), name)
+  // Every inside part the data names sits under a component that index.ts fetches them for.
+  const fetchedFor = JSON.parse(read('index.ts').toString('utf8').match(/components: (\[[^\]]*\])/)![1].replaceAll("'", '"')) as string[]
+  const parents = new Map(data.components.map(c => [c.id, c.parentId]))
+  for (const c of data.components.filter(c => c.meshName && !outside.has(c.meshName))) {
+    let at: string | null | undefined = c.id
+    while (at && !fetchedFor.includes(at)) at = parents.get(at)
+    assert.ok(at, `${c.id}: opening it would not fetch the insides`)
+  }
 })
 
 test('the eight wheels share their meshes', () => {
@@ -63,7 +71,7 @@ test('the eight wheels share their meshes', () => {
 
 test('every moving part carries its rig', () => {
   const kinds = new Set(['axle', 'steer', 'spin', 'leaf', 'beam', 'prop', 'link', 'damper', 'slide', 'hinge', 'lever', 'positions', 'needle', 'crank', 'ballast', 'fixed', 'rocker'])
-  for (const n of model.nodes) {
+  for (const n of everyNode) {
     const rig = n.extras?.rig
     if (rig !== undefined) assert.ok(kinds.has(rig), `${n.name}: unknown rig ${rig}`)
   }
@@ -91,7 +99,7 @@ test('every moving part carries its rig', () => {
   const full = BALLAST.mass[2] / (BALLAST.density * BALLAST.width * BALLAST.length)
   assert.ok(Math.abs(nodes.get('Ballast')!.extras!.heights.full - full) < 1e-3)
   // Links and propshafts name the nodes their ends follow.
-  for (const n of model.nodes) {
+  for (const n of everyNode) {
     for (const end of n.extras?.ends ?? []) assert.ok(nodes.has(end), `${n.name}: no end node ${end}`)
   }
 })
@@ -113,10 +121,12 @@ test('the outline covers the body, each axle and each beam, on drawn parts, insi
 
 test('the model stays within its budget', () => {
   let triangles = 0
-  for (const n of model.nodes) {
-    if (n.mesh === undefined) continue
-    for (const p of model.meshes[n.mesh].primitives) triangles += model.accessors[p.indices!].count / 3
+  for (const file of [model, insides]) {
+    for (const n of file.nodes) {
+      if (n.mesh === undefined) continue
+      for (const p of file.meshes[n.mesh].primitives) triangles += file.accessors[p.indices!].count / 3
+    }
   }
   assert.ok(triangles <= 300_000, `${triangles} triangles`)
-  assert.ok(model.meshes.length <= 400, `${model.meshes.length} meshes`)
+  assert.ok(model.meshes.length + insides.meshes.length <= 400, `${model.meshes.length + insides.meshes.length} meshes`)
 })

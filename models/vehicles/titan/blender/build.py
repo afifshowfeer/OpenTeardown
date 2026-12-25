@@ -46,6 +46,7 @@ AXLE_Z = SPEC["AXLE_Z"]
 TYRE = SPEC["TYRE"]
 SUSP = SPEC["SUSPENSION"]
 STEER = SPEC["STEERING"]
+LINKAGE = SPEC["LINKAGE"]  # the steering linkage's joints at rest (src/sim/linkage.ts solves the same)
 MASS = SPEC["MASS"]
 BALLAST = SPEC["BALLAST"]
 CLUTCH = SPEC["CLUTCH"]
@@ -679,17 +680,22 @@ def axles():
                     pts = [(s * KINGPIN_X + 0.04 * math.cos(a), ky + kd * 0.012, z + 0.04 * math.sin(a))
                            for a in (0.785, 2.356, 3.927, 5.498)]
                     shapes.join(bmk, shapes.set_material(bolt_heads(pts, (0, kd, 0), scale=0.6), 2))
-                arm_end = (s * (KINGPIN_X - 0.051), BEAM_Y - 0.08, z - 0.296)
-                shapes.cylinder((s * KINGPIN_X, BEAM_Y - 0.08, z), arm_end, 0.036, 10, bmk, r1=0.026)
+                tie = LINKAGE["tieBall"][i]
+                arm_end = (s * tie[0], tie[1], tie[2])
+                shapes.cylinder((s * KINGPIN_X, tie[1], z), arm_end, 0.036, 10, bmk, r1=0.026)
                 shapes.cylinder((arm_end[0], arm_end[1] - 0.02, arm_end[2]), (arm_end[0], arm_end[1] + 0.03, arm_end[2]), 0.03, 10, bmk)
                 shapes.join(bmk, brake_chamber((s * (HALF_TRACK - TYRE_W / 2 - 0.2), BEAM_Y + 0.02, z + 0.115), (0, 0, 1)))
                 b.mesh_object(f"KnuckleBody_{n}{side}", bmk, [m["casing"], m["dark"], m["steel"]], kn, smooth=True)
                 b.empty(f"TieArm_{n}{side}", T(*arm_end), kn, size=0.05, role="tie rod's ball joint")
-                if s > 0:  # the drag link's arm, on the left knuckles
-                    drag_end = (KINGPIN_X - 0.05, BEAM_Y + 0.27, z + 0.25)
-                    bmd = bm_cyl((KINGPIN_X, BEAM_Y + 0.13, z), drag_end, 0.03, 8)
-                    b.mesh_object(f"DragArm_{n}", bmd, m["steel"], kn)
-                    b.empty(f"DragBall_{n}", T(*drag_end), kn, size=0.05, role="drag link's ball joint")
+                if s > 0:  # the drag link's arm, on the left knuckles: in from the kingpin's top through the rim, then up
+                    ball = LINKAGE["dragBall"][i]
+                    elbow = (0.80, BEAM_Y + 0.17, z + (ball[2] - z) * 0.4)
+                    bmd = shapes.cylinder((KINGPIN_X, BEAM_Y + 0.13, z), elbow, 0.034, 12)
+                    shapes.join(bmd, shapes.cylinder(elbow, tuple(ball), 0.032, 12, r1=0.022))
+                    bm_sphere(elbow, 0.034, bmd, 12, 6)
+                    bm_sphere(ball, 0.032, bmd, 12, 6)
+                    b.mesh_object(f"DragArm_{n}", bmd, m["steel"], kn, smooth=True)
+                    b.empty(f"DragBall_{n}", T(*ball), kn, size=0.05, role="drag link's ball joint")
     return b
 
 
@@ -984,7 +990,7 @@ def about(bm, point):
 
 
 def engine():
-    """The straight six: block with its ribs, six heads under one cover, sump, flywheel housing, the front end's pulleys and
+    """The engine as task 12 drew it, a straight six: task 13 phase 3 draws the V6 of spec ENGINE_LAYOUT in its place. Block with its ribs, six heads under one cover, sump, flywheel housing, the front end's pulleys and
     belt, alternator, starter, filters, mounts; turbo and its manifold, intake and the boost crossover, air compressor, fan
     and the cooling package with its shroud and hoses."""
     b = Builder("engine")
@@ -1228,7 +1234,7 @@ def gearbox():
                                             matrix=along((0, y, zr - 0.09))), m["collar"], rg,
                   rig="slide", axis=[0, 0, 1], stations={"low": 0.03, "high": -0.03},
                   note="air-shifted synchronised collar: forward holds the ring to the case (low), back locks it to the carrier (high)")
-    out = b.empty("OutputShaft", T(0, y, GEARBOX_BACK), car, size=0.06, rig="spin", axis=[0, 0, 1])
+    out = b.empty("OutputShaft", T(0, y, GEARBOX_BACK), gb, size=0.06, rig="spin", axis=[0, 0, 1])
     b.mesh_object("OutputFlange", bm_cyl((0, y, zr - 0.05), (0, y, GEARBOX_BACK - 0.04), 0.04, 12), m["gear"], out)
     b.empty("GearboxOut", T(0, y, GEARBOX_BACK - 0.05), gb, size=0.06, role="propshaft joint")
     return b
@@ -1421,8 +1427,9 @@ def cab():
     col_low = Vector((DRIVER_X, 1.55, 4.0))
     d = (wc - col_low).normalized()
     wheel_at = Matrix.Translation(T(*wc)) @ TD(*d).to_track_quat("Z", "Y").to_matrix().to_4x4()
-    sw = b.empty("SteeringWheel", wheel_at, cb, size=0.1, rig="spin", axis=[0, 0, 1],
-                 turnsLockToLock=STEER["turnsLockToLock"], ratio=STEER["ratio"], note="turns about its column (local Z); positive turns the truck left")
+    sw = b.empty("SteeringWheel", wheel_at, cb, size=0.1, rig="spin", axis=[0, 1, 0],
+                 turnsLockToLock=STEER["turnsLockToLock"], ratio=STEER["ratio"],
+                 note="turns about its column: its own Z in Blender, its own Y in the glTF (`axis`); positive turns the truck left")
     wbm = shapes.torus(0.235, 0.019, wheel_at, 40, 10)
     for a_deg in (20, 160, 250, 290):
         a = math.radians(a_deg)
@@ -1508,30 +1515,36 @@ def steering():
     b = Builder("steering")
     m = b.m
     fr = node("Frame")
-    box = (0.63, 1.0, 3.75)
-    relay = (0.63, 1.0, 2.25)
-    b.mesh_object("SteeringBox", bm_box(0.12, 0.2, 0.22, box), m["casing"], fr)
+    L = LINKAGE
+    pivot, relay = L["pitman"], L["relay"]
+
+    def arm(name, at, ends, note):
+        """An arm swinging about X at `at`: a boss on its shaft, a tapered bar and a ball for each of its joints."""
+        o = b.empty(name, T(*at), fr, size=0.05, rig="crank", axis=[1, 0, 0], note=note)
+        bma = shapes.cylinder((at[0] - 0.03, at[1], at[2]), (at[0] + 0.02, at[1], at[2]), 0.045, 16)
+        for end_name, end in ends:
+            shapes.join(bma, shapes.cylinder(tuple(at), tuple(end), 0.03, 12, r1=0.022))
+            bm_sphere(end, 0.03, bma, 12, 6)
+            b.empty(end_name, T(*end), o, size=0.03)
+        b.mesh_object(f"{name}Body", bma, m["steel"], o, smooth=True)
+
+    # The box on top of the left rail, its bracket down the rail's outer face.
+    bmb = bm_box(0.1, 0.15, 0.2, (0.46, RAIL_TOP + 0.095, pivot[2]))
+    bm_box(0.08, 0.02, 0.24, (0.46, RAIL_TOP + 0.01, pivot[2]), bmb)
+    shapes.join(bmb, shapes.cylinder((0.5, *pivot[1:]), tuple(pivot), 0.028, 16))  # the sector shaft
+    b.mesh_object("SteeringBox", bmb, m["casing"], fr)
     b.mesh_object("SteeringPump", bm_cyl((0.35, 1.05, 3.0), (0.35, 1.05, 3.12), 0.06, 12), m["casing"], node("Engine"))
-    pit = b.empty("PitmanArm", T(*box), fr, size=0.05, rig="crank", axis=[1, 0, 0], note="turned by the box; swings about X")
-    low = (box[0] + 0.07, 0.72, box[2])
-    high = (box[0] + 0.07, 1.28, box[2])
-    b.mesh_object("PitmanArmBody", bm_cyl(low, high, 0.025, 8), m["steel"], pit)
-    b.empty("PitmanLow", T(*low), pit, size=0.03)
-    b.empty("PitmanHigh", T(*high), pit, size=0.03)
-    rl = b.empty("RelayLever", T(*relay), fr, size=0.05, rig="crank", axis=[1, 0, 0])
-    rlow = (relay[0] + 0.07, 0.72, relay[2])
-    rhigh = (relay[0] + 0.07, 1.28, relay[2])
-    b.mesh_object("RelayLeverBody", bm_cyl(rlow, rhigh, 0.025, 8), m["steel"], rl)
-    b.mesh_object("RelayBracket", bm_box(0.08, 0.2, 0.12, relay), m["frame"], fr)
-    b.empty("RelayLow", T(*rlow), rl, size=0.03)
-    b.empty("RelayHigh", T(*rhigh), rl, size=0.03)
+    arm("PitmanArm", pivot, (("PitmanLow", L["pitmanDrag"]), ("PitmanHigh", L["pitmanRelay"])), "turned by the box; swings about X")
+    arm("RelayLever", relay, (("RelayLow", L["relayDrag"]), ("RelayHigh", L["relayIn"])), "swings about X on the left rail, between the front axles")
+    b.mesh_object("RelayBracket", merge(bm_box(0.016, 0.16, 0.12, (0.505, relay[1] - 0.06, relay[2])), shapes.cylinder((0.5, relay[1], relay[2]), tuple(relay), 0.024, 16)), m["frame"], fr)
 
     link_between(b, "DragLink_1", "PitmanLow", "DragBall_1", fr, 0.022, m["steel"])
-    link_between(b, "RelayLink", "PitmanHigh", "RelayHigh", fr, 0.022, m["steel"])
+    link_between(b, "RelayLink", "PitmanHigh", "RelayHigh", fr, 0.022, m["steel"],
+                 stretch=True, note="drawn as long as its ends are apart (src/sim/linkage.ts)")
     link_between(b, "DragLink_2", "RelayLow", "DragBall_2", fr, 0.022, m["steel"])
     link_between(b, "TieRod_1", "TieArm_1L", "TieArm_1R", node("Axle_1"), 0.02, m["steel"])
     link_between(b, "TieRod_2", "TieArm_2L", "TieArm_2R", node("Axle_2"), 0.02, m["steel"])
-    b.mesh_object("IntermediateShaft", bm_cyl((DRIVER_X, CAB_FLOOR + 0.05, 4.0), (box[0], box[1] + 0.1, box[2] + 0.05), 0.02, 8), m["dark"], fr,
+    b.mesh_object("IntermediateShaft", bm_cyl((DRIVER_X, CAB_FLOOR + 0.05, 4.0), (0.46, RAIL_TOP + 0.165, pivot[2] + 0.05), 0.02, 8), m["dark"], fr,
                   note="from the column through the cab floor to the box")
     return b
 
@@ -1866,6 +1879,48 @@ def steer_angles(steer):
     return out
 
 
+def linkage(steer, poses):
+    """The steering linkage solved, as src/sim/linkage.ts does it: the four steered knuckles' angles (rad, keys '1L' ...) for
+    steer -1..1, each tie rod's small misfit shared between its wheels, and the pitman arm's and relay lever's angles about
+    X (rad) that put the drag links on their balls with the front axles at `poses` ((heave, roll) each)."""
+
+    def angle_for(p, q, r, near):
+        mid, half = math.atan2(q, p), math.acos(max(-1.0, min(1.0, r / math.hypot(p, q))))
+        wrap = lambda a: a - 2 * math.pi * round(a / (2 * math.pi))
+        a, c = wrap(mid + half - near), wrap(mid - half - near)
+        return near + (a if abs(a) < abs(c) else c)
+
+    felt = {k: math.radians(v) for k, v in steer_angles(steer).items()}
+    knuckles, arms = {}, []
+    joints = ((LINKAGE["pitman"], LINKAGE["pitmanDrag"]), (LINKAGE["relay"], LINKAGE["relayDrag"]))
+    for k in STEERED:
+        tie, ball, z0 = LINKAGE["tieBall"][k], LINKAGE["dragBall"][k], AXLE_Z[k]
+        ax, az, length = tie[0] - KINGPIN_X, tie[2] - z0, 2 * tie[0]
+
+        def right(left):
+            c, s = math.cos(left), math.sin(left)
+            wx, wz = -2 * KINGPIN_X - ax * c - az * s, ax * s - az * c
+            r = (length ** 2 - (wx * wx + wz * wz) - (ax * ax + az * az)) / 2
+            return angle_for(-wx * ax + wz * az, wx * az + wz * ax, r, left)
+
+        fl, fr_, e = felt[f"{k + 1}L"], felt[f"{k + 1}R"], 0.0
+        for _ in range(12):
+            e -= (right(fl + e) - (fr_ - e)) / 2
+        left = fl + e
+        knuckles[f"{k + 1}L"], knuckles[f"{k + 1}R"] = left, right(left)
+        heave, roll = poses[k]
+        bx, by, bz = ball[0] - KINGPIN_X, ball[1] - BEAM_Y, ball[2] - z0
+        x = KINGPIN_X + bx * math.cos(left) + bz * math.sin(left)
+        at = (x * math.cos(roll) - by * math.sin(roll), BEAM_Y + heave + x * math.sin(roll) + by * math.cos(roll),
+              z0 - bx * math.sin(left) + bz * math.cos(left))
+        pivot, end = joints[k]
+        a = [end[j] - pivot[j] for j in range(3)]
+        w = [pivot[j] - at[j] for j in range(3)]
+        r = (math.dist(end, ball) ** 2 - sum(v * v for v in w) - sum(v * v for v in a)) / 2 - w[0] * a[0]
+        arms.append(angle_for(w[1] * a[1] + w[2] * a[2], w[2] * a[1] - w[1] * a[2], r, 0.0))
+    return knuckles, arms
+
+
 def seat_rises(axle_pose):
     """(heave, roll) of an axle to the rises of its two spring seats, m: (left, right)."""
     h, roll = axle_pose
@@ -1882,16 +1937,21 @@ def pose(steer=0.0, front=None, rear=None, rest=False):
             o.matrix_basis = mtx.copy()
     front = front or {}
     rear = rear or {}
-    # Steering: knuckles, the handwheel, the pitman arm and relay lever.
+    # Steering: knuckles, the handwheel, the pitman arm and relay lever, all from the linkage solved for the axles' places.
     ang = steer_angles(steer)
-    for key, deg in ang.items():
+    places = []
+    for i in STEERED:
+        l_, r_ = front.get(i + 1, (0.0, 0.0))
+        places.append(((l_ + r_) / 2, math.atan((l_ - r_) / (2 * SEAT_X[i]))))
+    knuckles, arms = linkage(steer, places)
+    for key, a in knuckles.items():
         kn = node(f"Knuckle_{key}")
-        kn.matrix_basis = REST[kn.name] @ Matrix.Rotation(math.radians(deg), 4, "Z")
+        kn.matrix_basis = REST[kn.name] @ Matrix.Rotation(a, 4, "Z")
     sw = node("SteeringWheel")
-    sw.matrix_basis = REST[sw.name] @ Matrix.Rotation(math.radians(ang["1L"] * STEER["ratio"]), 4, "Z")
-    for name in ("PitmanArm", "RelayLever"):
+    sw.matrix_basis = REST[sw.name] @ Matrix.Rotation(steer * STEER["turnsLockToLock"] * math.pi, 4, "Z")
+    for name, a in zip(("PitmanArm", "RelayLever"), arms):
         o = node(name)
-        o.matrix_basis = REST[name] @ Matrix.Rotation(math.radians(-0.8 * ang["1L"]), 4, "X")
+        o.matrix_basis = REST[name] @ Matrix.Rotation(a, 4, "X")
     # Front axles from their seat rises; the springs' shape keys follow each seat.
     for i in STEERED:
         n = i + 1
@@ -1935,7 +1995,8 @@ def pose(steer=0.0, front=None, rear=None, rest=False):
     for name in LINKS:
         o = node(name)
         a, c = o["ends"]
-        o.matrix_world = aim(node(a).matrix_world.translation, node(c).matrix_world.translation)
+        p, q = node(a).matrix_world.translation, node(c).matrix_world.translation
+        o.matrix_world = aim(p, q) @ Matrix.Diagonal((1, 1, (q - p).length / o["length"] if "stretch" in o.keys() else 1, 1))
     for name, a_name, c_name in PROPS:
         a, c = node(a_name).matrix_world.translation, node(c_name).matrix_world.translation
         node(f"{name}_Front").matrix_world = aim(a, c)
@@ -2046,13 +2107,16 @@ def clearance(min_gap=0.0):
     def near(a, b_):
         return all(a[0][k] - reach <= b_[1][k] and b_[0][k] - reach <= a[1][k] for k in range(3))
 
+    # An arm on its own shaft: it meets its bearing by design.
+    bearings = {("PitmanArmBody", "SteeringBox"), ("RelayLeverBody", "RelayBracket")}
+
     def test(movers, label):
         for mv in movers:
             t, verts = world_bvh([mv])
             mbox = box(verts)
             worst = report["worst"].get(mv.name, (reach, "nothing within 25 cm"))
             for name, (tree, _) in trees.items():
-                if not near(mbox, boxes[name]):
+                if not near(mbox, boxes[name]) or (mv.name, name) in bearings:
                     continue
                 if tree.overlap(t):
                     # How deep: the furthest of the mover's vertices inside the part (0 for surfaces only crossing).
@@ -2070,13 +2134,27 @@ def clearance(min_gap=0.0):
                         worst = (hit[3], f"{name} at {label}")
             report["worst"][mv.name] = worst
 
+    rods = [node(n) for n in ("DragLink_1", "RelayLink", "DragLink_2", "PitmanArmBody", "RelayLeverBody")]
+
+    def test_rods(label):
+        """The steering rods and arms on the frame against the left front tyres, dampers and drop links (which `test` leaves
+        out: both move)."""
+        for mv in rods:
+            t, verts = world_bvh([mv])
+            for name in [f"{p}_{k}L" for k in (1, 2) for p in ("Tyre", "DamperBody", "DamperRod", "RollLink")]:
+                other, _ = world_bvh([node(name)])
+                if other.overlap(t):
+                    report["touches"].append((label, mv.name, name, 0.0))
+
     for i in STEERED:
         n = i + 1
         movers = carried(n)
         for steer in (-1.0, 0.0, 1.0):
             for lr in front:
                 pose(steer=steer, front={n: lr})
-                test(movers, f"axle {n} steer {steer:+.0f} seats {lr[0]:+.2f}/{lr[1]:+.2f}")
+                label = f"axle {n} steer {steer:+.0f} seats {lr[0]:+.2f}/{lr[1]:+.2f}"
+                test(movers + rods, label)
+                test_rods(label)
     movers = carried(3) + carried(4)
     for l_ in side:
         for r_ in side:
@@ -2342,8 +2420,26 @@ def finish():
             col.name = "Titan " + col.name[6:]
 
 
+# Parts nobody sees until a casing is opened: exported to insides.glb, which the page loads only when something shows them
+# (ModelPack.insides). Each named node goes with everything under it.
+INSIDES = ("Flywheel", "Clutch", "ClutchBrake", "InputShaft", "Countershaft", "Mainshaft", "ReverseIdler", "RangePlanetary",
+           "DropGears", "CentreDiff", "CollarCentreLock", "CollarFrontDrive")
+
+
+def write_glb(path, objects):
+    for o in bpy.data.objects:
+        o.select_set(False)
+    for o in objects:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_yup=True, export_apply=False,
+                              export_extras=True, export_morph=True, export_animations=False, use_selection=True)
+    for o in objects:
+        o.select_set(False)
+    return path.stat().st_size
+
+
 def export(render_previews=True):
-    """model.glb (Y up, extras and shape keys), outline.json, the previews."""
+    """model.glb and insides.glb (Y up, extras and shape keys), outline.json, the previews."""
     for me in list(bpy.data.meshes):
         if me.users == 0:
             bpy.data.meshes.remove(me)  # meshes left behind by rebuilds
@@ -2352,11 +2448,16 @@ def export(render_previews=True):
     show(("Ballast",), True)
     if STUDIO in bpy.data.collections:
         show_studio(False)
-    bpy.ops.export_scene.gltf(filepath=str(PACK / "model.glb"), export_format="GLB", export_yup=True, export_apply=False,
-                              export_extras=True, export_morph=True, export_animations=False, use_visible=True)
+    truck = [o for o in bpy.data.objects if not in_studio(o)]
+    inside = [o for o in truck if o.name in INSIDES or any(a.name in INSIDES for a in ancestors(o))]
+    outside = [o for o in truck if o not in inside]
+    for name in INSIDES:
+        node(name)["under"] = node(name).parent.name  # where the page hangs it in the model
+    size = write_glb(PACK / "model.glb", outside)
+    inside_size = write_glb(PACK / "insides.glb", inside)
     show(("Ballast",), False)
     shots = previews() if render_previews else []
-    return {"outline points": n, "glb bytes": (PACK / "model.glb").stat().st_size, "previews": shots}
+    return {"outline points": n, "glb bytes": size, "insides bytes": inside_size, "previews": shots}
 
 
 def piece(name):

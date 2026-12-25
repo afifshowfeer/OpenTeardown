@@ -2,6 +2,7 @@ import { Matrix4, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, typ
 import { AXLES, WHEELS } from '../sim/contracts.ts'
 import type { Truck } from '../sim/truck.ts'
 import { AXLE_Z, CHASSIS, GEARBOX } from '../spec.ts'
+import { SteeringLinkage } from '../sim/linkage.ts'
 import { LAMP } from '../sim/driveHand.ts'
 import { Lock } from '../sim/driveline.ts'
 
@@ -12,11 +13,11 @@ import { Lock } from '../sim/driveline.ts'
  * - axles in heave and roll, knuckles steered, wheels spun (chassis readouts); the bogie's beams pivot and their leaves bend
  *   from the rear axles' seats, the front springs bend with their seats (shape keys Bump and Rebound);
  * - links, dampers and the halves of each propshaft re-aimed between their end nodes each frame, the propshafts spun at
- *   their pinions' speed; the pitman arm and relay lever turned with the steering;
+ *   their pinions' speed; the steering linkage solved from the road wheels (sim/linkage.ts), so every link meets its joints;
  * - the gear lever in its gate (shifter.ts), the range switch and splitter button, the pedals as the parts feel them, the
  *   engine brake stalk, lock and front drive switches, the spring brake valve, the steering wheel and the dial needles;
- * - the gearbox inside: shafts and gears turning at their speeds, collars at their stations; the engine's flywheel, fan and
- *   turbo; the transfer case's collars;
+ * - the gearbox inside: shafts and gears turning at their speeds, collars at their stations; the engine's flywheel at the
+ *   crank's angle (sim/crank.ts), its fan and turbo; the transfer case's collars;
  * - the lamps lit (their own copies of the lamp materials, put back on close);
  * - the ballast at its setting; the cab moving a little on its mounts with the frame's acceleration (drawn only, *provisional*).
  *
@@ -29,9 +30,11 @@ const Y = new Vector3(0, 1, 0)
 const Z = new Vector3(0, 0, 1)
 
 interface Rest { node: Object3D; position: Vector3; quaternion: Quaternion; scale: Vector3 }
-interface Aim { node: Object3D; a: Object3D; c: Object3D; pa0: Vector3; pc0: Vector3; m0: Matrix4; spin: number }
+interface Aim { node: Object3D; a: Object3D; c: Object3D; pa0: Vector3; pc0: Vector3; m0: Matrix4; spin: number; stretch: boolean; sense: number }
 interface Spinner { rest: Rest; axis: Vector3; parent: Spinner | null; angle: number; pivot: Vector3 }
 interface Slide { rest: Rest; axis: Vector3; stations: Record<string, number>; at: number }
+
+const KNUCKLES = ['Knuckle_1L', 'Knuckle_1R', 'Knuckle_2L', 'Knuckle_2R']
 
 /** The pinion speed (driveline body) each propshaft turns at: Prop_1 the gearbox's output, then Prop_2 to Prop_5. */
 const PROP_PINION = [-1, 1, 0, 2, 3]
@@ -46,6 +49,7 @@ export class TruckPoser {
   /** The differentials' housings and the transfer case's collars, lit amber while their lock (or the front drive) is in. */
   private readonly lockLit: { mesh: Mesh; lock: number; original: Material | Material[]; own: MeshStandardMaterial }[] = []
   private readonly rootInv = new Matrix4()
+  private readonly linkage = new SteeringLinkage()
   private readonly needlePivots = new Map<string, Vector3>()
   private readonly ballast: { node: Object3D; full: number } | null
   /** Seat X of each axle (the model's extras), m. */
@@ -61,6 +65,8 @@ export class TruckPoser {
   readonly engine = new Vector3()
   readonly axleAt = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]
   readonly cabNode: Object3D | null
+  /** The steering wheel's axis, in its own axes. */
+  private readonly column: Vector3
 
   // Scratch.
   private readonly q = new Quaternion()
@@ -84,6 +90,7 @@ export class TruckPoser {
       const e = extras(o)
       if (e.rig || /^(Axle_|Knuckle_|Wheel_|Beam_|Prop_|Cab$|Ballast$|GearLever$)/.test(o.name)) this.keep(o)
     })
+    this.column = axisOf(extras(this.node('SteeringWheel') ?? root).axis)
     for (let a = 0; a < AXLES; a++) this.seatX[a] = Number(extras(this.node(`Axle_${a + 1}`) ?? root).seatX ?? 0.5)
     // Links and dampers: each from its first end, aimed at its second.
     root.traverse((o) => {
@@ -192,7 +199,9 @@ export class TruckPoser {
     if (!a || !c) return
     this.keep(o)
     const m0 = new Matrix4().multiplyMatrices(this.rootInv, o.matrixWorld)
-    this.aims.push({ node: o, a, c, pa0: this.rootPos(a, new Vector3()), pc0: this.rootPos(c, new Vector3()), m0, spin })
+    const pa0 = this.rootPos(a, new Vector3()), pc0 = this.rootPos(c, new Vector3())
+    // A propshaft's halves are aimed from opposite ends: `sense` turns both the crank's way.
+    this.aims.push({ node: o, a, c, pa0, pc0, m0, spin, stretch: !!o.userData.stretch, sense: pc0.z < pa0.z ? 1 : -1 })
   }
 
   /** The places the cameras use, in root space at rest. */
@@ -260,12 +269,14 @@ export class TruckPoser {
       })
     }
     void seat
-    // Steering: each knuckle about its kingpin; the pitman arm and relay lever with the first axle's left wheel.
-    const names = ['1L', '1R', '2L', '2R']
-    for (let i = 0; i < 4; i++) this.turn(`Knuckle_${names[i]}`, Y, ch.steerAngle[i])
-    this.turn('PitmanArm', X, -0.8 * ch.steerAngle[0])
-    this.turn('RelayLever', X, -0.8 * ch.steerAngle[0])
-    this.turn('SteeringWheel', Z, ch.handwheel * 2 * Math.PI)
+    // Steering: the linkage from the road wheels and the front axles' places; the handwheel about its column (the axis in the
+    // model's extras: the column leans, so none of the truck's own axes will do).
+    const link = this.linkage
+    link.solve(ch.steerAngle, ch.axles.heave[0], ch.axles.roll[0], ch.axles.heave[1], ch.axles.roll[1])
+    for (let i = 0; i < 4; i++) this.turn(KNUCKLES[i], Y, link.knuckle[i])
+    this.turn('PitmanArm', X, link.pitman)
+    this.turn('RelayLever', X, link.relay)
+    this.turn('SteeringWheel', this.column, ch.handwheel * 2 * Math.PI)
     // Wheels: spun about their axles (each wheel's own sense: rollForward).
     for (let i = 0; i < WHEELS; i++) {
       const name = `Wheel_${(i >> 1) + 1}${i & 1 ? 'R' : 'L'}`
@@ -335,7 +346,8 @@ export class TruckPoser {
     sweep('Needle_AirRear', t.air.rearService / 12)
     sweep('Needle_Fuel', 0.85 - t.engine.fuelUsed / 400)
     sweep('Needle_Temp', t.engine.running ? 0.5 : 0.2)
-    // The gearbox and engine: shafts at their speeds, collars at their stations.
+    // The gearbox and engine: shafts at their speeds, collars at their stations. Driving forward they all turn as the crank does,
+    // clockwise seen from the front (about −Z, contracts.ts); the flywheel stands at the crank's own angle.
     const split = GEARBOX.split[box.split.actual ? 'hi' : 'lo']
     const input = box.input
     const counter = -input / (box.split.actual ? 1.193 : 1.4)
@@ -344,7 +356,7 @@ export class TruckPoser {
       MainGear_3: input / (GEARBOX.main[3] * split), MainGear_4: input / (GEARBOX.main[4] * split), MainGear_R: -input / (GEARBOX.main.R * split),
     }
     const speeds: Record<string, number> = {
-      Flywheel: t.engine.omega, Fan: t.engine.omega * 1.25, Turbo: 400 + t.engine.turbo.boost * 2500,
+      Fan: t.engine.omega * 1.25, Turbo: 400 + t.engine.turbo.boost * 2500,
       InputShaft: input, Clutch: input, Countershaft: counter, ReverseIdler: -counter * 1.2, Mainshaft: box.mainshaft,
       RangeSun: box.mainshaft, RangeCarrier: box.output, OutputShaft: box.output, RangeRing: box.range.actual ? box.output : 0,
       RangePlanet_1: (box.output - box.mainshaft) * 1.6, RangePlanet_2: (box.output - box.mainshaft) * 1.6,
@@ -353,7 +365,8 @@ export class TruckPoser {
       ...mainSpeeds,
     }
     for (const [name, s] of this.spinners) {
-      s.angle = wrap(s.angle + (speeds[name] ?? 0) * dt)
+      if (name === 'Flywheel') s.angle = wrap(-t.engine.crank)
+      else s.angle = wrap(s.angle + (s.axis.z > 0.5 ? -1 : 1) * (speeds[name] ?? 0) * dt)
     }
     for (const [name, s] of this.spinners) {
       // A part on a turning shaft turns with it already: only the difference.
@@ -400,9 +413,11 @@ export class TruckPoser {
   private aim(a: Aim) {
     const pa = this.rootPos(a.a, this.v), pc = this.rootPos(a.c, this.v2)
     const d0 = this.v3.subVectors(a.pc0, a.pa0).normalize()
-    const dir = pc.sub(pa).normalize()
+    const dir = pc.sub(pa)
+    const long = a.stretch ? dir.length() / a.pa0.distanceTo(a.pc0) : 1
+    dir.normalize()
     this.q.setFromUnitVectors(d0, dir)
-    if (a.spin >= 0) this.q.premultiply(this.q2.setFromAxisAngle(dir, Number(a.node.userData.angle ?? 0)))
+    if (a.spin >= 0) this.q.premultiply(this.q2.setFromAxisAngle(dir, a.sense * Number(a.node.userData.angle ?? 0)))
     // M = T(pa) · R · T(−pa0) · M0, in root space; then into the node's parent's space.
     this.m.makeTranslation(-a.pa0.x, -a.pa0.y, -a.pa0.z).premultiply(this.m2.makeRotationFromQuaternion(this.q))
     this.m.premultiply(this.m2.makeTranslation(pa.x, pa.y, pa.z)).multiply(a.m0)
@@ -410,6 +425,8 @@ export class TruckPoser {
     this.m3.multiplyMatrices(this.rootInv, parent.matrixWorld).invert()
     this.m.premultiply(this.m3)
     this.m.decompose(a.node.position, a.node.quaternion, a.node.scale)
+    // A link drawn as long as its ends are apart (the relay link): its own Y runs along it from its first end.
+    if (a.stretch) a.node.scale.y *= long
     a.node.updateMatrixWorld(true)
   }
 
