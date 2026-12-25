@@ -170,7 +170,9 @@ test('with one front wheel in the air, the open differential spins it and the ca
   assert.equal(lifted.loads[1], 0, 'front right wheel off the ground')
   assert.ok(lifted.fastest > 20, `it spins up to ${lifted.fastest.toFixed(1)} rad/s`)
   assert.ok(Math.abs(lifted.car.frame.wheelSpeed[0]) < 0.5, 'the loaded front wheel hardly turns')
-  assert.ok(lifted.moved < 0.3, `moved ${lifted.moved.toFixed(2)} m`)
+  // It creeps until the hanging wheel meets the pit's far wall (0.65 m since task 10 phase 4, when the tyres' push on the
+  // slope stopped turning the body about the wheel centres and the rear loads moved; 0.07 m before), and goes no further.
+  assert.ok(lifted.moved < 1, `moved ${lifted.moved.toFixed(2)} m`)
   // The same slope with the wheel down: it drives off.
   const down = run(false)
   assert.ok(down.loads[1] > 1000)

@@ -7,6 +7,7 @@ import { HEAD_LABELS, HEAD_SWITCH } from '../sim/lights.ts'
 import { chip, chipOf, currentGraphics, plainName, useGraphicsPrefs, type GraphicsChoice } from '../scene/graphics.ts'
 import PadPanel from './PadPanel.tsx'
 import { Row, SCALE_NAMES, Segmented, Switch } from './settingsParts.tsx'
+import { useFound } from '../sim/found.ts'
 import { askForTilt, centreTilt } from './tilt.ts'
 import { CAN_BUZZ, useTouchPrefs } from './touchPrefs.ts'
 import { runLap, useLap } from './phoneLap.ts'
@@ -110,6 +111,7 @@ type Hint = (id: string) => string | undefined
 function DrivingPage({ touch, k }: { touch?: boolean; k: Hint }) {
   const abs = useTestDrive((s) => s.abs)
   const antiStall = useTestDrive((s) => s.antiStall)
+  const carLoad = useTestDrive((s) => s.carLoad)
   const timeScale = useTestDrive((s) => s.timeScale)
   const replay = useTestDrive((s) => !!s.replay)
   const moments = useTestDrive((s) => s.moments)
@@ -146,6 +148,10 @@ function DrivingPage({ touch, k }: { touch?: boolean; k: Hint }) {
         </Row>
         <Row label="Clutch anti-stall" hint="Helps the clutch up; off, it is all yours">
           <Switch label="Clutch anti-stall" checked={antiStall} onChange={(v) => td().setAntiStall(v)} />
+        </Row>
+        <Row label="Load" hint="Who rides along: heavier, the car sits lower, leans more and stops longer">
+          <Segmented label="Load" value={carLoad} onChange={(v) => td().setCarLoad(v)}
+            options={[['driver', 'Driver'], ['passenger', '+ passenger'], ['full', 'Full + luggage']]} />
         </Row>
       </section>
       <section>
@@ -246,7 +252,28 @@ function WorldPage({ k }: { k: Hint }) {
           <button onClick={() => td().recover()}><Icon name="reset" />Reset</button>
         </Row>
       </section>
+      <SightsFound />
     </>
+  )
+}
+
+/** The sights found (task 10 phase 3, provisional): the card on or off, and starting again. */
+function SightsFound() {
+  const on = useFound((s) => s.on)
+  const count = useFound((s) => s.seen.length)
+  const total = useFound((s) => s.sights.length)
+  return (
+    <section>
+      <h3>Sights</h3>
+      <Row label="Card when a sight is found" hint={total ? `${count} of ${total} found` : 'Drive near the ruins, the lighthouse, the wrecks and the rest'}>
+        <Switch label="Card when a sight is found" checked={on} onChange={(v) => useFound.getState().setOn(v)} />
+      </Row>
+      {count > 0 && (
+        <Row label="Forget the sights found">
+          <button onClick={() => useFound.getState().forget()}>Forget</button>
+        </Row>
+      )}
+    </section>
   )
 }
 

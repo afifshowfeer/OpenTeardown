@@ -2,7 +2,7 @@
 
 The same solids the game's collision overlay (F9, `?debug=collision`) draws, from docs/collision/solids.ts (terrain.ts's
 own build), as wireframes in one mesh per kind, coloured as in the game: cylinders green (low ones pale green), boxes
-orange, boulders yellow, walls red, movables cyan. Build axes are Blender's (X east, Y north, Z up), so they sit on the
+orange, boulders yellow, walls red, pieces fitted to the drawn model (hulls) purple, movables cyan. Build axes are Blender's (X east, Y north, Z up), so they sit on the
 drawn world as they are.
 
 Run it inside the open Blender (Text Editor > Run Script, or the MCP add-on) after
@@ -23,6 +23,7 @@ NAME = 'Draft_collision'
 COLOURS = {
     'cylinder': (0.25, 0.81, 0.35, 1), 'cylinder_low': (0.66, 0.94, 0.63, 1), 'box': (1.0, 0.55, 0.1, 1),
     'ellipsoid': (1.0, 0.85, 0.15, 1), 'wall': (0.95, 0.15, 0.1, 1), 'movable': (0.1, 0.9, 0.95, 1),
+    'hull': (0.82, 0.38, 1.0, 1),
 }
 SEG = 12
 
@@ -71,6 +72,12 @@ def build(data):
             a = L.loop([(x, y, cz - sz / 2) for x, y in corners])
             b = L.loop([(x, y, cz + sz / 2) for x, y in corners])
             for k in range(4):
+                L.e.append((a + k, b + k))
+        elif sh == 'hull':
+            L = kinds['hull']
+            a = L.loop([(x, y, s['z0']) for x, y in s['points']])
+            b = L.loop([(x, y, s['z1']) for x, y in s['points']])
+            for k in range(len(s['points'])):
                 L.e.append((a + k, b + k))
         elif sh == 'ellipsoid':
             L = kinds['ellipsoid']

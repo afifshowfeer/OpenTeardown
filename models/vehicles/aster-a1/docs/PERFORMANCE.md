@@ -184,6 +184,91 @@ corner's own motion, the wheels' spin and the engine's flywheel; the engine's wo
 (on the rev limiter the frame's last step alone counted nothing). New recordings saved before a change to the simulation's
 state go to `docs/bugs/fixed/`, where `tests/void.test.ts` plays them and wants no event.
 
+### Phase 2: collision for everything (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 2, lane A, branch `feature/perf-collision`. Findings in that file's section 7.
+
+**Collision audit** (`docs/collision/audit.md`, `world/collision_audit.py`: felt against drawn, 0.2 to 1.4 m over the ground,
+4 cm cells; a row passes at IoU within one cell ≥ 0.9 and no felt edge more than 10 cm outside the drawn one):
+
+| | Phase 1's world | Phase 2 |
+|---|---|---|
+| Objects passing (of 320, besides 28 movables) | 169 | **320** |
+| Objects with nothing felt | 44 | **0** |
+| Solid scatter kinds passing (of 12) | 3 | **12** |
+| Sights passing (of 71, phase 3's; 6 more lie flat) | 5 | 5 |
+
+| Fuzz | Phase 1 (501.9 km, seed 15) | Phase 2 (505.0 km, seeds 16 and 17) |
+|---|---|---|
+| Falls, launches, NaN, safety-net resets | 0, 0, 0, 0 | **0, 0, 0, 0** |
+| Rightings (after a roll) | 59 | 40 |
+| Episodes ending stuck / blocked | 1,165 / 2,604 | 1,062 / 2,746 |
+
+`docs/physics/fuzz/2026-12-25-phase2-a/` and `-b/`.
+
+**What the build makes:** 7,393 convex pieces from 60 objects in `world/export/collision.bin` (2 cm integers, deflated:
+99 KB; as JSON 1.8 MB, which broke the first-load budget), replacing 329 hand-written solids. First load 29.77 MB (Full),
+17.94 MB (Light). The build's `collision` stage takes about 3.5 minutes.
+
+**Physics a frame** (this PC, best of 8 goes of 15 frames, `tests/cost.test.ts`): forest trail 1.08 ms, rock garden 0.83,
+long straight 0.51, ridge descent beside its barriers 0.61; 105 to 120 ground lookups a millisecond. The PC was slower that
+night: phase 1's own code on phase 1's world took 1.02 to 1.03 ms on the trail in the same lock hold (0.49 when phase 1 was
+measured), so the pieces add nothing measurable. To be timed again on a quiet PC.
+
+### Phase 3: the sights (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 3, lane A, branch `feature/perf-sights`. Findings in that file's section 7. *Provisional* where
+marked.
+
+**What the build makes:** the still sights fitted as phase 2's objects are: 5,173 pieces from 60 sight objects, and 33 grids
+of climbable tops (steps, plinths, low walls, the chapel's floor), in `world/export/collision_sights.bin` (85 KB), fetched
+after the first view, so the first load stays at 29.79 MB (Full) and 17.96 MB (Light). The sights' 65 hand-written solids are
+gone; the 12 animals keep their cylinders. The build's `collision` stage takes 8.4 minutes (it was 22 before `climbed` was
+done in one go).
+
+**Sights audit** (`docs/collision/sights/audit.md`, a picture of every sight by its name; 83 rows):
+
+| | Phase 2 | Phase 3 |
+|---|---|---|
+| Passing | 5 | **53** |
+| Animals (their cylinders, kept: they walk off) | - | 13 |
+| Moving parts (no solid) | - | 5 |
+| Lying flat (ground) | 6 | 6 |
+| Failing | 66 | 6: keep, windmill, chapel, old boat (worst gap 12 cm, one cell over), lighthouse (28 cm), sea arch (IoU 0.89) |
+
+**Drives** (`tests/sightDrives.test.ts`): 45 sights driven at from four sides at 20 km/h, 164 drives (16 sides have no land to
+start from: sea, steep ground or something standing there): none passes through a piece, none is thrown, none needs the safety net; the arches' three spans and the gateway
+are driven through without touching their sides. **Drawn = felt** on the tops: 164 rays cast onto 5 sights' meshes
+(`probes.json` `sight_tops`), height() within 6.4 mm (`tests/sightTops.test.ts`).
+
+**Physics a frame** (this PC, `tests/cost.test.ts` alone, two runs): forest trail 0.97 to 1.04 ms, rock garden 0.83 to 0.95,
+long straight 0.47 to 0.52, ridge descent 0.56; 105 to 120 ground lookups a millisecond: as phase 2.
+
+### Phase 4: the car's weight, flight and landing (2026-12-25)
+
+`PERF_PHYSICS_REVAMP.md` phase 4, lane A, branch `feature/perf-weight`. Findings in that file's section 7. *Provisional* where
+marked. No world build.
+
+**What changed in the car** (`src/sim/vehicle.ts`, `mass.ts`, `tyre.ts`): mass, centre and moments from a table of parts, the
+fuel and the people (the start is the design's figures; a load setting in Settings); the corners' weight and their being
+carried along act at their wheel centres, and the slide of each corner passes its tyre's turning about the wheel centre to
+the body (the spin is kept in the air; the tyres' forces balance about the whole car's centre); stops and hard-squashed tyres
+give back 30 %, a rim at 8.5 cm; righting by forces with the physics on. A few more sums per corner each step: no ground
+lookups added.
+
+| | Before | After |
+|---|---|---|
+| Pitch rate kept in the air (0.8 rad/s, 1.5 s) | 51 % | 100 % (1 %) |
+| Drops (0.5-4 m, level, nose down, on its side): bounce, settled | to 8 % (34 % off one side), 2 m and 4 m not settled in 4 s | at most 6.5 %, within 1.2 s, body at most 2.2 cm in |
+| Righting from its roof | 1 s animation, physics off | 2.2 s by forces |
+| Load to the front braking hard, over M·a·h/L | +10 % | +1.5 % |
+| Load to the outside cornering, over 2·M·a·h/track | +14 % | -3.7 % |
+| Fuzz 500 km: falls, launches, NaN, safety net | 0 (phase 2) | 0 |
+
+**Physics a frame** (this PC, `tests/cost.test.ts` alone, two runs): forest trail 0.52-0.53 ms, rock garden 0.42-0.43, long
+straight 0.34-0.35, ridge descent 0.37-0.39; ground lookups 106/105/120/108 a millisecond, as phase 3 (the PC was quieter than
+in phase 3's runs, so the lower times are not a gain).
+
 ## 8. Phase 5 of the physics and performance revamp: nothing seen building (2026-12-24)
 
 `PERF_PHYSICS_REVAMP.md` phase 5, lane B, branch `feature/perf-streaming`. All of it is drawing: the map, the roads, the

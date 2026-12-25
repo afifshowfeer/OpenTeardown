@@ -12,7 +12,7 @@
  *   rebound stops, anti-roll bar and twist beam (rates from `loads`) act between corner and body.
  * - Solids (walls, trees, boxes) push the body back with a stiff, heavily damped spring: it stops without bouncing.
  *   Six underbody points slide on the ground with high friction when they touch. The sea is a hard edge, and a car
- *   tipped past 60° for a second is set back on its wheels.
+ *   tipped past 60° and at rest for a second is pushed back onto its wheels by forces (`RIGHTING`).
  *
  * Tyre forces are the caller's (testDrive.ts): it sets `fx`, `fy` per corner after `contact()` and before
  * `integrate()`, and owns the front wheel speeds through the driveline. Hot paths do not allocate.
@@ -23,9 +23,10 @@ import { geometryFrom, type SteeringGeometry } from './steering.ts'
 import { ACROSS, ANGLES, COS, LINES, press, Pressed, SIN } from './contactPatch.ts'
 import { patchyGrip } from './looseGround.ts'
 import { isLoose, TYRE } from './tyre.ts'
-import type { Ground, Solid, SurfaceGrip } from '../world/ground.ts'
+import type { Ground, HullSolid, Solid, SurfaceGrip } from '../world/ground.ts'
 import { ASPHALT } from '../world/ground.ts'
 import { length2, length3 } from '../world/lengths.ts'
+import { carMass, shellFor, START, type Axles, type MassState } from './mass.ts'
 
 const G = 9.81
 
@@ -39,8 +40,9 @@ export const VEHICLE = {
   frontShare: 0.62,
   /** Body moments of inertia, kg·m²: roll (about the car's Z), pitch (X), yaw (Y). */
   inertia: { roll: 380, pitch: 1500, yaw: 1650 },
-  /** Bump and rebound stops: stiffness 0 at contact, 40 kN/m after 5 mm, 400 kN/m after 15 mm. */
-  stop: { k1: 40_000, d1: 0.005, k2: 400_000, d2: 0.015 },
+  /** Bump and rebound stops: stiffness 0 at contact, 40 kN/m after 5 mm, 400 kN/m after 15 mm; coming off them they push with
+   *  `rebound` of that (task 10 phase 4: before, they gave it all back, and a car dropped on one side hopped off its stops). */
+  stop: { k1: 40_000, d1: 0.005, k2: 400_000, d2: 0.015, rebound: 0.3 },
   /** Solids: a soft spring with a lot of damping (TEST_DRIVE 4.7), N/m and N·s/m per touching point; coming away it pushes with
    *  `rebound` of the spring. All contacts follow `CONTACT`. */
   solid: { stiffness: 400_000, damping: 150_000, friction: 0.4, rebound: 0.3 },
@@ -53,16 +55,35 @@ export const VEHICLE = {
    *  ground. `CONTACT` keeps a stump from throwing it instead.) */
   body: { stiffness: 2_500_000, damping: 60_000, friction: 0.4, rebound: 0.3 },
   /** Tipped past this (radians) from the ground under it, and at rest (`rightStill`), for `rightAfter` seconds, the car is
-   *  set back on its wheels over `rightTime`. Until task 10 phase 1 it was tipped from the world's up and need not be at rest:
+   *  pushed back onto its wheels (`RIGHTING`). Until task 10 phase 1 it was tipped from the world's up and need not be at rest:
    *  a car on its wheels on a rock face steeper than 60° was "righted" onto the same face, again and again (157 of the 267
-   *  rightings of a 150 km fuzz). */
+   *  rightings of a 150 km fuzz). Until phase 4 it was then turned upright in `rightTime` with the physics off, as an animation. */
   rightAngle: (60 * Math.PI) / 180,
   rightAfter: 1,
-  rightTime: 1,
   /** At rest for righting: slower than this, m/s, and turning slower than this, rad/s (decision 9; *provisional*). */
   rightStill: { speed: 1, spin: 1 },
   /** Air drag: ½·ρ·CdA·v², the same 0.66 m² (Cd 0.36 × 1.83 m²) as the Drive view's road load, kg/m³ and m². */
   air: { density: 1.2, cda: 0.66 },
+}
+
+/**
+ * Righting by forces (task 10 phase 4, decision 9): the physics runs throughout, and a helping push rolls the car back onto its
+ * wheels, the way a few people would: a torque about the level line the car must turn about to stand (the ground's up × the
+ * car's up; mostly its long axis, so it rolls over its side), steering its turning speed there to `speed` (less as it nears
+ * upright) within `torque`, the car's other turning damped; and, while it is past `liftUntil` from upright, a lift at its centre
+ * of `lift` of its weight, so it rolls on its edge instead of dragging it. Done when three tyres carry load within `done` of the
+ * ground's up; after `giveUp` seconds it stops, and tries again the other way round once it has been at rest a second.
+ * Figures *provisional*.
+ */
+export const RIGHTING = {
+  speed: 1.6,
+  torque: 14_000,
+  /** How fast the turning speed is steered, 1/s. */
+  gain: 8,
+  lift: 0.45,
+  liftUntil: (35 * Math.PI) / 180,
+  done: (20 * Math.PI) / 180,
+  giveUp: 5,
 }
 
 /**
@@ -432,9 +453,17 @@ export type VehicleEventKind = 'bumpStop' | 'reboundStop' | 'underbody' | 'solid
 export class Vehicle {
   readonly geometry: VehicleGeometry
   readonly damping: number
-  /** Sprung mass, kg; its centre in the car frame (relative to the model's origin). */
-  readonly sprung: number
+  /** The whole car's mass, kg; the sprung mass, its centre in the car frame (relative to the model's origin, changed in
+   *  place) and its moments of inertia about it, kg·m²: as `VEHICLE` at the start, then from the parts, the fuel and the load
+   *  (mass.ts, `setMass`). */
+  mass: number
+  sprung: number
   readonly cg: Float64Array
+  readonly inertia = { roll: VEHICLE.inertia.roll, pitch: VEHICLE.inertia.pitch, yaw: VEHICLE.inertia.yaw }
+  /** Fuel and load the mass was last set for. */
+  massState: MassState = { ...START }
+  private readonly axles: Axles
+  private readonly shell: ReturnType<typeof shellFor>
   /** Static load on each tyre and the spring preload at each corner, N. */
   readonly staticLoad = new Float64Array(4)
   readonly preload = new Float64Array(4)
@@ -499,11 +528,12 @@ export class Vehicle {
   private readonly touchKind: Uint8Array
   /** Force from solids on the body this step, N. */
   solidForce = 0
-  /** Seconds tipped past 60°, and the righting in progress (seconds left), if any. */
+  /** Seconds tipped past 60°; seconds into the righting push, 0 when none; which way round it turns the car (±1, 0 the
+   *  shorter); how many pushes have given up since the car last stood. */
   private tipped = 0
   private righting = 0
-  private readonly rightFrom = new Float64Array(7)
-  private readonly rightTo = new Float64Array(7)
+  private rightWay = 0
+  private rightTries = 0
   /** Last place on solid ground, kept a few seconds back, for the sea. */
   private readonly safe = new Float64Array(8)
   private readonly safeNext = new Float64Array(8)
@@ -553,7 +583,10 @@ export class Vehicle {
     const M = VEHICLE.mass
     const mf = VEHICLE.unsprung.front
     const mr = VEHICLE.unsprung.rear
+    this.mass = M
     this.sprung = M - 2 * (mf + mr)
+    this.axles = { front: fl.wheel[2], rear: zr, height: fl.wheel[1] }
+    this.shell = shellFor(this.axles)
     // The whole car's centre of mass is 62 % of the wheelbase forward of the rear axle, 0.55 m up; take the corners out.
     const zCar = zr + VEHICLE.frontShare * L
     const zs = (M * zCar - 2 * mf * fl.wheel[2] - 2 * mr * rl.wheel[2]) / this.sprung
@@ -603,9 +636,48 @@ export class Vehicle {
     quatToMat(this.R, this.q)
   }
 
+  /**
+   * Sets the car's mass, centre and moments for a fuel level and load (mass.ts). The body stays where it is and as it moves:
+   * its centre moves within it, so its position and speed are moved with it. The springs' preload does not change: more
+   * load and the car sits lower on them, as a real one does; standing loads (for `place`) follow the new weight.
+   */
+  setMass(state: MassState) {
+    this.massState = state
+    const c = carMass(state, this.axles, this.shell)
+    const R = this.R, o = this.omega
+    const d0 = c.cg[0] - this.cg[0], d1 = c.cg[1] - this.cg[1], d2 = c.cg[2] - this.cg[2]
+    this.pos[0] += R[0] * d0 + R[1] * d1 + R[2] * d2
+    this.pos[1] += R[3] * d0 + R[4] * d1 + R[5] * d2
+    this.pos[2] += R[6] * d0 + R[7] * d1 + R[8] * d2
+    // The new centre's speed: the old one's and the turning's, ω × d (body frame, then to the world).
+    const v0 = o[1] * d2 - o[2] * d1, v1 = o[2] * d0 - o[0] * d2, v2 = o[0] * d1 - o[1] * d0
+    this.vel[0] += R[0] * v0 + R[1] * v1 + R[2] * v2
+    this.vel[1] += R[3] * v0 + R[4] * v1 + R[5] * v2
+    this.vel[2] += R[6] * v0 + R[7] * v1 + R[8] * v2
+    this.mass = c.mass
+    this.sprung = c.sprung
+    this.cg[0] = c.cg[0]; this.cg[1] = c.cg[1]; this.cg[2] = c.cg[2]
+    this.inertia.roll = c.inertia.roll
+    this.inertia.pitch = c.inertia.pitch
+    this.inertia.yaw = c.inertia.yaw
+    const { susp } = this.geometry
+    const L = this.axles.front - this.axles.rear
+    const sprungFront = (this.sprung * G * (c.cg[2] - this.axles.rear)) / L / 2
+    const sprungRear = (this.sprung * G) / 2 - sprungFront
+    CORNERS.forEach((id, i) => {
+      const w = susp.corners[id].wheel
+      // Left (x > 0) and right share the axle's weight by the centre's place across the track.
+      const side = 0.5 + (w[0] > 0 ? 1 : -1) * (c.cg[0] / (2 * Math.abs(w[0])))
+      this.staticLoad[i] = 2 * side * (id[0] === 'F' ? sprungFront : sprungRear) + this.unsprung[i] * G
+      this.rest[3 * i] = w[0] - c.cg[0]
+      this.rest[3 * i + 1] = w[1] - c.cg[1]
+      this.rest[3 * i + 2] = w[2] - c.cg[2]
+    })
+  }
+
   /** Wheel centre at rest in the car frame (model origin), for corner i. */
   wheelRest(i: number, out: Float64Array | number[]) {
-    out[0] = this.rest[3 * i]
+    out[0] = this.rest[3 * i] + this.cg[0]
     out[1] = this.rest[3 * i + 1] + this.cg[1]
     out[2] = this.rest[3 * i + 2] + this.cg[2]
     return out
@@ -646,6 +718,7 @@ export class Vehicle {
     this.wheelSpeed.fill(0)
     this.righting = 0
     this.tipped = 0
+    this.rightTries = 0
     this.nextLook.fill(0)
     this.touchKind.fill(0)
     const c = Math.cos(heading)
@@ -653,7 +726,7 @@ export class Vehicle {
     // Ground under each wheel, with the car level; then fit pitch and roll and settle the height.
     const z = new Float64Array(4)
     for (let i = 0; i < 4; i++) {
-      const lx = this.rest[3 * i]
+      const lx = this.rest[3 * i] + this.cg[0]
       const lz = this.rest[3 * i + 2] + this.cg[2]
       const wx = x + c * lz - s * lx
       const wy = y + s * lz + c * lx
@@ -672,8 +745,9 @@ export class Vehicle {
     for (let i = 0; i < 4; i++) {
       const bx = this.rest[3 * i], by = this.rest[3 * i + 1], bz = this.rest[3 * i + 2]
       const lz = this.rest[3 * i + 2] + this.cg[2]
-      px += x + c * lz - s * bx - (R[0] * bx + R[1] * by + R[2] * bz)
-      py += y + s * lz + c * bx - (R[3] * bx + R[4] * by + R[5] * bz)
+      const lx = bx + this.cg[0]
+      px += x + c * lz - s * lx - (R[0] * bx + R[1] * by + R[2] * bz)
+      py += y + s * lz + c * lx - (R[3] * bx + R[4] * by + R[5] * bz)
       pz += z[i] - (R[6] * bx + R[7] * by + R[8] * bz)
     }
     this.pos[0] = px / 4
@@ -751,6 +825,7 @@ export class Vehicle {
       if (s.shape === 'cylinder') { x = s.x; y = s.y; r = s.radius }
       else if (s.shape === 'ellipsoid') { x = s.centre[0]; y = s.centre[1]; r = Math.max(s.radii[0], s.radii[1]) }
       else if (s.shape === 'box') { x = s.centre[0]; y = s.centre[1]; r = 0.5 * Math.hypot(s.size[0], s.size[1]) }
+      else if (s.shape === 'hull') { x = s.x; y = s.y; r = s.r }
       else { near.push(s); continue }
       if (length2(x - cx, y - cy) < r + 2.6) near.push(s)
     }
@@ -765,6 +840,7 @@ export class Vehicle {
     if (s.shape === 'cylinder') { x = s.x; y = s.y; z = 0.5 * (s.z0 + s.z1); r = length2(s.radius, 0.5 * (s.z1 - s.z0)) }
     else if (s.shape === 'ellipsoid') { x = s.centre[0]; y = s.centre[1]; z = s.centre[2]; r = Math.max(s.radii[0], s.radii[1], s.radii[2]) }
     else if (s.shape === 'box') { x = s.centre[0]; y = s.centre[1]; z = s.centre[2]; r = 0.5 * Math.hypot(s.size[0], s.size[1], s.size[2]) }
+    else if (s.shape === 'hull') { x = s.x; y = s.y; z = 0.5 * (s.z0 + s.z1); r = length2(s.r, 0.5 * (s.z1 - s.z0)) }
     else return false
     const R = this.R, dx = x - this.pos[0], dy = y - this.pos[1], dz = z - this.pos[2]
     const bx = R[0] * dx + R[3] * dy + R[6] * dz + this.cg[0], bz = R[2] * dx + R[5] * dy + R[8] * dz + this.cg[2]
@@ -796,6 +872,11 @@ export class Vehicle {
     }
     for (let a = 0; a < 24; a++) tryWay(Math.cos((a * Math.PI) / 12), Math.sin((a * Math.PI) / 12))
     for (const solid of solids) {
+      if (solid.shape === 'hull') {
+        const pl = solid.planes
+        for (let i = 0; i < pl.length; i += 3) tryWay(pl[i], pl[i + 1])
+        continue
+      }
       if (solid.shape !== 'box' && solid.shape !== 'ellipsoid') continue
       const c = Math.cos(solid.yaw), sn = Math.sin(solid.yaw)
       tryWay(c, sn); tryWay(-c, -sn); tryWay(-sn, c); tryWay(sn, -c)
@@ -948,8 +1029,16 @@ export class Vehicle {
       const lx = ny * ez - nz * ey, ly = nz * ex - nx * ez, lz = nx * ey - ny * ex
       const closing = -(vpx * nx + vpy * ny + vpz * nz)
       this.deflection[i] = depth
-      // The damping comes in with the first 5 mm, so a tyre coming down does not land with a step.
-      this.load[i] = Math.max(0, (TYRE.stiffness * depth + TYRE.damping * closing * Math.min(1, depth / 0.005)) * Pressed.share)
+      // The damping comes in with the first 5 mm, so a tyre coming down does not land with a step. Squashed hard, coming up,
+      // the spring beyond `hard` (and the rim's beyond `rim`) gives back only `rebound` of itself, eased in over `parting`.
+      let spring = TYRE.stiffness * depth
+      if (depth > TYRE.hard) {
+        let over = TYRE.stiffness * (depth - TYRE.hard)
+        if (depth > TYRE.rim) over += TYRE.rimStiffness * (depth - TYRE.rim)
+        const giving = closing < 0 ? Math.min(1, -closing / CONTACT.parting) : 0
+        spring = TYRE.stiffness * TYRE.hard + over * (1 - (1 - TYRE.rebound) * giving)
+      }
+      this.load[i] = Math.max(0, (spring + TYRE.damping * closing * Math.min(1, depth / 0.005)) * Pressed.share)
       this.contactPoint[o] = px
       this.contactPoint[o + 1] = py
       this.contactPoint[o + 2] = pz
@@ -971,12 +1060,8 @@ export class Vehicle {
 
   /** Advances the body and corners by h seconds with the tyre forces in `fx`, `fy`. */
   integrate(h: number, ground: Ground) {
-    if (this.righting > 0) {
-      this.stepRighting(h, ground)
-      return
-    }
     const R = this.R
-    const M = VEHICLE.mass
+    const M = this.mass
     const Ms = this.sprung
     const ux = R[1], uy = R[4], uz = R[7]
     const o0 = this.omega[0], o1 = this.omega[1], o2 = this.omega[2]
@@ -987,6 +1072,8 @@ export class Vehicle {
     const gu = -G * uz
     let Fx = 0, Fy = 0, Fz = -Ms * G
     let Tx = 0, Ty = 0, Tz = 0
+    // The corners' first moment about the body's centre, world (Σ m·r over their wheel centres).
+    let Sx = 0, Sy = 0, Sz = 0
     const travel = this.travel
     const front = this.barRate.front * (travel[0] - travel[1])
     const rear = this.barRate.rear * (travel[2] - travel[3])
@@ -997,7 +1084,10 @@ export class Vehicle {
       const rebound = this.geometry.susp.travel.rebound
       const ratio = lookup(t.damperRatio, s)
       let f = this.preload[i] + lookup(t.spring, s) + this.damping * damperForce(ratio * this.travelRate[i]) * ratio
-      f += stopForce(s - bump) - stopForce(-rebound - s)
+      // The stops give back only `stop.rebound` of their spring coming off them (rubber, decision 5), eased in over `parting`.
+      const rate = this.travelRate[i]
+      const leave = 1 - (1 - VEHICLE.stop.rebound) * Math.min(1, Math.abs(rate) / CONTACT.parting)
+      f += stopForce(s - bump) * (rate < 0 ? leave : 1) - stopForce(-rebound - s) * (rate > 0 ? leave : 1)
       f += i === 0 ? front : i === 1 ? -front : i === 2 ? rear : -rear
       this.suspForce[i] = f
       this.atStop[i] = s > bump - 0.003 ? 1 : s < -rebound + 0.003 ? -1 : 0
@@ -1009,6 +1099,12 @@ export class Vehicle {
       this.attach[3 * i] = ax
       this.attach[3 * i + 1] = ay
       this.attach[3 * i + 2] = az
+      // The wheel centre where its path has taken it (as `contact` has it): the corner's mass is there.
+      const qx = bx + lookup(t.dx, s), qz = bz + lookup(t.dz, s)
+      const wcx = R[0] * qx + R[1] * by + R[2] * qz
+      const wcy = R[3] * qx + R[4] * by + R[5] * qz
+      const wcz = R[6] * qx + R[7] * by + R[8] * qz
+      Sx += this.unsprung[i] * wcx; Sy += this.unsprung[i] * wcy; Sz += this.unsprung[i] * wcz
       // Tyre force: load along the normal, fx and fy in the contact plane.
       const o = 3 * i
       const n = this.load[i]
@@ -1020,14 +1116,18 @@ export class Vehicle {
       const m = this.unsprung[i]
       this.cornerForce[i] = tup - f + m * gu
       // Body: the suspension force at the attachment, the tyre's in-plane force at the contact point, and the
-      // corner's weight across the body's up axis (the arms carry it).
-      const ix = tfx - tup * ux - m * gu * ux
-      const iy = tfy - tup * uy - m * gu * uy
-      const iz = tfz - tup * uz - m * G - m * gu * uz
+      // corner's weight across the body's up axis (the arms carry it). That weight acts at the centre of mass, turning
+      // nothing: across up the corners move with the body and are in its moments, so their weight is the body's, as the
+      // body's own is. Until task 10 phase 4 it acted at the tyre's contact point, 0.55 m below the centre: a car pitching
+      // in the air was turned back level by its own wheels' weight, its pitch rate 0.8 rad/s halved in 1.5 s
+      // (tests/flight.test.ts).
+      const ix = tfx - tup * ux
+      const iy = tfy - tup * uy
+      const iz = tfz - tup * uz
       const sx = f * ux, sy = f * uy, sz = f * uz
-      Fx += sx + ix
-      Fy += sy + iy
-      Fz += sz + iz
+      Fx += sx + ix - m * gu * ux
+      Fy += sy + iy - m * gu * uy
+      Fz += sz + iz - m * G - m * gu * uz
       Tx += ay * sz - az * sy
       Ty += az * sx - ax * sz
       Tz += ax * sy - ay * sx
@@ -1035,6 +1135,16 @@ export class Vehicle {
       Tx += cy * iz - cz * iy
       Ty += cz * ix - cx * iz
       Tz += cx * iy - cy * ix
+      // The tyre's push along up acts at the contact point, the corner slides only along up, so the slide passes its turning
+      // about the wheel centre to the body: (contact − wheel centre) × push. Nothing standing level (the contact is straight
+      // below); leaning in a corner, the contact is 2 cm out from under the wheel centre. Until task 10 phase 4 left out, half
+      // the roll the tyres left over cornering (tests/weightTransfer.test.ts).
+      if (tup !== 0) {
+        const ex = cx - wcx, ey = cy - wcy, ez = cz - wcz
+        Tx += tup * (ey * uz - ez * uy)
+        Ty += tup * (ez * ux - ex * uz)
+        Tz += tup * (ex * uy - ey * ux)
+      }
     }
     // Air drag, at the centre of mass: what makes top speed in each gear (zone 10).
     const drag = 0.5 * VEHICLE.air.density * VEHICLE.air.cda * length3(this.vel[0], this.vel[1], this.vel[2])
@@ -1048,6 +1158,26 @@ export class Vehicle {
     if (nc > 0) {
       this.contactForces(nc, h)
       Fx += cf[0]; Fy += cf[1]; Fz += cf[2]; Tx += cf[3]; Ty += cf[4]; Tz += cf[5]
+    }
+    if (this.righting > 0) {
+      this.rightingPush(ground, wx, wy, wz)
+      Fz += cf[2]; Tx += cf[3]; Ty += cf[4]; Tz += cf[5]
+    }
+    // Across the body's up axis the corners go with it, at their wheel centres, not at its centre: the body turns about its own
+    // centre, so their weight and their being carried along there turn it, S × (g − a) across up (S their first moment, a the
+    // body's acceleration across up). Nothing in free fall (a = g); braking or cornering, the 140 kg of wheels pulls at
+    // wheel-centre height, not the body's centre's. Until task 10 phase 4 neither was there, and the tyres' forces balanced about
+    // the body's centre (0.58 m up), not the whole car's (0.55 m): 7 % too much load moved braking, 18 % of the roll left over
+    // cornering (tests/weightTransfer.test.ts).
+    {
+      const Fu = Fx * ux + Fy * uy + Fz * uz
+      // g across up is (0, 0, −G) less its part along up, −G·uz·u.
+      const dx = G * uz * ux - (Fx - Fu * ux) / M
+      const dy = G * uz * uy - (Fy - Fu * uy) / M
+      const dz = -G + G * uz * uz - (Fz - Fu * uz) / M
+      Tx += Sy * dz - Sz * dy
+      Ty += Sz * dx - Sx * dz
+      Tz += Sx * dy - Sy * dx
     }
     this.wasOnSolid = this.solidForce > 0
 
@@ -1067,7 +1197,7 @@ export class Vehicle {
     const tb0 = R[0] * Tx + R[3] * Ty + R[6] * Tz
     const tb1 = R[1] * Tx + R[4] * Ty + R[7] * Tz
     const tb2 = R[2] * Tx + R[5] * Ty + R[8] * Tz
-    const Ix = VEHICLE.inertia.pitch, Iy = VEHICLE.inertia.yaw, Iz = VEHICLE.inertia.roll
+    const Ix = this.inertia.pitch, Iy = this.inertia.yaw, Iz = this.inertia.roll
     // The torques first; then the turning's own coupling (ω × Iω), scaled back to the turning energy it had, as a body turning
     // free of torques keeps it. Before (task 10 phase 1, the 500 km fuzz), both at once and explicit: whenever the car turned
     // about two of its axes together the coupling made energy, as the spin squared. A car spun to 21 rad/s by a nose strike
@@ -1196,8 +1326,8 @@ export class Vehicle {
           if (floor && i < nUnder && !UNDER[i]) continue
           const solid = near[i]
           // A point still in the solid it was in last step goes out the way it came in.
-          const kx = solid.shape === 'cylinder' ? solid.x : solid.shape === 'wall' ? solid.points[0][0] : solid.centre[0]
-          const ky = solid.shape === 'cylinder' ? solid.y : solid.shape === 'wall' ? solid.points[0][1] : solid.centre[1]
+          const kx = solid.shape === 'cylinder' || solid.shape === 'hull' ? solid.x : solid.shape === 'wall' ? solid.points[0][0] : solid.centre[0]
+          const ky = solid.shape === 'cylinder' || solid.shape === 'hull' ? solid.y : solid.shape === 'wall' ? solid.points[0][1] : solid.centre[1]
           if (this.faceStep[k] === this.stepCount - 1 && this.faceKey[2 * k] === kx && this.faceKey[2 * k + 1] === ky) {
             solidWay = this.faceWhich[k]
             solidWas = this.faceDepth[k]
@@ -1241,9 +1371,9 @@ export class Vehicle {
       // the body's side reaching down from them as from the points.
       sideZ = side
       for (const solid of near) {
-        if (solid.shape !== 'cylinder' && solid.shape !== 'ellipsoid') continue
-        const sx = (solid.shape === 'cylinder' ? solid.x : solid.centre[0]) - this.pos[0]
-        const sy = (solid.shape === 'cylinder' ? solid.y : solid.centre[1]) - this.pos[1]
+        if (solid.shape !== 'cylinder' && solid.shape !== 'ellipsoid' && !(solid.shape === 'hull' && solid.r < EDGE_SMALL)) continue
+        const sx = (solid.shape === 'cylinder' || solid.shape === 'hull' ? solid.x : solid.centre[0]) - this.pos[0]
+        const sy = (solid.shape === 'cylinder' || solid.shape === 'hull' ? solid.y : solid.centre[1]) - this.pos[1]
         for (let e = 0; e < HULL_EDGES.length; e++) {
           if (n >= most) break
           const i = 3 * HULL_EDGES[e][0], j = 3 * HULL_EDGES[e][1]
@@ -1266,6 +1396,14 @@ export class Vehicle {
             if (atZ < solid.z0 || atZ - sideZ > solid.z1) continue
             if (length2(x0 - sx, y0 - sy) < solid.radius || length2(x1 - sx, y1 - sy) < solid.radius) continue
             half = solid.radius
+            top = solid.z1
+          } else if (solid.shape === 'hull') {
+            if (atZ < solid.z0 || atZ - sideZ > solid.z1) continue
+            const X = this.pos[0], Y = this.pos[1]
+            if (inHull(solid, X + x0, Y + y0) || inHull(solid, X + x1, Y + y1)) continue
+            // How far it reaches back across the edge's line from its middle: its corner furthest that way.
+            half = 0
+            for (const v of solid.points) half = Math.max(half, (solid.x - v[0]) * nx + (solid.y - v[1]) * ny)
             top = solid.z1
           } else {
             const [ex0, ey0, ez0] = solid.centre
@@ -1321,8 +1459,8 @@ export class Vehicle {
    */
   private contactForces(n: number, h: number) {
     const R = this.R
-    const M = VEHICLE.mass, Ms = this.sprung
-    const Ix = VEHICLE.inertia.pitch, Iy = VEHICLE.inertia.yaw, Iz = VEHICLE.inertia.roll
+    const M = this.mass, Ms = this.sprung
+    const Ix = this.inertia.pitch, Iy = this.inertia.yaw, Iz = this.inertia.roll
     const cN = this.cN, cR = this.cR, cV = this.cV
     // Each contact's effective mass along its normal, and what all the dampers and springs together could do in a step.
     let sumC = 0, sumK = 0
@@ -1443,9 +1581,25 @@ export class Vehicle {
     if (v[0] * v[0] + v[1] * v[1] + v[2] * v[2] < still.speed * still.speed && w[0] * w[0] + w[1] * w[1] + w[2] * w[2] < still.spin * still.spin &&
       this.groundTilt(ground) > VEHICLE.rightAngle) this.tipped += h
     else this.tipped = 0
-    if (this.tipped >= VEHICLE.rightAfter) {
-      this.startRighting(ground)
-      return
+    if (this.righting > 0) {
+      this.righting += h
+      const standing = (this.load[0] > 0 ? 1 : 0) + (this.load[1] > 0 ? 1 : 0) + (this.load[2] > 0 ? 1 : 0) + (this.load[3] > 0 ? 1 : 0) >= 3
+      if (standing && this.groundTilt(ground) < RIGHTING.done) {
+        this.righting = 0
+        this.rightTries = 0
+        this.tipped = 0
+        this.events.push({ kind: 'righted', index: -1 })
+      } else if (this.righting > RIGHTING.giveUp) {
+        // Stuck (against a wall, in a ditch): let it be, and next time push the other way round.
+        this.righting = 0
+        this.tipped = 0
+        this.rightTries++
+        this.rightWay = this.rightTries % 2 ? -this.rightWay || -1 : this.rightWay
+      }
+    } else if (this.tipped >= VEHICLE.rightAfter) {
+      this.tipped = 0
+      this.righting = 1e-9
+      if (this.rightTries === 0) this.rightWay = 0
     }
     this.seaClock -= h
     if (this.seaClock <= 0) {
@@ -1468,41 +1622,48 @@ export class Vehicle {
     }
   }
 
-  private startRighting(ground: Ground) {
-    this.tipped = 0
-    this.righting = VEHICLE.rightTime
-    this.saveSafe(this.rightFrom)
-    // Where it will stand: on its wheels at the same place and heading.
+  /**
+   * The righting push this step (`RIGHTING`), into `cf`: the lift (world z) at [2] and the torque (world) at [3..5]. (wx, wy, wz)
+   * is the body's turning, world.
+   */
+  private rightingPush(ground: Ground, wx: number, wy: number, wz: number) {
     const R = this.R
-    const heading = Math.atan2(R[5], R[2])
-    const save = new Float64Array(this.q)
-    const pos = new Float64Array(this.pos)
-    this.reset(ground, pos[0], pos[1], Number.isFinite(heading) ? heading : 0)
-    this.saveSafe(this.rightTo)
-    this.q.set(save)
-    this.pos.set(pos)
-    quatToMat(this.R, this.q)
-    this.righting = VEHICLE.rightTime
-  }
-
-  /** Turns the car gently back upright, with no physics, then lets it go at rest. */
-  private stepRighting(h: number, ground: Ground) {
-    this.righting = Math.max(0, this.righting - h)
-    const t = 1 - this.righting / VEHICLE.rightTime
-    const e = t * t * (3 - 2 * t)
-    const a = this.rightFrom
-    const b = this.rightTo
-    for (let k = 0; k < 3; k++) this.pos[k] = a[k] + (b[k] - a[k]) * e
-    // Lift it clear of the ground on the way.
-    this.pos[2] += 0.6 * Math.sin(Math.PI * e)
-    slerp(this.q, a, b, e)
-    quatToMat(this.R, this.q)
-    this.vel.fill(0)
-    this.omega.fill(0)
-    if (this.righting === 0) {
-      this.reset(ground, b[0], b[1], this.heading)
-      this.events.push({ kind: 'righted', index: -1 })
+    const x = this.pos[0], y = this.pos[1]
+    const gx = (ground.height(x + 1, y) - ground.height(x - 1, y)) / 2
+    const gy = (ground.height(x, y + 1) - ground.height(x, y - 1)) / 2
+    const gl = Math.sqrt(gx * gx + gy * gy + 1)
+    const nx = -gx / gl, ny = -gy / gl, nz = 1 / gl
+    const ux = R[1], uy = R[4], uz = R[7]
+    // The way to turn: car up × ground up while it stands on its nose or tail; lying along the ground (on its roof or side),
+    // or when told which way round, about the car's long axis: it rolls over its side, never end over end.
+    let ax = uy * nz - uz * ny, ay = uz * nx - ux * nz, az = ux * ny - uy * nx
+    const angle = Math.acos(Math.max(-1, Math.min(1, ux * nx + uy * ny + uz * nz)))
+    let al = Math.sqrt(ax * ax + ay * ay + az * az)
+    const fx = R[2], fy = R[5], fz = R[8]
+    if (al < 0.2 || this.rightWay !== 0 || Math.abs(fx * nx + fy * ny + fz * nz) < 0.7) {
+      // The car's long axis, the way round that brings its up towards the ground's (or `rightWay`).
+      const along = fx * ax + fy * ay + fz * az
+      const way = this.rightWay !== 0 ? this.rightWay : along >= 0 ? 1 : -1
+      if (this.rightWay === 0) this.rightWay = way
+      ax = way * fx; ay = way * fy; az = way * fz
+      al = 1
     }
+    ax /= al; ay /= al; az /= al
+    // Steer the turning speed about that axis; damp the rest of the turning.
+    const target = RIGHTING.speed * Math.min(1, angle / 0.6)
+    const about = wx * ax + wy * ay + wz * az
+    const I = this.inertia.roll + this.mass * 0.6
+    let tq = RIGHTING.gain * I * (target - about)
+    tq = Math.max(-RIGHTING.torque, Math.min(RIGHTING.torque, tq))
+    const ox = wx - about * ax, oy = wy - about * ay, oz = wz - about * az
+    const damp = RIGHTING.gain * this.inertia.roll
+    let dx = -damp * ox, dy = -damp * oy, dz = -damp * oz
+    const dl = Math.sqrt(dx * dx + dy * dy + dz * dz)
+    if (dl > RIGHTING.torque) { dx *= RIGHTING.torque / dl; dy *= RIGHTING.torque / dl; dz *= RIGHTING.torque / dl }
+    cf[2] = angle > RIGHTING.liftUntil ? RIGHTING.lift * this.mass * G : 0
+    cf[3] = tq * ax + dx
+    cf[4] = tq * ay + dy
+    cf[5] = tq * az + dz
   }
 
   /** True while the car is being set back upright. */
@@ -1800,6 +1961,7 @@ function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy:
     }
     return true
   }
+  if (s.shape === 'hull') return hullPush(s, px, py, pz, cx, cy)
   // Wall: a polyline with a thickness.
   const pts = s.points
   const half = s.thickness / 2
@@ -1859,6 +2021,65 @@ function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy:
   return found
 }
 
+/**
+ * A hull (a piece the world build worked out from a drawn object): as a box with any number of sides. A point coming in goes out
+ * by the nearer of the sides facing the car's centre (all of them when its centre is over the piece), or up through the top
+ * when that is nearer; while it stays in, the way it came (`solidWay`: 16 + i for side i, 4 the top), with the nearest other
+ * facing side offered in push[4..6] for `findContacts` as a box's other side is. Fills `push`; false if outside.
+ */
+function hullPush(s: HullSolid, px: number, py: number, pz: number, cx: number, cy: number): boolean {
+  if (pz < s.z0 || pz - sideZ > s.z1) return false
+  if ((px - s.x) * (px - s.x) + (py - s.y) * (py - s.y) > s.r * s.r) return false
+  const pl = s.planes, n = pl.length / 3
+  const ox = cx - s.x, oy = cy - s.y
+  let anyFacing = false
+  for (let i = 0; i < n; i++) {
+    if (pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py <= 0) return false
+    if (pl[3 * i] * ox + pl[3 * i + 1] * oy > 0) anyFacing = true
+  }
+  const top = s.z1 - pz + sideZ
+  // The nearest and the next nearest facing side.
+  let face = -1, faceD = Infinity, other = -1, otherD = Infinity
+  for (let i = 0; i < n; i++) {
+    if (anyFacing && pl[3 * i] * ox + pl[3 * i + 1] * oy <= 0) continue
+    const d = pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py
+    if (d < faceD) { other = face; otherD = faceD; face = i; faceD = d }
+    else if (d < otherD) { other = i; otherD = d }
+  }
+  push[3] = 0
+  push[6] = -1
+  if (solidWay === 4) {
+    push[0] = 0; push[1] = 0; push[2] = top; push[3] = 1; push[7] = 4
+    return true
+  }
+  if (solidWay >= 16 && solidWay - 16 < n) {
+    // Still in: the side it came in by, the nearest other facing side offered when much shallower.
+    const i = solidWay - 16
+    push[0] = pl[3 * i]; push[1] = pl[3 * i + 1]; push[2] = pl[3 * i + 2] - pl[3 * i] * px - pl[3 * i + 1] * py; push[7] = solidWay
+    const alt = face === i ? other : face, altD = face === i ? otherD : faceD
+    if (alt >= 0 && altD < 0.5 * push[2]) { push[4] = pl[3 * alt]; push[5] = pl[3 * alt + 1]; push[6] = altD; push[8] = 16 + alt }
+    return true
+  }
+  if (face < 0) return false
+  if (top < faceD) {
+    push[0] = 0; push[1] = 0; push[2] = top; push[3] = 1; push[7] = 4
+    return true
+  }
+  push[0] = pl[3 * face]; push[1] = pl[3 * face + 1]; push[2] = faceD; push[7] = 16 + face
+  if (other >= 0) { push[4] = pl[3 * other]; push[5] = pl[3 * other + 1]; push[6] = otherD; push[8] = 16 + other }
+  return true
+}
+
+/** Whether (x, y) is inside the hull's footprint. */
+function inHull(s: HullSolid, x: number, y: number): boolean {
+  const pl = s.planes
+  for (let i = 0; i < pl.length; i += 3) if (pl[i] * x + pl[i + 1] * y >= pl[i + 2]) return false
+  return true
+}
+
+/** A hull narrower than this round its middle is met along the outline's edges too, as a post is (it could slip between points). */
+const EDGE_SMALL = 0.9
+
 /** The way out of a box through side `f` (as `solidWay`), for the point at (lx, ly) in its own axes, into `push`. */
 function boxSide(f: number, c: number, sn: number, lx: number, ly: number, hx: number, hy: number, top: number, pz: number) {
   const nx = f === 0 ? 1 : f === 1 ? -1 : 0, ny = f === 2 ? 1 : f === 3 ? -1 : 0
@@ -1891,27 +2112,6 @@ function mulAxisAngleSmall(q: Float64Array, x: number, y: number, z: number) {
   q[1] /= l
   q[2] /= l
   q[3] /= l
-}
-
-/** Spherical interpolation of the quaternions stored at a[3..6] and b[3..6] into q. */
-function slerp(q: Float64Array, a: Float64Array, b: Float64Array, t: number) {
-  let dot = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]
-  let s = 1
-  if (dot < 0) {
-    dot = -dot
-    s = -1
-  }
-  let ka = 1 - t
-  let kb = t * s
-  if (dot < 0.9995) {
-    const th = Math.acos(dot)
-    const sn = Math.sin(th)
-    ka = Math.sin((1 - t) * th) / sn
-    kb = (Math.sin(t * th) / sn) * s
-  }
-  for (let k = 0; k < 4; k++) q[k] = ka * a[3 + k] + kb * b[3 + k]
-  const l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3])
-  for (let k = 0; k < 4; k++) q[k] /= l
 }
 
 /** Reads one corner's geometry into tables over its travel: spring force, damper ratio, wheel path. */

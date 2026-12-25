@@ -4,6 +4,7 @@ import type { TestDrive, TestDriveFrame } from './testDrive.ts'
 import { Challenges, challengeSpecs, type ChallengeResult, type ChallengeSpec, type ChallengeStatus } from './challenges.ts'
 import type { Feature } from '../world/terrainTypes.ts'
 import type { VehicleGeometry } from './vehicle.ts'
+import type { Load } from './mass.ts'
 import type { Ground } from '../world/ground.ts'
 import type { RoadPlace } from '../world/terrain.ts'
 import {
@@ -12,6 +13,8 @@ import {
   type Held, type KeyControls, type Message, type MomentReplay, type PadControls, type PointerControls,
 } from './testDriveLogic.ts'
 import { Replay, copyFrame, type ReplayCar } from './replay.ts'
+import { watchFound, type FoundSight } from './found.ts'
+import { SightReactions, setSightReactions, sightReactions } from './sightReactions.ts'
 import {
   Lights, newOutput, newTelltales, packLamps, telltales, unpackLamps, viewLights, type CabinOutput, type HeadSwitch, type LampOutput, type LightsView, type Side,
 } from './lights.ts'
@@ -119,6 +122,8 @@ export interface TestDriveReadout {
   brakeTemp: [number, number, number, number]
   clutchHeat: number
   fuelUsed: number
+  /** The whole car's mass, kg. */
+  mass: number
   travel: [number, number, number, number]
   load: [number, number, number, number]
   atStop: [number, number, number, number]
@@ -211,6 +216,8 @@ interface TestDriveState {
   replay: ReplayView | null
   abs: boolean
   antiStall: boolean
+  /** Who and what rides along: the driver alone, a passenger, or five people and luggage (mass.ts). */
+  carLoad: Load
   /** The car's sound (engine, tyres, road and wind) on or off. */
   sound: boolean
   /** The lamps' switches and which are lit (lights.ts), for the controls; the rig reads `lampOutput()`. */
@@ -244,6 +251,7 @@ interface TestDriveState {
   shift: (by: number) => void
   setAbs: (on: boolean) => void
   setAntiStall: (on: boolean) => void
+  setCarLoad: (load: Load) => void
   setSound: (on: boolean) => void
   setNight: (night: boolean) => void
   setHeadlamps: (head: HeadSwitch) => void
@@ -369,6 +377,18 @@ let loadGround: GroundLoader = async () => {
   ])
   return loadTerrain(WORLD_URL, worldFetch)
 }
+/** sights.json, for being found (found.ts). */
+const loadSights = async () => {
+  const { loadJson } = await import('../scene/worldData.ts')
+  const doc = await loadJson<{ sights?: FoundSight[]; things?: { g: string; sight: string; p: number[] }[] }>('sights.json')
+  // What reacts at the sights (sightReactions.ts): glTF axes to the island's.
+  const g = ground
+  if (g && doc.things) {
+    setSightReactions(new SightReactions(doc.things.map((t, index) => ({ index, sight: t.sight, g: t.g, x: t.p[0], y: -t.p[2] })),
+      (x, y, r) => g.solidsNear(x, y, r), 5, (x, y) => g.height(x, y)))
+  }
+  return doc
+}
 /** The simulation class, loaded with the ground (it is only needed once the view opens). */
 let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading: number) => Promise<TestDrive> = async (g, gr, x, y, heading) => {
   const { TestDrive } = await import('./testDrive.ts')
@@ -423,6 +443,7 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   abs: true,
   // Off by default: the clutch is the driver's own (2026-12-16); Settings turns the anti-stall's foot on.
   antiStall: false,
+  carLoad: 'driver',
   sound: true,
   lights: viewLights(lights, null),
   night: rememberedNight(),
@@ -518,6 +539,10 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   },
   setAbs: (abs) => set({ abs }),
   setAntiStall: (antiStall) => set({ antiStall }),
+  setCarLoad: (carLoad) => {
+    set({ carLoad })
+    sim?.setLoad(carLoad)
+  },
   setSound: (sound) => set({ sound }),
   setNight: (night) => {
     set({ night })
@@ -742,6 +767,7 @@ async function build() {
   const made = await makeSim(geometry, ground, car.x, car.y, simFromCompass(car.heading))
   if (sim) return
   sim = made
+  sim.setLoad(useTestDrive.getState().carLoad)
   afterReset()
   useTestDrive.setState({ sim: { state: 'ready', message: '' } })
 }
@@ -917,6 +943,11 @@ export function tick(dt: number): TestDriveFrame | null {
 
   if (challenges) watchChallenges(challenges, f, sim)
   if (!state.paused) watchCourse(f, dt)
+  // The sights, found on the island's own ground (task 10 phase 3; not on the tests' flat ground).
+  if (!state.paused && !state.replay && ground?.nearestRoad) {
+    watchFound(f.position[0], f.position[1], dt, loadSights)
+    sightReactions?.step(f.position[0], f.position[1], f.velocity[0], f.velocity[1], f.events.some((e) => e.kind === 'solid'), dt)
+  }
 
   if (simClock - live.published > 0.1) {
     live.published = simClock
@@ -1047,6 +1078,7 @@ function readout(f: TestDriveFrame, state: TestDriveState): TestDriveReadout {
     brakeTemp: four(f.brakeTemp),
     clutchHeat: f.clutchHeat,
     fuelUsed: f.fuelUsed,
+    mass: f.mass,
     travel: four(f.travel),
     load: four(f.load),
     atStop: four(f.atStop),

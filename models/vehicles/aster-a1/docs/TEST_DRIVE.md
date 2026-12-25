@@ -310,6 +310,17 @@ Seven moving things:
   1500 kg·m², yaw 1650 kg·m². It moves in all six directions. Its turning is stepped so that, with nothing pushing on it,
   it keeps its turning energy: spun fast about two axes at once (a nose strike off a cliff), it used to gain energy in the
   air as the spin squared, 8 kJ in 17 ms at 21 rad/s (task 10 phase 1).
+- **Where those figures come from** (task 10 phase 4, `src/sim/mass.ts`, *provisional*): a table of the big parts (engine
+  105 kg, gearbox 42, doors, seats, glass, bumpers and the rest, 547 kg in all), each a box at the middle of its meshes in
+  model.glb; the fuel (a 42 l tank, 0.745 kg/l, starting at the gauge's 74 %, 23 kg); the driver (75 kg in the right-hand
+  seat: the car is right-hand drive); and the body shell, what is left (365 kg), solved so that the car as it starts is
+  exactly the figures above. Burning fuel makes it lighter a litre at a time, and Settings → Driving → Load adds a passenger
+  (1225 kg, 60.7 % front, centre 0.56 m up) or five people and 40 kg of luggage (1490 kg, 51 % front, 0.58 m; the rear sits
+  4-5 cm lower on its springs, pitch 1970 kg·m²). Readouts show the weight on each wheel and the car's total.
+- **The corners carried along:** across the body's up axis the corners move with it, so their weight and their being
+  accelerated act at the wheel centres, and a tyre's push turns nothing about its wheel centre but what the arms carry (task 10
+  phase 4). Before, braking moved 10 % too much load to the front and cornering 14 % too much to the outside, and a car
+  pitching in the air was turned back level by its own wheels' weight (tests/weightTransfer.test.ts, tests/flight.test.ts).
 - **Four corners** (unsprung mass): wheel, tyre, hub, brake, knuckle and part of the arm, 38 kg at the front and
   32 kg at the rear. Each one moves only up and down relative to the body, along its suspension path, which comes
   from the existing `cornerPose()` (so camber change and scrub are the real geometry's).
@@ -340,7 +351,14 @@ Between each corner and the body:
   geometry's motion ratio from `motionRatio()`.
 - **Damper:** the existing `damperForce()` (1400 N·s/m in bump, 3800 in rebound).
 - **Bump and rebound stops:** at the ends of the travel (6 cm bump, 7.5 cm rebound) a rubber stop that starts soft and
-  stiffens fast (zero at contact, 40 kN/m after 5 mm, 400 kN/m after 15 mm). A stop hit is an event (section 6.3).
+  stiffens fast (zero at contact, 40 kN/m after 5 mm, 400 kN/m after 15 mm). Coming off it, it gives back 30 % of that
+  (rubber; task 10 phase 4: before it gave all back, and a car dropped on one side hopped off its stops). A stop hit is an
+  event (section 6.3).
+- **The tyre squashed hard:** past 4 cm (standing it is squashed 1.4-1.7 cm) the sidewall gives back only 30 % of what it
+  takes beyond that, and past 8.5 cm the rim meets the ground through the folded tyre (2 MN/m, also 30 %): a landing is
+  taken by the tyres, the stops and then the body, each limited (task 10 phase 4, *provisional*). Dropped from 0.5 to 4 m
+  level, nose down 20° or on its side, the car bounces under 7 % of the drop and is still within 1.2 s
+  (tests/drops.test.ts).
 - **Anti-roll bar and twist beam:** a torque from the difference in travel between left and right, from `RATES`.
 
 The corner's travel each step is passed to `cornerPose()`, so the suspension rig moves the struts, springs, arms,
@@ -443,9 +461,14 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
 - **Cones and photocell stands** (world revamp 6.6, `src/sim/movables.ts`): 28 light things on the skid pad and the slalom that the
   car knocks over. Each is one simple body (3 to 4 kg) pushed by the bumper and the wheels, at most 16 moving at once. The car
   feels nothing of them, so no challenge changes. Any reset of the car stands them up; a replay shows them as they were.
-- **Rolling over:** if the body, at rest, tips past 60° from the ground under it for a second, it is turned gently back
-  upright on its wheels (the message says so). The tilt is from the ground, not the world, so a car on its wheels on a
-  steep rock face is left to slide down it (task 10 phase 1; before, it was set upright again and again).
+- **Rolling over:** if the body, at rest, tips past 60° from the ground under it for a second, it is pushed back onto its
+  wheels by forces, the physics running throughout (task 10 phase 4, decision 9; `RIGHTING` in vehicle.ts): a torque that
+  rolls it over its side (about its long axis while it lies along the ground) at up to 1.6 rad/s, with part of its weight
+  lifted while it is well over, until three tyres carry load. From its roof it stands again in about 2.2 s, from its side
+  in about 1.2, never going into the ground; stuck (against a wall), it stops after 5 s and tries the other way round. The
+  message says so. Before, it was turned upright in 1 s as an animation with the physics off. The tilt is from the ground,
+  not the world, so a car on its wheels on a steep rock face is left to slide down it (task 10 phase 1; before, it was set
+  upright again and again).
 - **Water:** the sea is a hard edge; driving into the shallows stops the car and puts it back at the last road it was on.
 
 ### 4.8 Cooling and fuel
@@ -549,7 +572,7 @@ at once and only by what clears the lines from the parts' middle and both ends; 
 Grouped by system, each a small live figure:
 
 - **Driving:** speed, rpm (dial with the rev limiter and the torque peak marked), gear, the slope under the car in %,
-  the surface under each tyre.
+  the surface under each tyre, the weight on each wheel (kg) and the car's total with fuel and people.
 - **Tyres:** a top-down diagram of the car with a circle at each tyre: its size is the load on it, its arrow is the
   force it is making, the ring round it is its friction circle. Load moving forward under braking and outward in a
   turn is plain to see.
