@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 // Task 10 phase 3: the sights' steps, plinths and low walls are ground a car climbs (wb/collision.py `climb`, collision_sights.bin).
 // Drawn = felt there too: wb/collision.py casts rays onto each sight's own mesh at flat points of its tops (probes.json

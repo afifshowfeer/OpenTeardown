@@ -7,7 +7,7 @@
  */
 
 import { Vehicle, VEHICLE, type VehicleGeometry, type VehicleOptions, type VehicleEventKind } from './vehicle.ts'
-import { looseRolling } from './looseGround.ts'
+import { looseRolling } from '@openteardown/drive/sim/looseGround.ts'
 import { FUEL, type Load } from './mass.ts'
 import { Movables } from './movables.ts'
 import { isLoose, newTyreForce, slideShare, tyreForces, TYRE, type Patch, type Slip, type TyreForce } from './tyre.ts'
@@ -15,7 +15,7 @@ import { DEFAULT_SPEC, DRIVELINE_STEP, Drivetrain, type ClutchState, type Drivet
 import { BrakeSystem, BRAKE_SPEC, frontBrake, masterPressure, rearBrake, rearPressure, type AbsMode } from './braking.ts'
 import { steer, type SteeringState } from './steering.ts'
 import { EngineCooling, OPEN_START } from './cooling.ts'
-import type { Ground } from '../world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 
 /** Body and suspension step, s; the driveline takes four steps of `DRIVELINE_STEP` inside each. */
 export const BODY_STEP = 1 / 1000

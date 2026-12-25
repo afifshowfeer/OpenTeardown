@@ -3,7 +3,7 @@
  * a split surface (one side of x = 0 on ice) if asked. Each is a `Ground` (aster-a1 src/world/ground.ts).
  */
 
-import { ASPHALT, type Ground, type SurfaceGrip } from '../../../../aster-a1/src/world/ground.ts'
+import { ASPHALT, type Ground, type SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 
 /** Ice, as phase 3's and 4's split surfaces have it: a tenth of asphalt's grip. */
 export const ICE: SurfaceGrip = { id: 91, name: 'ice', peak: 0.1, slide: 0.08, rolling: 0.012 }

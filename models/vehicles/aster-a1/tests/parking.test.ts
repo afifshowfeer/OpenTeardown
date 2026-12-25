@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { ASPHALT, type Ground } from '../src/world/ground.ts'
+import { ASPHALT, type Ground } from '@openteardown/drive/world/ground.ts'
 import { attachGeometry, setGroundLoader, tick, useTestDrive, whenReady } from '../src/sim/testDriveStore.ts'
 
 // A car put down somewhere stands on its parking brake until the driver drives off (2026-12-16: at the forest

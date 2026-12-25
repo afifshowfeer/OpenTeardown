@@ -8,9 +8,9 @@
 
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Ground } from '../../../aster-a1/src/world/ground.ts'
-import type { Terrain } from '../../../aster-a1/src/world/terrain.ts'
-import { loadTerrainFromDir } from '../../../aster-a1/src/world/terrainNode.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
+import type { Terrain } from '@openteardown/drive/world/terrain.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 import { AXLE_Z, GEOMETRY, TYRE } from '../../src/spec.ts'
 import { Assist } from '../../src/sim/assists.ts'
 import { BODY_STEP, WHEELS } from '../../src/sim/contracts.ts'

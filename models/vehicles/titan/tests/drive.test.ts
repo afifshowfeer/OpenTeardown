@@ -9,7 +9,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { flatGround } from '../../aster-a1/src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { BODY_STEP } from '../src/sim/contracts.ts'
 import { Assist } from '../src/sim/assists.ts'
 import { Truck } from '../src/sim/truck.ts'

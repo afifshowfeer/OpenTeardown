@@ -16,10 +16,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readTerrainData } from '../../src/world/terrainNode.ts'
-import { createTerrain } from '../../src/world/terrain.ts'
-import { LOW, solidHeight } from '../../src/world/lowThings.ts'
-import type { Solid } from '../../src/world/ground.ts'
+import { readTerrainData } from '@openteardown/drive/world/terrainNode.ts'
+import { createTerrain } from '@openteardown/drive/world/terrain.ts'
+import { LOW, solidHeight } from '@openteardown/drive/world/lowThings.ts'
+import type { Solid } from '@openteardown/drive/world/ground.ts'
 
 const BARE = process.argv.includes('--bare')
 const lateAt = process.argv.indexOf('--late')

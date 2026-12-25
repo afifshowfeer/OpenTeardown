@@ -5,7 +5,7 @@
  * and the cost of a step. Each returns its figures and a Recorder for the plots (run.ts `truck`).
  */
 
-import { flatGround, type Ground } from '../../../aster-a1/src/world/ground.ts'
+import { flatGround, type Ground } from '@openteardown/drive/world/ground.ts'
 import { BODY_STEP, CONTROL_KEYS, newExternalLoad, packControls, unpackControls } from '../../src/sim/contracts.ts'
 import { Assist, pedalFor } from '../../src/sim/assists.ts'
 import { Circuit } from '../../src/sim/air.ts'

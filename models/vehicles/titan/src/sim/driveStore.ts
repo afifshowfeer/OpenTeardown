@@ -14,7 +14,7 @@
 
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Ground } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 import { Truck } from './truck.ts'
 import { BODY_STEP } from './contracts.ts'
 import { Assist, ASSIST_NAMES } from './assists.ts'
@@ -200,7 +200,7 @@ export const currentGround = () => ground
 
 type GroundLoader = () => Promise<Ground>
 let loadGround: GroundLoader = async () => {
-  const { loadTerrain } = await import('../../../aster-a1/src/world/terrain.ts')
+  const { loadTerrain } = await import('@openteardown/drive/world/terrain.ts')
   return loadTerrain(WORLD_URL)
 }
 /** Tests give their own ground (the terrain read from disk, or a flat one). */

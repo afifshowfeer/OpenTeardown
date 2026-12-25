@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { boardText, Challenges, crossing, type ChallengeFrame, type ChallengeResult, type ChallengeRule } from '../src/sim/challenges.ts'
 import type { TestDriveEvent } from '../src/sim/testDrive.ts'
 import type { Gear } from '../src/sim/drivetrain.ts'
-import type { Feature } from '../src/world/terrainTypes.ts'
+import type { Feature } from '@openteardown/drive/world/terrainTypes.ts'
 
 // Synthetic frames: a car-frame origin moved along straight legs at a set speed, 60 frames a second, with hooks that
 // set what each rule watches (loads, temperatures, events). The challenge features are the export's (gates build of

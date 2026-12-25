@@ -2,7 +2,7 @@ import {
   BufferAttribute, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
   MeshLambertMaterial, NearestFilter, RedIntegerFormat, UnsignedShortType, Vector2, Vector4, type IUniform, type Vector3,
 } from 'three'
-import { inflateAsync, unpackHeights } from '../world/terrainPng.ts'
+import { inflateAsync, unpackHeights } from '@openteardown/drive/world/terrainPng.ts'
 import { replace } from './shaderPatch.ts'
 import { GRASS_LOOK } from './worldGround.ts'
 import { WORLD_URL } from './worldData.ts'

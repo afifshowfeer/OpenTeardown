@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { inflateSync } from 'node:zlib'
-import type { Ground } from '../src/world/ground.ts'
-import type { Terrain } from '../src/world/terrain.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
-import { decodeGreyPng } from '../src/world/terrainPng.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
+import type { Terrain } from '@openteardown/drive/world/terrain.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
+import { decodeGreyPng } from '@openteardown/drive/world/terrainPng.ts'
 
 // The world export is not in git: every test here skips when it is missing. WB_EXPORT points at another export
 // (a trial build); WB_PROBES at a probes.json (wb/probes.py), else <export>/probes.json is used when present.

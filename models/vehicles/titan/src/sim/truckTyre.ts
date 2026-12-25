@@ -20,7 +20,7 @@
  */
 
 import { isLoose, slipCurve, slipPeak, type Patch, type Slip, type TyreForce } from '../../../aster-a1/src/sim/tyre.ts'
-import type { SurfaceGrip } from '../../../aster-a1/src/world/ground.ts'
+import type { SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 import { TYRE } from '../spec.ts'
 
 export { isLoose, newTyreForce, type Patch, type Slip, type TyreForce } from '../../../aster-a1/src/sim/tyre.ts'

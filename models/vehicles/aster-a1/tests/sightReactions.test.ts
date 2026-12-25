@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { SightReactions } from '../src/sim/sightReactions.ts'
 import { newlyFound, type FoundSight } from '../src/sim/found.ts'
-import type { Solid } from '../src/world/ground.ts'
+import type { Solid } from '@openteardown/drive/world/ground.ts'
 
 function flock() {
   const solid = { shape: 'cylinder', x: 10, y: 0, radius: 0.585, z0: -0.5, z1: 0.9 } as Solid & { shape: 'cylinder' }

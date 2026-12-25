@@ -32,7 +32,7 @@
  * bit. No 3D code. Nothing a step calls allocates, but for the chassis's event list (cleared each step).
  */
 
-import type { Ground } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 import { Air, Circuit } from './air.ts'
 import { Assists } from './assists.ts'
 import { Brakes, retarderReady, type BrakeInputs } from './brakes.ts'

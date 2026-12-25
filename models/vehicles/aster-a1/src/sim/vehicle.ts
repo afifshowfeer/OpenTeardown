@@ -21,11 +21,11 @@
 import { CORNERS, cornerPose, damperForce, loads, barAngle, RATES, type CornerId, type CornerPose, type StrutCorner, type SuspRigData } from './suspension.ts'
 import { geometryFrom, type SteeringGeometry } from './steering.ts'
 import { ACROSS, ANGLES, COS, LINES, press, Pressed, SIN } from './contactPatch.ts'
-import { patchyGrip } from './looseGround.ts'
+import { patchyGrip } from '@openteardown/drive/sim/looseGround.ts'
 import { isLoose, TYRE } from './tyre.ts'
-import type { Ground, HullSolid, Solid, SurfaceGrip } from '../world/ground.ts'
-import { ASPHALT } from '../world/ground.ts'
-import { length2, length3 } from '../world/lengths.ts'
+import type { Ground, HullSolid, Solid, SurfaceGrip } from '@openteardown/drive/world/ground.ts'
+import { ASPHALT } from '@openteardown/drive/world/ground.ts'
+import { length2, length3 } from '@openteardown/drive/world/lengths.ts'
 import { carMass, shellFor, START, type Axles, type MassState } from './mass.ts'
 
 const G = 9.81

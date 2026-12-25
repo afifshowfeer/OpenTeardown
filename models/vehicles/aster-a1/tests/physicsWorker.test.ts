@@ -22,7 +22,7 @@ import { INPUTS, type CarCommand, type CarStart } from '../src/sim/carProtocol.t
 import { carOut, carPacker, CarCore } from '../src/sim/carWorkerCore.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))
 const gltf = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))

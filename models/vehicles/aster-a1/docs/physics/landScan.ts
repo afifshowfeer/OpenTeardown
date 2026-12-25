@@ -24,8 +24,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { loadTerrainFromDir } from '../../src/world/terrainNode.ts'
-import type { Terrain } from '../../src/world/terrain.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
+import type { Terrain } from '@openteardown/drive/world/terrain.ts'
 import { IslandMap } from './islandMap.ts'
 
 const PACK = fileURLToPath(new URL('../../', import.meta.url))

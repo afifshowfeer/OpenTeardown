@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { Matrix4, Quaternion, Vector3 } from 'three'
 import { moveAt, versionAt, type Move, type SightsFile, fadeShares } from '../src/scene/worldSights.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 // The sights along the roads (src/scene/worldSights.ts, world/wb/bake_sights.py): how they move, which version is drawn, and that
 // the export holds what the game asks of it. The last part skips when the export is missing (it is not in git).

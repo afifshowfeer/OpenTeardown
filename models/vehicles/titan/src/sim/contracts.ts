@@ -18,7 +18,7 @@
  * 1 = 1R, 2 = 2L, … 7 = 4R). Axles 0 to 3 front to back. Left is the truck's +X (spec.ts).
  */
 
-import type { Ground } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Counts, indices and time steps

@@ -5,7 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { flatGround } from '../../aster-a1/src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { TARGETS } from '../src/spec.ts'
 import { Assist } from '../src/sim/assists.ts'
 import { Truck } from '../src/sim/truck.ts'

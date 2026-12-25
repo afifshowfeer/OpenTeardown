@@ -1,7 +1,7 @@
 import { Object3D, PerspectiveCamera, Quaternion, Vector3, type Camera } from 'three'
 import type { TruckPoser } from './truckPose.ts'
 import type { CameraState } from '../sim/driveStore.ts'
-import type { Ground } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 
 /**
  * The test drive's cameras (TRUCK.md phase 9 step 5). The truck is drawn at the scene's origin facing +Z (the car's World

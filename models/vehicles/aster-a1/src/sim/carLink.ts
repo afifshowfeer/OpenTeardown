@@ -17,7 +17,7 @@ import type { Recording } from './bugRecorder.ts'
 import type { DriveInputs, TestDriveEvent, TestDriveFrame } from './testDrive.ts'
 import type { EngineState, Gear } from './drivetrain.ts'
 import type { Load } from './mass.ts'
-import type { MovableSpec } from '../world/ground.ts'
+import type { MovableSpec } from '@openteardown/drive/world/ground.ts'
 import type { WatchEvent } from './watchdog.ts'
 
 /** The movables as the page reads them (movables.ts's `Movables`, or the worker's copy). */

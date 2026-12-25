@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { newTyreForce, tyreForces, TYRE, type Patch, type Slip } from '../src/sim/tyre.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { ASPHALT, flatGround, type SurfaceGrip } from '../src/world/ground.ts'
+import { ASPHALT, flatGround, type SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 
 // World revamp 6.2: a tyre's grip builds up over the distance it rolls (the relaxation length), not at once.
 

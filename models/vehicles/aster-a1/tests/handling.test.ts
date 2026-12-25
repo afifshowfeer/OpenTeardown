@@ -6,7 +6,7 @@ import { TestDrive } from '../src/sim/testDrive.ts'
 import { type Gear } from '../src/sim/drivetrain.ts'
 import { combineInputs, newHeld, newKeys, newPointer, rampKeys } from '../src/sim/testDriveLogic.ts'
 import { attachGeometry, setGroundLoader, setPad, tick, useTestDrive, whenReady } from '../src/sim/testDriveStore.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 
 // How the car feels to drive: what a player meets in the first minutes, checked through the same paths the keys use.
 

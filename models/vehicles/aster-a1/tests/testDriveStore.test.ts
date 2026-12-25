@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 import {
   chaseStep, combineInputs, compassFromSim, eventMessage, followHeight, MESSAGE_LIFE, MESSAGE_REPEAT, newChase,
   newHeightFollow, newHeld, newKeys, newPointer, nextTimeScale, rampKeys, sceneDirection, simFromCompass, steerLimit,

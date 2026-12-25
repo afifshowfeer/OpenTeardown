@@ -21,7 +21,7 @@
  * truck's mass now (empty 14.2 t: 70 kJ; laden 30.2 t: 148 kJ) in 0.5 s, energy sampled every 10 ms.
  */
 
-import type { Ground } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 import { ENGINE, G, TYRE } from '../spec.ts'
 import { BODY_STEP, WHEELS } from './contracts.ts'
 import type { Truck } from './truck.ts'

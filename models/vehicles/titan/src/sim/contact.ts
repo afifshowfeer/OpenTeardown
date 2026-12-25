@@ -12,7 +12,7 @@
  * chassis.ts, as the truck has more than one body. No 3D code; nothing here allocates.
  */
 
-import type { Ground, HullSolid, Solid } from '../../../aster-a1/src/world/ground.ts'
+import type { Ground, HullSolid, Solid } from '@openteardown/drive/world/ground.ts'
 
 export const length2 = (x: number, y: number) => Math.sqrt(x * x + y * y)
 export const length3 = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z)

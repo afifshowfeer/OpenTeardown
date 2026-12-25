@@ -7,7 +7,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { flatGround } from '../../aster-a1/src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { EngineVoice, ENGINE_ACOUSTICS, type VoiceParams } from '../../aster-a1/src/sim/engineVoice.ts'
 import { BODY_STEP } from '../src/sim/contracts.ts'
 import { Assist } from '../src/sim/assists.ts'

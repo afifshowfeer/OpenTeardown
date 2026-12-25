@@ -7,7 +7,7 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { flatGround, type Ground } from '../../../aster-a1/src/world/ground.ts'
+import { flatGround, type Ground } from '@openteardown/drive/world/ground.ts'
 import { AXLE_Z, G, GEOMETRY, SUSPENSION, TYRE } from '../../src/spec.ts'
 import { AXLE, sideOf } from '../../src/sim/axle.ts'
 import { Body, Chassis } from '../../src/sim/chassis.ts'

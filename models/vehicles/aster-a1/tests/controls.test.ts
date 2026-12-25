@@ -7,7 +7,7 @@ import {
 import { newHeld, newPad } from '../src/sim/testDriveLogic.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { attachGeometry, setGroundLoader, setPad, tick, useTestDrive, whenReady } from '../src/sim/testDriveStore.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 
 // Controller bindings (TEST_DRIVE 7): anything can be bound, pedals and steering analogue or on/off.
 

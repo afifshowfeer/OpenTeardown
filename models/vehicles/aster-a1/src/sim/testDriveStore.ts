@@ -5,11 +5,11 @@ import { CarLink, type CarSim, type Port } from './carLink.ts'
 import type { Recording } from './bugRecorder.ts'
 import type { WatchEvent } from './watchdog.ts'
 import { Challenges, challengeSpecs, type ChallengeResult, type ChallengeSpec, type ChallengeStatus } from './challenges.ts'
-import type { Feature } from '../world/terrainTypes.ts'
+import type { Feature } from '@openteardown/drive/world/terrainTypes.ts'
 import type { VehicleGeometry } from './vehicle.ts'
 import type { Load } from './mass.ts'
-import type { Ground } from '../world/ground.ts'
-import type { RoadPlace } from '../world/terrain.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
+import type { RoadPlace } from '@openteardown/drive/world/terrain.ts'
 import {
   combineInputs, compassFromSim, eventMessage, followHeight, nextTimeScale, newHeightFollow, newHeld, newKeys, newPointer,
   rampKeys, simFromCompass, updateMessages, momentCamera, newPad, MOMENT_LEAD, MOMENT_REPLAY_SPEED, STATUS_EVENTS,
@@ -385,7 +385,7 @@ interface RoadLike { name: string; n: number; x: Float64Array; y: Float64Array; 
 type GroundLoader = () => Promise<NonNullable<typeof ground>>
 let loadGround: GroundLoader = async () => {
   const [{ loadTerrain }, { WORLD_URL }, { worldFetch }] = await Promise.all([
-    import('../world/terrain.ts'), import('../scene/worldData.ts'), import('../scene/worldFetch.ts'),
+    import('@openteardown/drive/world/terrain.ts'), import('../scene/worldData.ts'), import('../scene/worldFetch.ts'),
   ])
   return loadTerrain(WORLD_URL, worldFetch)
 }

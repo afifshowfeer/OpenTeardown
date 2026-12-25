@@ -18,9 +18,9 @@
  */
 
 import { tyreGrip } from './braking.ts'
-import { looseSlide } from './looseGround.ts'
-import type { SurfaceGrip } from '../world/ground.ts'
-import { length2 } from '../world/lengths.ts'
+import { looseSlide } from '@openteardown/drive/sim/looseGround.ts'
+import type { SurfaceGrip } from '@openteardown/drive/world/ground.ts'
+import { length2 } from '@openteardown/drive/world/lengths.ts'
 
 /** Tyre data. Illustrative: the car is fictional. */
 export const TYRE = {

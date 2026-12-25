@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { VEHICLE, vehicleGeometry } from '../src/sim/vehicle.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
-import { ASPHALT, flatGround, type Ground } from '../src/world/ground.ts'
+import { ASPHALT, flatGround, type Ground } from '@openteardown/drive/world/ground.ts'
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))
 const gltf = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))

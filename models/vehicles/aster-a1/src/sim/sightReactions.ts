@@ -7,7 +7,7 @@
  * Pure numbers, in the island's axes (x east, y north). The drive loop steps it (testDriveStore), the sights read it
  * (worldSights.ts). Nothing allocates once made.
  */
-import type { Solid } from '../world/ground.ts'
+import type { Solid } from '@openteardown/drive/world/ground.ts'
 
 export interface ReactingThing { index: number; sight: string; g: string; x: number; y: number }
 

@@ -19,7 +19,7 @@
  */
 
 import type { TestDrive } from './testDrive.ts'
-import type { Ground } from '../world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
 
 export const FALL_DEPTH = 0.3
 export const FALL_TIME = 0.05
