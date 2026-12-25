@@ -9,6 +9,8 @@ import HGate, { PlusMinus } from './HGate.tsx'
 import TouchDrive, { TouchParts } from './TouchDrive.tsx'
 import Switches from './Switches.tsx'
 import DriveMenu from './DriveMenu.tsx'
+import TruckPerformance from './TruckPerformance.tsx'
+import { useLap } from './truckLap.ts'
 
 /** A touch screen with no mouse (as the car's touchPrefs.ts says it). */
 export const TOUCH = '(hover: none) and (pointer: coarse)'
@@ -39,6 +41,7 @@ export default function DriveControls() {
   const sim = useDrive((s) => s.sim)
   const messages = useDrive((s) => s.messages)
   const paused = useDrive((s) => s.paused)
+  const lapRunning = useLap((l) => l.running)
   const replay = useDrive((s) => s.replay)
   const timeScale = useDrive((s) => s.timeScale)
   const assist = useDrive((s) => s.assist)
@@ -71,10 +74,11 @@ export default function DriveControls() {
       </div>
       <div className="tk-messages" aria-live="polite">
         {failed && <p className="warn">{failed}</p>}
-        {paused && !replay && <p className="warn">Paused</p>}
+        {paused && !replay && !lapRunning && <p className="warn">Paused</p>}
         {timeScale !== 1 && <p>Slow motion: {timeScale === 0.25 ? '¼' : '1/10'}</p>}
         {messages.map((m) => <p key={m.id}>{m.text}</p>)}
       </div>
+      <TruckPerformance />
       {replay && <ReplayBar />}
       {touch ? <TouchDrive /> : <DesktopDrive />}
       {menu && <DriveMenu keys={keys} touch={touch} />}

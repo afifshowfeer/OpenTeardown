@@ -107,6 +107,8 @@ export interface Readout {
   clutchC: number
   fuel: number
   phase: string
+  /** The truck's physics this frame (its body steps), ms, smoothed; set by the live drive only. */
+  physicsMs?: number
 }
 
 export interface Replay { start: number; end: number; t: number }
@@ -385,6 +387,16 @@ function putAt(spot: Spot) {
   writePlace()
 }
 
+/**
+ * Carries the truck to (x, y) facing `heading` (the sim's, from +X towards +Y), at rest, for the phone report's lap
+ * (ui/truckLap.ts): set on the ground with the physics paused, so the drawing and the streaming are what is measured.
+ */
+export function carryTo(x: number, y: number, heading: number) {
+  if (!truck || !ground) return
+  truck.reset(ground, x, y, heading, { gear: 0, running: true, parked: true, assist: td().assist })
+  writePlace()
+}
+
 function writePlace() {
   if (!truck) return
   const ch = truck.chassis
@@ -441,7 +453,8 @@ export function tick(dt: number): boolean {
   }
   if (s.messages.length && s.messages[0].until < now) useDrive.setState({ messages: s.messages.filter((m) => m.until >= now) })
   if (s.paused) return false
-  const simDt = Math.min(0.1, dt) * s.timeScale
+  // A frame's time from 0 to 0.1 s: the island's frame pacer can hand one frame that goes back (or not a number) as it takes the loop over.
+  const simDt = (dt > 0 ? Math.min(0.1, dt) : 0) * s.timeScale
   if (s.replay && recording) {
     const r = s.replay
     const goal = Math.min(r.end, r.t + simDt)
@@ -463,22 +476,27 @@ export function tick(dt: number): boolean {
   recording?.before(t)
   const from = t.time
   const say = s.say
+  const p0 = performance.now()
   for (let k = 0; k < n; k++) {
     t.step(g)
     sounds.take(t)
     events(t, say)
     for (const e of t.events) say(e.kind === 'sea' ? 'Back on dry land.' : 'Set back on its wheels.')
   }
+  physicsMs += (performance.now() - p0 - physicsMs) * 0.1
   recording?.add(from, n, t.controls)
   writePlace()
   publish(t, now)
   return n > 0
 }
 
+/** The physics' time a frame, ms, smoothed over about ten frames (the performance figures, ui/TruckPerformance.tsx). */
+let physicsMs = 0
+
 function publish(t: Truck, now: number) {
   if (now < publishAt) return
   publishAt = now + 0.1
-  useDrive.setState({ readout: readout(t) })
+  useDrive.setState({ readout: { ...readout(t), physicsMs } })
 }
 
 const PHASES = ['', 'out of gear', 'matching the revs', 'into gear', 'letting the clutch in', 'splitting', 'at a standstill']
@@ -535,7 +553,7 @@ export function openFromUrl(search: string) {
   const p = new URLSearchParams(search)
   const spot = p.get('drive')
   if (spot === null) return
-  ;(globalThis as { __truckDrive?: unknown }).__truckDrive = { useDrive, truck: currentTruck, driver: currentDriver, ground: currentGround }
+  ;(globalThis as { __truckDrive?: unknown }).__truckDrive = { useDrive, truck: currentTruck, driver: currentDriver, ground: currentGround, writePlace }
   const s = td()
   const assist = Number(p.get('assist'))
   if (p.has('assist') && assist >= 0 && assist <= 2) useDrive.setState({ assist })

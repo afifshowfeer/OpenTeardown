@@ -20,7 +20,10 @@
  *   governor); `autoShift` + / − asks one gear up or down.
  *
  * All levels drive the same parts through the same rules (contracts.ts): nothing here engages a gear the gearbox would
- * refuse. Anti-stall (`antiStall`) is not built yet (*provisional*: off, as the car's default). No allocation in a step.
+ * refuse. **Anti-stall** (`antiStall`, at Real; off by default, *provisional*) is the car's rule given the truck's figures: a
+ * floor under the driver's clutch pedal that holds it at the bite while the revs sag, presses it further as they fall towards
+ * a stall and quickly when stopping in gear, and lets it come up again at a foot's pace once they recover (Helped and
+ * Automatic work the clutch themselves). No allocation in a step.
  */
 
 import { AXLE_RATIO, CLUTCH, DRIVELINE, ENGINE, G, TYRE } from '../spec.ts'
@@ -83,6 +86,20 @@ const LAUNCH_THROTTLE_RPM = 700
 const OPEN_RPM = 560
 /** The longest a shift phase may take before the assist starts it again, s. */
 const PHASE_LIMIT = 3
+/**
+ * Automatic: the most revs it will match a gear to, rpm (just under the governor's cut, which the engine cannot pass in
+ * neutral), and how long a split may wait for the splitter before it is given up for a whole shift, s (*provisional*,
+ * phase 12).
+ */
+const REACH_RPM = ENGINE.cutRpm - 100
+const SPLIT_WAIT = 0.5
+/** Automatic: the time a split upshift takes, as its speed-lost guess uses it, s (*provisional*, phase 12). */
+const SPLIT_TIME = 0.35
+/**
+ * How fast the revs fall in neutral on the engine's friction alone with the clutch up (the exhaust brake off, as it is once
+ * the revs are near the gear's), rpm/s: measured 475 to 585 between 900 and 1,500 rpm (phase 12).
+ */
+const REV_FALL = 500
 /** Automatic: the least time between shifts, s; the revs it shifts at. */
 const SHIFT_GAP = 1.2
 /** How long the assist lets the teeth grind before pulling the lever back and matching again, s (*provisional*). */
@@ -115,7 +132,14 @@ const LEVEL = N_OUT + 17 // the level the shift started in (a change of level mi
 const RELEASE_FROM = N_OUT + 18
 const RETRY = N_OUT + 19 // a refusal at rest: the lever back to the rail before trying again
 const BRAKE_A = N_OUT + 20 // the assist's hand on the engine brake stalk (the revs brought down for an upshift)
-const SIZE = N_OUT + 21
+const ANTI = N_OUT + 21 // anti-stall's floor under the driver's clutch pedal (Real)
+const SIZE = N_OUT + 22
+
+/** Anti-stall (Real): below `HOLD` rpm the clutch may not come up further, below `BACK` it is pressed back down (faster the
+ *  nearer the stall); stopping in gear (brake on, foot off the accelerator) it is pressed at `PRESS` a second below
+ *  `STOP_RPM`; once the revs are back over `HOLD`, the floor drops at `LET` a second (a foot easing up through the bite).
+ *  The truck's idle governor holds 600 rpm with any load it can; it stalls at 300. *provisional* */
+const ANTI_STALL = { HOLD: 540, BACK: 470, STOP_RPM: 590, PRESS: 6, LET: 0.8 } as const
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x)
 
@@ -166,6 +190,8 @@ export class Assists {
     // The driver's foot and hand on everything the assist does not hold, every step (they are read at 1 kHz).
     const o = this.out
     unpackControls(s, OUT, o)
+    // The clutch the parts felt last step (anti-stall holds it there while the revs sag).
+    const lastClutch = o.clutch
     const level = driver.assist
     o.brake = driver.brake
     o.steer = driver.steer
@@ -183,6 +209,8 @@ export class Assists {
     o.antiStall = driver.antiStall
     if (level === Assist.real) {
       unpackControls(this.pack(driver), 0, o)
+      if (driver.antiStall) o.clutch = this.antiStall(h, driver, truck, lastClutch)
+      else s[ANTI] = 0
     } else {
       o.throttle = s[THROTTLE] >= 0 ? s[THROTTLE] : driver.throttle
       o.clutch = Math.max(driver.clutch, s[CLUTCH_A])
@@ -201,6 +229,27 @@ export class Assists {
     }
     packControls(o, s, OUT)
     return o
+  }
+
+  /** Anti-stall at Real: the clutch pedal the parts feel, never less than the driver's (see ANTI_STALL). */
+  private antiStall(h: number, d: Controls, truck: Truck, last: number) {
+    const s = this.s, e = truck.engine, box = truck.gearbox
+    const pedal = d.clutch
+    if (!e.running || !box.main.engaged) {
+      s[ANTI] = 0
+      return pedal
+    }
+    const rpm = e.rpm, A = ANTI_STALL
+    let floor = s[ANTI]
+    // Stopping in gear (brake on, foot off): pressed once the revs fall towards idle, and kept down while the truck stands.
+    const stopping = d.brake > 0.05 && d.throttle < 0.02
+    if (stopping && (rpm < A.STOP_RPM || Math.abs(truck.speed) < 0.5)) floor = Math.max(floor, pedal) + A.PRESS * h
+    else if (rpm < A.BACK) floor = Math.max(floor, last) + (0.5 + 10 * clamp01((A.BACK - rpm) / (A.BACK - ENGINE.stallRpm))) * h
+    else if (rpm < A.HOLD || (stopping && rpm < A.STOP_RPM + 150)) floor = Math.max(floor, last)
+    else floor -= A.LET * h
+    floor = clamp01(floor)
+    s[ANTI] = floor
+    return Math.max(pedal, floor)
   }
 
   private readonly packed = new Float64Array(N_OUT)
@@ -450,6 +499,7 @@ export class Assists {
         s[LEVER_Y] = 0
         s[LEVER_F] = 1
         const want = this.leadRpm(truck, target)
+        if (this.retarget(d, truck, target, want)) break
         const sectionsReady = !box.range.shifting && !box.split.shifting &&
           box.range.actual === (d.assist === Assist.automatic ? s[RANGE_A] : d.range) &&
           box.split.actual === (d.assist === Assist.automatic ? s[SPLIT_A] : d.split)
@@ -499,6 +549,12 @@ export class Assists {
       case Phase.split: {
         // Lift to zero torque until the splitter leaves, then the revs onto the new split's and back on.
         const want = this.leadRpm(truck, this.gearOf(box.main.gear, box.range.actual, s[SPLIT_A]))
+        if (d.assist === Assist.automatic && want > REACH_RPM && s[TIMER] > SPLIT_WAIT) {
+          // The truck ran on (a descent, the accelerator down) while the splitter waited: the new split's revs are past what
+          // the engine reaches, so the cone can never bring them round. A whole shift to the gear for this speed instead.
+          this.start(Phase.out, this.gearForSpeed(Math.abs(truck.speed), d.throttle, Assists.selector(d) || 1))
+          break
+        }
         if (!box.split.shifting && box.split.actual !== s[SPLIT_A]) {
           s[THROTTLE] = zeroTorqueThrottle(rpm)
         } else if (box.split.shifting) {
@@ -517,6 +573,26 @@ export class Assists {
         break
       }
     }
+  }
+
+  /**
+   * Automatic, matching in neutral: a target whose revs the engine cannot reach (past the governor's cut: the truck ran on
+   * down a hill while out of gear; or below idle while still rolling) is given up for the gear for this speed, so the box
+   * is never left in neutral matching for ever (phase 12: on the switchbacks down it coasted 580 m in neutral). True when
+   * the target changed.
+   */
+  private retarget(d: Controls, truck: Truck, target: number, want: number) {
+    if (d.assist !== Assist.automatic || target <= 0) return false
+    const speed = Math.abs(truck.speed)
+    if (want <= REACH_RPM && (want >= ENGINE.idleRpm + 100 || speed < 1.5)) return false
+    const g = this.gearForSpeed(speed, d.throttle, Assists.selector(d) || 1)
+    if (g === target) return false
+    const s = this.s
+    s[TARGET] = g
+    const gs = selection(g)
+    s[RANGE_A] = gs.range
+    s[SPLIT_A] = gs.split
+    return true
   }
 
   /** The engine speed the target gear needs at the truck's speed now, rpm (from the gearbox's output). */
@@ -671,13 +747,27 @@ export class Assists {
     // What the truck asks now: the engine's force less what goes into accelerating it.
     const need = Math.max(0, wheelForce(a, Math.max(0, e.torque)) - truck.chassis.mass * this.s[ACCEL])
     // Speed lost while the box is in neutral: the climb's drag for the shift's time (out, the revs down at about 1,500 rpm/s
-    // with the exhaust brake, in) (*provisional*).
-    const drag = need / truck.chassis.mass
+    // with the exhaust brake, in) (*provisional*). The drag is at least the slope's and the tyres' own: out of gear the truck
+    // slows by that whatever it was doing in gear (phase 12: just after a shift, still gaining speed, `need` was small and a
+    // 4 to 5 on a 13 % climb stopped the truck).
+    const drag = Math.max(need / truck.chassis.mass, G * (Math.max(0, truck.chassis.R[8]) + 0.012))
     let best = 0
+    const now = selection(a)
     for (let g = a + 1; g <= Math.min(top, a + 4); g++) {
-      const shiftTime = 0.7 + Math.max(0, e.rpm - rpmAt(g, speed)) / 1500
+      // A split alone is a short torque break, not a neutral (*provisional*, phase 12: on a 7 % climb the whole shift's
+      // time held Automatic in gear 3 at the governor, every upshift seeming to land below its revs).
+      const sg = selection(g)
+      const split = sg.main === now.main && sg.range === now.range
+      const rg = rpmAt(g, speed)
+      // A whole shift: the new gear's revs fall as the truck slows. Close to them the exhaust brake is off and the engine
+      // falls on its friction alone; slower than the target, the revs never meet it and the truck stops in neutral (phase
+      // 12, a 4 to 5 on a 10 % climb at 10 km/h).
+      if (!split && (drag / Math.max(speed, 0.5)) * rg > 0.9 * REV_FALL) break
+      const shiftTime = split ? SPLIT_TIME : 0.7 + Math.max(0, e.rpm - rg) / 1500
       const r = rpmAt(g, Math.max(0, speed - drag * shiftTime))
-      if (r < 1000 + 350 * thr) break
+      // On the governor the truck can go no faster in this gear: any gear up with the force for the slope is better, so
+      // the floor drops to 1,100 rpm (*provisional*, phase 12: held in gear 4 at 10 km/h up the switchbacks).
+      if (r < (e.rpm > ENGINE.governorStart ? 1100 : 1000 + 350 * thr)) break
       if (wheelForce(g, fullTorque(r)) < 1.25 * need && thr > 0.3) break
       best = g
     }

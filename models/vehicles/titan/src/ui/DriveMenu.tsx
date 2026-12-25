@@ -4,6 +4,7 @@ import { ASSIST_HINTS, CAMERA_LABELS, CAMERAS, SPOTS, useDrive } from '../sim/dr
 import { ASSIST_NAMES } from '../sim/assists.ts'
 import { bindings, firstMoved, inputName, PAD_AXES, PAD_LABELS, PAD_PEDALS, PAD_PRESSES, type PadAction, type PadRaw, usePadBindings } from '../sim/padBindings.ts'
 import { firstPad } from './driveActions.ts'
+import { runLap, useLap } from './truckLap.ts'
 
 type Tab = 'drive' | 'camera' | 'keys' | 'pad' | 'help'
 
@@ -14,6 +15,7 @@ type Tab = 'drive' | 'camera' | 'keys' | 'pad' | 'help'
 export default function DriveMenu({ keys, touch }: { keys: Keymap; touch: boolean }) {
   const [tab, setTab] = useState<Tab>('drive')
   const s = useDrive()
+  const lap = useLap()
   const close = () => s.setMenu(false)
   return (
     <div className="tk-menu" role="dialog" aria-label="Test drive menu">
@@ -43,12 +45,21 @@ export default function DriveMenu({ keys, touch }: { keys: Keymap; touch: boolea
             <label className="tk-check"><input type="checkbox" checked={s.startCold} onChange={(e) => s.setStartCold(e.target.checked)} />
               Start cold: the air tanks empty (the engine fills them in about five minutes)</label>
             <label className="tk-check"><input type="checkbox" checked={s.antiStall} onChange={(e) => s.setAntiStall(e.target.checked)} />
-              Anti-stall (not built yet: the setting is kept for when it is)</label>
+              Anti-stall (at Real: the clutch held at the bite before the engine stalls)</label>
             <label className="tk-check"><input type="checkbox" checked={s.sound} onChange={(e) => s.setSound(e.target.checked)} />
               Sound</label>
             <label className="tk-check tk-volume">Volume
               <input type="range" min={0} max={1} step={0.05} value={s.volume} disabled={!s.sound} aria-label="Volume"
                 onChange={(e) => s.setVolume(Number(e.target.value))} /></label>
+            <fieldset className="tk-choice">
+              <legend>Phone report</legend>
+              <label className="tk-check"><input type="checkbox" checked={lap.show} onChange={(e) => useLap.setState({ show: e.target.checked })} />
+                Show performance (frame time, draws, physics)</label>
+              <button className="tk-run-lap" disabled={lap.running} onClick={() => { close(); void runLap() }}>
+                Run the lap</button>
+              <span className="tk-note"> The truck is carried round every road (about 4 minutes) and the figures go to the laptop, or
+                Share report sends them from a hosted copy.</span>
+            </fieldset>
             <fieldset className="tk-choice tk-places">
               <legend>Start from</legend>
               {Object.entries(SPOTS).map(([id, p]) => (
