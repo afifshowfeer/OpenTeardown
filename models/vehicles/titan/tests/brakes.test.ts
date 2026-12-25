@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { AIR, BRAKES, CLUTCH, GEARBOX, TARGETS } from '../src/spec.ts'
 import { BODY_STEP, StateLayout, WHEELS } from '../src/sim/contracts.ts'
 import { Air, AirEvent, AIR_MESSAGES, Circuit } from '../src/sim/air.ts'
-import { AbsMode, BRAKE_MESSAGES, BrakeEvent, Brakes, brakeTorqueAt, drumFade, pedalStage, springShare } from '../src/sim/brakes.ts'
+import { AbsMode, BRAKE_MESSAGES, BrakeEvent, Brakes, brakeTorqueAt, drumFade, pedalStage, springShare, through } from '../src/sim/brakes.ts'
 import { clutchEngagement } from '../src/sim/clutch.ts'
 import { DriveEvent, LockPhase } from '../src/sim/driveline.ts'
 import { GearEvent } from '../src/sim/gearbox.ts'
@@ -277,10 +277,10 @@ test('80 to 0 km/h, empty, dry asphalt, ABS: within 45 m, the chambers\' lag abo
   assert.ok(Math.abs(r.rollBack) < 0.1, `rolled back ${r.rollBack.toFixed(3)} m`)
   const locked0 = stop({ kmh: 80, abs: false })
   assert.ok(Math.abs(locked0.rollBack) < 0.1, `locked wheels: rolled back ${locked0.rollBack.toFixed(3)} m`)
-  // The lag: from the pedal at 0.2 s, the front chamber 63 % of its demand at 0.1 s and 95 % by 0.3 s (before ABS acts).
+  // The lag, now the valves' and pipes' own: from the pedal at 0.2 s, more than half of its demand at 0.1 s, nearly all by 0.3 s.
   const t = r.rec.column('t'), ch = r.rec.column('chFront'), d = r.rec.column('demandF')
   const at = (s: number) => t.findIndex((x) => x >= 0.2 + s - 1e-9)
-  near(ch[at(0.1)] / d[at(0.1)], 0.63, 0.06, 'chamber after 0.1 s')
+  near(ch[at(0.1)] / d[at(0.1)], 0.6, 0.08, 'chamber after 0.1 s')
   assert.ok(ch[at(0.3)] / d[at(0.3)] > 0.9 || r.rec.column('absFront')[at(0.3)] !== AbsMode.off, 'after 0.3 s')
   // ABS acted, and no wheel stayed locked above walking pace.
   assert.ok(r.rig.brakes!.absCycles > 8)
@@ -333,6 +333,54 @@ test('spring brakes hold: empty 25 % facing uphill and 18 % facing downhill, lad
 test('spring brakes: where they cannot hold, as phase 0 worked out (empty facing down 25 %, laden 25 %)', () => {
   assert.ok(springHold(0, -0.25).moved > 1, 'empty facing downhill on 25 %: the light bogie slides')
   assert.ok(springHold(2, 0.25).moved > 1, 'laden on 25 %: the brakes are not strong enough')
+})
+
+// ---- Valves and pipes (task 13 phase 6) -----------------------------------------------------------------------------------
+
+test('from the pedal floored to full braking: 0.3 s give or take 0.05, front and rear; letting go as quick', () => {
+  const rig = airRig({ kind: 'truck' })
+  rig.run(0.5)
+  const b = rig.brakes!
+  rig.controls.brake = 1
+  const full = [NaN, NaN]
+  const t0 = rig.time
+  rig.run(1, () => { for (const c of [0, 1]) if (Number.isNaN(full[c]) && b.chamber(4 * c) >= 0.95 * b.demand(c)) full[c] = rig.time - t0 })
+  for (const c of [0, 1]) near(full[c], 0.3, 0.05, `circuit ${c} at 95 %`)
+  // The signal leads the relay's pipe, and that the chamber.
+  rig.controls.brake = 0
+  const p = b.chamber(0)
+  rig.run(0.02)
+  assert.ok(b.signal(0) < b.line(0) && b.line(0) < b.chamber(0), `${b.signal(0)}, ${b.line(0)}, ${b.chamber(0)}`)
+  rig.run(0.33)
+  assert.ok(b.chamber(0) < 0.05 * p && b.chamber(4) < 0.05 * p, `let go: ${b.chamber(0)}, ${b.chamber(4)}`)
+})
+
+test('no air is lost or made: what a stop with ABS takes from each tank is what its pipes and chambers hold and have let out', () => {
+  for (const abs of [true, false]) {
+    const { rig } = stop({ kmh: 80, abs })
+    for (const c of [0, 1]) {
+      const took = rig.airSystem!.used(c), went = rig.brakes!.held(c) + rig.brakes!.vented(c)
+      assert.ok(took > 20 && Math.abs(took - went) < 1e-6 * took, `circuit ${c}: ${took} against ${went}`)
+    }
+  }
+})
+
+test('an opening chokes: past about twice the pressure behind it, more drop passes no more air', () => {
+  assert.equal(through(10, 2, 1.5), 5)
+  assert.equal(through(10, 8, 0), through(10, 8, 2))
+  assert.equal(through(10, 1, 2), 0)
+})
+
+test('one circuit burst: its wheels lose their brakes, the other half still stops the truck', () => {
+  const rig = airRig({ kind: 'truck' })
+  rig.controls.key = 0
+  rig.airSystem!.setLeak(Circuit.serviceFront, 60)
+  rig.run(40)
+  assert.ok(rig.airSystem!.frontService < 0.5, `front ${rig.airSystem!.frontService}`)
+  assert.ok(rig.airSystem!.rearService > 5.5, `rear ${rig.airSystem!.rearService}`)
+  rig.controls.brake = 1
+  rig.run(1)
+  assert.ok(rig.brakes!.chamber(0) < 0.5 && rig.brakes!.chamber(4) > 5, `${rig.brakes!.chamber(0)}, ${rig.brakes!.chamber(4)}`)
 })
 
 // ---- Heat ---------------------------------------------------------------------------------------------------------------

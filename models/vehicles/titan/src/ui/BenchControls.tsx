@@ -287,6 +287,7 @@ export function DrivelineControls() {
 
 // ---- Air and brakes --------------------------------------------------------------------------------------------------
 
+const LEAKS = [['F', 'front service'], ['R', 'rear service'], ['P', 'parking'], ['A', 'auxiliary']] as const
 const AIR_ACTIONS = actionsFor(airView, { feet: true, key: true, park: true })
 
 export function AirControls() {
@@ -300,7 +301,7 @@ export function AirControls() {
   return (
     <ViewBar looks={{ looks: AIR_LOOKS, value: s.look, onChange: s.setLook }} keys={keys} aside={[brake, null]}
       status={s.note || undefined}
-      note="Pump the brake to empty the tanks; start cold to watch the compressor fill them (about five minutes) and the spring brakes let go."
+      note="Each circuit has its colour: front red, rear blue, parking green, auxiliary yellow; a pipe is as bright as its pressure. Let one leak: the protection valve keeps the others' air. Pump the brake with the engine off to empty the tanks."
       settings={
         <CommonSettings s={s}>
           <Toggle label="Start cold (tanks empty)" checked={s.options.startCold} onChange={(v) => s.setOption('startCold', v)} />
@@ -313,7 +314,14 @@ export function AirControls() {
         <span title="Parking circuit (spring brakes)"><strong>{(r?.air.parking ?? 0).toFixed(1)}</strong> park</span>
         <span className={r?.air.low ? 'tk-bench-warn' : 'tk-bench-ok'} title="Low air warning (below 5.0 bar)">{r?.air.low ? 'LOW AIR' : 'bar'}</span>
       </Pill>
-      <Pill label="Compressor" className="vb-gauges">
+      <Pill label="Leaks" className="tk-leaks">
+        <span className="tk-leak-title">Leak</span>
+        {LEAKS.map(([text, name], c) => (
+          <ViewButton key={c} text={text} tone="red" pressed={r?.air.leaks[c] ?? false} label={r?.air.leaks[c] ? `Mend the ${name} circuit` : `Let the ${name} circuit leak`}
+            onClick={() => s.toggleLeak(c)} />
+        ))}
+      </Pill>
+      <Pill label="Compressor" className="vb-gauges tk-compressor">
         <span title="Compressor">{!r?.running ? 'stopped' : r.air.purging ? 'purging' : r.air.loaded ? 'pumping' : 'idling'}</span>
       </Pill>
     </ViewBar>

@@ -1261,7 +1261,7 @@
   "parkingOpen": 6,
   "auxOpen": 6.5,
   "use": {
-   "serviceChamber": 1,
+   "serviceChamber": 0.9,
    "springChamber": 1.6,
    "range": 0.15,
    "splitter": 0.1,
@@ -1287,7 +1287,25 @@
   "drumDiameter": 0.42,
   "torqueAt8Bar": 18000,
   "fullBar": 8,
-  "lag": 0.1,
+  "valves": {
+   "signal": [
+    0.1,
+    0.2
+   ],
+   "line": [
+    0.3,
+    0.2
+   ],
+   "parkSignal": 0.2,
+   "foot": 6,
+   "footOut": 6,
+   "relay": 90,
+   "relayOut": 90,
+   "abs": 14,
+   "absOut": 40,
+   "springIn": 7,
+   "springOut": 14
+  },
   "heatCapacity": 22500,
   "cooling": 0.003,
   "coolingPerSpeed": 0.0002,
@@ -1304,11 +1322,8 @@
    "slipRelease": 0.2,
    "slipReapply": 0.08,
    "minSpeed": 1.5,
-   "releaseTau": 0.03,
    "reapplyRate": 25
   },
-  "springFillTau": 0.3,
-  "springVentTau": 0.15,
   "springFullBar": 0.5
  },
  "ELECTRICS": {

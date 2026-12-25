@@ -6,7 +6,8 @@ import DriveControls from './ui/DriveControls.tsx'
 import DriveReadouts from './ui/DriveReadouts.tsx'
 import { useDrive } from './sim/driveStore.ts'
 import { driveRole } from './scene/driveRole.ts'
-import { AirRig, DrivelineRig, EngineRig, GearboxRig, SuspensionRig } from './scene/BenchRig.tsx'
+import { AirRig } from './scene/AirRig.tsx'
+import { DrivelineRig, EngineRig, GearboxRig, SuspensionRig } from './scene/BenchRig.tsx'
 import { SteeringRig } from './scene/SteeringRig.tsx'
 import { airRole, AIR_LOOKS, drivelineRole, DRIVELINE_LOOKS, engineRole, ENGINE_LOOKS, gearboxRole, GEARBOX_LOOKS, steeringRole, STEERING_LOOKS, suspensionRole, SUSPENSION_LOOKS } from './scene/benchRoles.ts'
 import { AirControls, DrivelineControls, GearboxControls, SuspensionControls } from './ui/BenchControls.tsx'
@@ -45,6 +46,6 @@ export const views: WorkingView[] = [
     blurb: 'over a ramp and a twist ramp: axles, beams and springs', store: suspensionView.useStore,
     role: suspensionRole, looks: SUSPENSION_LOOKS, wide: ['all'], Rig: SuspensionRig, Controls: SuspensionControls, Readouts: SuspensionReadouts },
   { id: 'air', label: 'Air and brakes', short: 'Air', leave: 'Leave air and brakes view', icon: icon('brakes'), group: 'chassis',
-    blurb: 'compressor, tanks, chambers and spring brakes, pressures live', store: airView.useStore,
+    blurb: 'from the compressor to the shoes: every pipe lit by its own pressure, with leaks to try', store: airView.useStore,
     role: airRole, looks: AIR_LOOKS, wide: ['all'], Rig: AirRig, Controls: AirControls, Readouts: AirReadouts },
 ]

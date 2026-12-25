@@ -136,6 +136,7 @@ export class Air {
   get pumped() { return this.s[PUMPED] }
   /** A leak from circuit c, bar·l a second (0 for none). */
   setLeak(c: number, rate: number) { this.s[LEAK + c] = Math.max(0, rate) }
+  leak(c: number) { return this.s[LEAK + c] }
 
   // ---- Users ----------------------------------------------------------------------------------------------------------
 

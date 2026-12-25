@@ -13,7 +13,7 @@ export type EngineLook = 'all' | 'cylinders' | 'valves' | 'turbo' | 'clutch' | '
 export type SteeringLook = 'all' | 'wheel' | 'box' | 'pump' | 'axle1' | 'axle2'
 export type GearboxLook = 'all' | 'main' | 'splitter' | 'range' | 'clutch'
 export type DrivelineLook = 'all' | 'transfer' | 'front' | 'bogie'
-export type AirLook = 'all' | 'tanks' | 'front' | 'rear' | 'cab'
+export type AirLook = 'all' | 'tanks' | 'valve' | 'relays' | 'front' | 'rear' | 'brake' | 'cab'
 export type SuspensionLook = 'all' | 'front' | 'bogie' | 'under'
 
 const base: BenchOptions = { assist: Assist.helped, course: 'flat', ballast: 0, startCold: false, crawl: false, torqueLight: true }

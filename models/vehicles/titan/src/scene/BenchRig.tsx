@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Box3, BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Material } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
 import type { RigProps } from '@openteardown/core/views'
 import { COURSE, courseHeight, type Course } from '../sim/bench.ts'
 import { CRAWL_KMH, type BenchView } from '../sim/benchStore.ts'
 import { WHEELS } from '../sim/contracts.ts'
 import { poseQuaternion } from '../sim/pose.ts'
-import { airView, drivelineView, engineView, gearboxView, suspensionView } from '../sim/viewStores.ts'
+import { drivelineView, engineView, gearboxView, suspensionView } from '../sim/viewStores.ts'
 import { TruckPoser } from './truckPose.ts'
 import { useTorqueLight } from './torqueLight.ts'
 
@@ -165,54 +165,6 @@ function RollerRig({ root, pose, view }: RigProps & { view: BenchView<any> }) {
       ))}
     </group>
   )
-}
-
-// ---- Air and brakes: the drums glow with their chambers' air, the tanks with theirs ------------------------------------
-
-export function AirRig({ root, pose }: RigProps) {
-  const lit = useRef<{ mesh: Mesh; wheel: number; original: Material | Material[]; own: MeshStandardMaterial }[]>([])
-  const { active } = useBenchRig(airView, root, pose, {
-    course: false,
-    after: () => {
-      const b = airView.bench()
-      if (!b) return
-      const t = b.truck
-      for (const l of lit.current) {
-        if (l.wheel >= 0) {
-          // A chamber's pressure, 0 to about 8 bar: the drum lit amber, brighter the harder it is pressed.
-          l.own.emissive.setRGB(1, 0.45, 0.05)
-          l.own.emissiveIntensity = Math.min(1, t.brakes.chamber(l.wheel) / 8) * 1.2
-        } else {
-          l.own.emissive.setRGB(0.2, 0.6, 1)
-          l.own.emissiveIntensity = Math.min(1, Math.min(t.air.frontService, t.air.rearService) / 8.5) * 0.5
-        }
-      }
-    },
-  })
-  useEffect(() => {
-    if (!active) return
-    const own: typeof lit.current = []
-    const take = (mesh: Mesh, wheel: number) => {
-      const base = [mesh.material].flat()[0] as MeshStandardMaterial
-      if (!base?.isMeshStandardMaterial) return
-      const m = base.clone()
-      own.push({ mesh, wheel, original: mesh.material, own: m })
-      mesh.material = m
-    }
-    for (let i = 0; i < WHEELS; i++) {
-      root.getObjectByName(`Drum_${(i >> 1) + 1}${i & 1 ? 'R' : 'L'}`)?.traverse((o) => { if ((o as Mesh).isMesh) take(o as Mesh, i) })
-    }
-    root.getObjectByName('AirTanks')?.traverse((o) => { if ((o as Mesh).isMesh) take(o as Mesh, -1) })
-    lit.current = own
-    return () => {
-      for (const l of own) {
-        l.mesh.material = l.original
-        l.own.dispose()
-      }
-      lit.current = []
-    }
-  }, [active, root])
-  return null
 }
 
 // ---- Suspension: the course moves under the truck --------------------------------------------------------------------

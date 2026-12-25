@@ -2,14 +2,17 @@
  * The Titan's brakes (TRUCK.md 2.8, 3.6): air-over drum brakes on all eight wheels, ABS per wheel, spring brakes on
  * axles 3 and 4 with the hand valve, and the endurance brake stalk blended with the pedal.
  *
- * - **Foot valve:** two circuits, front axles from the front service tank, rear from the rear. It asks for a chamber
- *   pressure in proportion to the pedal (8.5 bar floored), never more than the circuit's tank holds.
+ * - **Foot valve,** in two parts, front axles from the front service tank, rear from the rear: each lets air into its signal
+ *   pipe, or out of it, until the pipe's pressure is in proportion to the pedal (8.5 bar floored; never more than the tank's).
+ * - **Relay valves,** one a circuit near its axles: each feeds its wheels' pipes straight from the tank through a wide opening, or
+ *   lets them out, until they are at the signal's pressure. So the long pipes carry only a signal and the far wheels do not wait.
  * - **Blending** (provisional): over the pedal's first 15 % the engine brake comes in stage by stage (exhaust brake, then
  *   three cylinders, then six, as the stalk would); the service brakes answer only the travel past it. When the engine
  *   brake cannot act (clutch down, accelerator touched, revs under 900, engine off) the service brakes answer the pedal
  *   from the start. The stalk's own setting is the least: the pedal only adds. Can be switched off (`blendEnabled`).
- * - **Chambers:** each wheel's pressure chases its demand with a lag (time constant 0.1 s: about 0.3 s to full). Filling
- *   one takes air from its circuit (air.ts `take`): its volume times the pressure it rises by; letting go vents it.
+ * - **Chambers:** each fills from its circuit's pipe through its ABS valve and empties back the same way, out at the relay. The
+ *   lag is these openings and volumes (spec BRAKES.valves), nothing else: about 0.3 s from the pedal to full braking. All the air
+ *   comes out of the circuit's tank (air.ts `take`) and goes out at the relay, the foot valve or an ABS valve (`vented`).
  * - **Torque:** in proportion to the chamber's pressure past the return springs' 0.3 bar (18 kN·m at 8 bar), times the
  *   drum's fade. Applied each driveline sub-step as friction (contracts `addFriction`), so it stops a wheel and holds it.
  * - **Drums:** the brake's work heats each drum (22.5 kJ/K); it cools towards the air, faster as it turns. Above 300 °C
@@ -18,7 +21,7 @@
  *   spun up (under 8 %) reapplies in pulses until it has caught the demand. It stands down below 1.5 m/s so the truck can
  *   stop. Can be switched off (`absEnabled`).
  * - **Spring brakes** on axles 3 and 4: a strong spring in each chamber puts the brake on; air from the parking circuit
- *   through the hand valve holds it off. Released (valve 0) the chambers fill to the parking tank's pressure; applied
+ *   through the hand valve and their own relay holds it off. Released (valve 0) the chambers fill to the parking tank's pressure; applied
  *   (valve 1) they vent. Between, the valve grades it (an emergency brake). The spring's torque grows as the chamber
  *   empties: none above 5.5 bar, all of it (9 kN·m) below 0.5. So when the parking circuit falls below 5.5 bar the
  *   spring brakes come on by themselves. Anti-compounding: on a drum the larger of service and spring force acts, not
@@ -72,6 +75,12 @@ export function brakeTorqueAt(bar: number) {
   return (BRAKES.torqueAt8Bar * Math.max(0, bar - BRAKES.pushout)) / (BRAKES.fullBar - BRAKES.pushout)
 }
 
+/** Air through an opening of size `k` (bar·l a second a bar), from a higher to a lower pressure, bar: in proportion to the drop
+ *  until the flow chokes at about half the upstream pressure (absolute), then to that alone. */
+export function through(k: number, from: number, to: number) {
+  return k * Math.max(0, Math.min(from - to, 0.47 * (from + AIR.atm)))
+}
+
 /** The drums' friction share at a temperature, °C. */
 export function drumFade(celsius: number) {
   if (celsius <= BRAKES.fadeStart) return 1
@@ -122,7 +131,11 @@ const BLEND_ON = 52 // setting: blending enabled
 const ABS_CYCLES = 53
 const HEAT = 54 // J into the drums so far
 const ABS_SAID = 55 // ABS reported in this stop
-const SIZE = 56
+const SIGNAL = 56 // 2: the foot valve's pipes to the relays, bar
+const LINE = 58 // 2: the relays' pipes to the ABS valves, bar
+const PARK_SIGNAL = 60 // the hand valve's pipe to the spring brakes' relay, bar
+const VENTED = 61 // 2: bar·l let out of each service circuit's pipes and chambers so far
+const SIZE = 63
 
 const R = TYRE.rollingRadius
 const AMBIENT = CLUTCH.ambientC
@@ -150,6 +163,7 @@ export class Brakes {
     s.fill(0)
     for (let i = 0; i < WHEELS; i++) s[DRUM + i] = AMBIENT
     for (let j = 0; j < 4; j++) s[SPRING + j] = parked ? 0 : springBar
+    s[PARK_SIGNAL] = parked ? 0 : springBar
     s[ABS_ON] = 1
     s[BLEND_ON] = 1
     s[SPRING_LAMP] = parked || springShare(springBar) > 0 ? 1 : 0
@@ -191,6 +205,18 @@ export class Brakes {
   get service() { return this.s[SERVICE] }
   /** The foot valve's pressure for the front (0) or rear (1) circuit, bar. */
   demand(circuit: number) { return this.s[DEMAND + circuit] }
+  /** The signal pipe from the foot valve to a circuit's relay; that relay's pipes to its wheels; the hand valve's signal, bar. */
+  signal(circuit: number) { return this.s[SIGNAL + circuit] }
+  line(circuit: number) { return this.s[LINE + circuit] }
+  get parkSignal() { return this.s[PARK_SIGNAL] }
+  /** Air in a service circuit's pipes and chambers now, and let out of them so far, bar·l. */
+  held(circuit: number) {
+    const s = this.s, w = circuit * REAR
+    let n = s[SIGNAL + circuit] * BRAKES.valves.signal[circuit] + s[LINE + circuit] * BRAKES.valves.line[circuit]
+    for (let i = w; i < w + REAR; i++) n += s[CH + i] * AIR.use.serviceChamber
+    return n
+  }
+  vented(circuit: number) { return this.s[VENTED + circuit] }
   /** The spring brake lamp: any spring brake has torque. */
   get springLamp() { return this.s[SPRING_LAMP] > 0 }
   /** Heat put into the drums so far, J. */
@@ -216,25 +242,33 @@ export class Brakes {
     s[DEMAND] = Math.min(service * BRAKES.valveFull, pf)
     s[DEMAND + 1] = Math.min(service * BRAKES.valveFull, pr)
 
-    // Service chambers, through each wheel's ABS modulator.
-    const abs = BRAKES.abs
+    // The foot valve's two parts, then each circuit's relay (from the tank; the pipes at the signal's pressure).
+    const V = BRAKES.valves
+    for (let c = 0; c < 2; c++) {
+      s[SIGNAL + c] = this.valve(h, s[SIGNAL + c], s[DEMAND + c], V.signal[c], V.foot, V.footOut, air, c)
+      s[LINE + c] = this.valve(h, s[LINE + c], s[SIGNAL + c], V.line[c], V.relay, V.relayOut, air, c)
+    }
+
+    // Service chambers, through each wheel's ABS valve.
+    const abs = BRAKES.abs, volume = AIR.use.serviceChamber
     const absOn = s[ABS_ON] > 0
-    const lag = Math.min(1, h / BRAKES.lag)
-    const vent = Math.min(1, h / abs.releaseTau)
     let anyAbs = false
     let braking = false
+    // Every wheel draws on its pipe as it was at the step's start, a quarter of it each: left and right stay alike to the bit.
+    const line0 = s[LINE], line1 = s[LINE + 1]
+    let flow0 = 0, flow1 = 0
     for (let w = 0; w < WHEELS; w++) {
-      const circuit = w < REAR ? Circuit.serviceFront : Circuit.serviceRear
-      const tank = circuit === Circuit.serviceFront ? pf : pr
-      const target = s[DEMAND + (w < REAR ? 0 : 1)]
-      if (target > BRAKES.pushout) braking = true
+      const c = w < REAR ? 0 : 1
+      const target = c === 0 ? line0 : line1
+      const pipe = V.line[c] / 4, even = (volume * pipe) / (volume + pipe)
+      if (s[DEMAND + c] > BRAKES.pushout) braking = true
       const v = ground[w]
       const speed = Math.abs(v)
       const slip = speed > 0.1 ? (speed - Math.sign(v) * omega[w] * R) / speed : 0
       s[SLIP + w] = slip
       let mode = s[MODE + w]
       const p0 = s[CH + w]
-      if (!absOn || speed < abs.minSpeed || target < BRAKES.pushout) mode = AbsMode.off
+      if (!absOn || speed < abs.minSpeed || s[DEMAND + c] < BRAKES.pushout) mode = AbsMode.off
       else if (slip > abs.slipRelease) {
         if (mode !== AbsMode.release) s[ABS_CYCLES]++
         mode = AbsMode.release
@@ -244,17 +278,28 @@ export class Brakes {
       s[MODE + w] = mode
       if (mode !== AbsMode.off) anyAbs = true
 
-      let p = p0
-      if (mode === AbsMode.release) p -= p * vent
-      else if (mode === AbsMode.reapply) p += target > p ? Math.min((target - p) * lag, abs.reapplyRate * h) : (target - p) * lag
-      else if (mode === AbsMode.hold) { if (target < p) p += (target - p) * lag } // easing off always lets air go
-      else p += (target - p) * lag
-      if (p > p0) {
-        if (p > tank) p = Math.max(p0, tank)
-        p = p0 + air.take(circuit, AIR.use.serviceChamber, p - p0) / AIR.use.serviceChamber
+      if (mode === AbsMode.release) {
+        const out = Math.min(p0 * volume, through(V.absOut, p0, 0) * h)
+        s[CH + w] = p0 - out / volume
+        s[VENTED + c] += out
+      } else if (target > p0) {
+        if (mode === AbsMode.hold) continue
+        // Into the chamber: no more than evens the two out, nor (in ABS's pulses) faster than it lets it rise.
+        let q = Math.min(through(V.abs, target, p0) * h, (target - p0) * even)
+        if (mode === AbsMode.reapply) q = Math.min(q, abs.reapplyRate * h * volume)
+        s[CH + w] = p0 + q / volume
+        if (c === 0) flow0 -= q
+        else flow1 -= q
+      } else {
+        // Easing off always lets air go, back through the valve to the relay.
+        const q = Math.min(through(V.abs, p0, target) * h, (p0 - target) * even)
+        s[CH + w] = p0 - q / volume
+        if (c === 0) flow0 += q
+        else flow1 += q
       }
-      s[CH + w] = p
     }
+    s[LINE] = line0 + flow0 / V.line[0]
+    s[LINE + 1] = line1 + flow1 / V.line[1]
     if (anyAbs && !s[ABS_SAID]) {
       s[ABS_SAID] = 1
       this.raise(BrakeEvent.absOn)
@@ -263,16 +308,14 @@ export class Brakes {
     // Spring chambers: filled from the parking circuit through the hand valve, or vented.
     const park = Math.min(1, Math.max(0, i.park))
     const pp = air.pressure(Circuit.parking)
-    const want = (1 - park) * pp
-    const fill = Math.min(1, h / BRAKES.springFillTau), drain = Math.min(1, h / BRAKES.springVentTau)
+    s[PARK_SIGNAL] = this.valve(h, s[PARK_SIGNAL], (1 - park) * pp, V.parkSignal, V.foot, V.footOut, air, Circuit.parking)
+    const want = Math.min(s[PARK_SIGNAL], pp)
     let springOn = false
     for (let j = 0; j < 4; j++) {
-      const p0 = s[SPRING + j]
-      let p = p0 + (want - p0) * (want > p0 ? fill : drain)
-      if (p > p0) {
-        if (p > pp) p = Math.max(p0, pp)
-        p = p0 + air.take(Circuit.parking, AIR.use.springChamber, p - p0) / AIR.use.springChamber
-      }
+      const p0 = s[SPRING + j], size = AIR.use.springChamber
+      let p = p0
+      if (want > p0) p = p0 + air.take(Circuit.parking, size, Math.min(want - p0, (through(V.springIn, pp, p0) * h) / size)) / size
+      else p = p0 - Math.min(p0 - want, (through(V.springOut, p0, 0) * h) / size)
       s[SPRING + j] = p
       if (springShare(p) > 0) springOn = true
     }
@@ -312,6 +355,20 @@ export class Brakes {
     s[HEAT] += power * h
     const cooling = BRAKES.cooling + BRAKES.coolingPerSpeed * Math.abs(omega) * R
     s[DRUM + w] += h * (power / BRAKES.heatCapacity - cooling * (s[DRUM + w] - AMBIENT))
+  }
+
+  /**
+   * A valve that holds a pipe (volume l, at pressure p) at `want`: opens it to circuit `c`'s tank below that, to the air above.
+   * The pipe's new pressure.
+   */
+  private valve(h: number, p: number, want: number, volume: number, into: number, out: number, air: Air, c: number) {
+    if (want > p) {
+      const rise = Math.min(want - p, (through(into, air.pressure(c), p) * h) / volume)
+      return p + air.take(c, volume, rise) / volume
+    }
+    const fall = Math.min(p - want, (through(out, p, 0) * h) / volume)
+    if (c !== Circuit.parking) this.s[VENTED + c] += fall * volume
+    return p - fall
   }
 
   private raise(e: number) {
