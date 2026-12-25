@@ -1,0 +1,285 @@
+{
+  "kind": "phone-lap",
+  "version": 1,
+  "date": "2026-12-24T15:08:09.000Z",
+  "device": {
+    "name": "CPH2737",
+    "model": "CPH2737",
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36",
+    "platform": "Android",
+    "cores": 8,
+    "memoryGb": 8,
+    "screen": [
+      928,
+      423
+    ],
+    "pixelRatio": 2.9750001430511475,
+    "touch": true,
+    "chip": "Mali-G615 MC6"
+  },
+  "graphics": {
+    "choice": "full",
+    "level": "full",
+    "canvas": [
+      1855,
+      844
+    ],
+    "dpr": 0.75,
+    "calls": 124,
+    "triangles": 1530608
+  },
+  "speed": 30,
+  "whole": {
+    "frames": 9716,
+    "mean": 23.22,
+    "p50": 16.6,
+    "p95": 49.8,
+    "p99": 82.8,
+    "worst": 281.8,
+    "over33": 931,
+    "over50": 422
+  },
+  "busy": 7.74,
+  "roads": [
+    {
+      "name": "hill_climb",
+      "stats": {
+        "frames": 1301,
+        "mean": 24.8,
+        "p50": 22,
+        "p95": 66,
+        "p99": 98.9,
+        "worst": 209.1,
+        "over33": 218,
+        "over50": 129
+      },
+      "firstSecondWorst": 253
+    },
+    {
+      "name": "switchbacks_link",
+      "stats": {
+        "frames": 46,
+        "mean": 18.17,
+        "p50": 11.1,
+        "p95": 33,
+        "p99": 66,
+        "worst": 66,
+        "over33": 2,
+        "over50": 1
+      },
+      "firstSecondWorst": 44.1
+    },
+    {
+      "name": "switchbacks",
+      "stats": {
+        "frames": 947,
+        "mean": 19.92,
+        "p50": 11.1,
+        "p95": 44,
+        "p99": 55,
+        "worst": 77,
+        "over33": 79,
+        "over50": 31
+      },
+      "firstSecondWorst": 55.1
+    },
+    {
+      "name": "forest_trail",
+      "stats": {
+        "frames": 1527,
+        "mean": 26.39,
+        "p50": 16.6,
+        "p95": 55.1,
+        "p99": 82.9,
+        "worst": 99.5,
+        "over33": 217,
+        "over50": 90
+      },
+      "firstSecondWorst": 66
+    },
+    {
+      "name": "ridge_descent",
+      "stats": {
+        "frames": 1261,
+        "mean": 21.76,
+        "p50": 16.6,
+        "p95": 33.3,
+        "p99": 66.3,
+        "worst": 82.9,
+        "over33": 62,
+        "over50": 22
+      },
+      "firstSecondWorst": 49.7
+    },
+    {
+      "name": "rock_garden",
+      "stats": {
+        "frames": 128,
+        "mean": 25.9,
+        "p50": 16.6,
+        "p95": 49.7,
+        "p99": 82.9,
+        "worst": 149.2,
+        "over33": 8,
+        "over50": 3
+      },
+      "firstSecondWorst": 49.7
+    },
+    {
+      "name": "west_link",
+      "stats": {
+        "frames": 438,
+        "mean": 26.03,
+        "p50": 16.6,
+        "p95": 66.2,
+        "p99": 66.4,
+        "worst": 99.5,
+        "over33": 55,
+        "over50": 25
+      },
+      "firstSecondWorst": 99.5
+    },
+    {
+      "name": "pothole_lane",
+      "stats": {
+        "frames": 299,
+        "mean": 25.69,
+        "p50": 16.6,
+        "p95": 49.8,
+        "p99": 82.9,
+        "worst": 182.4,
+        "over33": 32,
+        "over50": 13
+      },
+      "firstSecondWorst": 82.9
+    },
+    {
+      "name": "town_north",
+      "stats": {
+        "frames": 280,
+        "mean": 12.9,
+        "p50": 8.3,
+        "p95": 24.9,
+        "p99": 33.2,
+        "worst": 41.4,
+        "over33": 2,
+        "over50": 0
+      },
+      "firstSecondWorst": 33.1
+    },
+    {
+      "name": "town_south",
+      "stats": {
+        "frames": 192,
+        "mean": 18.13,
+        "p50": 16.6,
+        "p95": 33.1,
+        "p99": 49.8,
+        "worst": 49.8,
+        "over33": 3,
+        "over50": 0
+      },
+      "firstSecondWorst": 33.2
+    },
+    {
+      "name": "town_west",
+      "stats": {
+        "frames": 187,
+        "mean": 17.9,
+        "p50": 16.6,
+        "p95": 33.1,
+        "p99": 33.2,
+        "worst": 33.2,
+        "over33": 0,
+        "over50": 0
+      },
+      "firstSecondWorst": 49.8
+    },
+    {
+      "name": "town_east",
+      "stats": {
+        "frames": 189,
+        "mean": 17.89,
+        "p50": 16.6,
+        "p95": 33.2,
+        "p99": 49.7,
+        "worst": 49.8,
+        "over33": 3,
+        "over50": 0
+      },
+      "firstSecondWorst": 49.7
+    },
+    {
+      "name": "town_link",
+      "stats": {
+        "frames": 486,
+        "mean": 23.9,
+        "p50": 16.6,
+        "p95": 49.8,
+        "p99": 66.3,
+        "worst": 82.9,
+        "over33": 46,
+        "over50": 15
+      },
+      "firstSecondWorst": 66.3
+    },
+    {
+      "name": "straight_link_W",
+      "stats": {
+        "frames": 147,
+        "mean": 21.31,
+        "p50": 16.6,
+        "p95": 49.7,
+        "p99": 66.2,
+        "worst": 66.3,
+        "over33": 8,
+        "over50": 2
+      },
+      "firstSecondWorst": 66.3
+    },
+    {
+      "name": "long_straight",
+      "stats": {
+        "frames": 1564,
+        "mean": 20.88,
+        "p50": 16.6,
+        "p95": 33.3,
+        "p99": 49.8,
+        "worst": 83,
+        "over33": 77,
+        "over50": 10
+      },
+      "firstSecondWorst": 66.3
+    },
+    {
+      "name": "straight_link_E",
+      "stats": {
+        "frames": 439,
+        "mean": 23.67,
+        "p50": 16.6,
+        "p95": 49.7,
+        "p99": 66.4,
+        "worst": 99.4,
+        "over33": 35,
+        "over50": 17
+      },
+      "firstSecondWorst": 49.7
+    },
+    {
+      "name": "slalom",
+      "stats": {
+        "frames": 285,
+        "mean": 41.84,
+        "p50": 33.1,
+        "p95": 124.2,
+        "p99": 215.5,
+        "worst": 281.8,
+        "over33": 84,
+        "over50": 64
+      },
+      "firstSecondWorst": 66.3
+    }
+  ],
+  "soak": [],
+  "seconds": 238.17
+}

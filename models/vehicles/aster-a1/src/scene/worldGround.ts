@@ -85,13 +85,21 @@ export async function groundMaterials(manifest: WorldManifest, atmosphere: Atmos
 ${full ? '#define FULL' : ''}
 ${pieces ? '#define PIECES' : ''}
 ${rough ? '#define ROUGH' : ''}
+${pieces ? '' : '#define TERRAIN'}
 `
     material.onBeforeCompile = (shader) => {
       island.shade(shader)
       Object.assign(shader.uniforms, uniforms)
-      shader.vertexShader = replace(replace(shader.vertexShader, '#include <common>', `#include <common>
+      let v = replace(replace(shader.vertexShader, '#include <common>', `#include <common>
 ${defines}${VERTEX_HEAD}`), '#include <project_vertex>', `#include <project_vertex>
 ${VERTEX}`)
+      if (!pieces) {
+        v = replace(v, '#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+${MORPH_NORMAL}`)
+        v = replace(v, '#include <begin_vertex>', `#include <begin_vertex>
+transformed.y = mix( transformed.y, _mz, tK );`)
+      }
+      shader.vertexShader = v
       let f = replace(shader.fragmentShader, '#include <common>', `#include <common>
 ${defines}${HEAD}`)
       // After IslandMap.shade, whose functions this uses.
@@ -100,6 +108,8 @@ ${FUNCTIONS}
 void main() {`)
       f = replace(f, '#include <map_fragment>', 'ground();\ndiffuseColor.rgb = gAlbedo;')
       f = replace(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      // The land's per-chunk colour is its blend (MORPH_NORMAL), not a colour.
+      if (!pieces) f = replace(f, '#include <color_fragment>', '')
       f = replace(f, '#include <normal_fragment_maps>', 'normal = normalize( normalMatrix * gShape );')
       f = replace(f, 'directLight.color *= islandSun( vIsland );', 'directLight.color *= islandSun( vIsland ) * gSunlit;')
       // The sky a road mirrors fades out with the road, so its verge is lit as the land is.
@@ -140,7 +150,24 @@ varying vec4 vKind;
 #ifdef ROUGH
 attribute vec4 _detail;
 varying vec4 vDetail;
+#endif
+#ifdef TERRAIN
+attribute float _mz;            // the next level's height here (the chunk's units)
+attribute vec3 _mn;             // and its normal
+float tK;
 #endif`
+
+/**
+ * The land's blend into its next level: how far the whole chunk has gone, from the batch's colour for it (worldTerrain.ts,
+ * terrainMorph.ts morphWeight).
+ */
+const MORPH_NORMAL = /* glsl */ `
+#ifdef USE_BATCHING_COLOR
+tK = getBatchingColor( getIndirectIndex( gl_DrawID ) ).r;
+#else
+tK = 0.0;
+#endif
+objectNormal = normalize( mix( objectNormal, _mn, tK ) );`
 
 const VERTEX = /* glsl */ `
 vShape = objectNormal;

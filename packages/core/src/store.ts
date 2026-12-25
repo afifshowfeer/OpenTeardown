@@ -25,6 +25,12 @@ interface State {
   /** A click on empty space: a part that jumped out goes back; otherwise the open assembly closes. */
   back: (index: Index) => void
   reset: () => void
+  /**
+   * The canvas's pixel ratio as a view with a world of its own wants it (its dynamic resolution), or null: the screen's, 1 to 2.
+   * The canvas takes it from here, so a re-render of the viewer (a pointer move, a hover) cannot put the screen's back.
+   */
+  canvasDpr: number | null
+  setCanvasDpr: (dpr: number | null) => void
 }
 
 export const useStore = create<State>((set) => ({
@@ -34,6 +40,8 @@ export const useStore = create<State>((set) => ({
   hoveredPart: null,
   exploded: false,
   resetCount: 0,
+  canvasDpr: null,
+  setCanvasDpr: (canvasDpr) => set({ canvasDpr }),
   drawing: false,
   toggleDrawing: () => set((state) => ({ drawing: !state.drawing })),
   partsHidden: true,

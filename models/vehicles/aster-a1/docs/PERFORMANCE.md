@@ -183,3 +183,151 @@ everywhere.
 corner's own motion, the wheels' spin and the engine's flywheel; the engine's work is the drivetrain's own sum, every step
 (on the rev limiter the frame's last step alone counted nothing). New recordings saved before a change to the simulation's
 state go to `docs/bugs/fixed/`, where `tests/void.test.ts` plays them and wants no event.
+
+## 8. Phase 5 of the physics and performance revamp: nothing seen building (2026-12-24)
+
+`PERF_PHYSICS_REVAMP.md` phase 5, lane B, branch `feature/perf-streaming`. All of it is drawing: the map, the roads, the
+physics and the world export are untouched, and nothing needs a world rebuild.
+
+**What changed**
+
+| | Where | What |
+|---|---|---|
+| Land blends between levels | `src/scene/terrainMorph.ts`, `worldTerrain.ts`, `worldGround.ts` (TERRAIN) | Each chunk's vertices carry the next level's height and normal there (read off the coarser chunk's own triangles). Past the outer edge of its band, a chunk slides **as a whole** towards the next level over 30 % of the band's own width (level 0: 24 to 31.2 m, 1: 96 to 117.6 m, 2: 240 to 283 m, 3: 480 to 552 m), and switches once it is drawn exactly as that level. Inside its band a chunk is drawn exactly as before; past it, part-way, i.e. finer than before, never coarser. The weight goes to the shader as the chunk's batch colour (no extra draw, no uniform per chunk); the plants and rocks standing on the land follow it (`worldScatter.ts standOff`). *Provisional:* the 30 %. |
+| Pages by time of arrival | `worldTerrain.ts` | Each level 0/1 page is asked for when the camera, going as it goes (velocity smoothed over 0.3 s), will need it within 4 s, or is within 40 m of needing it, soonest first (a priority queue, 3 at once); a level 0 page asks for its level 1 page first. |
+| The start's land before the loading screen goes | `World.tsx` (warm-up `land`), `worldTerrain.ts startReady` | The loading screen waits until every chunk within level 1's band is at its level (at most 15 s on a slow network). |
+| Pages kept | `worldTerrain.ts keptPages`, `apps/explorer/serviceWorker.js` | Decoded pages kept by least recent use, 32 / 20 / 12 per level by `navigator.deviceMemory` (8, 4, less GB). The service worker answers world files from its cache and checks each against the network once while it runs (it checked again on every fetch, downloading a page driven past twice in the background while the next pages waited). |
+| Work within a frame's budget | `worldTerrain.ts tick` | A page's blend targets are worked out a chunk at a time, at most 2 ms a frame (12 ms behind the loading screen). Decoding stays in Draco's workers. Nothing streamed later needs a new shader: every page uses the materials compiled in the warm-up. |
+| Sights cross-fade | `worldSights.ts` | A sight changing version (near, middle, far) fades over 0.45 s: the old and new copies drawn together with complementary dither patterns (an ordered 4 x 4 pattern), so the pair is never seen through. |
+| The sky and the sea to the horizon | `worldSky.ts`, `views.ts`, `PictureInPicture.tsx` | What showed from the summit: the camera saw only 2.5 km, so the sea (and everything) ended in a line about 4 degrees below level, with the fog's flat colour above it up to where the sky picture starts. Now: the camera sees 20 km, the sea runs to 20 km (the air has hidden it by 8 to 10 km from the top), the sky reaches down to the true horizon for the eye's height (`horizonDip`: 0.39 degrees from 150 m), and the coarsest land is drawn over the whole island. The sea's reflection map is the same sky with the haze carrying on below the horizon, so reflections have no edge either (a mirror at sea level has no dip). |
+| Not done | | The thinned copies of objects far away (Medium from 60 m, Light from 30 m; none on Full) still switch without a fade: a dither there needs `discard` in the road, ground and building materials, which turns off early depth testing on phones' tile-based chips for every one of those draws. Measured below; left for phase 7, on a real phone's chip. *Provisional.* |
+
+**Tools added**
+
+- `docs/performance/switchpop.mjs`: with the clock held, forces the chunk in view nearest its switch to its next level and
+  counts the pixels that change (what a switch shows).
+- `docs/performance/slowlap.mjs`: records the lap as Chrome draws it (its screencast, every frame, real streaming) with every
+  level switch in view logged, and writes a player (`index.html`) to watch it at a quarter speed or frame by frame.
+- `docs/revamp/diff.mjs`: two folders of pictures compared pixel by pixel (share over a tolerance of 2, largest, red maps).
+- `lap.mjs`: judges level switches against the world's own bands (so a build drawing past them is judged like one that
+  does not), counts switches made before a chunk had blended all the way, and gives worst frames after 2 s on a road.
+- `chrome.mjs`: a "Slow 4G" network, the service worker bypassed when the network is slowed (its own fetches were not slowed),
+  and browser events (`on`). `capture.mjs --still` writes PNG.
+
+**Figures, production builds, `main` (a6840f8, port 5298) and this branch (5297) taken in turn**, `lap.mjs --switches --speed 44`
+(160 km/h, section 3's target), network slowed, cache off, service worker bypassed:
+
+| Fast 4G | mean | 99th percentile | worst | frames with land in view coarser than its band | switches that can show (after 2 s on a road) |
+|---|---|---|---|---|---|
+| Full, `main` | 3.4 ms | 7.4 ms | 64 ms | 14.5 % | all 3,127 (no blending) |
+| Full, branch | 3.5 ms | 7.4 ms | 58 ms | **0 %** | **0** of 3,416 |
+| Medium (built-in chip), `main` | 7.8 ms | 15.7 ms | 33 ms | 13.0 % | all 3,122 |
+| Medium, branch | 7.9 ms | 15.0 ms | 28 ms | **0 %** | **0** of 3,423 |
+| Phone emulation (Light), `main` | 26.1 ms | 48.8 ms | 84 ms | 5.7 % | all 3,140 |
+| Phone emulation, branch | 23.7 ms | 49.6 ms | 101 ms | **0 %** | **0** of 3,433 |
+
+| Slow 4G (one run earlier, before the last two savings below) | mean | 99th percentile | worst | coarser than its band |
+|---|---|---|---|---|
+| Full, `main` / branch | 2.8 / 2.9 ms | 6.5 / 6.9 ms | **1,188** / 85 ms | 47.9 % / 12.0 % |
+| Medium, `main` / branch | 7.4 / 7.6 ms | 14.5 / 14.7 ms | 29 / 30 ms | 47.7 % / 9.6 % |
+| Phone emulation, `main` / branch | 21.6 / 26.7 ms | 41.7 / 45.1 ms | 138 / 90 ms | 39.1 % / 13.2 % |
+
+- The phone emulation swings from run to run (`main` 15.9 ms in one run, 26.1 in the next, with other work on the laptop); only
+  pairs taken in turn compare. In the run before, Fast 4G: `main` 15.9 ms, branch 16.5.
+- On Slow 4G the phone is slower on the branch partly because it draws what `main` leaves out (the fine land, in 87 % of frames
+  against 61 %), partly the terrain's own work while pages keep coming: profiled there, choosing the levels cost 2.6 ms a frame and
+  working out blend targets 1.3 ms. Since then: arrival worked out by a ray against each chunk's reach instead of 16 samples, only
+  for chunks the camera can reach within 4 s; levels chosen every 2 m (the blend still moves every frame); a vertex's own height
+  read off its grid. Measured on the long straight after the ray: 1.06 and 0.97 ms; with half as many choices, about 0.5 ms for the first (not measured again). The Slow 4G laps were not taken again after that (*to do* in phase 7).
+- "Can show": a switch made before the chunk had blended all the way. Every one of them on the branch is in the first 2 s on a
+  road, after the lap jumps there (the whole view changes at once; a player cannot do that, except by Reset).
+- `switchpop.mjs`, 7 switches forced with the clock held: branch 0.000 % of pixels change (largest 0.002 %), `main` 0.656 %
+  (largest 4.5 %, level 0 to 1 on the hill climb).
+- `slowlap.mjs`, the whole lap at 44 m/s on Fast 4G, recorded at 59 frames a second and looked at frame by frame round the nearest
+  switches: nothing moves at a switch. 2,189 switches while driving, all blended all the way.
+- The sky: the five highest places on the island, eight directions each, Full and phone, both builds: `main` shows the sea's end
+  as a line under a flat band in every direction that looks out to sea; the branch shows none.
+- Pictures, `capture.mjs --still`, 35 views against `main`: 0.4 % (town) to 23 % (lighthouse) of pixels differ. The causes, each
+  looked at full size: the clouds move a little with the horizon's dip (the sky reaches down to the true horizon), the sea now
+  runs to the horizon, and land 24 to 31 m (and 96 to 118 m...) away is drawn part-way to the finer level instead of the coarser:
+  on a steep slope that is a different share of rock and grass (the keep and hairpins views), which `main` changes all at once
+  when the car comes within 24 m. *Provisional*: blending inside the band instead drew land coarser than today and moved the
+  plants on it (17 % of the climb view).
+- Thinned object copies (Light, every tile switched at once in five road views): 0.01 to 0.1 % of pixels, small objects far
+  away, as much as one frame of wind.
+
+## 9. Phase 7 of the physics and performance revamp: the phone's graphics chip (2026-12-24)
+
+`PERF_PHYSICS_REVAMP.md` phase 7, lane B, branch `feature/perf-gpu` (phase 5's work carried over, neither committed yet).
+Everything below was checked against phase 5's build by `capture.mjs --still` and is the same picture (see the end).
+
+**The phones (live site, before this phase).** Three phones ran the lap on the deployed site
+(`docs/performance/phone/2026-12-24-live-*.json`): every one is held up by its graphics chip, the processor busy 7 to 12 ms of
+each frame.
+
+| Phone (chip) | Level | Mean | p50 | p99 | Worst | Processor | Canvas drawn |
+|---|---|---|---|---|---|---|---|
+| Oppo Reno 14 (Mali-G615 MC6) | Full (chosen) | 23.2 ms | 16.6 | 82.8 | 282 | 7.7 ms | 1855 x 844 |
+| Samsung S24 Ultra (Adreno 750) | Full (chosen) | 25.1 ms | 16.7 | 66.6 | 5,412 | 7.1 ms | 1664 x 768 |
+| Moto g73 (PowerVR BXM-8-256) | Auto: Light | 109.6 ms | 99.5 | 398 | 863 | 11.8 ms | 1920 x 864 |
+
+What they showed: (1) **dynamic resolution never worked on a phone.** The viewer's canvas was given `dpr={[1, 2]}`, and R3F
+applies that again on every render of the viewer, which re-renders on every pointer move: the first touch put the canvas back
+to twice its CSS pixels and it stayed there once dynamic resolution had stepped down. Every report says 0.75 and every canvas is
+exactly twice the CSS size; the Moto drew 1920 x 864 where Light at its lowest asks for 720 x 324, seven times the pixels. The
+scripted lap in the laptop's phone emulation never touches the screen, so it never showed. (2) The S24's frames come at 16.7,
+33, 50 and 83 ms: uneven, and slower after about two minutes on the road (heat, likely). (3) The Reno's come at multiples of
+11.1 ms: its browser runs the screen at 90 Hz.
+
+**What was changed**
+
+1. **The canvas's pixel ratio is the world's** (`packages/core/src/store.ts` `canvasDpr`, `Viewer.tsx`, `World.tsx`): the canvas
+   takes it from the store, which the world sets, so no re-render puts the screen's back. On the emulated phone the canvas now
+   stays 1266 x 585 through pointer moves (it went to 1688 x 780 before).
+2. **The sun's shadows drawn once** (`src/scene/worldShadow.ts`, decision 14): the land's casters (objects, the plants' shadow
+   copies, on layer 5) go into a cached map 4 m wider each way, in whole texels of the same size, drawn again only when the car has
+   gone 4 m across the sun, a caster has come or gone, or a movable has moved; each frame its window round the car is copied into
+   the sun's map (a depth blit) and only the car, its parts and the sights (layer 6) are drawn on top. Drawn while the car moves, the
+   map sits on a texel grid fixed to the island, so shadow edges no longer crawl; a car at rest gets the plain map exactly as before
+   (`?shadows=live`: the old way; `?shadows=exact`: the plain map again for any offset at all, for pixel comparisons). Shadow pass
+   draws: 14 to 19 → 2. Redrawn once every 4 to 4.5 m (about 7 a second at 30 m/s).
+3. **Far tree pictures in two draws** (`worldImpostor.ts`, `worldScatter.ts`, `worldTextures.ts` `stack`): kinds whose pictures are
+   the same size share one texture array and one instanced mesh (trees: fir, young fir, both broadleaves; small: hedge, gorse, bush):
+   7 draws → 2. `?pictures=apart` draws each kind alone, to compare.
+4. **The sky last** (`worldSky.ts`): it was drawn first and shaded every pixel before the land covered it; on the far plane, drawn
+   after the solid things, it shades only what nothing covers.
+5. **Frame pacer** (`graphics.ts` `FramePacer`, `World.tsx`): the world's own loop draws the screen frames the pacer says: an even
+   60 where the screen allows (120 Hz: every second frame; 90 Hz: every second, 45 a second, provisional), and where even that cannot
+   be held with no sharpness left (on the last level, or one chosen) a steady 30, trying 60 again after 10 s, then 20, 40... A held
+   clock (the tools) draws every frame; `?pace=off` turns it off, and `chrome.mjs` adds that for uncapped runs.
+
+Considered and not done (provisional): near and mid trees by material in one draw (different shapes per kind: needs BatchedMesh,
+which in three r187 has no instanced multi-draw, and the fades would move to a data texture; about 10 draws); precision and
+packed vertex formats (7.4, first in the cut order; the figures above did not point at vertices); depth read-back (none: the only
+depth copies are the shadow blits); the canvas's alpha (in core's Canvas defaults; left).
+
+**What it gained** (production builds, in turn, at most 10 minutes in all; `lap.mjs --roads forest_trail,town_link,rock_garden`)
+
+| | Phase 5's build | This build |
+|---|---|---|
+| Built-in chip, Medium, the chip's own time (`measure.mjs --chip weak --level medium`, two runs each), forest | 12.1 / 10.8 ms | **9.8 / 8.6 ms** |
+| the same, town | 6.0 / 4.6 ms | **3.7 / 4.0 ms** |
+| Draws, forest / town (Medium) | 72 / 104 | **56 / 81** |
+| Draws on the emulated phone (Light), forest / town / meadow / hairpins | 64 / 91 / 67 / 50 | **48 / 68 / 53 / 41** |
+| Medium lap, mean / p99 | 10.7 / 17.9 ms | 10.2 / 23.7 ms (one 228 ms frame; a 2-minute trace of the trail, twice over, found none over 50 ms on this build and an 84 ms one on phase 5's) |
+| Phone emulation (processor slowed 4 times), mean / p99 / worst | 18.1 / 33.8 / 66 ms | 18.5 / 34.4 / 62 ms |
+
+The phone emulation slows only the processor and does not show a graphics chip's work, so it does not move; section 3's phone
+targets (mean 11 ms, p99 20) are the processor's too and are phase 6's. The real phones' figures after this phase are to come
+(`http://<laptop>:5299/?testdrive=yard`, then Settings, Display & sound, Show performance, Run the lap). Full on the graphics card
+and the Slow 4G laps were not taken again (the 10-minute limit).
+
+**Same pictures.** `capture.mjs --still` against phase 5's build, with `?shadows=exact`: 8 views (town, straight, yard, meadow,
+hairpins, trail, forest, mill) largest difference 4 of 255 on 0.001 % of one view, the build's own noise; the bonnet, driver,
+orbit and trackside cameras and picture in picture (3 views each) largest 1 (11 on 0.001 % of one inset); night (3 views)
+largest 1; the emulated phone (4 views) largest 3. Without `exact`, a car settling on its springs (a few microns in 300 frames)
+keeps its map, and a shadow edge moves by a pixel here and there: 0.02 to 0.03 % of the hairpins and trail views. Looked at full size
+and driven: tree shadows on the trail as before, no seams where the map is drawn again.
+
+New tools: `docs/performance/draws.mjs` (every draw call of a frame, by pass and object), `capture.mjs --camera`, `--pip`,
+`--frames`, and the shadow map's redraws in `lap.mjs`.
