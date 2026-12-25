@@ -1,21 +1,19 @@
 /**
- * The contact rule for the truck's body, axles and beams against the ground and solids: a COPY of task 10's rule in the car's
- * vehicle.ts (PERF_PHYSICS_REVAMP decision 5), taken from task 10 phase 1's working tree on 2026-12-24 (mod 2/OpenTeardown-perf,
- * not yet merged). Shared at the join (TRUCK.md phase 5): then this file goes and the truck uses packages/drive's. Until then,
- * when task 10 changes the original, this copy takes the change too (TRUCK.md section 8, "Copies").
+ * The contact rule every vehicle's body, axles and beams meet the ground and solids by (task 10, PERF_PHYSICS_REVAMP decision
+ * 5): shared at the join (TRUCK.md phase 5), from the car's vehicle.ts, where it was written, and the truck's copy of it (which
+ * had kept it word for word). The car and the truck both use this file.
  *
- * Kept as in the car, word for word where it could be: `CONTACT` (the budgets and the push-out), `groundTouch` (a face or the
- * ground under the body), `lookAgain` (how long a clear point may be left), `invMass`, and `solidPush` with its helpers (the way
- * out of a box, cylinder, boulder or wall, kept while a point stays in). Only these differ: the module's own state (`sideZ`,
- * `solidWay`, `solidWas` in the car) is the one object `SOLID`, so the chassis can set it; `length2` and `length3` are here;
- * the car-only buffers (`cf`, `hullAt`, the clear-out's reach) are left out. The forces (`contactForces` in the car) are in
- * chassis.ts, as the truck has more than one body. No 3D code; nothing here allocates.
+ * `CONTACT` (the budgets and the push-out), `groundTouch` (a face or the ground under the body), `lookAgain` (how long a clear
+ * point may be left), `invMass`, and `solidPush` with its helpers (the way out of a box, cylinder, boulder, wall or hull, kept
+ * while a point stays in). The state `solidPush` reads is the one object `SOLID` (three module variables in the car before):
+ * whoever calls it sets `SOLID.sideZ` at the start of its contact search, and `SOLID.way` and `SOLID.was` per point. The forces
+ * are each vehicle's own (`contactForces` in the car, chassis.ts in the truck). No 3D code; nothing here allocates.
  */
 
-import type { Ground, HullSolid, Solid } from '@openteardown/drive/world/ground.ts'
+import type { Ground, HullSolid, Solid } from '../world/ground.ts'
 
-export const length2 = (x: number, y: number) => Math.sqrt(x * x + y * y)
-export const length3 = (x: number, y: number, z: number) => Math.sqrt(x * x + y * y + z * z)
+import { length2, length3 } from '../world/lengths.ts'
+export { length2, length3 }
 
 /**
  * One rule for every contact of the body, the ground's and the solids' (task 10 phase 1; PERF_PHYSICS_REVAMP decision 5).
@@ -203,7 +201,6 @@ export const push = new Float64Array(9)
 export function solidPush(s: Solid, px: number, py: number, pz: number, cx: number, cy: number): boolean {
   push[3] = 0
   push[6] = -1
-  if (s.shape === 'hull') return hullPush(s, px, py, pz, cx, cy)
   if (s.shape === 'ellipsoid') {
     const [ex, ey, ez] = s.centre
     const [a, b, c] = s.radii
@@ -329,6 +326,7 @@ export function solidPush(s: Solid, px: number, py: number, pz: number, cx: numb
     return true
   }
   // Wall: a polyline with a thickness.
+  if (s.shape === 'hull') return hullPush(s, px, py, pz, cx, cy)
   const pts = s.points
   const half = s.thickness / 2
   let found = false

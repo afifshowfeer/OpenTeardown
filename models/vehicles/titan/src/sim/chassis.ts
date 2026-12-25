@@ -36,7 +36,7 @@ import { bogie } from './bogie.ts'
 import { rearSpring } from './leafSpring.ts'
 import {
   CONTACT, SOLID, groundTouch, invMass, length2, length3, lookAgain, push, solidPush, touch,
-} from './contact.ts'
+} from '@openteardown/drive/sim/contact.ts'
 import { CONTACT_BODIES, CONTACT_PARTS, CONTACT_PART_OF, CONTACT_POINTS } from './contactPoints.ts'
 import {
   AXLES, StateLayout, WHEELS,
