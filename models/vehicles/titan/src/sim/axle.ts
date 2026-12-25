@@ -78,6 +78,13 @@ export function seatRate(s: AxleState, a: number, x: number) {
  * (the spring's give in `give[i]`, i the wheel index), the rubber bump stop and the rebound strap; each damper; the anti-roll
  * bar. Into `out`.
  */
+/** The roll stop's torque on front axle a (SUSPENSION.frontRollStop): the seats' stop law at the seat's distance past the limit. */
+function rollStop(s: AxleState, a: number, xs: number) {
+  const r = s.roll[a], sg = r < 0 ? -1 : 1
+  const past = (Math.abs(r) - (SUSPENSION.frontRollStop * Math.PI) / 180) * xs
+  return past > 0 ? -sg * stopForce(past, sg * s.rollRate[a] * xs) * xs : 0
+}
+
 export function frontAxle(a: number, s: AxleState, preload: Float64Array, give: Float64Array, h: number, out: SeatForces) {
   const xs = AXLE.seatX[a], xd = AXLE.damperX
   const bump = SUSPENSION.frontBump, rebound = SUSPENSION.frontRebound
@@ -95,7 +102,7 @@ export function frontAxle(a: number, s: AxleState, preload: Float64Array, give: 
     const vd = seatRate(s, a, sg * xd)
     out.damper[i] = vd > 0 ? cb * vd : cr * vd
   }
-  out.bar[a] = -SUSPENSION.frontBar * s.roll[a]
+  out.bar[a] = -SUSPENSION.frontBar * s.roll[a] + rollStop(s, a, xs)
 }
 
 /**
@@ -126,8 +133,8 @@ export function frontPair(s: AxleState, preload: Float64Array, give: Float64Arra
       out.damper[i] = vdmp > 0 ? cb * vdmp : cr * vdmp
     }
   }
-  out.bar[0] = -SUSPENSION.frontBar * s.roll[0]
-  out.bar[1] = -SUSPENSION.frontBar * s.roll[1]
+  out.bar[0] = -SUSPENSION.frontBar * s.roll[0] + rollStop(s, 0, xs)
+  out.bar[1] = -SUSPENSION.frontBar * s.roll[1] + rollStop(s, 1, xs)
 }
 
 /** Count of axles, for loops elsewhere. */

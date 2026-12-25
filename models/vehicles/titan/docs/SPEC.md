@@ -137,6 +137,23 @@ precise enough to build from. The changes are provisional, like everything else 
 | Cooling package | 1.1 m wide, top at 1.85 m: up through the cab floor into both footwells | 0.8 m wide between the rails, top at 1.43 m, under the floor; the fan in a drum shroud; the cab's tunnel 0.1 m longer over it | A cab-over's radiator sits under the cab. |
 | Rear lamp bar | one bar across, over the coupling | two halves, open over the coupling jaw; the plate holder on the right | A trailer's eye can reach the jaw. |
 
+**Changed for the front's articulation** (after phase 12, the looks task; provisional): section 4's 0.5 m block under a front
+wheel, open since phase 6, now passes. Phase 6's sweep had found what it needs; the model now allows it.
+
+| Figure | Before | Now | Why |
+|---|---|---|---|
+| Load-sharing rockers (`CHASSIS.frontRocker`) | built, off | **on**: on each side the two front springs carry one load, free to 0.4 m between their seats | Two independent leaf-sprung axles 1.7 m apart lifted the same side's partner off past a 0.22 m block. |
+| Front travel (`frontBump`, `frontRebound`) | 0.12 / 0.14 m | **0.15 / 0.20 m** (the springs' shape keys drawn to match) | With the rockers, 0.12 m of bump still left the partner at 0; 0.14 m left 0.23 of its load. |
+| Front anti-roll bars (`frontBar`) | 150 kN·m/rad an axle | **50 kN·m/rad** | The stiffer bar lifted the other front wheel (0.19 of its load). |
+| Front roll stop (`frontRollStop`, new) | none: an axle could roll 20° (one seat in bump, the other in rebound) | **9°**, rubber stops on the bar's drop links (the seats' stop law) | Without it the tyres at full lock reached the rails, the engine and the exhaust; the block needs 7.8°. With it a tyre rises less than the old model allowed (0.23 m at the wheel against 0.26). |
+| The rockers (drawn) | none: fixed eyes ahead, shackles behind | a rocker on a bracket under each rail between axle 1's rear eye and axle 2's front eye, a shackle from each end to a spring's eye (`Rocker_L`/`_R`, rig `rocker`; `RockerShackle_*`) | A **stand-in**: it rocks up to 20° (`drawnAngle`) as the seats part by the rocker's travel, the springs' eyes stay put. The real eyes would move by the whole difference (0.38 m on the block), more than any rocker in the 0.3 m between the springs. |
+| Fan shroud | 0.385 m radius | **0.37 m** (blades 0.36) | Axle 1's housing passes under it at full bump. |
+| Gearbox main case | 0.65 m wide, one depth | its right side (x < −0.06 m, only the mainshaft's gears inside) **3 cm shallower** | Axle 2's housing passes under it at full bump. |
+| Bogie mudguards' inner stays | upright, to the guard's top | **slanted out** to the guard's inner lip | With phase 6's beam twist (0.4 m) their tops touched the rails at full articulation (the looks pass's check had run before it). |
+
+Laden, axles 1 and 2 now carry equal loads (the rockers share them): the hand calculation below models the pair as one spring
+midway between the axles.
+
 **Added by phase 12** (provisional):
 
 | Figure | Before | Now | Why |
@@ -187,8 +204,8 @@ Empty: the axle loads of spec.ts (the parts table gives 4962, 4962, 2138, 2138 k
 | Ballast | axle 1, kg | axle 2, kg | axle 3, kg | axle 4, kg | sum, kg | front wheel, kN | rear wheel, kN | front spring, mm | bogie spring, mm | most tyre, mm |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Empty | 4960 | 4960 | 2140 | 2140 | 14200 | 24.3 | 10.5 | 78 | 19 | 22 |
-| Half | 5980 | 6395 | 4913 | 4913 | 22200 | 29.3 | 24.1 | 97 | 62 | 29 |
-| Full | 7026 | 7791 | 7691 | 7691 | 30200 | 34.5 | 37.7 | 117 | 100 | 35 |
+| Half | 6149 | 6149 | 4951 | 4951 | 22200 | 30.2 | 24.3 | 100 | 63 | 27 |
+| Full | 7338 | 7338 | 7762 | 7762 | 30200 | 36.0 | 38.1 | 122 | 101 | 35 |
 
 ### Speed and tractive force in every gear
 
@@ -271,19 +288,19 @@ Springs in series with the tyres for the body; tyres and springs in parallel for
 | Body, full ballast | 1.33 | 0.008 |
 |  | 1.61 | 0.010 |
 | Front axle hop | 9.00 | 0.057 |
-| Front axle tramp (roll) | 9.84 | 0.062 |
+| Front axle tramp (roll) | 9.64 | 0.061 |
 | Rear axle hop (both together) | 8.64 | 0.054 |
 | Rear axles against each other (beam pitch) | 7.66 | 0.048 |
 | Rear axle tramp | 8.89 | 0.056 |
 
 ### Static rollover threshold (tilt table)
 
-Rigid: atan(half track / CG height). Estimate: the body rolls on its springs and tyres about a roll axis near 0.8 m (roll stiffness 761 kN·m/rad for the whole truck), moving its centre of mass outwards; tyre side-wall give not counted.
+Rigid: atan(half track / CG height). Estimate: the body rolls on its springs and tyres about a roll axis near 0.8 m (roll stiffness 594 kN·m/rad for the whole truck), moving its centre of mass outwards; tyre side-wall give not counted.
 
 |  | rigid | with body roll (estimate) | target |
 |---|---|---|---|
-| Empty | 43.4° | 42.8° | ≥ 33° |
-| Full ballast | 31.5° | 25.5° | – |
+| Empty | 43.4° | 42.6° | ≥ 33° |
+| Full ballast | 31.5° | 23.3° | – |
 
 ### Angles and turning
 
@@ -477,19 +494,19 @@ under `perf.lock`), the tests, the fuzz and the drives (`docs/proof/drives.md`).
 | Shift times (Real) | range 0.4 ± 0.1 s; split 0.2 ± 0.05; double clutch 1.0 to 1.8 | range 0.40 s; split 0.20 to 0.22; double clutch 1.00 to 1.73 (phase 2) | pass |
 | 0 to 60 km/h, empty, 8x4 | 20 to 30 s with good shifts | **Real 21.3 s** (from gear 5; 23.0 from gear 3), 0 knocks, 0 refusals; Helped 16.5 s and Automatic 14.6 s are quicker (their shifts take 0.3 to 0.6 s) | pass at Real (*provisional*, the target read as Real: section 3) |
 | Top speed | held at 90 km/h by the limiter | **89.15 km/h** | pass |
-| Hill starts | 40 % empty in L, 8x8; 25 % laden | 40 %: 33.8 m climbed, no roll-back; 25 % laden: 41.4 m, no roll-back | pass |
+| Hill starts | 40 % empty in L, 8x8; 25 % laden | 40 %: 37.8 m climbed, no roll-back; 25 % laden: 41.5 m, no roll-back | pass |
 | Spring brakes | hold empty 25 % up and 18 % down, laden 18 % both | creep 0.3, 0.2, 1.9, 2.1 mm | pass |
 | Braking from 80 km/h, ABS | at most 45 m, within 0.5 m of the line, 0.3 s air lag | **33.07 m**, 6.7 cm off the line, chambers 0.222 s; 38.63 m without ABS | pass |
 | Engine brake | laden 8 % held at 60 km/h by stage 2; empty 6 % by stage 0 | most 60.11 km/h laden, 60.07 empty (187.6 with it off) | pass |
-| Static loads | within 0.5 % of the weight, each axle within 2 % | within 0.9 % of the table at every ballast (phase 6) | pass |
-| Articulation | 30 % kept with a wheel on a 0.5 m block; bogie share within 10 % on a 0.3 m step | rear wheels keep 52 %; bogie 1.8 %; **a front wheel on the block lifts its neighbour** (manages 0.22 m) | open (phase 6; needs a model change) |
-| Tilt table | 33° empty | 41.4° empty; 31.5° laden (not asked) | pass |
-| Turning circle | 20 to 23 m; the bogie scrubs | 22.2 m wall to wall, the bogie scrubs | pass |
+| Static loads | within 0.5 % of the weight, each axle within 2 % | within 0.7 % of the table at every ballast (the table with the rockers: axles 1 and 2 equal) | pass |
+| Articulation | 30 % kept with a wheel on a 0.5 m block; bogie share within 10 % on a 0.3 m step | **every wheel takes the 0.5 m block**: front 0.36 to 0.56 of the least other wheel's load, rear 0.58 to 0.64; bogie 2.3 % (after phase 12: the rockers, the front travel, the softer bar and the roll stop above) | pass |
+| Tilt table | 33° empty | 41.2° empty | pass |
+| Turning circle | 20 to 23 m; the bogie scrubs | 21.9 / 22.0 m wall to wall, the bogie scrubs | pass |
 | Locks | split slope: 0 and 1 no climb, 3 climbs; wind-up in a tight circle | split slope: −120.3 / −47.1 / +34.6 / +33.1 m (0 and 1 slide back, 2 and 3 climb); steered side force 8,879 → 23,569 N with all locks, wind-up 183 → 806 | pass |
-| Drops | bounce under 15 %, settled in 2 s, nothing deeper than 3 cm | bounce ≤ 14.8 %, settled ≤ 1.96 s, 0 cm (phase 6) | pass |
-| Fuzz | 10,000 km, half off road: 0 falls, launches, NaN, resets | 8 minutes at the user's word (10,000 km would take days): **41.1 km, 22.5 off road, 437 episodes: 0 falls, 0 launches, 0 NaN, 0 rescues** (the final code); an earlier run before the Automatic fix had one launch, not reproduced alone | pass on what was driven (*provisional*: 41 km, not 10,000) |
+| Drops | bounce under 15 %, settled in 2 s, nothing deeper than 3 cm | bounce ≤ 14.0 %, settled ≤ 1.77 s, 0 cm | pass |
+| Fuzz | 10,000 km, half off road: 0 falls, launches, NaN, resets | 8 minutes at the user's word (10,000 km would take days): **41.1 km, 22.5 off road, 437 episodes: 0 falls, 0 launches, 0 NaN, 0 rescues** (the final code); an earlier run before the Automatic fix had one launch, not reproduced alone; after the front's change (`docs/fuzz/2026-12-25-front`) 40.1 km, 21.2 off road, 327 episodes: 0 falls, launches, NaN, rescues (the truck righted itself 20 times, 13 before) | pass on what was driven (*provisional*: 41 km, not 10,000) |
 | Same input, same drive | to the last digit | the same drive twice and a resumed drive: no difference (worker: phase 5, the join) | pass on the main thread |
-| Cost | physics ≤ 1.5 ms a frame on the PC | **0.79 ms flat, 1.67 on the hill climb** | **miss on the hill climb** (open) |
+| Cost | physics ≤ 1.5 ms a frame on the PC | **0.79 ms flat, 1.67 on the hill climb** at phase 12; after the looks body and the front's change 0.82 and 1.82 (measured while task 10's jobs ran on the same PC; the looks body alone read 0.84 and 1.86) | **miss on the hill climb** (open) |
 | The car | every car test passes; pictures unchanged | every car test passes; still pictures with the seam against main's World.tsx: beach identical, car, climb, forest, rocks and town within 1 level on 3 to 41 pixels (run-to-run noise) | pass |
 | Tests | npm test, typecheck, build | 587 tests: 586 pass in the full run, the car's terrain timing test fails only under task 10's load and passes alone; typecheck and build pass | pass |
 

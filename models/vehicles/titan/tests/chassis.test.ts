@@ -47,12 +47,12 @@ test('articulation: a rear wheel on a 0.5 m block leaves every other wheel at le
   }
 })
 
-test('articulation: a front wheel takes a 0.2 m block with every other wheel at 30 % (the 0.5 m row is open: see section 8)', () => {
-  // Known gap: two separate leaf-sprung front axles lift the same side's partner past about 0.22 m. Passing 0.5 m needs the
-  // load-sharing rocker (CHASSIS.frontRocker, built, off), more front travel and a softer bar: a redraw of the model.
+test('articulation: a front wheel on a 0.5 m block leaves every other wheel at least 30 % of its static load', () => {
+  // With the load-sharing rockers (CHASSIS.frontRocker), 0.15 / 0.20 m of front travel, the softer bar and the roll stop.
   for (const i of [0, 3]) {
-    const r = wheelOnBlock(i, 0.2)
+    const r = wheelOnBlock(i, 0.5)
     assert.ok(r.least >= 0.3, `wheel ${i}: least ${r.least.toFixed(3)} (wheel ${r.worst})`)
+    assert.equal(r.rescues, 0)
   }
 })
 
