@@ -12,7 +12,7 @@
 
 import { DEFAULT_SPEC, type Gear } from './drivetrain.ts'
 import type { TestDriveEvent } from './testDrive.ts'
-import type { Feature } from '../world/terrainTypes.ts'
+import type { Feature } from '@openteardown/drive/world/terrainTypes.ts'
 
 export type ChallengeRule =
   | 'hill_start' | 'hold_circle' | 'no_bump_stop' | 'rock_crossing' | 'hill_climb'

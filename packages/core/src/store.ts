@@ -30,6 +30,8 @@ interface State {
    * The canvas takes it from here, so a re-render of the viewer (a pointer move, a hover) cannot put the screen's back.
    */
   canvasDpr: number | null
+  /** The model's insides (ModelPack.insides) are in the scene: the camera frames its parts again when they arrive. */
+  insidesShown: boolean
   setCanvasDpr: (dpr: number | null) => void
 }
 
@@ -41,6 +43,7 @@ export const useStore = create<State>((set) => ({
   exploded: false,
   resetCount: 0,
   canvasDpr: null,
+  insidesShown: false,
   setCanvasDpr: (canvasDpr) => set({ canvasDpr }),
   drawing: false,
   toggleDrawing: () => set((state) => ({ drawing: !state.drawing })),

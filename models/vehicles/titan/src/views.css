@@ -1,0 +1,50 @@
+/* The truck's working views (TRUCK.md phase 11): the bench views' own pieces; the bar is core's. */
+.tk-bench-left { display: flex; align-items: flex-end; gap: 0.6rem; }
+.tk-bench-gate { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+.tk-minimatch { width: 6rem; height: 1.1rem; display: block; }
+.tk-minimatch .grind { fill: rgba(255, 176, 32, 0.35); }
+.tk-minimatch .clean { fill: rgba(80, 210, 120, 0.7); }
+.tk-minimatch .needle { stroke: #fff; stroke-width: 2.2; }
+.tk-minimatch .needle.grind { stroke: #ffb020; }
+.tk-minimatch .needle.far { stroke: #ff5a4a; }
+.tk-lamp-table tr.on th, .tk-lamp-table tr.on td:nth-child(2) { color: #ffe0a3; }
+.tk-readouts .tk-fires th, .tk-readouts .tk-fires td { color: #ffb27a; }
+.tk-table thead td { color: #9fb0c4; }
+.tk-bench-warn { color: #ff6a55; font-weight: 700; }
+.tk-bench-ok { opacity: 0.7; }
+.tk-bench-restart {
+  margin-top: 0.4rem; border: 1px solid #2c3541; border-radius: 8px; background: #151a21; color: #dfe5ee; padding: 0.35rem 0.7rem; font: inherit;
+}
+.tk-grip {
+  display: grid; gap: 0.15rem; padding: 0.4rem 0.5rem; border-radius: 10px; background: rgba(12, 15, 20, 0.72);
+  color: #dfe5ee; font-size: 0.72rem; width: 9.5rem;
+}
+.tk-grip-title { opacity: 0.75; }
+.tk-grip-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.tk-grip-row input { width: 100%; margin: 0; accent-color: #8fd3ff; }
+.tk-grip-keys { display: flex; gap: 0.3rem; margin-top: 0.2rem; }
+.tk-grip-keys button {
+  flex: 1; border: 1px solid #2c3541; border-radius: 6px; background: #151a21; color: #dfe5ee; padding: 0.15rem 0.2rem; font: inherit; font-size: 0.68rem;
+}
+@media (max-width: 520px), (max-height: 440px) {
+  .tk-grip { width: 8rem; }
+}
+/* A phone held sideways: the lever stands above the bar, which would cover the gate's lower slots. */
+@media (max-width: 900px) and (orientation: landscape) {
+  .vb-aside > div:has(> .tk-bench-left) { margin-bottom: 2.9rem; }
+}
+/* The smallest phones held sideways: the lever a size smaller, clear of the toolbar; the Steering view's bar on one line. */
+@media (max-height: 360px) and (orientation: landscape) {
+  .tk-bench-left { transform: scale(0.74); transform-origin: bottom left; }
+}
+@media (max-width: 700px) {
+  .tk-steer-slider ~ .tk-speed { display: none; }
+  .tk-steer-slider { --track: 5rem; }
+}
+@media (max-width: 700px) {
+  .tk-compressor { display: none; }
+}
+.tk-leak-title { padding: 0 0.3rem; font-size: 0.75rem; opacity: 0.75; }
+@media (max-width: 700px) {
+  .tk-leak-title { display: none; }
+}

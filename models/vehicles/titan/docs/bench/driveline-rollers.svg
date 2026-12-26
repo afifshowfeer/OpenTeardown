@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<rect width="900" height="440" fill="#ffffff"/>
+<text x="70" y="24" font-size="16" font-weight="600" fill="#191919">On rollers, front rollers loaded three times the rear: each wheel's share of the torque</text>
+<text x="70" y="44" font-size="12" fill="#666666">Open: 10 % to each front wheel and 15 % to each rear whatever their speeds. Every lock in: all turn together and the share follows the load</text>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="362.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0</text>
+<line x1="70" x2="876" y1="291.5" y2="291.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="291.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">5</text>
+<line x1="70" x2="876" y1="221.0" y2="221.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="221.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">10</text>
+<line x1="70" x2="876" y1="150.5" y2="150.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="150.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">15</text>
+<line x1="70" x2="876" y1="80.0" y2="80.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="80.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">20</text>
+<text x="120.4" y="380" font-size="11" fill="#666666" text-anchor="middle">1L</text>
+<path d="M95.4,362.0 V225.0 Q95.4,221.0 99.4,221.0 H115.4 Q119.4,221.0 119.4,225.0 V362.0 Z" fill="#257de0"/>
+<text x="107.4" y="215.0" font-size="10" fill="#191919" text-anchor="middle">open</text>
+<path d="M121.4,362.0 V102.0 Q121.4,98.0 125.4,98.0 H141.4 Q145.4,98.0 145.4,102.0 V362.0 Z" fill="#f47230"/>
+<text x="133.4" y="92.0" font-size="10" fill="#191919" text-anchor="middle">locked</text>
+<text x="221.1" y="380" font-size="11" fill="#666666" text-anchor="middle">1R</text>
+<path d="M196.1,362.0 V225.0 Q196.1,221.0 200.1,221.0 H216.1 Q220.1,221.0 220.1,225.0 V362.0 Z" fill="#257de0"/>
+<path d="M222.1,362.0 V102.0 Q222.1,98.0 226.1,98.0 H242.1 Q246.1,98.0 246.1,102.0 V362.0 Z" fill="#f47230"/>
+<text x="321.9" y="380" font-size="11" fill="#666666" text-anchor="middle">2L</text>
+<path d="M296.9,362.0 V225.0 Q296.9,221.0 300.9,221.0 H316.9 Q320.9,221.0 320.9,225.0 V362.0 Z" fill="#257de0"/>
+<path d="M322.9,362.0 V102.0 Q322.9,98.0 326.9,98.0 H342.9 Q346.9,98.0 346.9,102.0 V362.0 Z" fill="#f47230"/>
+<text x="422.6" y="380" font-size="11" fill="#666666" text-anchor="middle">2R</text>
+<path d="M397.6,362.0 V225.0 Q397.6,221.0 401.6,221.0 H417.6 Q421.6,221.0 421.6,225.0 V362.0 Z" fill="#257de0"/>
+<path d="M423.6,362.0 V102.0 Q423.6,98.0 427.6,98.0 H443.6 Q447.6,98.0 447.6,102.0 V362.0 Z" fill="#f47230"/>
+<text x="523.4" y="380" font-size="11" fill="#666666" text-anchor="middle">3L</text>
+<path d="M498.4,362.0 V154.8 Q498.4,150.8 502.4,150.8 H518.4 Q522.4,150.8 522.4,154.8 V362.0 Z" fill="#257de0"/>
+<path d="M524.4,362.0 V277.5 Q524.4,273.5 528.4,273.5 H544.4 Q548.4,273.5 548.4,277.5 V362.0 Z" fill="#f47230"/>
+<text x="624.1" y="380" font-size="11" fill="#666666" text-anchor="middle">3R</text>
+<path d="M599.1,362.0 V154.8 Q599.1,150.8 603.1,150.8 H619.1 Q623.1,150.8 623.1,154.8 V362.0 Z" fill="#257de0"/>
+<path d="M625.1,362.0 V277.5 Q625.1,273.5 629.1,273.5 H645.1 Q649.1,273.5 649.1,277.5 V362.0 Z" fill="#f47230"/>
+<text x="724.9" y="380" font-size="11" fill="#666666" text-anchor="middle">4L</text>
+<path d="M699.9,362.0 V154.3 Q699.9,150.3 703.9,150.3 H719.9 Q723.9,150.3 723.9,154.3 V362.0 Z" fill="#257de0"/>
+<path d="M725.9,362.0 V277.5 Q725.9,273.5 729.9,273.5 H745.9 Q749.9,273.5 749.9,277.5 V362.0 Z" fill="#f47230"/>
+<text x="825.6" y="380" font-size="11" fill="#666666" text-anchor="middle">4R</text>
+<path d="M800.6,362.0 V154.3 Q800.6,150.3 804.6,150.3 H820.6 Q824.6,150.3 824.6,154.3 V362.0 Z" fill="#257de0"/>
+<path d="M826.6,362.0 V277.5 Q826.6,273.5 830.6,273.5 H846.6 Q850.6,273.5 850.6,277.5 V362.0 Z" fill="#f47230"/>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="473" y="402" font-size="12" fill="#666666" text-anchor="middle">wheel (axle and side)</text>
+<text transform="translate(18 221) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">share of the torque, %</text>
+<rect x="70" y="415" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="86" y="421" font-size="12" fill="#191919" dominant-baseline="middle">open</text>
+<rect x="126.4" y="415" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="142.4" y="421" font-size="12" fill="#191919" dominant-baseline="middle">every lock in</text>
+</svg>

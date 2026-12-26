@@ -8,8 +8,8 @@ import { Replay } from '../src/sim/replay.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { WorldMovables } from '../src/scene/worldMovables.ts'
-import { flatGround, movable, type Ground, type MovableSpec } from '../src/world/ground.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { flatGround, movable, type Ground, type MovableSpec } from '@openteardown/drive/world/ground.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 // World revamp 6.6: cones and light props get knocked over. They never push back on the car.
 

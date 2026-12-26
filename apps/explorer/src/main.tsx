@@ -1,19 +1,20 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Explorer } from '@openteardown/core'
 import '@openteardown/core/styles.css'
 import { MODELS } from './models.ts'
-import ModelPicker from './ModelPicker.tsx'
+import ModelSlider from './ModelSlider.tsx'
 import './site.css'
-import InstallButton from './InstallButton.tsx'
 import { registerServiceWorker } from './install.ts'
 
 registerServiceWorker()
 
-/** `?model=<id>` opens a model; without it, the picker (or the only model, if there is just one). */
+/**
+ * `?model=<id>` opens a model; without it, the first one (the car, so its own addresses, `?testdrive=…`, from before there
+ * were two models, open it too).
+ */
 function modelFromUrl() {
   const id = new URLSearchParams(location.search).get('model')
-  return MODELS.find((m) => m.id === id) ?? (MODELS.length === 1 ? MODELS[0] : null)
+  return (MODELS.find((m) => m.id === id) ?? MODELS[0]).id
 }
 
 function Site() {
@@ -23,12 +24,10 @@ function Site() {
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
-  const go = (id: string | null) => {
-    history.pushState(null, '', id ? `?model=${id}` : location.pathname)
-    setModel(id ? MODELS.find((m) => m.id === id) ?? null : null)
-  }
-  if (!model) return <ModelPicker models={MODELS} onOpen={go} extra={<InstallButton />} />
-  return <Explorer key={model.id} pack={model} onHome={MODELS.length > 1 ? () => go(null) : undefined} headerExtra={<InstallButton />} />
+  return <ModelSlider models={MODELS} wanted={model} onGo={(id) => {
+    history.pushState(null, '', id === MODELS[0].id ? location.pathname : `?model=${id}`)
+    setModel(id)
+  }} />
 }
 
 createRoot(document.getElementById('root')!).render(

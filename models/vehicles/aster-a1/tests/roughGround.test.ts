@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { AutoDrive, roadPath } from '../src/sim/autodrive.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { createTerrain, type Terrain } from '../src/world/terrain.ts'
-import { readTerrainData } from '../src/world/terrainNode.ts'
-import type { RoadModel } from '../src/world/terrainRoads.ts'
-import type { Feature, RoadsJson } from '../src/world/terrainTypes.ts'
+import { createTerrain, type Terrain } from '@openteardown/drive/world/terrain.ts'
+import { readTerrainData } from '@openteardown/drive/world/terrainNode.ts'
+import type { RoadModel } from '@openteardown/drive/world/terrainRoads.ts'
+import type { Feature, RoadsJson } from '@openteardown/drive/world/terrainTypes.ts'
 
 // World revamp 6.3: rough gravel and dirt (wb/roughness.py, src/world/roughness.ts): ISO 8608, the same for the mesh and
 // the tyre (tests/terrain.test.ts holds the two together), and none of it where the zones are designed to the centimetre.

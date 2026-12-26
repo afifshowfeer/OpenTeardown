@@ -4,24 +4,25 @@ import { Box3, MathUtils, Object3D, PerspectiveCamera, Sphere, Vector3 } from 't
 import type { OrbitControls } from 'three-stdlib'
 import { offsetFor, type Index } from '../data/hierarchy.ts'
 import { useStore } from '../store.ts'
-import { useActiveView, type WorkingView } from '../views.ts'
+import { useActiveView, type HomeView, type WorkingView } from '../views.ts'
 
-export const HOME_POSITION: [number, number, number] = [5.2, 2.4, 5.2]
-export const HOME_TARGET: [number, number, number] = [0, 0.6, 0]
 /** Higher and further back, to take in the whole car pulled apart. */
 const APART_POSITION: [number, number, number] = [6.3, 5.3, 6.3]
 
 const VIEW_DIRECTION = new Vector3(0.45, 0.3, 0.85).normalize()
 
 /** Glides the camera to the focused assembly, then hands control back to the user. */
-export default function CameraRig({ index, views }: { index: Index; views: WorkingView[] }) {
+export default function CameraRig({ index, views, home }: { index: Index; views: WorkingView[]; home: HomeView }) {
   const { scene, camera, size } = useThree()
   const controls = useThree((s) => s.controls) as OrbitControls | null
   const focusId = useStore((s) => s.focusId)
   const exploded = useStore((s) => s.exploded)
   const resetCount = useStore((s) => s.resetCount)
+  const insidesShown = useStore((s) => s.insidesShown)
   const { view: working, look } = useActiveView(views)
   const goal = useRef<{ position: Vector3; target: Vector3 } | null>(null)
+  /** The camera has had its first place. */
+  const placed = useRef(false)
 
   useEffect(() => {
     if (!controls) return
@@ -31,6 +32,8 @@ export default function CameraRig({ index, views }: { index: Index; views: Worki
   }, [controls])
 
   useEffect(() => {
+    const first = !placed.current
+    placed.current = true
     // The view moves the camera itself; the camera is given back by Stage when it closes.
     if (working?.ownsCamera) {
       goal.current = null
@@ -59,10 +62,12 @@ export default function CameraRig({ index, views }: { index: Index; views: Worki
     if (!node) {
       // Narrow screens need to stand further back to fit the whole car.
       const pullBack = Math.max(1, 1.3 / (size.width / size.height))
-      const target = new Vector3(...HOME_TARGET)
-      const position = new Vector3(...(exploded ? APART_POSITION : HOME_POSITION))
+      const target = new Vector3(...home.target)
+      const position = new Vector3(...(exploded ? APART_POSITION : home.position))
         .sub(target).multiplyScalar(pullBack).add(target)
       goal.current = { position, target }
+      // A model comes on in its place, not gliding there.
+      if (first) camera.position.copy(position)
       return
     }
     // Frame the assembled bounds of everything in the view, grown by each explode offset.
@@ -110,7 +115,7 @@ export default function CameraRig({ index, views }: { index: Index; views: Worki
           distance,
         ),
     }
-  }, [focusId, exploded, resetCount, working, look, index, scene, camera, size.width, size.height])
+  }, [focusId, exploded, resetCount, insidesShown, working, look, index, scene, camera, home, size.width, size.height])
 
   useFrame((_, delta) => {
     if (!goal.current || !controls) return

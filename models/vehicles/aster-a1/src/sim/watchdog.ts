@@ -19,14 +19,14 @@
  */
 
 import type { TestDrive } from './testDrive.ts'
-import type { Ground } from '../world/ground.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
+import { FALL_DEPTH, FALL_TIME, LAUNCH_WINDOW, QUIET, type WatchEvent, type WatchKind as AnyWatchKind } from '@openteardown/drive/sim/watch.ts'
 
-export const FALL_DEPTH = 0.3
-export const FALL_TIME = 0.05
+export { FALL_DEPTH, FALL_TIME, LAUNCH_WINDOW, type WatchEvent }
+/** The car's watchdog raises these four (the truck's adds `rescue` and `solid`). */
+export type WatchKind = Extract<AnyWatchKind, 'fall' | 'launch' | 'nan' | 'reset'>
+
 export const LAUNCH_ENERGY = 6000
-export const LAUNCH_WINDOW = 0.5
-/** The same kind of event is not raised again within this, s (a fall is one event however long it lasts). */
-const QUIET = 2
 
 /** How far sideways from (x, y) the ground is below z (open air), in 5 cm steps up to `FALL_DEPTH`; Infinity past that. */
 function sideways(ground: Ground, x: number, y: number, z: number): number {
@@ -37,20 +37,6 @@ function sideways(ground: Ground, x: number, y: number, z: number): number {
 }
 const AROUND = new Float64Array(16).map((_, i) => (i % 2 ? Math.sin : Math.cos)((Math.PI / 4) * (i >> 1)))
 
-export type WatchKind = 'fall' | 'launch' | 'nan' | 'reset'
-export interface WatchEvent {
-  kind: WatchKind
-  /** Simulated time, s, and where the car was (build axes). */
-  time: number
-  x: number
-  y: number
-  z: number
-  /** fall: how deep, m; launch: the energy gained beyond the engine's, J; reset: 1 sea, 2 set upright, 3 the safety net. */
-  value: number
-  /** What it was: the point that fell, how fast the car rose (m/s) for a launch, or the reset's kind. */
-  what: string
-  speedKmh: number
-}
 
 const J_WHEEL = 1.0
 const J_ENGINE = 0.1

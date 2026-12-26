@@ -8,8 +8,8 @@ import { TestDrive } from '../src/sim/testDrive.ts'
 import { AutoDrive, makePath } from '../src/sim/autodrive.ts'
 import { differences, play, Recorder, snapshot, SNAPSHOT_EVERY, type Recording } from '../src/sim/bugRecorder.ts'
 import { FALL_DEPTH, Watchdog } from '../src/sim/watchdog.ts'
-import { flatGround, type Ground } from '../src/world/ground.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { flatGround, type Ground } from '@openteardown/drive/world/ground.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 // The bug recorder and the watchdog (task 10, phase 0): a drive recorded and played back on a new simulation comes out the
 // same to the last digit, after a trip through JSON as a saved file makes; each watchdog event is raised when it should

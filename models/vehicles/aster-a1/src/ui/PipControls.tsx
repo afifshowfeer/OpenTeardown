@@ -3,7 +3,7 @@ import {
   CAMERA_LABELS, DRIVING_CAMERAS, SYSTEM_CAMERAS, useTestDrive, type CameraMode,
 } from '../sim/testDriveStore.ts'
 import { useTouchPrefs } from './touchPrefs.ts'
-import BarButton from './BarButton.tsx'
+import BarButton from '@openteardown/drive/ui/BarButton.tsx'
 
 const td = () => useTestDrive.getState()
 

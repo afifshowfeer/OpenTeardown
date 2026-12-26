@@ -6,6 +6,7 @@
  */
 
 import type { TestDriveEvent } from './testDrive.ts'
+import { nextTimeScale, TIME_SCALES } from '@openteardown/drive/drive/timeScale.ts'
 import { BODY, UPPER } from './vehicle.ts'
 
 const TAU = 2 * Math.PI
@@ -142,32 +143,7 @@ export function combineInputs(out: Inputs, keys: KeyControls, pointer: PointerCo
   return out
 }
 
-/** The on-screen wheel: lock to lock, degrees (a real car's is about this). */
-export const WHEEL_LOCK = 900
-
-/** Tilt steering: full lock at this tilt (rad), nothing inside the dead zone (rad), and the smoothing per second. */
-export const TILT = { full: (40 * Math.PI) / 180, deadzone: (2 * Math.PI) / 180, smooth: 12 }
-
-/**
- * How far a phone held like a steering wheel is turned, rad, positive anticlockwise (to the left), from the
- * device's acceleration including gravity (`x`, `y` in its portrait frame, the reaction to gravity, so up when
- * still) and the screen's orientation angle (deg: 0 portrait, 90 or 270 landscape). The angle is that of "up" in the
- * screen's plane, so it does not change as the phone is leaned back or forward.
- */
-export function tiltAngle(x: number, y: number, screenAngle: number) {
-  const a = (screenAngle * Math.PI) / 180
-  const sx = x * Math.cos(a) - y * Math.sin(a)
-  const sy = x * Math.sin(a) + y * Math.cos(a)
-  return Math.atan2(sx, sy)
-}
-
-/** The steering (−1 full right to 1 full left) for a tilt `angle` from where the player centred it. */
-export function tiltSteer(angle: number, centre: number) {
-  const d = wrapAngle(angle - centre)
-  const past = Math.abs(d) - TILT.deadzone
-  if (past <= 0) return 0
-  return Math.sign(d) * Math.min(1, past / (TILT.full - TILT.deadzone))
-}
+export { TILT, tiltAngle, tiltSteer, WHEEL_LOCK } from '@openteardown/drive/ui/steerMath.ts'
 
 const NO_PAD: PadControls = newPad()
 
@@ -469,5 +445,4 @@ export function updateMessages(list: Message[], now: number,
 }
 
 /** Slow-motion steps the time scale goes through (TEST_DRIVE 4.9): 1 → ¼ → 1/10 → 1. */
-export const TIME_SCALES = [1, 0.25, 0.1]
-export const nextTimeScale = (now: number) => TIME_SCALES[(TIME_SCALES.indexOf(now) + 1) % TIME_SCALES.length]
+export { nextTimeScale, TIME_SCALES }

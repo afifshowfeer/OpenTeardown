@@ -9,13 +9,15 @@ import { devReports } from './devReports.ts'
 const world = process.env.WORLD_EXPORT ?? fileURLToPath(new URL('../../models/vehicles/aster-a1/world/export', import.meta.url))
 /** Where phone reports and bug recordings sent back to the dev server are written (devReports.ts). */
 const docs = fileURLToPath(new URL('../../models/vehicles/aster-a1/docs', import.meta.url))
+/** The truck's reports go to its own pack's docs (task 12). */
+const titanDocs = fileURLToPath(new URL('../../models/vehicles/titan/docs', import.meta.url))
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   // Relative asset paths, so the built site works from any folder (GitHub Pages serves it from /<repo>/).
   base: './',
   // The test drive's island, fetched only when that view opens (see worldAssets.ts).
-  plugins: [react(), serviceWorker(), worldAssets({ 'worlds/aster-a1': world }), devReports(docs)],
+  plugins: [react(), serviceWorker(), worldAssets({ 'worlds/aster-a1': world }), devReports(docs, { titan: titanDocs })],
   assetsInclude: ['**/*.glb'],
   server: { port: 5173, strictPort: true },
   build: {

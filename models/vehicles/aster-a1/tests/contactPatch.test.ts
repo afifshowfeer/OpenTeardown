@@ -5,7 +5,7 @@ import { ACROSS, ANGLES, COS, flatDeflection, flatEnergy, LINES, press, Pressed,
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { TYRE } from '../src/sim/tyre.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { ASPHALT, flatGround, type Ground } from '../src/world/ground.ts'
+import { ASPHALT, flatGround, type Ground } from '@openteardown/drive/world/ground.ts'
 
 // World revamp 6.1: all the ground a tyre touches shares its load, in place of the deepest sample taking it all.
 

@@ -1,15 +1,17 @@
 import { create } from 'zustand'
+import type { WorldStatus } from '@openteardown/drive/drive/driveVehicle.ts'
+import { PLACES, type Place } from '@openteardown/drive/drive/places.ts'
 import { releaseClutch, GEARS, type Gear } from './drivetrain.ts'
 import type { TestDrive, TestDriveFrame } from './testDrive.ts'
 import { CarLink, type CarSim, type Port } from './carLink.ts'
 import type { Recording } from './bugRecorder.ts'
 import type { WatchEvent } from './watchdog.ts'
 import { Challenges, challengeSpecs, type ChallengeResult, type ChallengeSpec, type ChallengeStatus } from './challenges.ts'
-import type { Feature } from '../world/terrainTypes.ts'
+import type { Feature } from '@openteardown/drive/world/terrainTypes.ts'
 import type { VehicleGeometry } from './vehicle.ts'
 import type { Load } from './mass.ts'
-import type { Ground } from '../world/ground.ts'
-import type { RoadPlace } from '../world/terrain.ts'
+import type { Ground } from '@openteardown/drive/world/ground.ts'
+import type { RoadPlace } from '@openteardown/drive/world/terrain.ts'
 import {
   combineInputs, compassFromSim, eventMessage, followHeight, nextTimeScale, newHeightFollow, newHeld, newKeys, newPointer,
   rampKeys, simFromCompass, updateMessages, momentCamera, newPad, MOMENT_LEAD, MOMENT_REPLAY_SPEED, STATUS_EVENTS,
@@ -35,36 +37,13 @@ import {
  * its heading from +X towards +Y; `compassFromSim` and `simFromCompass` (testDriveLogic.ts) turn one into the other.
  */
 
-/** A place the car can be put down, for looking round and for screenshots. */
-export interface Spot {
-  label: string
-  x: number
-  y: number
-  /** Height of the car's origin (its wheels' contact plane), m; the simulation puts it on the ground itself. */
-  z: number
-  heading: number
-}
+/** A place the car can be put down, for looking round and for screenshots (the island's: packages/drive places.ts). */
+export type Spot = Place
 
 const deg = (d: number) => (d * Math.PI) / 180
 
-/** Named spots (`?testdrive=<id>` opens the view there; the keys 1 to 8 jump between them). */
-export const SPOTS: Record<string, Spot> = {
-  // features.json kind 'start': the yard, facing out of its north gate.
-  yard: { label: 'Yard', x: 0, y: -60, z: 10.004, heading: 0 },
-  // The top of the hill climb, looking back down over the island (south-east).
-  summit: { label: 'Summit lookout', x: -330, y: 400, z: 140, heading: deg(140) },
-  forest: { label: 'Forest trail', x: 411.923, y: 328.744, z: 43.908, heading: deg(146) },
-  town: { label: 'Town', x: -380, y: -270, z: 6, heading: deg(90) },
-  // On the sand below the long straight, facing the sea.
-  beach: { label: 'Beach', x: 0, y: -535, z: 1.1, heading: deg(200) },
-  centre: { label: 'Island centre', x: 1.186, y: -0.044, z: 13.199, heading: deg(1.5) },
-  // On the centre line 12 m into the pothole lane (the first pothole is at 37 m) and 8 m into the rock garden.
-  potholes: { label: 'Pothole lane', x: -381.829, y: -56.563, z: 21.9, heading: deg(162.8) },
-  rocks: { label: 'Rock garden', x: -492.269, y: -17.017, z: 28.55, heading: deg(104.6) },
-  straight: { label: 'Long straight', x: -401, y: -480, z: 4, heading: deg(90) },
-  // 15 m before the first roller of the suspension road (zone 11, on the town link), facing along it.
-  suspension: { label: 'Suspension road', x: -277.46, y: -255.33, z: 6.15, heading: deg(71) },
-}
+/** Named spots (`?testdrive=<id>` opens the view there; the keys 1 to 8 jump between them): the island's places, a copy (an address can add one). */
+export const SPOTS: Record<string, Spot> = { ...PLACES }
 
 /** Driving cameras (`V` cycles) and the cameras fixed to the car that look at one system (`C` cycles). */
 export const DRIVING_CAMERAS = ['chase', 'bonnet', 'driver', 'orbit', 'trackside'] as const
@@ -92,20 +71,8 @@ export interface CameraState {
   distance: number
 }
 
-/** What the world drawing reports back: whether it loaded, and what it costs (for the debug readout). */
-export interface WorldStatus {
-  state: 'idle' | 'loading' | 'ready' | 'missing' | 'error'
-  message: string
-  /** Draw calls, triangles and frame time of the last frame, and the terrain's share. */
-  stats: { calls: number; triangles: number; terrainTriangles: number; terrainDraws: number; frameMs: number;
-    chunksPerLevel: number[]; pagesLoaded: number; dpr?: number; level?: string;
-    /** The rung drawn (quality.ts) and, on Auto, what it chose and why. */
-    rung?: string; auto?: string | null;
-    /** The worst frame of the last 3 s and the main thread's share of a frame, ms; the canvas's own pixels. */
-    worstMs?: number; busyMs?: number; pixels?: [number, number];
-    /** What draws it (graphics.ts, plainName). */
-    chip?: string } | null
-}
+/** What the world drawing reports back (packages/drive driveVehicle.ts). */
+export type { WorldStatus }
 
 /** The figures the side panel and the dock show, published about ten times a second. */
 export interface TestDriveReadout {
@@ -386,7 +353,7 @@ interface RoadLike { name: string; n: number; x: Float64Array; y: Float64Array; 
 type GroundLoader = () => Promise<NonNullable<typeof ground>>
 let loadGround: GroundLoader = async () => {
   const [{ loadTerrain }, { WORLD_URL }, { worldFetch }] = await Promise.all([
-    import('../world/terrain.ts'), import('../scene/worldData.ts'), import('../scene/worldFetch.ts'),
+    import('@openteardown/drive/world/terrain.ts'), import('../scene/worldData.ts'), import('../scene/worldFetch.ts'),
   ])
   return loadTerrain(WORLD_URL, worldFetch)
 }

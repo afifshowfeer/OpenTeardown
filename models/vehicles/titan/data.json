@@ -1,0 +1,2736 @@
+{
+  "schemaVersion": 1,
+  "model": {
+    "id": "titan",
+    "name": "Titan",
+    "kind": "vehicle",
+    "maker": "Titan",
+    "year": 2026,
+    "fictional": true,
+    "notice": "A fictional design: its figures are illustrative."
+  },
+  "sources": {
+    "design": {
+      "title": "Fictional design assumption",
+      "type": "assumption"
+    }
+  },
+  "components": [
+    {
+      "parentId": null,
+      "id": "frame",
+      "name": "Frame",
+      "category": "chassis",
+      "meshName": "Frame",
+      "group": "Chassis",
+      "description": "Two steel ladder rails with bolted crossmembers, running the length of the truck. Everything else hangs off it; it flexes a little in twist, which helps keep all eight wheels on uneven ground.",
+      "specs": [
+        {
+          "label": "Overall length",
+          "value": 8600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rail height",
+          "value": 1250,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Axle 1 to axle 4",
+          "value": 6200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "rail_left",
+      "parentId": "frame",
+      "name": "Left frame rail",
+      "category": "chassis",
+      "meshName": "Rail_L",
+      "description": "A C-section rail with an inner liner along the highly loaded middle.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 1000,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "rail_right",
+      "parentId": "frame",
+      "name": "Right frame rail",
+      "category": "chassis",
+      "meshName": "Rail_R",
+      "description": "The right-hand rail, a mirror of the left.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 1000,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "crossmembers",
+      "parentId": "frame",
+      "name": "Crossmembers",
+      "category": "chassis",
+      "meshName": "Crossmembers",
+      "description": "Tie the rails together and carry the engine, gearbox, transfer case and bogie mounts.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 400,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "front_bumper",
+      "parentId": "frame",
+      "name": "Front bumper",
+      "category": "chassis",
+      "meshName": "FrontBumper",
+      "description": "A steel beam across the front ends of the rails, with the towing eye.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 380,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "lamp_band",
+      "parentId": "frame",
+      "name": "Lamp band",
+      "category": "chassis",
+      "meshName": "LowerGrille",
+      "description": "Carries the headlamp units each side of the cooling pack's lower air inlet.",
+      "specs": []
+    },
+    {
+      "parentId": null,
+      "id": "guards",
+      "name": "Guards",
+      "category": "chassis",
+      "meshName": "Guards",
+      "group": "Chassis",
+      "description": "Steel round what is easily broken off the road. Fitted as standard; the test drive's settings take them off.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 180,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "bullbar",
+      "parentId": "guards",
+      "name": "Bull bar",
+      "category": "chassis",
+      "meshName": "BullBar",
+      "description": "Bent tube ahead of the grille and lamps, with two driving lamps.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 74,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "stoneguards",
+      "parentId": "guards",
+      "name": "Stone guards",
+      "category": "chassis",
+      "meshName": "StoneGuards",
+      "description": "Rods before the headlamps' glass.",
+      "specs": []
+    },
+    {
+      "id": "sumpguard",
+      "parentId": "guards",
+      "name": "Sump guard",
+      "category": "chassis",
+      "meshName": "SumpGuard",
+      "description": "A ribbed plate under the cooling pack.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 40,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "siderails",
+      "parentId": "guards",
+      "name": "Side rails",
+      "category": "chassis",
+      "meshName": "SideRails",
+      "description": "Keep people and bicycles from going under between the axles.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 32,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "rack",
+      "parentId": "guards",
+      "name": "Rack",
+      "category": "chassis",
+      "meshName": "Rack",
+      "description": "Bars before the rear window and the spare wheel, in case a load slides forward.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 34,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "rear_crossmember",
+      "parentId": "frame",
+      "name": "Rear crossmember",
+      "category": "chassis",
+      "meshName": "RearCrossmember",
+      "description": "Closes the frame at the back and carries the coupling point for a later trailer.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 180,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "parentId": null,
+      "id": "cab",
+      "name": "Cab",
+      "category": "cab",
+      "meshName": "Cab",
+      "group": "Cab",
+      "description": "A cab-over: the driver sits above the engine and the first axle, which keeps the truck short and lets the driver see the ground close in front.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 1450,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Floor height",
+          "value": 1450,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "cab_shell",
+      "parentId": "cab",
+      "name": "Cab shell",
+      "category": "cab",
+      "meshName": "CabShell",
+      "description": "The steel shell, with wheel arches in the floor over the first axle so the wheels can rise at full twist.",
+      "specs": []
+    },
+    {
+      "id": "door_left",
+      "parentId": "cab",
+      "name": "Driver's door",
+      "category": "cab",
+      "meshName": "Door_L",
+      "description": "Hinged at its front edge.",
+      "specs": []
+    },
+    {
+      "id": "door_right",
+      "parentId": "cab",
+      "name": "Passenger door",
+      "category": "cab",
+      "meshName": "Door_R",
+      "description": "Hinged at its front edge.",
+      "specs": []
+    },
+    {
+      "id": "seat_driver",
+      "parentId": "cab",
+      "name": "Driver's seat",
+      "category": "cab",
+      "meshName": "Seat_Driver",
+      "description": "On the left, ahead of the gear lever.",
+      "specs": []
+    },
+    {
+      "id": "steering_wheel",
+      "parentId": "cab",
+      "name": "Steering wheel",
+      "category": "cab",
+      "meshName": "SteeringWheel",
+      "description": "Turns the steering box through the column.",
+      "specs": [
+        {
+          "label": "Turns lock to lock",
+          "value": 5.5,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall ratio",
+          "value": 24.4,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "pedal_clutch",
+      "parentId": "cab",
+      "name": "Clutch pedal",
+      "category": "cab",
+      "meshName": "Pedal_Clutch",
+      "description": "Frees the twin-plate clutch; pressed to the floor it also works the clutch brake, which stops the gearbox for a quiet shift into first or reverse.",
+      "specs": []
+    },
+    {
+      "id": "pedal_brake",
+      "parentId": "cab",
+      "name": "Brake pedal",
+      "category": "cab",
+      "meshName": "Pedal_Brake",
+      "description": "Works the dual-circuit foot valve: one circuit for the front axles, one for the rear.",
+      "specs": []
+    },
+    {
+      "id": "pedal_accelerator",
+      "parentId": "cab",
+      "name": "Accelerator",
+      "category": "cab",
+      "meshName": "Pedal_Accelerator",
+      "description": "Asks the engine for torque.",
+      "specs": []
+    },
+    {
+      "id": "gear_lever",
+      "parentId": "cab",
+      "name": "Gear lever",
+      "category": "cab",
+      "meshName": "GearLever",
+      "description": "Picks the main gear in an H-gate, with the range switch on its front face and the splitter button on its side: 18 forward speeds from 6 lever positions.",
+      "specs": []
+    },
+    {
+      "id": "hand_valve",
+      "parentId": "cab",
+      "name": "Parking brake valve",
+      "category": "cab",
+      "meshName": "HandValve",
+      "description": "Lets the air out of the spring brakes' chambers, so their springs apply the rear brakes.",
+      "specs": []
+    },
+    {
+      "parentId": null,
+      "id": "engine",
+      "name": "Engine",
+      "category": "powertrain",
+      "meshName": "Engine",
+      "group": "Powertrain",
+      "description": "A turbo diesel V6 under the cab, mounted lengthways: two banks of three cylinders at 90°.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 1450,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Displacement",
+          "value": 12.8,
+          "unit": "l",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Cylinders",
+          "value": 6,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bore and stroke",
+          "value": "132 x 156",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Firing order",
+          "value": "1-4-2-5-3-6",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Peak torque",
+          "value": 2300,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Peak power at",
+          "value": 1800,
+          "unit": "rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Idle",
+          "value": 600,
+          "unit": "rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "engine_block",
+      "parentId": "engine",
+      "name": "Block and head",
+      "category": "powertrain",
+      "meshName": "EngineBlock",
+      "description": "Six cylinders in two banks of three, four valves each. Two connecting rods share each of the crank's three throws, so it fires in pairs: 90° apart, then 150°.",
+      "specs": []
+    },
+    {
+      "id": "turbo",
+      "parentId": "engine",
+      "name": "Turbocharger",
+      "category": "powertrain",
+      "meshName": "Turbo",
+      "description": "Exhaust gas spins a turbine that drives a compressor, pushing more air into the cylinders; it takes a moment to spin up.",
+      "specs": []
+    },
+    {
+      "id": "crankshaft",
+      "parentId": "engine",
+      "name": "Crankshaft",
+      "category": "powertrain",
+      "meshName": "Crankshaft",
+      "description": "Three throws 120° apart, two rods on each, between four main bearings, with counterweights on its webs. It turns the pistons' push into the torque the clutch passes on.",
+      "specs": [
+        {
+          "label": "Throw",
+          "value": 78,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "piston_1",
+      "parentId": "engine",
+      "name": "Piston 1",
+      "category": "powertrain",
+      "meshName": "Piston_1",
+      "description": "Cylinder 1, on the right bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
+      "specs": []
+    },
+    {
+      "id": "rod_1",
+      "parentId": "engine",
+      "name": "Connecting rod 1",
+      "category": "powertrain",
+      "meshName": "Rod_1",
+      "description": "Joins piston 1 to the crank; it shares its throw with rod 4.",
+      "specs": [
+        {
+          "label": "Length, eye to eye",
+          "value": 260,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "piston_2",
+      "parentId": "engine",
+      "name": "Piston 2",
+      "category": "powertrain",
+      "meshName": "Piston_2",
+      "description": "Cylinder 2, on the right bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
+      "specs": []
+    },
+    {
+      "id": "rod_2",
+      "parentId": "engine",
+      "name": "Connecting rod 2",
+      "category": "powertrain",
+      "meshName": "Rod_2",
+      "description": "Joins piston 2 to the crank; it shares its throw with rod 5.",
+      "specs": []
+    },
+    {
+      "id": "piston_3",
+      "parentId": "engine",
+      "name": "Piston 3",
+      "category": "powertrain",
+      "meshName": "Piston_3",
+      "description": "Cylinder 3, on the right bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
+      "specs": []
+    },
+    {
+      "id": "rod_3",
+      "parentId": "engine",
+      "name": "Connecting rod 3",
+      "category": "powertrain",
+      "meshName": "Rod_3",
+      "description": "Joins piston 3 to the crank; it shares its throw with rod 6.",
+      "specs": []
+    },
+    {
+      "id": "piston_4",
+      "parentId": "engine",
+      "name": "Piston 4",
+      "category": "powertrain",
+      "meshName": "Piston_4",
+      "description": "Cylinder 4, on the left bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
+      "specs": []
+    },
+    {
+      "id": "rod_4",
+      "parentId": "engine",
+      "name": "Connecting rod 4",
+      "category": "powertrain",
+      "meshName": "Rod_4",
+      "description": "Joins piston 4 to the crank; it shares its throw with rod 1.",
+      "specs": []
+    },
+    {
+      "id": "piston_5",
+      "parentId": "engine",
+      "name": "Piston 5",
+      "category": "powertrain",
+      "meshName": "Piston_5",
+      "description": "Cylinder 5, on the left bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
+      "specs": []
+    },
+    {
+      "id": "rod_5",
+      "parentId": "engine",
+      "name": "Connecting rod 5",
+      "category": "powertrain",
+      "meshName": "Rod_5",
+      "description": "Joins piston 5 to the crank; it shares its throw with rod 2.",
+      "specs": []
+    },
+    {
+      "id": "piston_6",
+      "parentId": "engine",
+      "name": "Piston 6",
+      "category": "powertrain",
+      "meshName": "Piston_6",
+      "description": "Cylinder 6, on the left bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
+      "specs": []
+    },
+    {
+      "id": "rod_6",
+      "parentId": "engine",
+      "name": "Connecting rod 6",
+      "category": "powertrain",
+      "meshName": "Rod_6",
+      "description": "Joins piston 6 to the crank; it shares its throw with rod 3.",
+      "specs": []
+    },
+    {
+      "id": "camshaft",
+      "parentId": "engine",
+      "name": "Camshaft",
+      "category": "powertrain",
+      "meshName": "Camshaft",
+      "description": "One shaft in the valley, turned by the crank through the timing gears at half its speed. Its twelve lobes lift the followers and pushrods.",
+      "specs": []
+    },
+    {
+      "id": "injectors",
+      "parentId": "engine",
+      "name": "Injectors and rocker shafts",
+      "category": "powertrain",
+      "meshName": "Injectors",
+      "description": "An injector stands over the middle of each cylinder, fed from a high pressure rail along its bank.",
+      "specs": []
+    },
+    {
+      "id": "oil_pump",
+      "parentId": "engine",
+      "name": "Oil pump",
+      "category": "powertrain",
+      "meshName": "OilPump",
+      "description": "Below the crank, driven by its gear: it sends oil through the filters to the bearings.",
+      "specs": []
+    },
+    {
+      "id": "flywheel",
+      "parentId": "engine",
+      "name": "Flywheel",
+      "category": "powertrain",
+      "meshName": "Flywheel",
+      "description": "On the back of the crank: it smooths the uneven firing, the clutch presses against it and the starter turns its toothed rim.",
+      "specs": []
+    },
+    {
+      "id": "air_compressor",
+      "parentId": "engine",
+      "name": "Air compressor",
+      "category": "powertrain",
+      "meshName": "AirCompressor",
+      "description": "Driven by the engine, it fills the air tanks that work the brakes, the shifts and the differential locks.",
+      "specs": []
+    },
+    {
+      "id": "cooling",
+      "parentId": "engine",
+      "name": "Cooling pack",
+      "category": "powertrain",
+      "meshName": "CoolingPack",
+      "description": "Radiator and intercooler ahead of the engine, with the fan behind them.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 300,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "parentId": null,
+      "id": "gearbox",
+      "name": "Gearbox",
+      "category": "powertrain",
+      "meshName": "Gearbox",
+      "group": "Powertrain",
+      "description": "An 18-speed range-splitter gearbox with twin countershafts: a main box of six gears, then a smaller back box with the splitter and the range. Every gear is always in mesh; sliding dog collars (orange) pick which ones carry the drive.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 470,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Forward speeds",
+          "value": 18,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Lowest ratio",
+          "value": 14.21,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Top ratio",
+          "value": 0.733,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "clutch",
+      "parentId": "gearbox",
+      "name": "Clutch",
+      "category": "powertrain",
+      "meshName": "Clutch",
+      "description": "Two friction plates between the flywheel and a pressure plate.",
+      "specs": [
+        {
+          "label": "Plates",
+          "value": 2,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Diameter",
+          "value": 430,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "gearbox_case",
+      "parentId": "gearbox",
+      "name": "Gearbox case",
+      "category": "powertrain",
+      "meshName": "GearboxCase",
+      "description": "Hidden in the cut-open views.",
+      "specs": []
+    },
+    {
+      "id": "input_shaft",
+      "parentId": "gearbox",
+      "name": "Input shaft",
+      "category": "powertrain",
+      "meshName": "InputShaft",
+      "description": "Turned by the clutch's plates; its gear drives both countershafts at half its speed.",
+      "specs": [
+        {
+          "label": "Teeth, input and countershaft",
+          "value": "22 and 44",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "countershaft",
+      "parentId": "gearbox",
+      "name": "Left countershaft",
+      "category": "powertrain",
+      "meshName": "Countershaft",
+      "description": "Always turns with the input. Each of the two countershafts carries half the load, and the mainshaft's gears float between them.",
+      "specs": []
+    },
+    {
+      "id": "countershaft_right",
+      "parentId": "gearbox",
+      "name": "Right countershaft",
+      "category": "powertrain",
+      "meshName": "Countershaft_R",
+      "description": "The twin of the left one.",
+      "specs": []
+    },
+    {
+      "id": "mainshaft",
+      "parentId": "gearbox",
+      "name": "Mainshaft",
+      "category": "powertrain",
+      "meshName": "Mainshaft",
+      "description": "Carries the main gears, free to turn until a collar locks one to the shaft.",
+      "specs": []
+    },
+    {
+      "id": "main_gear_l",
+      "parentId": "gearbox",
+      "name": "Low gear",
+      "category": "powertrain",
+      "meshName": "MainGear_L",
+      "description": "Turns freely on the mainshaft until its collar locks it there.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "44 and 23",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Main box ratio",
+          "value": 3.81,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "main_gear_1",
+      "parentId": "gearbox",
+      "name": "Main gear 1",
+      "category": "powertrain",
+      "meshName": "MainGear_1",
+      "description": "Turns freely on the mainshaft until its collar locks it there.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "36 and 31",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Main box ratio",
+          "value": 2.3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "main_gear_2",
+      "parentId": "gearbox",
+      "name": "Main gear 2",
+      "category": "powertrain",
+      "meshName": "MainGear_2",
+      "description": "Turns freely on the mainshaft until its collar locks it there.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "30 and 37",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Main box ratio",
+          "value": 1.64,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "main_gear_3",
+      "parentId": "gearbox",
+      "name": "Main gear 3",
+      "category": "powertrain",
+      "meshName": "MainGear_3",
+      "description": "Turns freely on the mainshaft until its collar locks it there.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "24 and 41",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Main box ratio",
+          "value": 1.18,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "main_gear_4",
+      "parentId": "gearbox",
+      "name": "Main gear 4",
+      "category": "powertrain",
+      "meshName": "MainGear_4",
+      "description": "Turns freely on the mainshaft until its collar locks it there.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "20 and 46",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Main box ratio",
+          "value": 0.86,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "main_gear_r",
+      "parentId": "gearbox",
+      "name": "Reverse gear",
+      "category": "powertrain",
+      "meshName": "MainGear_R",
+      "description": "Turned the other way round by an idler on each side.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "28 and 16",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Main box ratio",
+          "value": 3.51,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "collar_split",
+      "parentId": "gearbox",
+      "name": "Splitter collar",
+      "category": "powertrain",
+      "meshName": "CollarSplit",
+      "description": "Moved by air, at the driver's button: sends the mainshaft's drive to the back box through the drive gear (low split) or the splitter gear (high split), half a step between the main gears.",
+      "specs": [
+        {
+          "label": "High split",
+          "value": 0.852,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "collar_main_34",
+      "parentId": "gearbox",
+      "name": "Collar, 3rd and 4th",
+      "category": "powertrain",
+      "meshName": "CollarMain_34",
+      "description": "Slides on the mainshaft between gears 3 and 4, moved by the gear lever through its fork.",
+      "specs": []
+    },
+    {
+      "id": "collar_main_12",
+      "parentId": "gearbox",
+      "name": "Collar, 1st and 2nd",
+      "category": "powertrain",
+      "meshName": "CollarMain_12",
+      "description": "Slides on the mainshaft between gears 1 and 2, moved by the gear lever through its fork.",
+      "specs": []
+    },
+    {
+      "id": "collar_main_lr",
+      "parentId": "gearbox",
+      "name": "Collar, low and reverse",
+      "category": "powertrain",
+      "meshName": "CollarMain_LR",
+      "description": "Slides on the mainshaft between the low and reverse gears, moved by the gear lever through its fork.",
+      "specs": []
+    },
+    {
+      "id": "drive_gear",
+      "parentId": "gearbox",
+      "name": "Back box drive gear",
+      "category": "powertrain",
+      "meshName": "DriveGear",
+      "description": "Drives the back box's two countershafts in low split; in high range the output takes its drive straight from it.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "22 and 43",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "splitter_gear",
+      "parentId": "gearbox",
+      "name": "Splitter gear",
+      "category": "powertrain",
+      "meshName": "SplitterGear",
+      "description": "Drives the same countershafts a little faster in high split.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "24 and 40",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "aux_countershaft",
+      "parentId": "gearbox",
+      "name": "Back box countershaft",
+      "category": "powertrain",
+      "meshName": "AuxCounter",
+      "description": "One of the pair that carries the drive round the output shaft for the splitter and low range.",
+      "specs": []
+    },
+    {
+      "id": "reduction_gear",
+      "parentId": "gearbox",
+      "name": "Range reduction gear",
+      "category": "powertrain",
+      "meshName": "ReductionGear",
+      "description": "The biggest gear in the back box: low range drives the output through it.",
+      "specs": [
+        {
+          "label": "Teeth, gear and countershaft",
+          "value": "42 and 22",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Low range",
+          "value": 3.73,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "collar_range",
+      "parentId": "gearbox",
+      "name": "Range collar",
+      "category": "powertrain",
+      "meshName": "CollarRange",
+      "description": "Moved by air at the range switch: joins the output shaft to the reduction gear for low range or to the drive gear for high.",
+      "specs": []
+    },
+    {
+      "id": "output_shaft",
+      "parentId": "gearbox",
+      "name": "Output shaft",
+      "category": "powertrain",
+      "meshName": "OutputShaft",
+      "description": "Passes the drive to the first propshaft.",
+      "specs": []
+    },
+    {
+      "id": "reverse_idler",
+      "parentId": "gearbox",
+      "name": "Reverse idler",
+      "category": "powertrain",
+      "meshName": "ReverseIdler",
+      "description": "An extra gear in the path, one on each side, that turns the mainshaft the other way.",
+      "specs": [
+        {
+          "label": "Reverse main ratio",
+          "value": 3.51,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "parentId": null,
+      "id": "transfer",
+      "name": "Transfer case",
+      "category": "driveline",
+      "meshName": "TransferCase",
+      "group": "Driveline",
+      "description": "Splits the drive between the front and rear axle pairs through a lockable centre differential, and can disconnect the front axles.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 480,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Share to the front",
+          "value": 40,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "drop_gears",
+      "parentId": "transfer",
+      "name": "Drop gears",
+      "category": "driveline",
+      "meshName": "DropGears",
+      "description": "Bring the drive down and across to the centre differential.",
+      "specs": []
+    },
+    {
+      "id": "centre_diff",
+      "parentId": "transfer",
+      "name": "Centre differential",
+      "category": "driveline",
+      "meshName": "CentreDiff",
+      "description": "A planetary gear: its five planets turn with the drive, its sun drives the front axles and its larger ring the rear, which is why the rear gets more. It lets front and rear turn at different speeds in a corner.",
+      "specs": [
+        {
+          "label": "Teeth, sun, planet and ring",
+          "value": "40, 10 and 60",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "centre_sun",
+      "parentId": "transfer",
+      "name": "Front side gear",
+      "category": "driveline",
+      "meshName": "CentreSun",
+      "description": "The differential's sun, to the front axles through the front drive collar.",
+      "specs": []
+    },
+    {
+      "id": "centre_ring",
+      "parentId": "transfer",
+      "name": "Rear side gear",
+      "category": "driveline",
+      "meshName": "CentreRing",
+      "description": "The differential's ring, to the rear axles.",
+      "specs": []
+    },
+    {
+      "id": "collar_centre_lock",
+      "parentId": "transfer",
+      "name": "Centre lock collar",
+      "category": "driveline",
+      "meshName": "CollarCentreLock",
+      "description": "Locks the centre differential for loose ground.",
+      "specs": []
+    },
+    {
+      "id": "collar_front_drive",
+      "parentId": "transfer",
+      "name": "Front drive collar",
+      "category": "driveline",
+      "meshName": "CollarFrontDrive",
+      "description": "Connects or frees the front axles.",
+      "specs": []
+    },
+    {
+      "parentId": null,
+      "id": "propshafts",
+      "name": "Propshafts",
+      "category": "driveline",
+      "group": "Driveline",
+      "description": "Five shafts with a universal joint at each end and a sliding spline, so they follow the axles up and down.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 90,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "prop_1",
+      "parentId": "propshafts",
+      "name": "Propshaft 1",
+      "category": "driveline",
+      "meshName": "Prop_1",
+      "description": "From the gearbox to transfer case.",
+      "specs": []
+    },
+    {
+      "id": "prop_2",
+      "parentId": "propshafts",
+      "name": "Propshaft 2",
+      "category": "driveline",
+      "meshName": "Prop_2",
+      "description": "From the transfer case to axle 2.",
+      "specs": []
+    },
+    {
+      "id": "prop_3",
+      "parentId": "propshafts",
+      "name": "Propshaft 3",
+      "category": "driveline",
+      "meshName": "Prop_3",
+      "description": "From the axle 2 to axle 1.",
+      "specs": []
+    },
+    {
+      "id": "prop_4",
+      "parentId": "propshafts",
+      "name": "Propshaft 4",
+      "category": "driveline",
+      "meshName": "Prop_4",
+      "description": "From the transfer case to axle 3.",
+      "specs": []
+    },
+    {
+      "id": "prop_5",
+      "parentId": "propshafts",
+      "name": "Propshaft 5",
+      "category": "driveline",
+      "meshName": "Prop_5",
+      "description": "From the axle 3 to axle 4.",
+      "specs": []
+    },
+    {
+      "parentId": null,
+      "id": "axle_1",
+      "name": "Axle 1",
+      "category": "axles",
+      "meshName": "Axle_1",
+      "group": "Axles and wheels",
+      "description": "A solid driven axle that steers, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque.",
+      "specs": [
+        {
+          "label": "Unsprung mass",
+          "value": 850,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Static load, empty",
+          "value": 4960,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall ratio",
+          "value": 5.8,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Hub reduction",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Distance from axle 1",
+          "value": 0,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "axle_housing_1",
+      "parentId": "axle_1",
+      "name": "Axle 1 housing",
+      "category": "axles",
+      "meshName": "AxleHousing_1",
+      "description": "The beam with the differential housing.",
+      "specs": []
+    },
+    {
+      "id": "crown_1",
+      "parentId": "axle_1",
+      "name": "Axle 1 differential",
+      "category": "driveline",
+      "meshName": "DiffCarrier_1",
+      "description": "The crown wheel and the differential it carries: a spider of small gears between two side gears lets the wheels turn at different speeds and gives each the same torque.",
+      "specs": [
+        {
+          "label": "Teeth, crown wheel and pinion",
+          "value": "29 and 15",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "pinion_gear_1",
+      "parentId": "axle_1",
+      "name": "Axle 1 pinion",
+      "category": "driveline",
+      "meshName": "PinionGear_1",
+      "description": "Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.",
+      "specs": []
+    },
+    {
+      "id": "lock_1",
+      "parentId": "axle_1",
+      "name": "Axle 1 differential lock",
+      "category": "driveline",
+      "meshName": "LockCollar_1",
+      "description": "Joins the left half shaft to the crown wheel, so both wheels must turn together.",
+      "specs": []
+    },
+    {
+      "id": "half_shaft_1l",
+      "parentId": "axle_1",
+      "name": "Axle 1 left half shaft",
+      "category": "driveline",
+      "meshName": "HalfShaft_1L",
+      "description": "From the differential to the hub's sun gear, through a joint at the kingpin.",
+      "specs": []
+    },
+    {
+      "id": "hub_planets_1l",
+      "parentId": "axle_1",
+      "name": "Axle 1 left hub reduction",
+      "category": "driveline",
+      "meshName": "HubCarrier_1L",
+      "description": "The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.",
+      "specs": [
+        {
+          "label": "Ratio",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "shoe_1l",
+      "parentId": "axle_1",
+      "name": "Axle 1 left brake shoe",
+      "category": "brakes",
+      "meshName": "ShoeA_1L",
+      "description": "One of the pair pressed against the drum's inside.",
+      "specs": []
+    },
+    {
+      "id": "cam_1l",
+      "parentId": "axle_1",
+      "name": "Axle 1 left brake cam",
+      "category": "brakes",
+      "meshName": "SCam_1L",
+      "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
+      "specs": []
+    },
+    {
+      "id": "knuckle_1l",
+      "parentId": "axle_1",
+      "name": "Axle 1 left knuckle",
+      "category": "steering",
+      "meshName": "Knuckle_1L",
+      "description": "Turns on its kingpin to steer the wheel.",
+      "specs": [
+        {
+          "label": "Inner lock",
+          "value": 45,
+          "unit": "°",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "wheel_1l",
+      "parentId": "axle_1",
+      "name": "Axle 1 left wheel",
+      "category": "wheels",
+      "meshName": "Wheel_1L",
+      "description": "A single wheel with an off-road tyre, a hub reduction and a drum brake.",
+      "specs": [
+        {
+          "label": "Tyre",
+          "value": "14.00R20",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Radius",
+          "value": 600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheel and tyre mass",
+          "value": 170,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure",
+          "value": 7,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "half_shaft_1r",
+      "parentId": "axle_1",
+      "name": "Axle 1 right half shaft",
+      "category": "driveline",
+      "meshName": "HalfShaft_1R",
+      "description": "From the differential to the hub's sun gear, through a joint at the kingpin.",
+      "specs": []
+    },
+    {
+      "id": "hub_planets_1r",
+      "parentId": "axle_1",
+      "name": "Axle 1 right hub reduction",
+      "category": "driveline",
+      "meshName": "HubCarrier_1R",
+      "description": "The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.",
+      "specs": [
+        {
+          "label": "Ratio",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "shoe_1r",
+      "parentId": "axle_1",
+      "name": "Axle 1 right brake shoe",
+      "category": "brakes",
+      "meshName": "ShoeA_1R",
+      "description": "One of the pair pressed against the drum's inside.",
+      "specs": []
+    },
+    {
+      "id": "cam_1r",
+      "parentId": "axle_1",
+      "name": "Axle 1 right brake cam",
+      "category": "brakes",
+      "meshName": "SCam_1R",
+      "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
+      "specs": []
+    },
+    {
+      "id": "knuckle_1r",
+      "parentId": "axle_1",
+      "name": "Axle 1 right knuckle",
+      "category": "steering",
+      "meshName": "Knuckle_1R",
+      "description": "Turns on its kingpin to steer the wheel.",
+      "specs": [
+        {
+          "label": "Inner lock",
+          "value": 45,
+          "unit": "°",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "wheel_1r",
+      "parentId": "axle_1",
+      "name": "Axle 1 right wheel",
+      "category": "wheels",
+      "meshName": "Wheel_1R",
+      "description": "A single wheel with an off-road tyre, a hub reduction and a drum brake.",
+      "specs": [
+        {
+          "label": "Tyre",
+          "value": "14.00R20",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Radius",
+          "value": 600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheel and tyre mass",
+          "value": 170,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure",
+          "value": 7,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "parentId": null,
+      "id": "axle_2",
+      "name": "Axle 2",
+      "category": "axles",
+      "meshName": "Axle_2",
+      "group": "Axles and wheels",
+      "description": "A solid driven axle that steers, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque. A through-drive passes power on to the next axle.",
+      "specs": [
+        {
+          "label": "Unsprung mass",
+          "value": 850,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Static load, empty",
+          "value": 4960,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall ratio",
+          "value": 5.8,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Hub reduction",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Distance from axle 1",
+          "value": 1700,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "axle_housing_2",
+      "parentId": "axle_2",
+      "name": "Axle 2 housing",
+      "category": "axles",
+      "meshName": "AxleHousing_2",
+      "description": "The beam with the differential housing.",
+      "specs": []
+    },
+    {
+      "id": "crown_2",
+      "parentId": "axle_2",
+      "name": "Axle 2 differential",
+      "category": "driveline",
+      "meshName": "DiffCarrier_2",
+      "description": "The crown wheel and the differential it carries: a spider of small gears between two side gears lets the wheels turn at different speeds and gives each the same torque.",
+      "specs": [
+        {
+          "label": "Teeth, crown wheel and pinion",
+          "value": "29 and 15",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "pinion_gear_2",
+      "parentId": "axle_2",
+      "name": "Axle 2 pinion",
+      "category": "driveline",
+      "meshName": "PinionGear_2",
+      "description": "Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.",
+      "specs": []
+    },
+    {
+      "id": "lock_2",
+      "parentId": "axle_2",
+      "name": "Axle 2 differential lock",
+      "category": "driveline",
+      "meshName": "LockCollar_2",
+      "description": "Joins the left half shaft to the crown wheel, so both wheels must turn together.",
+      "specs": []
+    },
+    {
+      "id": "inter_axle_2",
+      "parentId": "axle_2",
+      "name": "Differential between axles 1 and 2",
+      "category": "driveline",
+      "meshName": "InterAxle_2",
+      "description": "Shares the drive between this axle and the next one along, and lets them turn at different speeds. Its lock joins the two.",
+      "specs": []
+    },
+    {
+      "id": "through_shaft_2",
+      "parentId": "axle_2",
+      "name": "Axle 2 through shaft",
+      "category": "driveline",
+      "meshName": "ThroughShaft_2",
+      "description": "Passes the drive over the crown wheel to the next axle.",
+      "specs": []
+    },
+    {
+      "id": "half_shaft_2l",
+      "parentId": "axle_2",
+      "name": "Axle 2 left half shaft",
+      "category": "driveline",
+      "meshName": "HalfShaft_2L",
+      "description": "From the differential to the hub's sun gear, through a joint at the kingpin.",
+      "specs": []
+    },
+    {
+      "id": "hub_planets_2l",
+      "parentId": "axle_2",
+      "name": "Axle 2 left hub reduction",
+      "category": "driveline",
+      "meshName": "HubCarrier_2L",
+      "description": "The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.",
+      "specs": [
+        {
+          "label": "Ratio",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "shoe_2l",
+      "parentId": "axle_2",
+      "name": "Axle 2 left brake shoe",
+      "category": "brakes",
+      "meshName": "ShoeA_2L",
+      "description": "One of the pair pressed against the drum's inside.",
+      "specs": []
+    },
+    {
+      "id": "cam_2l",
+      "parentId": "axle_2",
+      "name": "Axle 2 left brake cam",
+      "category": "brakes",
+      "meshName": "SCam_2L",
+      "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
+      "specs": []
+    },
+    {
+      "id": "knuckle_2l",
+      "parentId": "axle_2",
+      "name": "Axle 2 left knuckle",
+      "category": "steering",
+      "meshName": "Knuckle_2L",
+      "description": "Turns on its kingpin to steer the wheel.",
+      "specs": [
+        {
+          "label": "Inner lock",
+          "value": 34.6,
+          "unit": "°",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "wheel_2l",
+      "parentId": "axle_2",
+      "name": "Axle 2 left wheel",
+      "category": "wheels",
+      "meshName": "Wheel_2L",
+      "description": "A single wheel with an off-road tyre, a hub reduction and a drum brake.",
+      "specs": [
+        {
+          "label": "Tyre",
+          "value": "14.00R20",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Radius",
+          "value": 600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheel and tyre mass",
+          "value": 170,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure",
+          "value": 7,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "half_shaft_2r",
+      "parentId": "axle_2",
+      "name": "Axle 2 right half shaft",
+      "category": "driveline",
+      "meshName": "HalfShaft_2R",
+      "description": "From the differential to the hub's sun gear, through a joint at the kingpin.",
+      "specs": []
+    },
+    {
+      "id": "hub_planets_2r",
+      "parentId": "axle_2",
+      "name": "Axle 2 right hub reduction",
+      "category": "driveline",
+      "meshName": "HubCarrier_2R",
+      "description": "The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.",
+      "specs": [
+        {
+          "label": "Ratio",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "shoe_2r",
+      "parentId": "axle_2",
+      "name": "Axle 2 right brake shoe",
+      "category": "brakes",
+      "meshName": "ShoeA_2R",
+      "description": "One of the pair pressed against the drum's inside.",
+      "specs": []
+    },
+    {
+      "id": "cam_2r",
+      "parentId": "axle_2",
+      "name": "Axle 2 right brake cam",
+      "category": "brakes",
+      "meshName": "SCam_2R",
+      "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
+      "specs": []
+    },
+    {
+      "id": "knuckle_2r",
+      "parentId": "axle_2",
+      "name": "Axle 2 right knuckle",
+      "category": "steering",
+      "meshName": "Knuckle_2R",
+      "description": "Turns on its kingpin to steer the wheel.",
+      "specs": [
+        {
+          "label": "Inner lock",
+          "value": 34.6,
+          "unit": "°",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "wheel_2r",
+      "parentId": "axle_2",
+      "name": "Axle 2 right wheel",
+      "category": "wheels",
+      "meshName": "Wheel_2R",
+      "description": "A single wheel with an off-road tyre, a hub reduction and a drum brake.",
+      "specs": [
+        {
+          "label": "Tyre",
+          "value": "14.00R20",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Radius",
+          "value": 600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheel and tyre mass",
+          "value": 170,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure",
+          "value": 7,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "parentId": null,
+      "id": "axle_3",
+      "name": "Axle 3",
+      "category": "axles",
+      "meshName": "Axle_3",
+      "group": "Axles and wheels",
+      "description": "A solid driven axle, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque. A through-drive passes power on to the next axle.",
+      "specs": [
+        {
+          "label": "Unsprung mass",
+          "value": 950,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Static load, empty",
+          "value": 2140,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall ratio",
+          "value": 5.8,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Hub reduction",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Distance from axle 1",
+          "value": 4750,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "axle_housing_3",
+      "parentId": "axle_3",
+      "name": "Axle 3 housing",
+      "category": "axles",
+      "meshName": "AxleHousing_3",
+      "description": "The beam with the differential housing.",
+      "specs": []
+    },
+    {
+      "id": "crown_3",
+      "parentId": "axle_3",
+      "name": "Axle 3 differential",
+      "category": "driveline",
+      "meshName": "DiffCarrier_3",
+      "description": "The crown wheel and the differential it carries: a spider of small gears between two side gears lets the wheels turn at different speeds and gives each the same torque.",
+      "specs": [
+        {
+          "label": "Teeth, crown wheel and pinion",
+          "value": "29 and 15",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "pinion_gear_3",
+      "parentId": "axle_3",
+      "name": "Axle 3 pinion",
+      "category": "driveline",
+      "meshName": "PinionGear_3",
+      "description": "Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.",
+      "specs": []
+    },
+    {
+      "id": "lock_3",
+      "parentId": "axle_3",
+      "name": "Axle 3 differential lock",
+      "category": "driveline",
+      "meshName": "LockCollar_3",
+      "description": "Joins the left half shaft to the crown wheel, so both wheels must turn together.",
+      "specs": []
+    },
+    {
+      "id": "inter_axle_3",
+      "parentId": "axle_3",
+      "name": "Differential between axles 3 and 4",
+      "category": "driveline",
+      "meshName": "InterAxle_3",
+      "description": "Shares the drive between this axle and the next one along, and lets them turn at different speeds. Its lock joins the two.",
+      "specs": []
+    },
+    {
+      "id": "through_shaft_3",
+      "parentId": "axle_3",
+      "name": "Axle 3 through shaft",
+      "category": "driveline",
+      "meshName": "ThroughShaft_3",
+      "description": "Passes the drive over the crown wheel to the next axle.",
+      "specs": []
+    },
+    {
+      "id": "half_shaft_3l",
+      "parentId": "axle_3",
+      "name": "Axle 3 left half shaft",
+      "category": "driveline",
+      "meshName": "HalfShaft_3L",
+      "description": "From the differential to the hub's sun gear.",
+      "specs": []
+    },
+    {
+      "id": "hub_planets_3l",
+      "parentId": "axle_3",
+      "name": "Axle 3 left hub reduction",
+      "category": "driveline",
+      "meshName": "HubCarrier_3L",
+      "description": "The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.",
+      "specs": [
+        {
+          "label": "Ratio",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "shoe_3l",
+      "parentId": "axle_3",
+      "name": "Axle 3 left brake shoe",
+      "category": "brakes",
+      "meshName": "ShoeA_3L",
+      "description": "One of the pair pressed against the drum's inside.",
+      "specs": []
+    },
+    {
+      "id": "cam_3l",
+      "parentId": "axle_3",
+      "name": "Axle 3 left brake cam",
+      "category": "brakes",
+      "meshName": "SCam_3L",
+      "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
+      "specs": []
+    },
+    {
+      "id": "wheel_3l",
+      "parentId": "axle_3",
+      "name": "Axle 3 left wheel",
+      "category": "wheels",
+      "meshName": "Wheel_3L",
+      "description": "A single wheel with an off-road tyre, a hub reduction and a drum brake.",
+      "specs": [
+        {
+          "label": "Tyre",
+          "value": "14.00R20",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Radius",
+          "value": 600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheel and tyre mass",
+          "value": 170,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure",
+          "value": 7,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "half_shaft_3r",
+      "parentId": "axle_3",
+      "name": "Axle 3 right half shaft",
+      "category": "driveline",
+      "meshName": "HalfShaft_3R",
+      "description": "From the differential to the hub's sun gear.",
+      "specs": []
+    },
+    {
+      "id": "hub_planets_3r",
+      "parentId": "axle_3",
+      "name": "Axle 3 right hub reduction",
+      "category": "driveline",
+      "meshName": "HubCarrier_3R",
+      "description": "The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.",
+      "specs": [
+        {
+          "label": "Ratio",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "shoe_3r",
+      "parentId": "axle_3",
+      "name": "Axle 3 right brake shoe",
+      "category": "brakes",
+      "meshName": "ShoeA_3R",
+      "description": "One of the pair pressed against the drum's inside.",
+      "specs": []
+    },
+    {
+      "id": "cam_3r",
+      "parentId": "axle_3",
+      "name": "Axle 3 right brake cam",
+      "category": "brakes",
+      "meshName": "SCam_3R",
+      "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
+      "specs": []
+    },
+    {
+      "id": "wheel_3r",
+      "parentId": "axle_3",
+      "name": "Axle 3 right wheel",
+      "category": "wheels",
+      "meshName": "Wheel_3R",
+      "description": "A single wheel with an off-road tyre, a hub reduction and a drum brake.",
+      "specs": [
+        {
+          "label": "Tyre",
+          "value": "14.00R20",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Radius",
+          "value": 600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheel and tyre mass",
+          "value": 170,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure",
+          "value": 7,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "parentId": null,
+      "id": "axle_4",
+      "name": "Axle 4",
+      "category": "axles",
+      "meshName": "Axle_4",
+      "group": "Axles and wheels",
+      "description": "A solid driven axle, with a differential in the middle and a reduction gear in each hub, so the half shafts carry less torque.",
+      "specs": [
+        {
+          "label": "Unsprung mass",
+          "value": 950,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Static load, empty",
+          "value": 2140,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Overall ratio",
+          "value": 5.8,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Hub reduction",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Distance from axle 1",
+          "value": 6200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "axle_housing_4",
+      "parentId": "axle_4",
+      "name": "Axle 4 housing",
+      "category": "axles",
+      "meshName": "AxleHousing_4",
+      "description": "The beam with the differential housing.",
+      "specs": []
+    },
+    {
+      "id": "crown_4",
+      "parentId": "axle_4",
+      "name": "Axle 4 differential",
+      "category": "driveline",
+      "meshName": "DiffCarrier_4",
+      "description": "The crown wheel and the differential it carries: a spider of small gears between two side gears lets the wheels turn at different speeds and gives each the same torque.",
+      "specs": [
+        {
+          "label": "Teeth, crown wheel and pinion",
+          "value": "29 and 15",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "pinion_gear_4",
+      "parentId": "axle_4",
+      "name": "Axle 4 pinion",
+      "category": "driveline",
+      "meshName": "PinionGear_4",
+      "description": "Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.",
+      "specs": []
+    },
+    {
+      "id": "lock_4",
+      "parentId": "axle_4",
+      "name": "Axle 4 differential lock",
+      "category": "driveline",
+      "meshName": "LockCollar_4",
+      "description": "Joins the left half shaft to the crown wheel, so both wheels must turn together.",
+      "specs": []
+    },
+    {
+      "id": "half_shaft_4l",
+      "parentId": "axle_4",
+      "name": "Axle 4 left half shaft",
+      "category": "driveline",
+      "meshName": "HalfShaft_4L",
+      "description": "From the differential to the hub's sun gear.",
+      "specs": []
+    },
+    {
+      "id": "hub_planets_4l",
+      "parentId": "axle_4",
+      "name": "Axle 4 left hub reduction",
+      "category": "driveline",
+      "meshName": "HubCarrier_4L",
+      "description": "The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.",
+      "specs": [
+        {
+          "label": "Ratio",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "shoe_4l",
+      "parentId": "axle_4",
+      "name": "Axle 4 left brake shoe",
+      "category": "brakes",
+      "meshName": "ShoeA_4L",
+      "description": "One of the pair pressed against the drum's inside.",
+      "specs": []
+    },
+    {
+      "id": "cam_4l",
+      "parentId": "axle_4",
+      "name": "Axle 4 left brake cam",
+      "category": "brakes",
+      "meshName": "SCam_4L",
+      "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
+      "specs": []
+    },
+    {
+      "id": "wheel_4l",
+      "parentId": "axle_4",
+      "name": "Axle 4 left wheel",
+      "category": "wheels",
+      "meshName": "Wheel_4L",
+      "description": "A single wheel with an off-road tyre, a hub reduction and a drum brake.",
+      "specs": [
+        {
+          "label": "Tyre",
+          "value": "14.00R20",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Radius",
+          "value": 600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheel and tyre mass",
+          "value": 170,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure",
+          "value": 7,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "half_shaft_4r",
+      "parentId": "axle_4",
+      "name": "Axle 4 right half shaft",
+      "category": "driveline",
+      "meshName": "HalfShaft_4R",
+      "description": "From the differential to the hub's sun gear.",
+      "specs": []
+    },
+    {
+      "id": "hub_planets_4r",
+      "parentId": "axle_4",
+      "name": "Axle 4 right hub reduction",
+      "category": "driveline",
+      "meshName": "HubCarrier_4R",
+      "description": "The half shaft turns the sun; four planets roll round a fixed ring and carry the wheel at a third of its speed, with three times its torque.",
+      "specs": [
+        {
+          "label": "Ratio",
+          "value": 3,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "shoe_4r",
+      "parentId": "axle_4",
+      "name": "Axle 4 right brake shoe",
+      "category": "brakes",
+      "meshName": "ShoeA_4R",
+      "description": "One of the pair pressed against the drum's inside.",
+      "specs": []
+    },
+    {
+      "id": "cam_4r",
+      "parentId": "axle_4",
+      "name": "Axle 4 right brake cam",
+      "category": "brakes",
+      "meshName": "SCam_4R",
+      "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
+      "specs": []
+    },
+    {
+      "id": "wheel_4r",
+      "parentId": "axle_4",
+      "name": "Axle 4 right wheel",
+      "category": "wheels",
+      "meshName": "Wheel_4R",
+      "description": "A single wheel with an off-road tyre, a hub reduction and a drum brake.",
+      "specs": [
+        {
+          "label": "Tyre",
+          "value": "14.00R20",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Radius",
+          "value": 600,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Wheel and tyre mass",
+          "value": 170,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pressure",
+          "value": 7,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "parentId": null,
+      "id": "suspension",
+      "name": "Suspension",
+      "category": "suspension",
+      "group": "Suspension",
+      "description": "Leaf springs at the front; at the back, a walking-beam bogie that pivots in the middle, so the two rear axles share the load over bumps.",
+      "specs": []
+    },
+    {
+      "id": "spring_1l",
+      "parentId": "suspension",
+      "name": "Axle 1 left spring",
+      "category": "suspension",
+      "meshName": "Spring_1L",
+      "description": "A multi-leaf spring between hangers on the frame, with a damper beside it.",
+      "specs": [
+        {
+          "label": "Bump travel",
+          "value": 150,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rebound travel",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "spring_1r",
+      "parentId": "suspension",
+      "name": "Axle 1 right spring",
+      "category": "suspension",
+      "meshName": "Spring_1R",
+      "description": "A multi-leaf spring between hangers on the frame, with a damper beside it.",
+      "specs": []
+    },
+    {
+      "id": "spring_2l",
+      "parentId": "suspension",
+      "name": "Axle 2 left spring",
+      "category": "suspension",
+      "meshName": "Spring_2L",
+      "description": "A multi-leaf spring between hangers on the frame, with a damper beside it.",
+      "specs": []
+    },
+    {
+      "id": "spring_2r",
+      "parentId": "suspension",
+      "name": "Axle 2 right spring",
+      "category": "suspension",
+      "meshName": "Spring_2R",
+      "description": "A multi-leaf spring between hangers on the frame, with a damper beside it.",
+      "specs": []
+    },
+    {
+      "id": "trunnion",
+      "parentId": "suspension",
+      "name": "Bogie trunnion",
+      "category": "suspension",
+      "meshName": "Trunnion",
+      "description": "The cross-tube the walking beams pivot on, midway between axles 3 and 4.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 800,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "beam_l",
+      "parentId": "suspension",
+      "name": "Left walking beam",
+      "category": "suspension",
+      "meshName": "Beam_L",
+      "description": "An inverted leaf spring clamped at the trunnion, its ends on the two rear axles: when one axle rises the other drops.",
+      "specs": [
+        {
+          "label": "Axle end rise to the bump stop",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "beam_r",
+      "parentId": "suspension",
+      "name": "Right walking beam",
+      "category": "suspension",
+      "meshName": "Beam_R",
+      "description": "An inverted leaf spring clamped at the trunnion, its ends on the two rear axles: when one axle rises the other drops.",
+      "specs": []
+    },
+    {
+      "id": "bump_stops",
+      "parentId": "suspension",
+      "name": "Rear bump stops",
+      "category": "suspension",
+      "meshName": "BumpStops",
+      "description": "Rubber stops under the rails over each rear spring seat.",
+      "specs": []
+    },
+    {
+      "parentId": null,
+      "id": "steering",
+      "name": "Steering",
+      "category": "steering",
+      "meshName": "SteeringBox",
+      "group": "Steering",
+      "description": "A power-assisted box turns the pitman arm; a drag link steers axle 1 and a relay lever passes the motion on to axle 2, which turns less, so all four wheels roll round the same centre.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 360,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Inner lock, axle 1",
+          "value": 45,
+          "unit": "°",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Inner lock, axle 2",
+          "value": 34.6,
+          "unit": "°",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "pitman_arm",
+      "parentId": "steering",
+      "name": "Pitman arm",
+      "category": "steering",
+      "meshName": "PitmanArm",
+      "description": "Swings with the steering box's output shaft.",
+      "specs": []
+    },
+    {
+      "id": "steering_worm",
+      "parentId": "steering",
+      "name": "Steering worm",
+      "category": "steering",
+      "meshName": "SteeringWorm",
+      "description": "Turned by the steering wheel; balls rolling in its thread push the piston along with little friction.",
+      "specs": []
+    },
+    {
+      "id": "steering_piston",
+      "parentId": "steering",
+      "name": "Steering piston",
+      "category": "steering",
+      "meshName": "SteeringPiston",
+      "description": "The nut on the worm and the piston the pump's oil helps to push; the rack on its side turns the sector on the pitman arm's shaft.",
+      "specs": []
+    },
+    {
+      "id": "steering_reservoir",
+      "parentId": "steering",
+      "name": "Steering oil reservoir",
+      "category": "steering",
+      "meshName": "SteeringReservoir",
+      "description": "Feeds the pump on the engine's timing case; the box's used oil comes back to it.",
+      "specs": []
+    },
+    {
+      "id": "relay_lever",
+      "parentId": "steering",
+      "name": "Relay lever",
+      "category": "steering",
+      "meshName": "RelayLever",
+      "description": "Pivoted on the frame between the axles; its arms set axle 2's smaller angles.",
+      "specs": []
+    },
+    {
+      "id": "draglink_1",
+      "parentId": "steering",
+      "name": "Drag link, axle 1",
+      "category": "steering",
+      "meshName": "DragLink_1",
+      "description": "Pitman arm to axle 1's knuckle.",
+      "specs": []
+    },
+    {
+      "id": "relaylink",
+      "parentId": "steering",
+      "name": "Relay link",
+      "category": "steering",
+      "meshName": "RelayLink",
+      "description": "Pitman arm to the relay lever.",
+      "specs": []
+    },
+    {
+      "id": "draglink_2",
+      "parentId": "steering",
+      "name": "Drag link, axle 2",
+      "category": "steering",
+      "meshName": "DragLink_2",
+      "description": "Relay lever to axle 2's knuckle.",
+      "specs": []
+    },
+    {
+      "id": "tierod_1",
+      "parentId": "steering",
+      "name": "Tie rod, axle 1",
+      "category": "steering",
+      "meshName": "TieRod_1",
+      "description": "Joins the two knuckles across the axle.",
+      "specs": []
+    },
+    {
+      "id": "tierod_2",
+      "parentId": "steering",
+      "name": "Tie rod, axle 2",
+      "category": "steering",
+      "meshName": "TieRod_2",
+      "description": "Joins the two knuckles across the axle.",
+      "specs": []
+    },
+    {
+      "parentId": null,
+      "id": "air_system",
+      "name": "Air system",
+      "category": "brakes",
+      "meshName": "AirSystem",
+      "group": "Air and brakes",
+      "description": "Compressed air works the brakes, the shifts and the locks. It is kept in separate circuits (red for the front brakes, blue for the rear, green for parking), so one leak cannot take all the brakes.",
+      "specs": []
+    },
+    {
+      "id": "airdryer",
+      "parentId": "air_system",
+      "name": "Air dryer",
+      "category": "brakes",
+      "meshName": "AirDryer",
+      "description": "Takes the water out of the compressor's air, so the valves cannot freeze.",
+      "specs": []
+    },
+    {
+      "id": "protectionvalve",
+      "parentId": "air_system",
+      "name": "Four-circuit protection valve",
+      "category": "brakes",
+      "meshName": "ProtectionValve",
+      "description": "Shares the air between the circuits and shuts one off if it leaks.",
+      "specs": []
+    },
+    {
+      "id": "footvalve",
+      "parentId": "air_system",
+      "name": "Foot valve",
+      "category": "brakes",
+      "meshName": "FootValve",
+      "description": "Under the brake pedal: two pistons, one for the front brakes' signal and one for the rear's.",
+      "specs": []
+    },
+    {
+      "id": "relayfront",
+      "parentId": "air_system",
+      "name": "Front relay valve",
+      "category": "brakes",
+      "meshName": "RelayFront",
+      "description": "The pedal's signal opens it, and it fills the front chambers from a tank close by, which is much quicker than through the cab.",
+      "specs": []
+    },
+    {
+      "id": "relayrear",
+      "parentId": "air_system",
+      "name": "Rear relay valve",
+      "category": "brakes",
+      "meshName": "RelayRear",
+      "description": "Does the same for the rear axles.",
+      "specs": []
+    },
+    {
+      "id": "relayspring",
+      "parentId": "air_system",
+      "name": "Spring brake relay valve",
+      "category": "brakes",
+      "meshName": "RelaySpring",
+      "description": "Fills or empties the spring brakes for the parking valve in the cab.",
+      "specs": []
+    },
+    {
+      "id": "absvalve_1l",
+      "parentId": "air_system",
+      "name": "ABS valve",
+      "category": "brakes",
+      "meshName": "AbsValve_1L",
+      "description": "One for each wheel: lets air out of its chamber when the wheel starts to lock.",
+      "specs": []
+    },
+    {
+      "parentId": null,
+      "id": "ancillaries",
+      "name": "On the frame",
+      "category": "ancillaries",
+      "group": "On the frame",
+      "description": "Tanks, batteries, exhaust and the spare wheel, hung on the rails.",
+      "specs": []
+    },
+    {
+      "id": "fuel_tank",
+      "parentId": "ancillaries",
+      "name": "Fuel tank",
+      "category": "ancillaries",
+      "meshName": "FuelTank",
+      "description": "On the right rail.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 404,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Capacity",
+          "value": 400,
+          "unit": "l",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "air_tanks",
+      "parentId": "ancillaries",
+      "name": "Air tanks",
+      "category": "ancillaries",
+      "meshName": "AirTanks",
+      "description": "Two large tanks for the brake circuits between the rails and two small ones outside the right rail.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 180,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "battery_box",
+      "parentId": "ancillaries",
+      "name": "Battery box",
+      "category": "ancillaries",
+      "meshName": "BatteryBox",
+      "description": "Two 12 V batteries in series, on the left rail.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 160,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "silencer",
+      "parentId": "ancillaries",
+      "name": "Silencer",
+      "category": "ancillaries",
+      "meshName": "Silencer",
+      "description": "On the left rail, behind the cab.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 300,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "spare_wheel",
+      "parentId": "ancillaries",
+      "name": "Spare wheel",
+      "category": "ancillaries",
+      "meshName": "SpareWheel",
+      "description": "On a carrier behind the cab.",
+      "specs": [
+        {
+          "label": "Mass",
+          "value": 240,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    },
+    {
+      "id": "ballast",
+      "parentId": "ancillaries",
+      "name": "Ballast",
+      "category": "ancillaries",
+      "meshName": "Ballast",
+      "description": "A concrete block strapped to a raised bed on the frame, for driving laden: none, half or full.",
+      "specs": [
+        {
+          "label": "Full",
+          "value": 16000,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Half",
+          "value": 8000,
+          "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Footprint",
+          "value": "2.3 × 3 m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
+    }
+  ]
+}

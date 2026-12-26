@@ -11,8 +11,8 @@ import { AutoDrive, makePath } from '../src/sim/autodrive.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { Watchdog } from '../src/sim/watchdog.ts'
-import type { Solid } from '../src/world/ground.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import type { Solid } from '@openteardown/drive/world/ground.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 const EXPORT = process.env.WB_EXPORT ?? fileURLToPath(new URL('../world/export', import.meta.url))
 const skip = existsSync(`${EXPORT}/sights.json`) && existsSync(`${EXPORT}/collision.bin`) ? false : 'no world export'

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { flatGround } from '../src/world/ground.ts'
-import type { Feature } from '../src/world/terrainTypes.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
+import type { Feature } from '@openteardown/drive/world/terrainTypes.ts'
 import {
   attachGeometry, CARD_PAUSE, challengeWatcher, setGroundLoader, SPOTS, tick, useTestDrive, whenReady,
 } from '../src/sim/testDriveStore.ts'

@@ -6,7 +6,7 @@ import type { RigProps } from '@openteardown/core/views'
 import { BAR, contact } from '../sim/braking.ts'
 import { vehicleGeometry } from '../sim/vehicle.ts'
 import { Buzz } from '../sim/feel.ts'
-import { buzzOnce, engineBeat, stopEngineBeat } from '../ui/haptics.ts'
+import { buzzOnce, engineBeat, stopEngineBeat } from '@openteardown/drive/ui/haptics.ts'
 import { useTouchPrefs } from '../ui/touchPrefs.ts'
 import {
   attachGeometry, bodyLift, cabinOutput, CHASE, groundHeight, roadAt, isSystemCamera, jumps, lampOutput, openFromUrl, reportPoseMs, testDrive, tick, useTestDrive,

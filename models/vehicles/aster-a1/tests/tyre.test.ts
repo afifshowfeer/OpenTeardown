@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadedGrip, newTyreForce, slipCurve, slipPeak, tyreForces, TYRE, type Patch } from '../src/sim/tyre.ts'
 import { tyreGrip } from '../src/sim/braking.ts'
-import { ASPHALT, type SurfaceGrip } from '../src/world/ground.ts'
+import { ASPHALT, type SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 
 const GRAVEL: SurfaceGrip = { id: 4, name: 'gravel', peak: 0.6, slide: 0.5, rolling: 0.03 }
 const load = TYRE.nominalLoad

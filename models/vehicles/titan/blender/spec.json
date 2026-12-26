@@ -1,0 +1,1454 @@
+{
+ "AXLE_Z": [
+  3.1,
+  1.4,
+  -1.65,
+  -3.1
+ ],
+ "GEOMETRY": {
+  "spacing": [
+   1.7,
+   3.05,
+   1.45
+  ],
+  "bogieZ": -2.375,
+  "frontOverhang": 1.45,
+  "rearOverhang": 0.95,
+  "length": 8.6,
+  "width": 2.55,
+  "cabRoof": 3.35,
+  "frameTop": 1.25,
+  "railDepth": 0.32,
+  "railX": 0.45,
+  "track": 2.05,
+  "clearanceAxle": 0.4,
+  "clearanceFrame": 0.62,
+  "bumperLow": 0.75,
+  "rearLow": 0.62,
+  "frontZ": 4.55,
+  "rearZ": -4.05,
+  "cabBackZ": 2.4,
+  "cabFloor": 1.45,
+  "coupling": [
+   0,
+   0.95,
+   -4.05
+  ]
+ },
+ "BALLAST": {
+  "mass": [
+   0,
+   8000,
+   16000
+  ],
+  "z": -1,
+  "width": 2.3,
+  "length": 3,
+  "density": 2400,
+  "bed": 0.46
+ },
+ "MASS": {
+  "total": 14200,
+  "axleLoad": [
+   4960,
+   4960,
+   2140,
+   2140
+  ],
+  "unsprung": {
+   "front": 850,
+   "rear": 950
+  },
+  "cgHeight": 1.08,
+  "unsprungHeight": 0.58,
+  "axleRollInertia": {
+   "front": 675,
+   "rear": 740
+  },
+  "fuelLitres": 400,
+  "fuelDensity": 0.835,
+  "driver": 75
+ },
+ "PARTS": [
+  {
+   "name": "frame rail, left (with liner)",
+   "mass": 1000,
+   "pos": [
+    0.45,
+    1.09,
+    0.2
+   ],
+   "size": [
+    0.1,
+    0.32,
+    8.5
+   ]
+  },
+  {
+   "name": "frame rail, right (with liner)",
+   "mass": 1000,
+   "pos": [
+    -0.45,
+    1.09,
+    0.2
+   ],
+   "size": [
+    0.1,
+    0.32,
+    8.5
+   ]
+  },
+  {
+   "name": "crossmembers and gussets",
+   "mass": 400,
+   "pos": [
+    0,
+    1.09,
+    0.2
+   ],
+   "size": [
+    0.9,
+    0.25,
+    8
+   ]
+  },
+  {
+   "name": "cab shell, doors, glass, interior",
+   "mass": 1450,
+   "pos": [
+    0,
+    2.4,
+    3.5
+   ],
+   "size": [
+    2.5,
+    1.9,
+    2.1
+   ]
+  },
+  {
+   "name": "driver",
+   "mass": 75,
+   "pos": [
+    0.6,
+    2.25,
+    3.35
+   ],
+   "size": [
+    0.45,
+    0.9,
+    0.45
+   ]
+  },
+  {
+   "name": "cab mounts and tilt frame",
+   "mass": 150,
+   "pos": [
+    0,
+    1.4,
+    3.5
+   ],
+   "size": [
+    1.6,
+    0.2,
+    1.8
+   ]
+  },
+  {
+   "name": "engine, wet, with turbo, compressor and ancillaries",
+   "mass": 1450,
+   "pos": [
+    0,
+    1.15,
+    2.35
+   ],
+   "size": [
+    0.9,
+    1.1,
+    1.5
+   ]
+  },
+  {
+   "name": "clutch housing and 18-speed gearbox with oil",
+   "mass": 470,
+   "pos": [
+    0,
+    0.98,
+    1.15
+   ],
+   "size": [
+    0.6,
+    0.6,
+    1
+   ]
+  },
+  {
+   "name": "transfer case",
+   "mass": 480,
+   "pos": [
+    0,
+    0.85,
+    -0.1
+   ],
+   "size": [
+    0.7,
+    0.5,
+    0.6
+   ]
+  },
+  {
+   "name": "cooling package (radiator, intercooler, fan)",
+   "mass": 300,
+   "pos": [
+    0,
+    1.3,
+    3.8
+   ],
+   "size": [
+    1.1,
+    1.1,
+    0.4
+   ]
+  },
+  {
+   "name": "front bumper, towing eyes, steps",
+   "mass": 380,
+   "pos": [
+    0,
+    0.98,
+    4.4
+   ],
+   "size": [
+    2.5,
+    0.5,
+    0.3
+   ]
+  },
+  {
+   "name": "fuel tank, full (400 l)",
+   "mass": 404,
+   "pos": [
+    -0.98,
+    0.95,
+    0.2
+   ],
+   "size": [
+    0.6,
+    0.65,
+    1.4
+   ]
+  },
+  {
+   "name": "air tanks, valves, lines",
+   "mass": 180,
+   "pos": [
+    0.92,
+    0.92,
+    -0.3
+   ],
+   "size": [
+    0.45,
+    0.45,
+    1.6
+   ]
+  },
+  {
+   "name": "batteries and box",
+   "mass": 160,
+   "pos": [
+    0.95,
+    0.95,
+    0.85
+   ],
+   "size": [
+    0.5,
+    0.4,
+    0.6
+   ]
+  },
+  {
+   "name": "exhaust, silencer and aftertreatment",
+   "mass": 300,
+   "pos": [
+    0.95,
+    1,
+    1.75
+   ],
+   "size": [
+    0.55,
+    0.6,
+    1
+   ]
+  },
+  {
+   "name": "spare wheel and carrier behind the cab",
+   "mass": 240,
+   "pos": [
+    0,
+    1.75,
+    2.05
+   ],
+   "size": [
+    1.2,
+    1.2,
+    0.4
+   ]
+  },
+  {
+   "name": "bogie trunnions, cross-tube, hangers",
+   "mass": 800,
+   "pos": [
+    0,
+    0.85,
+    -2.375
+   ],
+   "size": [
+    2,
+    0.4,
+    0.5
+   ]
+  },
+  {
+   "name": "front spring hangers, steering box, pump",
+   "mass": 360,
+   "pos": [
+    0,
+    0.95,
+    2.25
+   ],
+   "size": [
+    1,
+    0.4,
+    2.4
+   ]
+  },
+  {
+   "name": "propshafts (sprung half)",
+   "mass": 90,
+   "pos": [
+    0,
+    0.72,
+    0
+   ],
+   "size": [
+    0.2,
+    0.2,
+    5
+   ]
+  },
+  {
+   "name": "rear crossmember, coupling point, lamps",
+   "mass": 180,
+   "pos": [
+    0,
+    0.9,
+    -3.95
+   ],
+   "size": [
+    2.2,
+    0.35,
+    0.2
+   ]
+  },
+  {
+   "name": "wiring, mudguards, brackets, fluids",
+   "mass": 551,
+   "pos": [
+    0,
+    1.2,
+    -0.25
+   ],
+   "size": [
+    2.4,
+    0.6,
+    7
+   ]
+  }
+ ],
+ "GUARDS": [
+  {
+   "name": "bull bar, stone guards and driving lamps",
+   "mass": 74,
+   "pos": [
+    0,
+    1.32,
+    4.58
+   ],
+   "size": [
+    2.3,
+    0.75,
+    0.2
+   ]
+  },
+  {
+   "name": "sump guard",
+   "mass": 40,
+   "pos": [
+    0,
+    0.79,
+    4.03
+   ],
+   "size": [
+    0.72,
+    0.15,
+    0.7
+   ]
+  },
+  {
+   "name": "side rails",
+   "mass": 32,
+   "pos": [
+    0,
+    0.93,
+    -0.16
+   ],
+   "size": [
+    2.5,
+    0.45,
+    1.53
+   ]
+  },
+  {
+   "name": "rack behind the cab",
+   "mass": 34,
+   "pos": [
+    0,
+    2.6,
+    1.85
+   ],
+   "size": [
+    2.25,
+    1.25,
+    0.05
+   ]
+  }
+ ],
+ "ENGINE": {
+  "displacement": 0.0128,
+  "cylinders": 6,
+  "bore": 0.132,
+  "stroke": 0.156,
+  "rod": 0.26,
+  "bankAngle": 90,
+  "firingOrder": [
+   1,
+   4,
+   2,
+   5,
+   3,
+   6
+  ],
+  "throws": [
+   -45,
+   75,
+   -165
+  ],
+  "torqueCurve": {
+   "rpm": [
+    500,
+    600,
+    700,
+    800,
+    900,
+    1000,
+    1400,
+    1500,
+    1600,
+    1700,
+    1800,
+    1900,
+    2000,
+    2100,
+    2200
+   ],
+   "nm": [
+    900,
+    1150,
+    1450,
+    1780,
+    2080,
+    2300,
+    2300,
+    2150,
+    2015,
+    1898,
+    1793,
+    1690,
+    1590,
+    1480,
+    1380
+   ]
+  },
+  "idleRpm": 600,
+  "greenBand": [
+   1000,
+   1500
+  ],
+  "peakPowerRpm": 1800,
+  "governorStart": 1900,
+  "cutRpm": 2150,
+  "stallRpm": 300,
+  "inertia": 3.2,
+  "friction": {
+   "rpm": [
+    0,
+    600,
+    1200,
+    1800,
+    2150,
+    2600
+   ],
+   "nm": [
+    130,
+    155,
+    185,
+    220,
+    245,
+    285
+   ]
+  },
+  "starter": {
+   "torque": 450,
+   "freeRpm": 250,
+   "fireRpm": 120,
+   "railTime": 0.8
+  },
+  "idleGovernor": {
+   "kp": 0.004,
+   "ki": 0.01
+  },
+  "pedalExponent": 1.3,
+  "speedLimiter": {
+   "limitKmh": 90,
+   "fadeKmh": 2
+  },
+  "handThrottle": {
+   "min": 600,
+   "max": 1500
+  },
+  "bsfc": {
+   "best": 190,
+   "worst": 230,
+   "bestRpm": 1200,
+   "bestLoad": 0.75,
+   "idleLph": 2.5
+  }
+ },
+ "ENGINE_LAYOUT": {
+  "crankY": 1.15,
+  "backZ": 2.03,
+  "pitch": 0.16,
+  "bankOffset": 0.036,
+  "firstZ": 0.115,
+  "deck": 0.428,
+  "envelope": [
+   {
+    "name": "crankcase",
+    "mass": 330,
+    "bank": 0,
+    "at": [
+     0,
+     -0.02,
+     2.31
+    ],
+    "size": [
+     0.44,
+     0.28,
+     0.56
+    ]
+   },
+   {
+    "name": "sump",
+    "mass": 75,
+    "bank": 0,
+    "at": [
+     0,
+     -0.31,
+     2.34
+    ],
+    "size": [
+     0.44,
+     0.3,
+     0.46
+    ]
+   },
+   {
+    "name": "right cylinders and head",
+    "mass": 165,
+    "bank": -1,
+    "at": [
+     0,
+     0.34,
+     2.287
+    ],
+    "size": [
+     0.26,
+     0.4,
+     0.52
+    ]
+   },
+   {
+    "name": "left cylinders and head",
+    "mass": 165,
+    "bank": 1,
+    "at": [
+     0,
+     0.34,
+     2.323
+    ],
+    "size": [
+     0.26,
+     0.4,
+     0.52
+    ]
+   },
+   {
+    "name": "right valve cover",
+    "mass": 12,
+    "bank": -1,
+    "at": [
+     -0.01,
+     0.58,
+     2.287
+    ],
+    "size": [
+     0.2,
+     0.08,
+     0.5
+    ]
+   },
+   {
+    "name": "left valve cover",
+    "mass": 12,
+    "bank": 1,
+    "at": [
+     -0.01,
+     0.58,
+     2.323
+    ],
+    "size": [
+     0.2,
+     0.08,
+     0.5
+    ]
+   },
+   {
+    "name": "right intake manifold",
+    "mass": 14,
+    "bank": -1,
+    "at": [
+     0.15,
+     0.49,
+     2.287
+    ],
+    "size": [
+     0.04,
+     0.09,
+     0.46
+    ]
+   },
+   {
+    "name": "left intake manifold",
+    "mass": 14,
+    "bank": 1,
+    "at": [
+     0.15,
+     0.49,
+     2.323
+    ],
+    "size": [
+     0.04,
+     0.09,
+     0.46
+    ]
+   },
+   {
+    "name": "exhaust, turbo and boost pipe between the banks",
+    "mass": 95,
+    "bank": 0,
+    "at": [
+     0,
+     0.51,
+     2.31
+    ],
+    "size": [
+     0.3,
+     0.34,
+     0.52
+    ]
+   },
+   {
+    "name": "timing gears, damper and belt",
+    "mass": 190,
+    "bank": 0,
+    "at": [
+     0,
+     0.06,
+     2.69
+    ],
+    "size": [
+     0.52,
+     0.5,
+     0.2
+    ]
+   },
+   {
+    "name": "flywheel housing",
+    "mass": 215,
+    "bank": 0,
+    "at": [
+     0,
+     0,
+     1.99
+    ],
+    "size": [
+     0.66,
+     0.66,
+     0.08
+    ]
+   }
+  ]
+ },
+ "VALVE_GEAR": {
+  "exhaust": {
+   "opens": 135,
+   "closes": 370,
+   "lift": 0.013
+  },
+  "intake": {
+   "opens": 345,
+   "closes": 590,
+   "lift": 0.012
+  },
+  "brake": {
+   "opens": -60,
+   "closes": 40,
+   "lift": 0.002
+  },
+  "rocker": 1.5,
+  "valveArm": 0.051,
+  "camY": 0.192,
+  "camBase": 0.024,
+  "roller": 0.011,
+  "lobes": {
+   "right": [
+    -0.04,
+    -0.012
+   ],
+   "left": [
+    -0.02,
+    0.008
+   ]
+  },
+  "pairZ": 0.03,
+  "valveX": 0.032
+ },
+ "TURBO": {
+  "boostFull": {
+   "rpm": [
+    500,
+    600,
+    800,
+    1000,
+    1200,
+    2200
+   ],
+   "bar": [
+    0.2,
+    0.3,
+    0.9,
+    1.9,
+    2.4,
+    2.4
+   ]
+  },
+  "smokeFloor": 0.45,
+  "tau": {
+   "rpm": [
+    600,
+    1000,
+    1400,
+    1800,
+    2200
+   ],
+   "s": [
+    1,
+    0.7,
+    0.4,
+    0.24,
+    0.2
+   ]
+  }
+ },
+ "ENGINE_BRAKE": {
+  "stageKw": [
+   120,
+   220,
+   330
+  ],
+  "atRpm": 2100,
+  "fromRpm": 700,
+  "minRpm": 900,
+  "onRpm": 950,
+  "throttleOff": 0.02,
+  "clutchUp": 0.9,
+  "switchTime": 0.03
+ },
+ "CLUTCH": {
+  "plates": 2,
+  "diameter": 0.43,
+  "capacity": 3200,
+  "biteStart": 0.85,
+  "biteSpan": 0.75,
+  "slipScale": 3,
+  "brakeFrom": 0.95,
+  "brakeTorque": 80,
+  "heatCapacity": 18000,
+  "cooling": 0.03,
+  "warnC": 250,
+  "damageC": 350,
+  "fadeMin": 0.7,
+  "ambientC": 20,
+  "brakeHeatCapacity": 2500,
+  "brakeCooling": 0.05,
+  "brakeWarnC": 150,
+  "inputInertia": 0.9
+ },
+ "GEARBOX": {
+  "main": {
+   "1": 2.3,
+   "2": 1.64,
+   "3": 1.18,
+   "4": 0.86,
+   "L": 3.81,
+   "R": 3.51
+  },
+  "range": {
+   "low": 3.73,
+   "high": 1
+  },
+  "split": {
+   "lo": 1,
+   "hi": 0.852
+  },
+  "meshes": {
+   "main": 2,
+   "rangeLow": 2,
+   "rangeHigh": 0,
+   "splitLo": 0,
+   "splitHi": 2
+  },
+  "meshLoss": 0.015,
+  "inertia": {
+   "mainshaft": 0.3,
+   "range": 0.15,
+   "output": 0.1
+  },
+  "dog": {
+   "clean": 40,
+   "grind": 150,
+   "knock": 0.1,
+   "hysteresis": 10,
+   "travel": 0.05,
+   "knockEvery": 0.025
+  },
+  "cone": {
+   "range": 600,
+   "split": 400,
+   "slipScale": 3,
+   "window": 5
+  },
+  "lever": {
+   "speed": 8,
+   "rail": 0.15,
+   "engage": 0.5,
+   "spring": 6
+  },
+  "holdTorque": 250,
+  "rangeTime": 0.4,
+  "rangeMinBar": 5,
+  "splitTime": 0.2,
+  "splitMinBar": 5,
+  "splitTorque": 100,
+  "reverseKmh": 2
+ },
+ "GEAR_TEETH": {
+  "module": 0.004,
+  "centres": 0.132,
+  "auxCentres": 0.13,
+  "input": [
+   22,
+   44
+  ],
+  "main": {
+   "1": [
+    36,
+    31
+   ],
+   "2": [
+    30,
+    37
+   ],
+   "3": [
+    24,
+    41
+   ],
+   "4": [
+    20,
+    46
+   ],
+   "L": [
+    44,
+    23
+   ],
+   "R": [
+    28,
+    16
+   ]
+  },
+  "idler": 14,
+  "drive": [
+   22,
+   43
+  ],
+  "splitter": [
+   24,
+   40
+  ],
+  "reduction": [
+   42,
+   22
+  ]
+ },
+ "FORWARD": [
+  {
+   "gear": 1,
+   "lever": "L",
+   "range": "low",
+   "split": "lo"
+  },
+  {
+   "gear": 2,
+   "lever": "L",
+   "range": "low",
+   "split": "hi"
+  },
+  {
+   "gear": 3,
+   "lever": 1,
+   "range": "low",
+   "split": "lo"
+  },
+  {
+   "gear": 4,
+   "lever": 1,
+   "range": "low",
+   "split": "hi"
+  },
+  {
+   "gear": 5,
+   "lever": 2,
+   "range": "low",
+   "split": "lo"
+  },
+  {
+   "gear": 6,
+   "lever": 2,
+   "range": "low",
+   "split": "hi"
+  },
+  {
+   "gear": 7,
+   "lever": 3,
+   "range": "low",
+   "split": "lo"
+  },
+  {
+   "gear": 8,
+   "lever": 3,
+   "range": "low",
+   "split": "hi"
+  },
+  {
+   "gear": 9,
+   "lever": 4,
+   "range": "low",
+   "split": "lo"
+  },
+  {
+   "gear": 10,
+   "lever": 4,
+   "range": "low",
+   "split": "hi"
+  },
+  {
+   "gear": 11,
+   "lever": 1,
+   "range": "high",
+   "split": "lo"
+  },
+  {
+   "gear": 12,
+   "lever": 1,
+   "range": "high",
+   "split": "hi"
+  },
+  {
+   "gear": 13,
+   "lever": 2,
+   "range": "high",
+   "split": "lo"
+  },
+  {
+   "gear": 14,
+   "lever": 2,
+   "range": "high",
+   "split": "hi"
+  },
+  {
+   "gear": 15,
+   "lever": 3,
+   "range": "high",
+   "split": "lo"
+  },
+  {
+   "gear": 16,
+   "lever": 3,
+   "range": "high",
+   "split": "hi"
+  },
+  {
+   "gear": 17,
+   "lever": 4,
+   "range": "high",
+   "split": "lo"
+  },
+  {
+   "gear": 18,
+   "lever": 4,
+   "range": "high",
+   "split": "hi"
+  }
+ ],
+ "REVERSE": [
+  {
+   "gear": "R1",
+   "lever": "R",
+   "range": "low",
+   "split": "lo"
+  },
+  {
+   "gear": "R2",
+   "lever": "R",
+   "range": "low",
+   "split": "hi"
+  },
+  {
+   "gear": "R3",
+   "lever": "R",
+   "range": "high",
+   "split": "lo"
+  },
+  {
+   "gear": "R4",
+   "lever": "R",
+   "range": "high",
+   "split": "hi"
+  }
+ ],
+ "DRIVELINE": {
+  "transferRatio": 1,
+  "centreFront": 0.4,
+  "interAxle": 0.5,
+  "crownTeeth": [
+   29,
+   15
+  ],
+  "hubReduction": 3,
+  "lockPositions": 4,
+  "lockWindowRpm": 10,
+  "lockTravel": 0.15,
+  "lockMinBar": 5,
+  "lockAirHysteresis": 0.5,
+  "lockHold": 300,
+  "frontCone": {
+   "capacity": 300,
+   "slipScale": 3
+  },
+  "inertia": {
+   "transferCarrier": 0.25,
+   "transferSide": 0.04,
+   "frontOutput": 0.03,
+   "interAxleCarrier": 0.06,
+   "interAxleSide": 0.03,
+   "pinion": 0.04,
+   "axleCarrier": 0.6,
+   "halfShaft": 0.06
+  },
+  "lockWarnKmh": 30,
+  "propStiffness": 40000,
+  "propDamping": 400,
+  "propInertia": 0.05,
+  "meshes": {
+   "transfer": 2,
+   "crown": 1,
+   "hub": 2
+  },
+  "diffLoss": 0.01,
+  "churning": 0.002
+ },
+ "DRIVE_TEETH": {
+  "drop": 30,
+  "centre": {
+   "sun": 40,
+   "planet": 10,
+   "ring": 60,
+   "planets": 5
+  },
+  "across": 24,
+  "side": 16,
+  "spider": 10,
+  "hub": {
+   "sun": 24,
+   "planet": 12,
+   "ring": 48,
+   "planets": 4
+  }
+ },
+ "AXLE_RATIO": 5.8,
+ "SUSPENSION": {
+  "frontSpring": 260000,
+  "frontSeatX": 0.475,
+  "frontBump": 0.15,
+  "frontRebound": 0.2,
+  "frontDamper": {
+   "bump": 22500,
+   "rebound": 56000
+  },
+  "frontBar": 50000,
+  "frontRollStop": 9,
+  "rearSpring": 600000,
+  "rearProgressive": 3,
+  "rearSeatX": 0.5,
+  "rearBump": 0.15,
+  "rearRebound": 0.12,
+  "beamTwist": 0.4,
+  "rearEndStop": 0.2,
+  "rearDamper": {
+   "bump": 22500,
+   "rebound": 56000
+  },
+  "leafFriction": 0.05,
+  "leafFrictionSmooth": 0.002,
+  "leafFrictionTime": 0.01,
+  "frameTwist": 6000
+ },
+ "CHASSIS": {
+  "kingpinX": 1,
+  "damperX": 0.585,
+  "trunnionY": 0.86,
+  "stop": {
+   "k1": 400000,
+   "d1": 0.01,
+   "k2": 4000000,
+   "d2": 0.03,
+   "damping": 100000
+  },
+  "strap": {
+   "stiffness": 5000000,
+   "damping": 50000
+  },
+  "frontRocker": {
+   "on": 1,
+   "travel": 0.4,
+   "drawnAngle": 20
+  },
+  "twist": {
+   "on": 1,
+   "cutZ": 0.95,
+   "axisY": 1.09,
+   "dampingRatio": 0.2
+  },
+  "beamPivotDamping": 2000,
+  "tyreStep": 0.5,
+  "contact": {
+   "body": {
+    "stiffness": 20000000,
+    "damping": 400000,
+    "friction": 0.4,
+    "rebound": 0.3
+   },
+   "axle": {
+    "stiffness": 8000000,
+    "damping": 100000,
+    "friction": 0.4,
+    "rebound": 0.3
+   },
+   "solid": {
+    "stiffness": 1200000,
+    "damping": 450000,
+    "friction": 0.4,
+    "rebound": 0.3
+   }
+  },
+  "sampleSpacing": 0.5
+ },
+ "STEERING": {
+  "ratio": 24.4,
+  "turnsLockToLock": 5.5,
+  "innerLock": [
+   45,
+   34.6
+  ],
+  "maxTurnsPerSecond": 1.5,
+  "hydraulics": {
+   "pump": 6,
+   "pumpTurns": 1.1428571428571428,
+   "flowLimit": 5.6,
+   "piston": 0.043,
+   "bore": 0.0105,
+   "sector": 0.046,
+   "relief": 180,
+   "idle": 6,
+   "byArm": 0.3,
+   "scrub": 0.05
+  }
+ },
+ "LINKAGE": {
+  "pitman": [
+   0.594,
+   1.34,
+   3.882
+  ],
+  "pitmanDrag": [
+   0.594,
+   1.027,
+   3.885
+  ],
+  "pitmanRelay": [
+   0.561,
+   1.408,
+   3.864
+  ],
+  "relay": [
+   0.612,
+   1.297,
+   2.416
+  ],
+  "relayIn": [
+   0.561,
+   1.387,
+   2.393
+  ],
+  "relayDrag": [
+   0.612,
+   1.007,
+   2.415
+  ],
+  "dragBall": [
+   [
+    0.655,
+    1.18,
+    3.221
+   ],
+   [
+    0.71,
+    1.07,
+    1.55
+   ]
+  ],
+  "tieBall": [
+   [
+    0.932,
+    0.5,
+    2.808
+   ],
+   [
+    0.895,
+    0.5,
+    1.119
+   ]
+  ]
+ },
+ "TYRE": {
+  "size": "14.00R20",
+  "radius": 0.6,
+  "rollingRadius": 0.58,
+  "width": 0.375,
+  "wheelMass": 170,
+  "wheelInertia": 36,
+  "studs": 10,
+  "stiffness": 1100000,
+  "damping": 10000,
+  "pressureBar": 7,
+  "gripShare": 0.8,
+  "nominalLoad": 24000,
+  "loadSensitivity": -0.12029423371771177,
+  "relaxation": {
+   "road": {
+    "along": 0.35,
+    "across": 0.8
+   },
+   "loose": {
+    "along": 0.5,
+    "across": 1
+   }
+  },
+  "rollingShare": 0.5,
+  "patchStiffness": 700000,
+  "patchDamping": 30000,
+  "inflation": {
+   "min": 2,
+   "max": 7,
+   "lowLimitKmh": 30
+  }
+ },
+ "AIR": {
+  "flowLpm": 600,
+  "flowRpm": 1800,
+  "atCutOut": 0.8,
+  "cutIn": 7.2,
+  "cutOut": 8.5,
+  "tanks": {
+   "serviceFront": 60,
+   "serviceRear": 60,
+   "parking": 20,
+   "auxiliary": 20,
+   "trailer": 0
+  },
+  "parkingOpen": 6,
+  "auxOpen": 6.5,
+  "use": {
+   "serviceChamber": 0.9,
+   "springChamber": 1.6,
+   "range": 0.15,
+   "splitter": 0.1,
+   "clutch": 0.4,
+   "lock": 0.2,
+   "hornPerS": 2
+  },
+  "lowWarning": 5,
+  "startFull": true,
+  "atm": 1.01325,
+  "protection": {
+   "shareAbove": 7,
+   "conductance": 20,
+   "gallery": 2,
+   "ramp": 0.2
+  },
+  "purgeTime": 2,
+  "clutchAssistBar": 5,
+  "clutchNoAir": 0.9,
+  "clutchPress": 0.5
+ },
+ "BRAKES": {
+  "drumDiameter": 0.42,
+  "torqueAt8Bar": 18000,
+  "fullBar": 8,
+  "valves": {
+   "signal": [
+    0.1,
+    0.2
+   ],
+   "line": [
+    0.3,
+    0.2
+   ],
+   "parkSignal": 0.2,
+   "foot": 6,
+   "footOut": 6,
+   "relay": 90,
+   "relayOut": 90,
+   "abs": 14,
+   "absOut": 40,
+   "springIn": 7,
+   "springOut": 14
+  },
+  "heatCapacity": 22500,
+  "cooling": 0.003,
+  "coolingPerSpeed": 0.0002,
+  "fadeStart": 300,
+  "fadeEnd": 500,
+  "fadeMin": 0.7,
+  "springTorque": 9000,
+  "releaseBar": 5.5,
+  "stalk": 4,
+  "blendPedal": 0.15,
+  "valveFull": 8.5,
+  "pushout": 0.3,
+  "abs": {
+   "slipRelease": 0.2,
+   "slipReapply": 0.08,
+   "minSpeed": 1.5,
+   "reapplyRate": 25
+  },
+  "springFullBar": 0.5
+ },
+ "ELECTRICS": {
+  "volts": 24,
+  "flashesPerMinute": 90
+ },
+ "AERO": {
+  "cda": 6,
+  "density": 1.2
+ },
+ "TARGETS": {
+  "idleRpm": [
+   585,
+   615
+  ],
+  "fullLoadTolerance": 0.02,
+  "cutRpm": [
+   2125,
+   2175
+  ],
+  "turboLag": [
+   1,
+   1.6
+  ],
+  "crawlKmh": [
+   1.5,
+   1.7
+  ],
+  "rangeShift": [
+   0.3,
+   0.5
+  ],
+  "splitShift": [
+   0.15,
+   0.25
+  ],
+  "doubleClutch": [
+   1,
+   1.8
+  ],
+  "zeroTo60": [
+   20,
+   30
+  ],
+  "topKmh": 90,
+  "hillEmpty": 0.4,
+  "hillLaden": 0.25,
+  "springHoldUp": 0.25,
+  "springHoldDown": 0.18,
+  "springHoldLaden": 0.18,
+  "stop80": 45,
+  "stopLine": 0.5,
+  "engineBrakeLaden": 0.08,
+  "engineBrakeEmpty": 0.06,
+  "staticSum": 0.005,
+  "staticAxle": 0.02,
+  "articulationKeep": 0.3,
+  "bogieShare": 0.1,
+  "tiltDeg": 33,
+  "turningCircle": [
+   20,
+   23
+  ],
+  "dropBounce": 0.15,
+  "dropSettle": 2,
+  "dropDepth": 0.03,
+  "physicsMs": 1.5
+ },
+ "G": 9.81
+}

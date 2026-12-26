@@ -6,7 +6,7 @@ import {
   type LightInputs,
 } from '../src/sim/lights.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { attachGeometry, lampOutput, replayRecording, setGroundLoader, tick, useTestDrive, whenReady } from '../src/sim/testDriveStore.ts'
 
 // The car's working lights (docs/CAR_REVAMP.md section 8).

@@ -1,0 +1,17 @@
+{
+  "name": "@openteardown/titan",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Titan, a fictional 8x8 heavy chassis cab with real mechanics: turbo diesel, twin-plate clutch, 18-speed range-splitter gearbox, lockable differentials, air brakes, solid axles and a walking-beam bogie",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "bench": "node --experimental-strip-types tests/bench/run.ts"
+  },
+  "dependencies": {
+    "@openteardown/core": "*",
+    "@openteardown/drive": "*"
+  }
+}
