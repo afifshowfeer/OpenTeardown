@@ -5,6 +5,9 @@
  * `scene/carSound.ts` plays these levels through Web Audio.
  */
 
+import { STEMS, type Stem } from './engineVoice.ts'
+import { engineFriction, pumpingLoss, type Gear } from './drivetrain.ts'
+
 /**
  * The engine is an inline three (docs/ENGINE_RIG.md): a four-stroke three fires one and a half times a crankshaft
  * turn, so its note's firing frequency is rpm / 40 Hz. (The physical model in engineVoice.ts gets this from the
@@ -44,11 +47,17 @@ const CRUNCH_LEVEL: Record<number, number> = { 8: 0.45, 9: 0.7, 11: 0.6, 7: 0.8 
 
 /** The levels (0 to 1) and pitches the sound engine sets each frame. */
 export interface SoundMix {
-  /** The revs, the engine's load (0 to 1) and whether fuel is burning, for the physical model. */
+  /** For the engine's voice (engineVoice.ts): the revs, the share of the full torque that burning makes, the accelerator,
+   *  whether the engine runs, whether fuel burns in it now, and whether the starter turns it. */
   rpm: number
   load: number
   throttle: number
-  firing: boolean
+  running: boolean
+  burning: boolean
+  cranking: boolean
+  /** The gears in mesh: teeth a second, and how loud they work. */
+  mesh: number
+  gears: number
   /** Engine note fundamental, Hz, and its loudness and filter cutoff (Hz), for the oscillator engine. */
   engineHz: number
   engine: number
@@ -59,17 +68,21 @@ export interface SoundMix {
   /** Tyres on loose ground, and where the noise sits, Hz. */
   crunch: number
   crunchHz: number
-  /** Gravel rattling. */
+  /** Gravel rattling, and how stony the loose ground is, 0 to 1. */
   rattle: number
+  stony: number
   road: number
   wind: number
 }
 
-export const newMix = (): SoundMix => ({ rpm: 0, load: 0, throttle: 0, firing: false, engineHz: 0, engine: 0, tone: SOUND.tone.base, squeal: 0, squealHz: SOUND.squeal.pitch, crunch: 0, crunchHz: CRUNCH_HZ_DEFAULT, rattle: 0, road: 0, wind: 0 })
+export const newMix = (): SoundMix => ({ rpm: 0, load: 0, throttle: 0, running: false, burning: false, cranking: false, mesh: 0, gears: 0, engineHz: 0, engine: 0, tone: SOUND.tone.base, squeal: 0, squealHz: SOUND.squeal.pitch, crunch: 0, crunchHz: CRUNCH_HZ_DEFAULT, rattle: 0, stony: 1, road: 0, wind: 0 })
 
 /** The parts of a frame the sound reads (TestDriveFrame has them all). */
 export interface SoundFrame {
   rpm: number
+  /** The gearbox's input shaft, rpm, and the gear. */
+  inputRpm: number
+  gear: Gear
   engine: 'off' | 'cranking' | 'running'
   engineTorque: number
   pedals: { throttle: number }
@@ -83,19 +96,36 @@ export interface SoundFrame {
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x)
 
-/** Engine torque that counts as full load, N·m (the engine makes about 112 at its peak). */
-const FULL_TORQUE = 110
+/** Burning torque that counts as full load, N·m (the engine makes 112 at its peak). */
+export const FULL_TORQUE = 108
+
+/** Teeth in mesh at the gearbox's input; first and second, straighter cut and lower, are heard most. */
+const TEETH: Record<string, number> = { R: 13, 1: 13, 2: 19, 3: 25, 4: 31, 5: 35 }
+export const gearTeeth = (gear: Gear) => TEETH[gear] ?? 0
+export const gearsAtWork = (gear: Gear, speed: number) =>
+  gear === 'N' ? 0 : (gear === 1 ? 1.6 : gear === 2 ? 1.1 : 0.6) * Math.min(1, Math.abs(speed) / 4)
+
+/** The torque burning makes, N·m, from what the crank gets of it: a frame (and so a replay) holds only that. */
+export function burningTorque(f: Pick<SoundFrame, 'rpm' | 'engine' | 'engineTorque' | 'pedals'>) {
+  if (f.engine !== 'running') return 0
+  return f.engineTorque + engineFriction(f.rpm) + pumpingLoss(f.rpm, f.pedals.throttle)
+}
 
 /** Works out the mix for a frame. Allocates nothing. */
 export function soundMix(f: SoundFrame, out: SoundMix = newMix()): SoundMix {
   const rpm = Math.max(0, f.rpm)
   const running = f.engine === 'running'
-  // Load: the throttle while the engine pulls, a little on the overrun so a closed throttle still sounds alive.
-  const load = running ? clamp01(Math.max(f.pedals.throttle * 0.6, f.engineTorque / FULL_TORQUE)) : 0
+  // Fuel burns while the crank gets more than friction takes: not over the limiter.
+  const torque = burningTorque(f)
+  const load = clamp01(torque / FULL_TORQUE)
   out.rpm = rpm
   out.load = load
-  out.throttle = running ? clamp01(f.pedals.throttle) : 0
-  out.firing = running
+  out.throttle = clamp01(f.pedals.throttle)
+  out.running = running
+  out.burning = torque > 0.5
+  out.cranking = f.engine === 'cranking'
+  out.mesh = (Math.abs(f.inputRpm) * gearTeeth(f.gear)) / 60
+  out.gears = gearsAtWork(f.gear, f.speed)
   out.engineHz = (rpm / 60) * FIRINGS_PER_REV
   const revs = clamp01(rpm / 6400)
   out.engine = running ? SOUND.engine.idle + SOUND.engine.load * load + SOUND.engine.rpm * revs : f.engine === 'cranking' ? 0.1 : 0
@@ -131,53 +161,65 @@ export function soundMix(f: SoundFrame, out: SoundMix = newMix()): SoundMix {
   out.crunch = wheels ? (looseLevel / wheels) * clamp01(speed / SOUND.crunch.full) : 0
   if (loose) out.crunchHz = hz / loose
   out.rattle = wheels ? (rattle / wheels) * clamp01(speed / SOUND.rattle.full) : 0
+  if (loose) out.stony = clamp01(rattle / loose)
   out.road = wheels ? (1 - loose / wheels) * clamp01(speed / SOUND.road.full) : 0
   out.wind = clamp01(speed / SOUND.wind.full) ** 2
   return out
 }
 
-/** What the listener hears of the car from where the camera is: each engine source's share, and the distance's toll. */
+/** What the listener hears of the car from where the camera is, a figure for each of the voice's parts (`STEMS`). */
 export interface ListenerMix {
-  exhaust: number
-  intake: number
-  block: number
-  /** Gain for distance (1 within `near` m, then falling as 1/r) and a lowpass for the air and the body, Hz. */
+  cabin: boolean
+  /** Each part's level, and the side it comes from, −1 left to 1 right. */
+  level: Float64Array
+  side: Float64Array
+  /** Gain for distance (1 within `near` m, then falling as 1/r) and a lowpass for the air, Hz. */
   gain: number
   cutoff: number
 }
 
+/** A figure a part, in `STEMS`' order. */
+const parts = (p: Record<Stem, number>) => STEMS.map((s) => p[s])
+
 export const LISTENER = {
   /** The chase camera's distance: nothing is lost this close. */
   near: 7,
-  /** In the cabin (bonnet camera): the exhaust is at the far end of the car, the engine through the bulkhead. */
-  cabin: { exhaust: 0.4, intake: 0.75, block: 0.7, cutoff: 2200 },
+  /** Behind the car, as the chase camera is, and in the cabin: levels and sides as in the listening test (docs/sound/voice.ts). */
+  behind: {
+    level: parts({ exhaust: 1, weight: 0.8, intake: 0.6, mech: 0.65, tyres: 1, rest: 0.7 }),
+    side: parts({ exhaust: 0.15, weight: 0, intake: -0.1, mech: -0.05, tyres: 0, rest: 0 }),
+  },
+  cabin: {
+    level: parts({ exhaust: 0.45, weight: 1.1, intake: 0.95, mech: 1, tyres: 0.85, rest: 1.5 }),
+    side: parts({ exhaust: 0, weight: -0.1, intake: -0.25, mech: -0.15, tyres: 0, rest: -0.3 }),
+  },
+  /** Level straight in front against straight behind: the tailpipe points away, the engine is near. *Provisional.* */
+  front: parts({ exhaust: 0.35, weight: 1, intake: 1.6, mech: 1.55, tyres: 1, rest: 1.3 }),
+  /** Beside the car: how far towards the tail (+) or the nose (−) each part is heard. *Provisional.* */
+  along: parts({ exhaust: 0.35, weight: -0.15, intake: -0.35, mech: -0.3, tyres: 0, rest: -0.25 }),
   /** The air takes the highs over long distances: cutoff = air / (1 + d / airRange), Hz. */
   air: 18000,
   airRange: 45,
 }
 
-export const newListener = (): ListenerMix => ({ exhaust: 1, intake: 0.4, block: 0.4, gain: 1, cutoff: LISTENER.air })
+export const newListener = (): ListenerMix => ({
+  cabin: false, level: Float64Array.from(LISTENER.behind.level), side: Float64Array.from(LISTENER.behind.side), gain: 1, cutoff: LISTENER.air,
+})
 
 /**
- * The mix for a listener `distance` m from the car, `behind` the cosine of the angle between the car's rear and the
- * direction to the listener (1 straight behind, where the tailpipe points, −1 straight ahead, by the intake and the
- * engine), or in the cabin.
+ * The mix for a listener `distance` m from the car, `behind` the cosine of the angle between the car's rear and the direction
+ * to the listener (1 straight behind, where the tailpipe points, −1 straight ahead, by the intake and the engine), or in the
+ * cabin. `across` and `facing`: how far the car's tail and its right-hand side point to the listener's right, −1 to 1.
  */
-export function listenerMix(cabin: boolean, distance: number, behind: number, out: ListenerMix = newListener()) {
-  if (cabin) {
-    out.exhaust = LISTENER.cabin.exhaust
-    out.intake = LISTENER.cabin.intake
-    out.block = LISTENER.cabin.block
-    out.gain = 1
-    out.cutoff = LISTENER.cabin.cutoff
-    return out
+export function listenerMix(cabin: boolean, distance: number, behind: number, across = 0, facing = 1, out: ListenerMix = newListener()) {
+  const at = cabin ? LISTENER.cabin : LISTENER.behind
+  const f = cabin ? 0 : clamp01((1 - behind) / 2), d = Math.max(0.5, distance), near = Math.min(1, LISTENER.near / d)
+  out.cabin = cabin
+  for (let i = 0; i < STEMS.length; i++) {
+    out.level[i] = at.level[i] * (1 + f * (LISTENER.front[i] - 1))
+    out.side[i] = cabin ? at.side[i] : Math.max(-1, Math.min(1, near * (at.side[i] * facing + LISTENER.along[i] * across)))
   }
-  const b = clamp01((behind + 1) / 2)
-  out.exhaust = 0.35 + 0.65 * b
-  out.intake = 0.25 + 0.55 * (1 - b)
-  out.block = 0.3 + 0.45 * (1 - b)
-  const d = Math.max(0.5, distance)
-  out.gain = d <= LISTENER.near ? 1 : LISTENER.near / d
-  out.cutoff = LISTENER.air / (1 + d / LISTENER.airRange)
+  out.gain = cabin ? 1 : near
+  out.cutoff = LISTENER.air / (1 + (cabin ? 0 : d) / LISTENER.airRange)
   return out
 }

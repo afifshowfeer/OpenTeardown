@@ -173,8 +173,8 @@ wheelspin, a stall, fading brakes, the thermostat opening...) come up as short m
 plays the moment again slowly through the camera that shows it. `Z` replays the last seconds, `T` is slow motion, `P`
 pauses. The lamps work as in the Lights view, with the same keys: brake, reversing and daytime lamps look after themselves, the indicators cancel
 as the wheel comes back, and a hard stop from speed flashes the brake lamps, then puts the hazards on. **Day** and **Night** (in **Settings, Lights**, or the Lights button on a phone) turn the island to moonlight: with the
-headlamps on Auto the dipped beams come on by themselves, and light the road, the grass and the trees. The engine's sound is a physical model of its three cylinders, exhaust and intake, made as it plays with no
-recordings, and the tyres squeal past their grip (`M` turns the sound off). Each zone has a challenge with a start gantry, a board and a result card. How it works:
+headlamps on Auto the dipped beams come on by themselves, and light the road, the grass and the trees. The engine's sound is a physical model of its three cylinders, exhaust and intake, made as it plays (the starter, the gear
+lever and the tyres' squeal are recordings, [credited here](sounds/CREDITS.md); `M` turns the sound off). Each zone has a challenge with a start gantry, a board and a result card. How it works:
 [docs/TEST_DRIVE.md](docs/TEST_DRIVE.md).
 
 ## Not yet done

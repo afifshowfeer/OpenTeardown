@@ -52,6 +52,9 @@ const STEP = 1 / 4000 // the clutch is a stiff coupling, so the model takes smal
 export const DRIVELINE_STEP = STEP
 /** Closed-throttle pumping loss at 3000 rpm, N·m (test drive only: engine braking, TEST_DRIVE 4.5). */
 const PUMPING = 25
+/** What turning the engine costs, N·m, at `rpm`: rubbing and pumps; and the test drive's pumping loss, more the more the throttle is shut. */
+export const engineFriction = (rpm: number) => (7 + 0.0032 * Math.abs(rpm)) * Math.tanh(rpm / RPM / 2)
+export const pumpingLoss = (rpm: number, throttle: number) => PUMPING * (1 - throttle) * Math.min(2, Math.abs(rpm) / 3000) * Math.tanh(rpm / RPM / 2)
 
 /** Full-throttle torque in N·m: 112 N·m peak at 4400 rpm, as in the engine's data. */
 export function fullLoadTorque(rpm: number) {
