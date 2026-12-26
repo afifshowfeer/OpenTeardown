@@ -117,7 +117,7 @@ precise enough to build from. The changes are provisional, like everything else 
 | Figure | Before | Now | Why |
 |---|---|---|---|
 | Front dampers | 8,000 / 20,000 N·s/m (bump / rebound) | **22,500 / 56,000**, and a `rearDamper` the same on the bogie | With phase 0's, a dropped truck bounced for 3 to 4 s; the drops row asks it to settle in 2 s. |
-| Tyre damping | 2,000 N·s/m | **6,000** | The same drops. |
+| Tyre damping | 2,000 N·s/m | **10,000** (6,000 until task 13) | The same drops; 10,000 since the chassis has its true inertias (task 13 phase 12). |
 | Axle stops' damping | 30,000 N·s/m | **100,000** | The same drops (an axle meeting its stop rang). |
 | Bogie beam twist | 0.25 m | **0.4 m** | At 0.25 the bogie step (0.3 m under axle 3) lifted axle 4. build.py draws the beam's limit from it. |
 | Leaf friction | not given | the leaves' give damped over **0.01 s** while the friction holds | Without it a parked truck rang on its springs. |
@@ -534,7 +534,7 @@ under `perf.lock`), the tests, the fuzz and the drives (`docs/proof/drives.md`).
 | Tilt table | 33° empty | 41.2° empty | pass |
 | Turning circle | 20 to 23 m; the bogie scrubs | 21.9 / 22.0 m wall to wall, the bogie scrubs | pass |
 | Locks | split slope: 0 and 1 no climb, 3 climbs; wind-up in a tight circle | split slope: −120.3 / −47.1 / +34.6 / +33.1 m (0 and 1 slide back, 2 and 3 climb); steered side force 8,879 → 23,569 N with all locks, wind-up 183 → 806 | pass |
-| Drops | bounce under 15 %, settled in 2 s, nothing deeper than 3 cm | bounce ≤ 14.0 %, settled ≤ 1.77 s, 0 cm | pass |
+| Drops | bounce under 15 %, settled in 2 s, nothing deeper than 3 cm | bounce ≤ 12.8 %, settled ≤ 1.59 s, 0 cm (after task 13's phase 12, with the tyres' damping at 10,000 N·s/m) | pass |
 | Fuzz | 10,000 km, half off road: 0 falls, launches, NaN, resets | 8 minutes at the user's word (10,000 km would take days): **41.1 km, 22.5 off road, 437 episodes: 0 falls, 0 launches, 0 NaN, 0 rescues** (the final code); an earlier run before the Automatic fix had one launch, not reproduced alone; after the front's change (`docs/fuzz/2026-12-25-front`) 40.1 km, 21.2 off road, 327 episodes: 0 falls, launches, NaN, rescues (the truck righted itself 20 times, 13 before) | pass on what was driven (*provisional*: 41 km, not 10,000) |
 | Same input, same drive | to the last digit | the same drive twice and a resumed drive: no difference (worker: phase 5, the join) | pass on the main thread |
 | Cost | physics ≤ 1.5 ms a frame on the PC | **0.79 ms flat, 1.67 on the hill climb** at phase 12; after the looks body and the front's change 0.82 and 1.82 (measured while task 10's jobs ran on the same PC; the looks body alone read 0.84 and 1.86); with task 10's phase 8 merged in, the PC quiet under perf.lock, **0.80 flat, 1.25 on the hill climb**, and again after the assist fix 0.79 / 1.30 | **pass** (two readings on a quiet PC; the earlier misses were read with other jobs running) |

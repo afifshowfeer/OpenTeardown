@@ -39,7 +39,7 @@ export const CARRIED = [
  * patterns over paths: the contact solver's arrays are `chassis.cBody`, `chassis.cN` and so on.
  */
 export const WORKER_ONLY = [
-  /^driveline\.sys\./, /^driveline\.lossRate$/, /^chassis\.solids/, /^chassis\.near/, /^chassis\.pointWorld$/, /^chassis\.pointLoad$/, /^chassis\.c[A-Z]\w*$/,
+  /^driveline\.sys\./, /^driveline\.lossRate$/, /^chassis\.solids/, /^chassis\.near/, /^chassis\.pointWorld$/, /^chassis\.pointLoad$/, /^chassis\.c[A-Z]\w*$/, /^chassis\.(now|inverse|turn|spun|axlePull)\b/,
 ]
 
 type Obj = Record<string, unknown>

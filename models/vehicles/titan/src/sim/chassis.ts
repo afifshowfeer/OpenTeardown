@@ -4,17 +4,17 @@
  * (steering.ts), the tyres (truckTyre.ts through tyrePatch.ts) and every point where the truck meets the ground and solids
  * (contactPoints.ts, by contact.ts's rule). It is the lane B half of contracts.ts: `ChassisModule`.
  *
- * **The frame** moves as task 10's car body does (aster-a1 src/sim/vehicle.ts `integrate`, a copy of its scheme): its centre
- * of mass (the sprung body's) in the world, a quaternion, angular velocity in its own frame. Across its up axis the whole truck's
- * mass moves (the axles go with it, held by the springs' eyes); along it the sprung mass. Pitch and yaw turn the whole truck
- * (the axles' masses in the inertia at their places); roll turns the frame with the axles' masses where they hang, while each
- * axle's own roll is its own freedom.
+ * **The frame** began as task 10's car body (aster-a1 src/sim/vehicle.ts `integrate`): its centre of mass (the sprung body's) in the
+ * world, a quaternion, angular velocity in its own frame. Across its up axis the whole truck's mass moves (the axles go with it, held
+ * by the springs' eyes); along it the sprung mass. Since task 13 phase 12 its turning is a rigid body's in full: the axles are masses at
+ * their places, carried across and free along the up axis; the rear half turns against the front about the twist's axis; what pushes one
+ * pushes back on the other (`masses`), with the pull of what goes round (`spinning`). So nothing gains energy in a crash or a tumble.
  *
  * **Each axle** has heave and roll against the frame (axle.ts). Along the frame's up axis it feels its tyres' loads, its
  * weight, its contact points' pushes, and its springs, stops and dampers; about its own centre, those forces' levers across
  * it, its anti-roll bar and the driveline's torque on its housing about the long axis (`housingRoll`). Like the car's corners,
- * its motion is relative: its acceleration less the frame's along up (not the frame's turning: the axles' masses are in the
- * frame's inertia), its roll less the frame's roll acceleration (its own roll inertia is not).
+ * its motion is relative: its acceleration less the frame's along up at its place (the frame's pitching and going round
+ * with it), its roll less the frame's roll acceleration (its own roll inertia is not).
  *
  * Forces across the frame's up axis on an axle (the tyres' in-plane forces, a rock against a housing's side, the axle's
  * weight on a slope) go straight to the frame at the point where they act, as the car's arms carry its corners'.
@@ -35,7 +35,7 @@ import { AXLE, frontAxle, frontPair, newSeatForces, sideOf, type AxleState } fro
 import { bogie } from './bogie.ts'
 import { rearSpring } from './leafSpring.ts'
 import {
-  CONTACT, SOLID, groundTouch, invMass, length2, length3, lookAgain, push, solidPush, touch,
+  CONTACT, SOLID, groundTouch, length2, length3, lookAgain, push, solidPush, touch,
 } from '@openteardown/drive/sim/contact.ts'
 import { CONTACT_BODIES, CONTACT_PARTS, CONTACT_PART_OF, CONTACT_POINTS } from './contactPoints.ts'
 import {
@@ -154,6 +154,23 @@ export class Chassis implements ChassisModule {
   readonly rearMass: number
   readonly rearCg = new Float64Array(2)
   readonly rearInertia: number
+  /** The sprung body's own inertias (pitch, yaw, roll), without the axles, as `inertia` holds them with, kg·m². */
+  private readonly frameInertia = new Float64Array(3)
+  /** The masses as the axles and the rear half stand now (`masses`), worked out each step. */
+  private readonly now = {
+    /** The first moments about the sprung centre, kg·m: all of it, and the part that has moved with the twist (the rear half's). */
+    sx: 0, sy: 0, sz: 0, ry: 0,
+    /** The rear half's centre from the twist's axis and from the sprung centre, m, and its roll inertia about itself, kg·m². */
+    ex: 0, ey: 0, rx: 0, rz: 0, own: 0,
+    /** The sprung body's inertias about its centre, kg·m²: pitch, yaw, roll (both halves), pitch with yaw, twist, twist with roll. */
+    xx: 0, yy: 0, zz: 0, xy: 0, pp: 0, zp: 0,
+  }
+  /** The inverse of pitch's, yaw's, roll's and twist's masses together (4 x 4, symmetric), 1/(kg·m²). */
+  private readonly inverse = new Float64Array(16)
+  private readonly turn = new Float64Array(4)
+  /** The pull of a turning frame's masses (`spinning`): on the frame, on the twist, and on each axle's travel. */
+  private readonly spun = new Float64Array(7)
+  private readonly axlePull = new Float64Array(AXLES)
   readonly twistStiffness: number
   readonly twistDamping: number
   /** Static load of each spring seat with the springs at rest, empty (front, by wheel index 0 to 3) and of each trunnion
@@ -247,7 +264,7 @@ export class Chassis implements ChassisModule {
   deepestSolid = 0
 
   // ---- Working arrays ----
-  private readonly nPoints: number
+  readonly nPoints: number
   private slice: StateSlice | null = null
   private buffer: Float64Array<ArrayBufferLike> = new Float64Array(0)
   private readonly layout: StateLayout
@@ -369,6 +386,7 @@ export class Chassis implements ChassisModule {
     this.inertia[0] = Ix
     this.inertia[1] = Iy
     this.inertia[2] = Iz
+    this.frameInertia.set([sp.pitch, sp.yaw, sp.roll])
     // ---- Preloads: the springs at rest carry the empty sprung body (spec 2.1's loads). The front axles share their pair's
     // load equally, the bogie's beams pivot in the middle; sideways, as its centre sits. With ballast the springs deflect.
     const W = empty.mass * G
@@ -961,6 +979,7 @@ export class Chassis implements ChassisModule {
       F[4] += R[3] * m[0] + R[4] * m[1] + R[5] * m[2]
       F[5] += R[6] * m[0] + R[7] * m[1] + R[8] * m[2]
     }
+    this.masses()
     // ---- Body, axle and beam points on the ground, every point on solids, all by one rule (CONTACT) ----
     const nc = this.findContacts(ground, h)
     if (nc > 0) this.contactForces(nc, h)
@@ -971,54 +990,55 @@ export class Chassis implements ChassisModule {
     const fb0 = R[0] * F[0] + R[3] * F[1] + R[6] * F[2]
     const fb1 = R[1] * F[0] + R[4] * F[1] + R[7] * F[2]
     const fb2 = R[2] * F[0] + R[5] * F[1] + R[8] * F[2]
-    const ab0 = fb0 / M, ab1 = fb1 / Ms, ab2 = fb2 / M
+    const tb0 = R[0] * F[3] + R[3] * F[4] + R[6] * F[5]
+    const tb1 = R[1] * F[3] + R[4] * F[4] + R[7] * F[5]
+    const tb2 = R[2] * F[3] + R[5] * F[4] + R[8] * F[5]
+    // ---- The whole truck, solved together ----
+    // The axles go with the frame across its up axis, but their mass is off its centre, and so is the rear half's from the twist's
+    // axis. So a push turns the frame and twists it, and turning and twisting push back: one symmetric set of masses (`masses`),
+    // with the pull of what goes round with a turning frame (`spinning`). Without either, a hard landing or a fast tumble makes
+    // energy from nothing (task 13 phase 12: a truck that fell on its side was thrown up again, and one spinning in the air at
+    // 8 rad/s gained enough in half a second to lift it 3 m).
+    const n = this.now, m = this.rearMass, X = this.inverse
+    const spun = this.spinning(o0, o1, o2)
+    const fx = fb0 + spun[0], fy = fb1 + spun[1], fz = fb2 + spun[2]
+    const g0 = -G * R[6], g1 = -G * R[7], g2 = -G * R[8]
+    // Each turn's moment, with its share of the pushes: pitch, yaw, roll (every moment on the truck: what twists the rear half was
+    // taken from the frame's), and on the twist the forces on the rear half, its weight, and the joint's spring and damper.
+    const T = this.twistStiffness > 0 ? this.twistTorque : 0
+    const joint = this.twistStiffness * this.twist[0] + this.twistDamping * this.twist[1]
+    const t0 = tb0 + spun[3] + n.ry * g2 - (n.sy * fz) / M
+    const t1 = tb1 + spun[4] - n.sx * g2 - (n.sz * fx) / M + (n.sx * fz) / M
+    const t2 = tb2 + T + spun[5] + n.sx * g1 - n.ry * g0 + (n.sy * fx) / M - (n.sx * fy) / Ms
+    const t3 = this.twistStiffness > 0 ? T + spun[6] + m * (n.ex * g1 - n.ey * g0) - joint + (m * n.ey * fx) / M - (m * n.ex * fy) / Ms : 0
+    const alphaPitch = X[0] * t0 + X[1] * t1 + X[2] * t2 + X[3] * t3
+    const alphaYaw = X[4] * t0 + X[5] * t1 + X[6] * t2 + X[7] * t3
+    const alphaRoll = X[8] * t0 + X[9] * t1 + X[10] * t2 + X[11] * t3
+    const psiAccel = X[12] * t0 + X[13] * t1 + X[14] * t2 + X[15] * t3
+    const ab0 = (fx - n.sz * alphaYaw + n.sy * alphaRoll + m * n.ey * psiAccel) / M
+    const ab1 = (fy - n.sx * alphaRoll - m * n.ex * psiAccel) / Ms
+    const ab2 = (fz - n.sy * alphaPitch + n.sx * alphaYaw) / M
     this.vel[0] += h * (R[0] * ab0 + R[1] * ab1 + R[2] * ab2)
     this.vel[1] += h * (R[3] * ab0 + R[4] * ab1 + R[5] * ab2)
     this.vel[2] += h * (R[6] * ab0 + R[7] * ab1 + R[8] * ab2)
     this.pos[0] += h * this.vel[0]
     this.pos[1] += h * this.vel[1]
     this.pos[2] += h * this.vel[2]
-    let tb0 = R[0] * F[3] + R[3] * F[4] + R[6] * F[5]
-    let tb1 = R[1] * F[3] + R[4] * F[4] + R[7] * F[5]
-    let tb2 = R[2] * F[3] + R[5] * F[4] + R[8] * F[5]
-    // The axles go with the frame across its up axis, but their mass is below its centre: the push that moves them acts there,
-    // not at the centre (the car's scheme leaves this out; for the truck's 3.6 t of axles under 10.6 t it is 16 % of the load
-    // moved front to back by a pull). r × (−m a) for each, with a the frame's acceleration across up (truck frame).
-    for (let a = 0; a < AXLES; a++) {
-      const m = AXLE.mass[a]
-      const ry = this.axleY[a] - this.cg[1], rz = AXLE.z[a] - this.cg[2]
-      tb0 -= m * ry * ab2
-      tb1 -= m * rz * ab0
-      tb2 += m * ry * ab0
-    }
-    // Frame twist: the joint's spring and damper between the halves, and the rear half's own weight and the frame's acceleration
-    // acting at its centre (about the twist's axis), which twist it.
-    let psiAccel = 0
-    if (this.twistStiffness > 0) {
-      const joint = this.twistStiffness * this.twist[0] + this.twistDamping * this.twist[1]
-      const gbx = -G * R[6], gby = -G * R[7]
-      const ex = this.rearCg[0], ey = this.rearCg[1] - TWIST.axisY
-      const tg = this.rearMass * (ex * (gby - ab1) - ey * (gbx - ab0))
-      tb2 += joint - tg
-      psiAccel = (this.twistTorque + tg - joint) / this.rearInertia
-    }
-    const Ix = this.inertia[0], Iy = this.inertia[1], Iz = this.inertia[2]
-    this.omega[0] += (h * (tb0 - (o1 * Iz * o2 - o2 * Iy * o1))) / Ix
-    this.omega[1] += (h * (tb1 - (o2 * Ix * o0 - o0 * Iz * o2))) / Iy
-    this.omega[2] += (h * (tb2 - (o0 * Iy * o1 - o1 * Ix * o0))) / Iz
-    const alphaRoll = (this.omega[2] - o2) / h
+    this.omega[0] += h * alphaPitch
+    this.omega[1] += h * alphaYaw
+    this.omega[2] += h * alphaRoll
     mulAxisAngleSmall(this.q, this.omega[0] * h, this.omega[1] * h, this.omega[2] * h)
     quatToMat(this.R, this.q)
     // ---- The rear half's twist, against the front half ----
     if (this.twistStiffness > 0) {
-      this.twist[1] += h * (psiAccel - alphaRoll)
+      this.twist[1] += h * psiAccel
       this.twist[0] += h * this.twist[1]
     }
     // ---- The axles, against the frame ----
     let jolt = 0
     for (let a = 0; a < AXLES; a++) {
       const was = this.heaveRate[a]
-      this.heaveRate[a] += h * (this.axleForce[a] / AXLE.mass[a] - ab1)
+      this.heaveRate[a] += h * (this.axleForce[a] / AXLE.mass[a] - ab1 + alphaPitch * (AXLE.z[a] - this.cg[2]) - this.axlePull[a])
       this.heave[a] += h * this.heaveRate[a]
       this.rollRate[a] += h * (this.axleTorque[a] / AXLE.rollInertia[a] - alphaRoll)
       this.roll[a] += h * this.rollRate[a]
@@ -1036,6 +1056,115 @@ export class Chassis implements ChassisModule {
       if (s === -1 && this.prevStop[i] !== -1) this.events.push({ kind: 'reboundStop', index: i })
       this.prevStop[i] = s
     }
+  }
+
+  /**
+   * The masses as the axles and the rear half stand now: their first moments and inertias about the sprung centre (`now`), and the
+   * inverse of pitch's, yaw's, roll's and twist's masses together, with what a push takes of them already in (`inverse`).
+   */
+  private masses() {
+    const n = this.now, M = this.mass, Ms = this.sprung, m = this.rearMass
+    // The axles: the frame carries them sideways and lengthways, so in pitch by their height, in yaw by their place along it, in roll
+    // by their height. Up and down they go on their own springs (`integrate`), and give the frame no inertia.
+    let sy = 0, sz = 0, yy = 0, zz = 0, yz = 0
+    for (let a = 0; a < AXLES; a++) {
+      const am = AXLE.mass[a], y = this.axleY[a] - this.cg[1], z = AXLE.z[a] - this.cg[2]
+      sy += am * y; sz += am * z; yy += am * y * y; zz += am * z * z + AXLE.rollInertia[a]; yz += am * y * z
+    }
+    const I = this.frameInertia
+    const on = this.twistStiffness > 0
+    const ex0 = this.rearCg[0], ey0 = this.rearCg[1] - TWIST.axisY
+    const x0 = ex0 - this.cg[0], y0 = this.rearCg[1] - this.cg[1]
+    const c = on ? Math.cos(this.twist[0]) : 1, s = on ? Math.sin(this.twist[0]) : 0
+    const ex = n.ex = c * ex0 - s * ey0, ey = n.ey = s * ex0 + c * ey0
+    const rx = n.rx = ex - this.cg[0], rz = n.rz = TWIST.axisY + ey - this.cg[1]
+    const own = n.own = this.rearInertia - m * (x0 * x0 + y0 * y0)
+    n.sx = m * (rx - x0); n.ry = m * (rz - y0); n.sy = sy + n.ry; n.sz = sz
+    n.xx = I[0] + m * (rz * rz - y0 * y0)
+    n.yy = I[1] + m * (rx * rx - x0 * x0)
+    n.zz = I[2] + (on ? m * (rx * rx + rz * rz - x0 * x0 - y0 * y0) : 0)
+    n.xy = -m * (rx * rz - x0 * y0)
+    n.pp = own + m * (ex * ex + ey * ey)
+    n.zp = own + m * (rx * ex + rz * ey)
+    // Less what sideways, up and lengthways take: x moves with −sz·yaw + sy·roll + m·ey·twist, y with −sx·roll − m·ex·twist, z with
+    // −sy·pitch + sx·yaw.
+    const a00 = n.xx + yy - (n.sy * n.sy) / M, a01 = n.xy + (n.sy * n.sx) / M
+    const a11 = n.yy + zz - (sz * sz + n.sx * n.sx) / M, a12 = -yz + (sz * n.sy) / M, a13 = on ? (sz * m * ey) / M : 0
+    const a22 = n.zz + yy - (n.sy * n.sy) / M - (n.sx * n.sx) / Ms, a23 = on ? n.zp - (n.sy * m * ey) / M - (n.sx * m * ex) / Ms : 0
+    const a33 = on ? n.pp - m * m * ((ey * ey) / M + (ex * ex) / Ms) : 1
+    // By elimination from the twist up (a symmetric positive matrix).
+    const l0 = a01 / a00
+    const d1 = a11 - l0 * a01
+    const l1 = a12 / d1, k1 = a13 / d1
+    const d2 = a22 - l1 * a12, e23 = a23 - l1 * a13
+    const l2 = e23 / d2
+    const d3 = a33 - k1 * a13 - l2 * e23
+    const X = this.inverse
+    for (let j = 0; j < 4; j++) {
+      const b0 = j === 0 ? 1 : 0
+      const b1 = (j === 1 ? 1 : 0) - l0 * b0
+      const b2 = (j === 2 ? 1 : 0) - l1 * b1
+      const b3 = (j === 3 ? 1 : 0) - k1 * b1 - l2 * b2
+      const q3 = b3 / d3
+      const q2 = b2 / d2 - l2 * q3
+      const q1 = b1 / d1 - l1 * q2 - k1 * q3
+      X[j] = b0 / a00 - l0 * q1; X[4 + j] = q1; X[8 + j] = q2; X[12 + j] = on ? q3 : 0
+    }
+  }
+
+  /**
+   * The pull of the masses off the centre of a turning frame, carried round by it: the axles (with their own travel along its up
+   * axis) and the rear half as it twists. On the frame (force, then moment, truck frame), on the twist, and on each axle's travel
+   * (`axlePull`, m/s²). A few hundred newtons in a hard bend; in a tumble, meganewtons.
+   */
+  private spinning(o0: number, o1: number, o2: number) {
+    const out = this.spun, n = this.now
+    const w2 = o0 * o0 + o1 * o1 + o2 * o2
+    // The sprung body, which is off its first centre only by the rear half's twist: ω × (ω × s), and ω × (inertia · ω).
+    const dr = o0 * n.sx + o1 * n.ry
+    let fx = n.sx * w2 - o0 * dr, fy = n.ry * w2 - o1 * dr, fz = -o2 * dr
+    const l0 = n.xx * o0 + n.xy * o1, l1 = n.xy * o0 + n.yy * o1, l2 = n.zz * o2
+    let t0 = o2 * l1 - o1 * l2, t1 = o0 * l2 - o2 * l0, t2 = o1 * l0 - o0 * l1, tp = 0
+    for (let a = 0; a < AXLES; a++) {
+      // Each axle, going round and travelling along a turning axis (2 ω × u); up and down on its own.
+      const m = AXLE.mass[a], ry = this.axleY[a] - this.cg[1], rz = AXLE.z[a] - this.cg[2], u = this.heaveRate[a]
+      const d = o1 * ry + o2 * rz
+      const cx = -m * (o0 * d - 2 * o2 * u), cz = -m * (o2 * d - rz * w2 + 2 * o0 * u)
+      this.axlePull[a] = o1 * d - ry * w2
+      fx += cx; fz += cz
+      t0 += ry * cz; t1 += rz * cx; t2 -= ry * cx
+    }
+    if (this.twistStiffness > 0) {
+      const m = this.rearMass, p = this.twist[1], k = m * p * (2 * o2 + p)
+      const gx = k * n.ex, gy = k * n.ey, gz = -2 * m * p * (o0 * n.ex + o1 * n.ey)
+      fx += gx; fy += gy; fz += gz
+      t0 += n.rz * gz - o1 * n.own * p; t1 += o0 * n.own * p - n.rx * gz; t2 += n.rx * gy - n.rz * gx
+      const q = o0 * n.rx + o1 * n.rz
+      tp = -m * (n.ex * (o1 * q - n.rz * w2) - n.ey * (o0 * q - n.rx * w2))
+    }
+    out[0] = fx; out[1] = fy; out[2] = fz; out[3] = t0; out[4] = t1; out[5] = t2; out[6] = tp
+    return out
+  }
+
+  /** The truck's motion and height, J, without its wheels' spin: the frame, the rear half's roll and twist, the axles' own motion,
+   *  and what they share. Not what springs and tyres hold (watchdog.ts). */
+  energy() {
+    this.prepareAxles()
+    this.masses()
+    const R = this.R, v = this.vel, o = this.omega, n = this.now, m = this.rearMass
+    const vx = R[0] * v[0] + R[3] * v[1] + R[6] * v[2], vy = R[1] * v[0] + R[4] * v[1] + R[7] * v[2], vz = R[2] * v[0] + R[5] * v[1] + R[8] * v[2]
+    const [o0, o1, o2] = o
+    let e = 0.5 * this.sprung * (vx * vx + vy * vy + vz * vz) + this.sprung * G * this.pos[2] + G * (n.sx * R[6] + n.ry * R[7])
+    e += 0.5 * (n.xx * o0 * o0 + n.yy * o1 * o1 + n.zz * o2 * o2) + n.xy * o0 * o1 - o2 * n.ry * vx + o2 * n.sx * vy + (o0 * n.ry - o1 * n.sx) * vz
+    for (let a = 0; a < AXLES; a++) {
+      const y = this.axleY[a] - this.cg[1], z = AXLE.z[a] - this.cg[2], roll = o2 + this.rollRate[a]
+      const ax = vx + o1 * z - o2 * y, ay = vy + this.heaveRate[a] - o0 * z, az = vz + o0 * y
+      e += AXLE.mass[a] * (0.5 * (ax * ax + ay * ay + az * az) + G * (this.pos[2] + y * R[7] + z * R[8]))
+      e += 0.5 * AXLE.rollInertia[a] * (roll * roll + o1 * o1)
+    }
+    if (this.twistStiffness <= 0) return e
+    const p = this.twist[1]
+    return e + n.zp * o[2] * p + 0.5 * n.pp * p * p + m * p * (n.ex * vy - n.ey * vx)
   }
 
   /** A moment τ (N·m about the frame's Z) on the rear half about the twist's axis, taken from the frame. */
@@ -1320,27 +1449,35 @@ export class Chassis implements ChassisModule {
     return near
   }
 
+  /** The part of `contactInvMass` in turning and twisting: a push of (px, py, pz) (truck frame), its moments about the sprung centre
+   *  and `twist` about the twist's axis on the rear half. */
+  private turnInvMass(px: number, py: number, pz: number, pitch: number, yaw: number, roll: number, twist: number) {
+    const n = this.now, X = this.inverse, M = this.mass, Ms = this.sprung, m = this.rearMass, t = this.turn
+    t[0] = pitch - (n.sy * pz) / M
+    t[1] = yaw - (n.sz * px) / M + (n.sx * pz) / M
+    t[2] = roll + (n.sy * px) / M - (n.sx * py) / Ms
+    t[3] = this.twistStiffness > 0 ? twist + (m * n.ey * px) / M - (m * n.ex * py) / Ms : 0
+    let sum = 0
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) sum += t[i] * X[4 * i + j] * t[j]
+    return sum
+  }
+
   /** The inverse effective mass of contact c along the unit direction (dx, dy, dz), world, 1/kg (see `onBody`). */
   private contactInvMass(c: number, dx: number, dy: number, dz: number) {
     const R = this.R
     const rx = this.cR[3 * c], ry = this.cR[3 * c + 1], rz = this.cR[3 * c + 2]
     const body = this.cBody[c]
-    const Ix = this.inertia[0], Iy = this.inertia[1], Iz = this.inertia[2]
-    if (body === Body.Frame) return invMass(R, this.mass, this.sprung, Ix, Iy, Iz, rx, ry, rz, dx, dy, dz)
-    if (onRear(body)) {
-      const inv = invMass(R, this.mass, this.sprung, Ix, Iy, Iz, rx, ry, rz, dx, dy, dz)
-      if (this.twistStiffness <= 0) return inv
-      // And the twist: the push's moment about its axis, on the rear half's inertia.
-      const dbx = R[0] * dx + R[3] * dy + R[6] * dz, dby = R[1] * dx + R[4] * dy + R[7] * dz
-      const t = this.cX[c] * dby - (this.cT[c] - TWIST.axisY) * dbx
-      return inv + (t * t) / this.rearInertia
-    }
-    // Across the frame's up axis the frame takes it; along it the axle (or, for a beam's point, both rear axles by its share).
     const du = R[1] * dx + R[4] * dy + R[7] * dz
-    const px = dx - du * R[1], py = dy - du * R[4], pz = dz - du * R[7]
+    const dbx = R[0] * dx + R[3] * dy + R[6] * dz, dbz = R[2] * dx + R[5] * dy + R[8] * dz
+    // On the frame, the whole push; on an axle, what is across the frame's up axis (along it the axle takes it, or, for a beam's
+    // point, both rear axles by its share).
+    const whole = onFrameBody(body)
+    const px = whole ? dx : dx - du * R[1], py = whole ? dy : dy - du * R[4], pz = whole ? dz : dz - du * R[7]
     const ux = ry * pz - rz * py, uy = rz * px - rx * pz, uz = rx * py - ry * px
     const b0 = R[0] * ux + R[3] * uy + R[6] * uz, b1 = R[1] * ux + R[4] * uy + R[7] * uz, b2 = R[2] * ux + R[5] * uy + R[8] * uz
-    const frame = (1 - du * du) / this.mass + (b0 * b0) / Ix + (b1 * b1) / Iy + (b2 * b2) / Iz
+    const twist = onRear(body) ? this.cX[c] * du - (this.cT[c] - TWIST.axisY) * dbx : 0
+    const frame = (1 - du * du) / this.mass + this.turnInvMass(dbx, whole ? du : 0, dbz, b0, b1, b2, twist)
+    if (whole) return frame + (du * du) / this.sprung
     const x = this.cX[c]
     let axle: number
     if (body === Body.BeamL || body === Body.BeamR) {

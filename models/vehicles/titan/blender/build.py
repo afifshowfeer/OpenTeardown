@@ -2186,10 +2186,10 @@ def previews():
     pose()
     # Inside: the gearbox cut open (case hidden), the cab with its door open.
     show(("GearboxCase", "Rail_L", "CabShell", "CabInterior", "Seat_", "Door", "Mirror_", "CabGlass", "SpareWheel", "SpareCarrier",
-          "Silencer", "ExhaustPipe", "BatteryBox", "Steps_", "Tyre_2L", "Rim_2L", "Hub_2L", "Drum_2L", "Mudguard_2L", "Turbo", "EngineBlock", "ClutchCover"), False)
+          "Silencer", "ExhaustPipe", "BatteryBox", "Steps_", "Tyre_2L", "Rim_2L", "Hub_2L", "Drum_2L", "Mudguard_2L", "Turbo", "EngineBlock", "ClutchCover", "Catwalk"), False)
     render(out / "gearbox_cutaway.png", (2.2, -1.1, 1.9), (0, -1.05, 1.1), lens=45)
     show(("GearboxCase", "Rail_L", "CabShell", "CabInterior", "Seat_", "Door", "Mirror_", "CabGlass", "SpareWheel", "SpareCarrier",
-          "Silencer", "ExhaustPipe", "BatteryBox", "Steps_", "Tyre_2L", "Rim_2L", "Hub_2L", "Drum_2L", "Mudguard_2L", "Turbo", "EngineBlock", "ClutchCover"), True)
+          "Silencer", "ExhaustPipe", "BatteryBox", "Steps_", "Tyre_2L", "Rim_2L", "Hub_2L", "Drum_2L", "Mudguard_2L", "Turbo", "EngineBlock", "ClutchCover", "Catwalk"), True)
     door = node("Door_L")
     rest = door.matrix_basis.copy()
     door.matrix_basis = rest @ Matrix.Rotation(math.radians(-65), 4, "Z")  # outward (its rig: limitsDeg [-70, 0])

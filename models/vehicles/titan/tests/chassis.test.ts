@@ -17,8 +17,7 @@ import { wheelAngles } from '../src/sim/steering.ts'
 import { contactPoints } from '../blender/exportContacts.ts'
 import {
   DAMPER_EQUIVALENT, NORTH, bogieStep, crawl, crawlLines, drop, leafDamping, pull, staticLoads, tilt, truckLine, turningCircle,
-  wheelOnBlock,
-} from './bench/chassisBench.ts'
+  wheelOnBlock, spinInAir, throwDown } from './bench/chassisBench.ts'
 import { axleLoads } from './bench/handCalc.ts'
 import { FreeWheels } from './bench/lib/freeWheels.ts'
 import { distanceToMesh, readParts } from './bench/lib/glb.ts'
@@ -115,6 +114,24 @@ for (const [height, attitude] of [[2, 'flat'], [2, 'side'], [1, 'nose'], [0.5, '
     assert.equal(r.rescues, 0)
   })
 }
+
+test('spinning in the air: no energy from nothing, whatever it spins about', () => {
+  for (const spin of [[4, 0, 0], [0, 4, 0], [0, 0, 4], [5, -4, 5]] as const) for (const ballast of [0, 2]) {
+    const r = spinInAir(spin, ballast)
+    // The springs may give back a little of what they held (10 kJ at 8 rad/s); before, it grew by 6.5 times the limit.
+    assert.ok(r.grew < 0.2 * r.limit, `spin ${spin}, ballast ${ballast}: grew ${(r.grew / 1000).toFixed(1)} kJ`)
+  }
+})
+
+test('thrown down on any side: the ground gives back no more than it took (no energy from nothing)', () => {
+  // The ten throws that lifted the truck 0.5 to 2.6 m from nothing before its masses pushed back on each other (task 13 phase 12),
+  // the two worst since (of 240), and a few more.
+  for (const seed of [164, 44, 182, 32, 14, 167, 119, 149, 35, 214, 216, 54, 0, 1, 2]) {
+    const r = throwDown(seed)
+    assert.ok(r.lift < 0.25, `throw ${seed}: gained enough to lift it ${r.lift.toFixed(2)} m`)
+    assert.equal(r.rescues, 0)
+  }
+})
 
 // ---- Leaf friction, the coupling ------------------------------------------------------------------------------------
 

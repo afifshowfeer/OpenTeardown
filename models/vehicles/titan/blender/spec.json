@@ -1279,7 +1279,7 @@
   "wheelInertia": 36,
   "studs": 10,
   "stiffness": 1100000,
-  "damping": 6000,
+  "damping": 10000,
   "pressureBar": 7,
   "gripShare": 0.8,
   "nominalLoad": 24000,

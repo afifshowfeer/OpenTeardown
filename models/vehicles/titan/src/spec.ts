@@ -673,9 +673,10 @@ export const TYRE = {
   wheelInertia: 36,
   studs: 10,
   /** Vertical stiffness at 7 bar, N/m, and damping, N·s/m. provisional damping (phase 6: 2,000 was 2 % of critical for a wheel, and
-   *  a dropped truck was thrown back off its tyres; 6,000 is about 14 %) */
+   *  a dropped truck was thrown back off its tyres; task 13 phase 12: 10,000, about 23 %, as the chassis now has its true
+   *  inertias and with 6,000 a drop from 2 m onto one side bounced 20 % of it, limit 15 %) */
   stiffness: 1_100_000,
-  damping: 6000,
+  damping: 10000,
   pressureBar: 7,
   /** Peak grip as a share of the surface's (asphalt peak 1.0, so 0.8 on dry asphalt). Grip falls 8 % per doubling of
    *  load from `nominalLoad` (and rises as much per halving), as tyre.ts does; `nominalLoad` is a front wheel's static load,

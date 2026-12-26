@@ -1602,7 +1602,7 @@ standing word):
 - First run (seed 2, before the Automatic fix): 38.4 km (22.0 off road), 467 episodes: fall 0, NaN 0, rescue 0, **launch 1**, solid 7.
   The launch: seed 200206021, laden, Automatic, off road at (−371, 77). The truck slid down a steep bank and rolled; the watchdog's
   energy check counted the righting. Replayed alone (`--only`) it does not happen again, and the energy trace falls the whole way
-  (13.7 → 12.3 → 11.7 MJ). Most likely a false alarm tied to trucks being reused between episodes. *Open*, not reproduced.
+  (13.7 → 12.3 → 11.7 MJ). Most likely a false alarm tied to trucks being reused between episodes. *Found in task 13 phase 12:* the chassis made energy in crashes and tumbles; put right there.
 - Final run (seed 3, the final code): **41.1 km (22.5 off road), 437 episodes: fall 0, launch 0, NaN 0, rescue 0**; solid 6, sea resets 15,
   righted 13. `docs/fuzz/2026-12-25-final/`; the first run in `docs/fuzz/2026-12-25/`.
 
