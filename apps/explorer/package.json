@@ -2,7 +2,7 @@
   "name": "@openteardown/explorer",
   "version": "0.1.0",
   "private": true,
-  "description": "The website: a model picker and the explorer for every model pack",
+  "description": "The website: the explorer for every model pack, with an arrow from one to the next",
   "type": "module",
   "dependencies": {
     "@openteardown/core": "*",

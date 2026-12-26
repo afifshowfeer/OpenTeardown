@@ -49,6 +49,9 @@ function componentIdFor(index: Index, object: Object3D | null): string | null {
   return null
 }
 
+/** Loads a pack's model ahead of its being shown. */
+export const preloadModel = (pack: ModelPack) => useGLTF.preload(pack.modelUrl, DRACO_DECODER)
+
 /** Loads a pack's insides (ModelPack.insides) and hands them over; shows nothing itself. */
 function Insides({ url, onLoad }: { url: string; onLoad: (scene: Object3D) => void }) {
   const { scene } = useGLTF(url, DRACO_DECODER)

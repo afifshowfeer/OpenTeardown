@@ -1,13 +1,13 @@
 import { Fragment, Suspense, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, useProgress } from '@react-three/drei'
 import { canExplodeCar, hasChildren, pathTo, type Index } from '../data/hierarchy.ts'
 import { picks, useStore } from '../store.ts'
-import CameraRig, { HOME_POSITION, HOME_TARGET } from './CameraRig.tsx'
+import CameraRig from './CameraRig.tsx'
 import ModelView from './ModelView.tsx'
 import Stage from './Stage.tsx'
 import Studio, { Floor } from './Studio.tsx'
-import { stageFor, useActiveView, type ModelPack } from '../views.ts'
+import { HOME, stageFor, useActiveView, type ModelPack } from '../views.ts'
 import { leaveView, openView } from '../openView.ts'
 import { PaintButton, PaintPanel } from '../ui/PaintPicker.tsx'
 import Icon from '../controls/Icon.tsx'
@@ -21,13 +21,25 @@ function Loading() {
   return active ? <div className="loading">Loading model… {Math.round(progress)}%</div> : null
 }
 
+/** Says once that the model is on the screen: it hangs beside the model, so its frames start when the model's do. */
+function Drawn({ onDrawn }: { onDrawn: () => void }) {
+  const frames = useRef(0)
+  useFrame(() => {
+    // The first frames build the shaders and take the longest.
+    if (++frames.current === 4) onDrawn()
+  })
+  return null
+}
+
 /**
  * `info`: the switch for the information drawer (the car's, or in a working view its readouts); the explorer keeps
  * whether it is open. `news` puts a dot on it: a picked part's specifications are in it.
  */
-export default function Viewer({ index, pack, info }: {
+export default function Viewer({ index, pack, onDrawn, paused, info }: {
   index: Index
   pack: ModelPack
+  onDrawn?: () => void
+  paused?: boolean
   info?: { open: boolean; toggle: () => void; news?: boolean }
 }) {
   const { focusId, hoveredId, hoveredPart, exploded, drawing, setExploded, toggleDrawing, reset } = useStore()
@@ -47,6 +59,12 @@ export default function Viewer({ index, pack, info }: {
   // A view with a world of its own brings its own light and sky; a view may also move the camera itself.
   const stage = stageFor(working)
   const World = working?.World
+  const home = pack.home ?? HOME
+  const [drawn, setDrawn] = useState(false)
+  const onScreen = () => {
+    setDrawn(true)
+    onDrawn?.()
+  }
   const leave = () => leaveView(pack.views)
 
   return (
@@ -67,7 +85,7 @@ export default function Viewer({ index, pack, info }: {
       style={{ cursor: hovered ? 'pointer' : 'grab' }}
     >
       {/* The pixel ratio a world asks for, or the screen's within 1 to 2 (R3F applies it again on every render of this). */}
-      <Canvas camera={{ position: HOME_POSITION, fov: 35 }} dpr={canvasDpr ?? DEFAULT_DPR}>
+      <Canvas camera={{ position: home.position, fov: 35 }} dpr={canvasDpr ?? DEFAULT_DPR} frameloop={paused ? 'never' : 'always'}>
         <Stage stage={stage} drawing={drawing} />
         {stage.homeLighting && (
           <>
@@ -86,6 +104,7 @@ export default function Viewer({ index, pack, info }: {
         )}
         <Suspense fallback={null}>
           <ModelView index={index} pack={pack} />
+          <Drawn onDrawn={onScreen} />
           {stage.homeLighting && !drawing && !isolated && (
             <>
             <Floor />
@@ -93,10 +112,11 @@ export default function Viewer({ index, pack, info }: {
             </>
           )}
         </Suspense>
-        <OrbitControls makeDefault target={HOME_TARGET} {...stage.orbit} />
-        <CameraRig index={index} views={pack.views} />
+        <OrbitControls makeDefault target={home.target} {...stage.orbit} {...(!working && { maxDistance: home.maxDistance })} />
+        <CameraRig index={index} views={pack.views} home={home} />
       </Canvas>
-      <Loading />
+      {/* With the whole model on show, whatever still loads is for later (the model beside it, say). */}
+      {!(drawn && !working && !focusId) && <Loading />}
       {working && <working.Controls />}
       {hovered && (
         <div className="tooltip" style={{ left: pointer.x, top: pointer.y }}>

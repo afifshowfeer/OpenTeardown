@@ -50,7 +50,7 @@ packages/core/        @openteardown/core: the explorer (3D view, picking, explod
                       drawing style) and the plugin interface for working views. Knows nothing about cars.
 models/<kind>/<id>/   One model pack each: its parts data, its glTF model, the script that builds the model,
                       and its working views. models/vehicles/aster-a1 is the first.
-apps/explorer/        The website: a model picker and the explorer for every pack in src/models.ts.
+apps/explorer/        The website: the explorer, with an arrow from model to model, for every pack in src/models.ts.
 docs/                 How to add a model, and how the pieces fit.
 ```
 

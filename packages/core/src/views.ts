@@ -131,10 +131,20 @@ export function stageFor(view: Pick<WorkingView, 'World' | 'ownsCamera' | 'far'>
   }
 }
 
+/** Where the camera stands to show a whole model, and how far out it may go (metres, glTF axes). */
+export interface HomeView {
+  position: [number, number, number]
+  target: [number, number, number]
+  maxDistance: number
+}
+
+/** The start position for a model the size of a car. */
+export const HOME: HomeView = { position: [5.2, 2.4, 5.2], target: [0, 0.6, 0], maxDistance: HOME_ORBIT.maxDistance }
+
 /** Everything the explorer needs to show one model. */
 export interface ModelPack {
   id: string
-  /** Shown in the model picker before the data has loaded. */
+  /** Shown on the arrow that leads to it, and before the data has loaded. */
   name: string
   kind: string
   summary: string
@@ -149,6 +159,8 @@ export interface ModelPack {
    */
   insides?: { url: string; views: string[]; components: string[] }
   views: WorkingView[]
+  /** The start position, for a model that is not the size of a car (HOME). */
+  home?: HomeView
   /**
    * Materials drawn in another material's colour, except while a component is open: the car's body
    * structure shows its steel grades only when opened, and is painted body colour otherwise.

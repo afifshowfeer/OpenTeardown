@@ -36,12 +36,23 @@ class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolea
   }
 }
 
+/** The model beside this one, behind an arrow at the edge of the 3D view. `busy`: asked for, and on its way. */
+export interface Beside { name: string; busy: boolean; go: () => void }
+
 /**
  * The explorer for one model: parts list, 3D view, specifications, and the model's working views.
- * `onHome`, when given, adds a link back to the model picker; `headerExtra` goes at the end of the header (the site's
- * Install button).
+ * `previous` and `next`, when given, put an arrow to the model beside it at the left and right edge; `onDrawn` is called
+ * once the model is on the screen (or will not be: an error, no 3D); `paused` holds the 3D view at its last picture; `headerExtra` goes at the end of the header (the
+ * site's Install button).
  */
-export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPack; onHome?: () => void; headerExtra?: ReactNode }) {
+export default function Explorer({ pack, previous, next, onDrawn, paused, headerExtra }: {
+  pack: ModelPack
+  previous?: Beside
+  next?: Beside
+  onDrawn?: () => void
+  paused?: boolean
+  headerExtra?: ReactNode
+}) {
   const [data, setData] = useState<ModelFile | null>(null)
   const [error, setError] = useState<string | null>(null)
   const webgl = useMemo(hasWebGL, [])
@@ -106,6 +117,11 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
   // drive has it), closed at first: the car gets the room.
   useEffect(() => setInfoOpen(false), [working])
 
+  // Nothing will be drawn: whoever waits for the model need not.
+  useEffect(() => {
+    if (error || !webgl) onDrawn?.()
+  }, [error, webgl, onDrawn])
+
   if (error) return <p className="message">Could not load {pack.name}: {error}</p>
   if (!data || !index) return <p className="message">Loading {pack.name}…</p>
   const { model } = data
@@ -113,14 +129,8 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
   return (
     <div className={immersive ? `app immersive${offerFullscreen ? ' offer-fullscreen' : ''}` : `app drawer${partsHidden ? ' no-parts' : ''}${working ? ' in-view' : ''}`}>
       {!immersive && <header>
-        {/* Left, the way round the page: back to every model, and the parts list. Then what this is. Last, at the
-            right, the site's own buttons (the information is a drawer, behind the Info switch in the view tools). 2026-12-23. */}
-        {onHome && (
-          <button className="head-button" onClick={onHome} aria-label="All models" title="Choose another model">
-            <Icon name="back" />
-            <span className="head-label">All models</span>
-          </button>
-        )}
+        {/* Left, the parts list. Then what this is. Last, at the right, the site's own buttons (the
+            information is a drawer, behind the Info switch in the view tools). 2026-12-23. */}
         <button className="head-button parts-toggle" aria-pressed={!partsHidden} aria-controls="parts-list" onClick={toggleParts}
           title={partsHidden ? 'Show the list of parts' : 'Hide the list of parts'}>
           <Icon name="parts" />
@@ -170,12 +180,14 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
         )}
         {webgl ? (
           <ViewerBoundary>
-            <Viewer index={index} pack={pack}
+            <Viewer index={index} pack={pack} onDrawn={onDrawn} paused={paused}
               info={immersive ? undefined : { open: infoOpen, toggle: () => setInfoOpen((open) => !open), news: !!selectedId && !working }} />
           </ViewerBoundary>
         ) : (
           <p className="message">3D is not available on this device. Use the parts list.</p>
         )}
+        {!working && previous && <Turn way="previous" to={previous} />}
+        {!working && next && <Turn way="next" to={next} />}
       </main>
       <aside id="readouts" aria-label={working ? 'Readouts' : 'Specifications'} className={infoOpen ? 'open' : undefined}>
         {model.notice && <p className="notice only-compact">{model.notice}</p>}
@@ -184,6 +196,17 @@ export default function Explorer({ pack, onHome, headerExtra }: { pack: ModelPac
           : <SpecPanel index={index} sources={data.sources} intro={<Welcome pack={pack} name={model.name} />} />}
       </aside>
     </div>
+  )
+}
+
+/** The arrow to the model beside this one, with its name. */
+function Turn({ way, to }: { way: 'previous' | 'next'; to: Beside }) {
+  return (
+    <button className={`turn ${way}`} aria-label={`${way === 'next' ? 'Next' : 'Previous'} model: ${to.name}`} aria-busy={to.busy}
+      title={`Go to the ${to.name}`} onClick={to.go}>
+      <Icon name={way === 'next' ? 'forward' : 'back'} />
+      <span>{to.name}</span>
+    </button>
   )
 }
 
