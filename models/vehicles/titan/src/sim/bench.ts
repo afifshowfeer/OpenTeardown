@@ -18,6 +18,7 @@ import { BODY_STEP, WHEELS } from './contracts.ts'
 import { Driver, stepsFor } from './driveHand.ts'
 import { GearEvent } from './gearbox.ts'
 import { Truck } from './truck.ts'
+import type { SoundEvents } from './truckSound.ts'
 
 export type Course = 'flat' | 'ramp' | 'twist'
 
@@ -146,6 +147,8 @@ export class Bench {
   handRate = 0
   /** Each part's last event since `takeEvents` (0 none): the views' words come from these, as the test drive's do. */
   readonly events = { gear: 0, air: 0, brake: 0, drive: 0, engine: 0 }
+  /** The mechanisms' sounds, gathered after each step for a view that plays them (the Engine view), or null. */
+  sounds: SoundEvents | null = null
 
   constructor(setup: BenchSetup) {
     this.start(setup)
@@ -166,6 +169,7 @@ export class Bench {
     this.start0.set(this.truck.chassis.pos)
     this.carry.t = 0
     this.handRate = 0
+    this.sounds?.reset(this.truck)
   }
 
   /** Runs `seconds` of simulated time (whole body steps, the rest carried); the number of steps. */
@@ -177,6 +181,7 @@ export class Bench {
     const e = this.events, hand = t.chassis.handwheel
     for (let k = 0; k < n; k++) {
       t.step(this.ground)
+      this.sounds?.take(t)
       const g = t.gearbox.event
       // The collars' clunks are no news; a word is.
       if (g && g < GearEvent.collarIn) e.gear = g

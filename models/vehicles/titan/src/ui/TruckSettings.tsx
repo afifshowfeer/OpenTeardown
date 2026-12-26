@@ -208,6 +208,8 @@ function DisplayPage({ touch, k, onClose }: { touch: boolean; k: Hint; onClose: 
             </Row>
           </>
         )}
+        <p className="td-menu-note">The air brakes&rsquo; hiss: <a href="https://freesound.org/people/InspectorJ/sounds/361546/" target="_blank" rel="noreferrer">&ldquo;Bus, Air Brake, A&rdquo;</a> by
+          InspectorJ (Freesound), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, cut and with its low end removed.</p>
       </section>
     </>
   )

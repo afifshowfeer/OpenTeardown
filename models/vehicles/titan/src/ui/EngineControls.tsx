@@ -1,5 +1,6 @@
-import { Choices, Pill, Select, useKeys, ViewBar, ViewButton } from '@openteardown/core/controls'
+import { Choices, Pill, Select, Toggle, useKeys, ViewBar, ViewButton } from '@openteardown/core/controls'
 import { Assist } from '../sim/assists.ts'
+import { useDrive } from '../sim/driveStore.ts'
 import { engineView } from '../sim/viewStores.ts'
 import { ENGINE_LOOKS } from '../scene/benchRoles.ts'
 import { gearName } from '../sim/driveHand.ts'
@@ -10,25 +11,30 @@ import { Driveline } from './DriveReadouts.tsx'
 
 /**
  * The Engine view (task 13 phase 5): the engine, clutch, gearbox, transfer case, axles and hubs on rollers in one picture, run
- * by the same controls as the drive. The parts that carry torque light up.
+ * by the same controls as the drive. The parts that carry torque light up, and it sounds as it does on the road, quietly (scene/BenchRig.tsx).
  */
 
-const ACTIONS = actionsFor(engineView, { lever: true, feet: true, locks: true, engineBrake: true, key: true, park: true })
+const ACTIONS = [
+  ...actionsFor(engineView, { lever: true, feet: true, locks: true, engineBrake: true, key: true, park: true }),
+  { id: 'sound', label: 'Sound on or off', keys: ['KeyM'], press: () => useDrive.getState().setSound(!useDrive.getState().sound) },
+]
 const STAGES = ['Engine brake off', 'Exhaust brake: a flap in the pipe', 'Exhaust and compression brake on cylinders 1 to 3', 'Exhaust and compression brake on all six']
 
 export function EngineControls() {
   const s = engineView.useStore()
   const keys = useKeys('titan-engine', ACTIONS)
   const r = s.readout
+  const sound = useDrive((d) => d.sound)
   const source: LeverSource = { truck: () => engineView.bench()?.truck ?? null, driver: () => driverOf(engineView), assist: s.options.assist }
   return (
     <ViewBar looks={{ looks: ENGINE_LOOKS, value: s.look, onChange: s.setLook }} keys={keys}
       aside={[<Lever key="lever" view={engineView} keys={keys} source={source} />, <FeetStick key="feet" view={engineView} />]}
       status={s.note || undefined}
-      note="The truck stands on rollers. Start it, choose a gear and accelerate: the parts that carry the torque light up orange, and blue when the wheels turn the engine. Slow it down 50 times to follow one cylinder through its four strokes."
+      note="The truck stands on rollers. Start it, choose a gear and accelerate: the parts that carry the torque light up orange, and blue when the wheels turn the engine. Slow it down 50 times to follow one cylinder through its four strokes, and hear each one fire."
       settings={
         <CommonSettings s={s}>
           <TorqueLightToggle s={s} />
+          <Toggle label="Sound" checked={sound} onChange={(on) => useDrive.getState().setSound(on)} />
           <Select label="Help" value={s.options.assist} onChange={(v) => s.setOption('assist', v)}
             options={[[Assist.real, 'Real: all yours'], [Assist.helped, 'Helped: clutch and revs worked for you']]} />
           <Select label="Lock switch" value={r?.locks ?? 0} onChange={(v) => { const d = driverOf(engineView); if (d) d.sw.locks = v }}

@@ -1,6 +1,6 @@
 /**
- * Records today's sound for the listening test: the game's own `TruckSound` and its worklet, run in an offline context and fed,
- * a frame at a time, by a stand-in truck made from the recorded moment. ../page.mjs opens this page and calls `record`.
+ * Records the game's sound as it is: its own `TruckSound` and worklet, run in an offline context and fed, a frame at a time, by a
+ * stand-in truck made from the recorded moment. ../page.mjs opens this page and calls `record`; ../live.mjs calls `both`.
  */
 
 import { TruckSound } from '../../../src/scene/truckSound.ts'
@@ -16,21 +16,22 @@ const LEAD = 0.5
 function standIn(k: Track, f: number) {
   return {
     engine: { mode: ENGINE_RUNNING, rpm: k.rpm[f], combustion: k.combustion[f], brakeTorque: k.brakeTorque[f], turbo: { boost: k.boost[f] } },
-    drive: { throttle: k.throttle[f] }, brakes: { stalk: k.stalk[f], absActive: false }, air: { lowWarning: false }, controls: { key: 1 },
-    gearbox: { gear: 1 }, time: f / k.rate, speed: k.speed[f],
+    drive: { throttle: k.throttle[f], lamps: 0 }, brakes: { stalk: k.stalk[f], absActive: false }, air: { lowWarning: false }, controls: { key: 1 },
+    gearbox: { gear: k.gear[f] === 'N' ? 0 : 1, input: (k.input[f] * Math.PI) / 30 }, time: f / k.rate, speed: k.speed[f],
     chassis: { load: new Array(8).fill(k.load[f]), surface: new Array(8).fill({ id: 1 }), tyre: new Array(8).fill({ alpha: 0, kappa: 0 }) },
   } as unknown as Truck
 }
 
 async function today(k: Track, cab: boolean) {
-  const frames = k.rpm.length, ctx = new OfflineAudioContext(1, Math.ceil((LEAD + frames / k.rate) * RATE), RATE)
+  const frames = k.rpm.length, ctx = new OfflineAudioContext(2, Math.ceil((LEAD + frames / k.rate) * RATE), RATE)
   const real = globalThis.AudioContext
   globalThis.AudioContext = function () { return ctx } as unknown as typeof AudioContext
   let sound: TruckSound
   try { sound = new TruckSound() } finally { globalThis.AudioContext = real }
   for (let i = 0; i < 200 && !sound.physical; i++) await new Promise((r) => setTimeout(r, 25))
-  if (!sound.physical) throw new Error('the engine voice did not load')
-  sound.setListener(cab, 10, 0.2)
+  if (!sound.physical) throw new Error('the engine voice or a recording did not load')
+  // Straight behind, as the chase camera.
+  sound.setListener(cab, 10, 0, -1, 0)
   const events = new SoundEvents(), at = new Map(k.events)
   const step = (f: number) => {
     const e = f >= 0 ? at.get(f) : undefined
@@ -47,8 +48,8 @@ async function today(k: Track, cab: boolean) {
       void ctx.resume()
     })
   }
-  const out = (await ctx.startRendering()).getChannelData(0).slice(LEAD * RATE)
-  return out
+  const out = await ctx.startRendering()
+  return [out.getChannelData(0).slice(LEAD * RATE), out.getChannelData(1).slice(LEAD * RATE)]
 }
 
 /** One channel as AAC with its own headers (ADTS), base64. */
@@ -89,10 +90,18 @@ const peak = (x: Float32Array) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0
 
 Object.assign(globalThis, {
   record: async (k: Track, cab: boolean) => {
-    const x = await today(k, cab)
+    const [x, y] = await today(k, cab)
+    for (let i = 0; i < x.length; i++) x[i] = (x[i] + y[i]) / 2
     ends(x)
     return { aac: await encode(x), peak: peak(x), seconds: x.length / RATE }
   },
+  /** Left and right, 32-bit floats, base64. */
+  both: async (k: Track, cab: boolean) => (await today(k, cab)).map((x) => {
+    const b = new Uint8Array(x.buffer)
+    let s = ''
+    for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768))
+    return btoa(s)
+  }),
   /** A part of a sound file (base64), as one channel. */
   clip: async (file: string, from: number, seconds: number) => {
     const b = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(Uint8Array.from(atob(file), (c) => c.charCodeAt(0)).buffer)
