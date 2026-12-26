@@ -138,8 +138,25 @@ export interface HomeView {
   maxDistance: number
 }
 
-/** The start position for a model the size of a car. */
-export const HOME: HomeView = { position: [5.2, 2.4, 5.2], target: [0, 0.6, 0], maxDistance: HOME_ORBIT.maxDistance }
+/** A model's size beside a car's, and where along its length (z) its middle is: all its start view needs. */
+export interface Size { scale: number; middle: number }
+export const CAR_SIZE: Size = { scale: 1, middle: 0 }
+
+/**
+ * The start view of a model of this size: the car's, scaled up. The studio's floor is scaled with it (Viewer.tsx), so the
+ * floor and the background are the same picture whichever model is on it, and stay put while one takes another's place.
+ */
+export const homeOf = ({ scale, middle }: Size): HomeView => ({
+  position: [5.2 * scale, 2.4 * scale, 5.2 * scale + middle],
+  target: [0, 0.6 * scale, middle],
+  maxDistance: HOME_ORBIT.maxDistance * scale,
+})
+
+/**
+ * A model taking another's place across the studio floor. `enter`: it comes in, or else it goes out; `side`: the next model
+ * comes from the right (1), the previous one from the left (-1); `progress`: from 0 to 1.
+ */
+export interface Passing { enter: boolean; side: 1 | -1; progress: () => number }
 
 /** Everything the explorer needs to show one model. */
 export interface ModelPack {
@@ -159,8 +176,8 @@ export interface ModelPack {
    */
   insides?: { url: string; views: string[]; components: string[] }
   views: WorkingView[]
-  /** The start position, for a model that is not the size of a car (HOME). */
-  home?: HomeView
+  /** For a model that is not the size of a car (CAR_SIZE): sets its start view and the studio floor. */
+  size?: Size
   /**
    * Materials drawn in another material's colour, except while a component is open: the car's body
    * structure shows its steel grades only when opened, and is painted body colour otherwise.

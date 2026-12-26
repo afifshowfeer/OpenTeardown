@@ -4,7 +4,7 @@ import { Box3, MathUtils, Object3D, PerspectiveCamera, Sphere, Vector3 } from 't
 import type { OrbitControls } from 'three-stdlib'
 import { offsetFor, type Index } from '../data/hierarchy.ts'
 import { useStore } from '../store.ts'
-import { HOME, useActiveView, type HomeView, type WorkingView } from '../views.ts'
+import { useActiveView, type HomeView, type WorkingView } from '../views.ts'
 
 /** Higher and further back, to take in the whole car pulled apart. */
 const APART_POSITION: [number, number, number] = [6.3, 5.3, 6.3]
@@ -12,7 +12,7 @@ const APART_POSITION: [number, number, number] = [6.3, 5.3, 6.3]
 const VIEW_DIRECTION = new Vector3(0.45, 0.3, 0.85).normalize()
 
 /** Glides the camera to the focused assembly, then hands control back to the user. */
-export default function CameraRig({ index, views, home = HOME }: { index: Index; views: WorkingView[]; home?: HomeView }) {
+export default function CameraRig({ index, views, home }: { index: Index; views: WorkingView[]; home: HomeView }) {
   const { scene, camera, size } = useThree()
   const controls = useThree((s) => s.controls) as OrbitControls | null
   const focusId = useStore((s) => s.focusId)

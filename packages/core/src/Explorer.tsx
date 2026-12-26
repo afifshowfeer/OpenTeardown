@@ -9,7 +9,7 @@ import { useStore } from './store.ts'
 import Breadcrumb from './ui/Breadcrumb.tsx'
 import ComponentTree from './ui/ComponentTree.tsx'
 import SpecPanel from './ui/SpecPanel.tsx'
-import { closeAll, useActiveView, type ModelPack } from './views.ts'
+import { closeAll, useActiveView, type ModelPack, type Passing } from './views.ts'
 import { openView } from './openView.ts'
 
 function hasWebGL() {
@@ -42,15 +42,17 @@ export interface Beside { name: string; busy: boolean; go: () => void }
 /**
  * The explorer for one model: parts list, 3D view, specifications, and the model's working views.
  * `previous` and `next`, when given, put an arrow to the model beside it at the left and right edge; `onDrawn` is called
- * once the model is on the screen (or will not be: an error, no 3D); `paused` holds the 3D view at its last picture; `headerExtra` goes at the end of the header (the
+ * once the model is on the screen (or will not be: an error, no 3D); `passing` moves the model across the floor as another takes
+ * its place, and `bare` leaves out the floor and the background, for the page underneath to show; `headerExtra` goes at the end of the header (the
  * site's Install button).
  */
-export default function Explorer({ pack, previous, next, onDrawn, paused, headerExtra }: {
+export default function Explorer({ pack, previous, next, onDrawn, passing, bare, headerExtra }: {
   pack: ModelPack
   previous?: Beside
   next?: Beside
   onDrawn?: () => void
-  paused?: boolean
+  passing?: Passing | null
+  bare?: boolean
   headerExtra?: ReactNode
 }) {
   const [data, setData] = useState<ModelFile | null>(null)
@@ -180,7 +182,7 @@ export default function Explorer({ pack, previous, next, onDrawn, paused, header
         )}
         {webgl ? (
           <ViewerBoundary>
-            <Viewer index={index} pack={pack} onDrawn={onDrawn} paused={paused}
+            <Viewer index={index} pack={pack} onDrawn={onDrawn} passing={passing} bare={bare}
               info={immersive ? undefined : { open: infoOpen, toggle: () => setInfoOpen((open) => !open), news: !!selectedId && !working }} />
           </ViewerBoundary>
         ) : (

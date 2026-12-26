@@ -1,7 +1,8 @@
-/* One model's page at a time; two while one slides out and the next slides in (ModelSlider.tsx). */
+/* One model's page at a time; two while one model takes another's place, the one that comes in on top (ModelSlider.tsx). */
 .slider { position: relative; height: 100dvh; overflow: hidden; }
 .slide { position: absolute; inset: 0; background: #0b0e12; }
-.slide.coming { transform: translateX(100%); }
+.slide.coming { z-index: 1; background: none; }
+.slide.unseen { visibility: hidden; }
 
 /* Install as an app (InstallButton.tsx) */
 .install-update { border-color: #ff8a1f; color: #ffcf9c; }
