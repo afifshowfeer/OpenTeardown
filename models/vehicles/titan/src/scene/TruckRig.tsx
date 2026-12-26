@@ -13,7 +13,7 @@ import { truckBody, truckNight } from './truckNight.ts'
 import { TruckPoser } from './truckPose.ts'
 import { CabTouch, REACH } from './cabTouch.ts'
 import { chaseLag, placeCamera } from './driveCameras.ts'
-import { TruckSound } from './truckSound.ts'
+import { useEar, useTruckSound } from './useTruckSound.ts'
 
 /**
  * The truck's test drive in the 3D view (TRUCK.md phase 9). Each frame, before the island is drawn (World reads the
@@ -33,39 +33,14 @@ export default function TruckRig({ root, pose }: RigProps) {
   const [poser, setPoser] = useState<TruckPoser | null>(null)
   const lastTime = useRef(NaN)
   const glare = useRef<TruckGlare | null>(null)
-  const sound = useRef<TruckSound | null>(null)
+  const sound = useTruckSound(active)
+  const placeEar = useEar()
   // The parts the viewer places itself (their `home`), for the frame guard below.
   const placed = useMemo(() => {
     const list: Object3D[] = []
     root.traverse((o) => { if (o.userData.home) list.push(o) })
     return list
   }, [root])
-
-  // Sound is made as the view opens (suspended, so the engine's worklet loads meanwhile) and starts on the first key, touch
-  // or click (browsers allow audio only after one; the car's rule, TruckSound). The listeners capture, so a control that
-  // stops its press still starts it; they stay, as iOS suspends audio again after a call and only a press resumes it.
-  useEffect(() => {
-    if (!active || typeof AudioContext === 'undefined') return
-    let made: TruckSound
-    try {
-      made = new TruckSound()
-    } catch (e) {
-      console.warn('No sound: the browser refused an audio context.', e)
-      return
-    }
-    sound.current = made
-    // Where a script can see it (the drive scripts check the engine's worklet loads): the dev server only.
-    if (import.meta.env.DEV) (globalThis as { __truckSound?: TruckSound }).__truckSound = made
-    const presses = ['keydown', 'pointerdown', 'touchend', 'click'] as const
-    const start = () => made.resume()
-    presses.forEach((p) => window.addEventListener(p, start, true))
-    if ((navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive ?? true) made.resume()
-    return () => {
-      presses.forEach((p) => window.removeEventListener(p, start, true))
-      made.close()
-      sound.current = null
-    }
-  }, [active])
 
   // `?model=titan&drive=<place>` opens the test drive at once (scripted pictures and drives).
   useEffect(() => {
@@ -183,7 +158,7 @@ export default function TruckRig({ root, pose }: RigProps) {
     }
   }, [active, gl, camera, root])
 
-  const scratch = useMemo(() => ({ q: new Float64Array(4), qh: new Float64Array(4), a: new Quaternion(), b: new Quaternion(), engine: new Vector3(), left: new Vector3() }), [])
+  const scratch = useMemo(() => ({ q: new Float64Array(4), qh: new Float64Array(4), a: new Quaternion(), b: new Quaternion() }), [])
 
   useFrame((_, delta) => {
     if (!active || !poser) return
@@ -225,12 +200,7 @@ export default function TruckRig({ root, pose }: RigProps) {
     else stopEngineBeat()
     const snd = sound.current
     if (snd) {
-      // Where the camera listens from: in the cab, or its distance from the engine and its side (the exhaust is on the left).
-      const { engine, left } = scratch
-      root.localToWorld(engine.copy(poser.engine)).sub(camera.position).negate()
-      const d = engine.length()
-      left.set(1, 0, 0).applyQuaternion(pose.quaternion)
-      snd.setListener(s.camera.mode === 'cab', d, d > 0 ? left.dot(engine) / d : 0)
+      placeEar(snd, s.camera.mode === 'cab', camera, root, pose, poser.engine)
       snd.setVolume(s.volume)
       snd.update(t, events, s.timeScale, !s.sound || s.paused || !!s.menu || document.hidden)
     }

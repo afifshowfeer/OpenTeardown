@@ -19,7 +19,7 @@ const data = JSON.parse(document.getElementById('data')!.textContent!) as Data
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 
 const SOUNDS = [
-  { id: 'today', key: 'A', name: 'Today', what: 'What the game plays now: a straight six' },
+  { id: 'today', key: 'A', name: 'Today', what: 'What the game plays now' },
   ...RECIPES.map((r) => ({ id: r.id, key: r.name[0], name: r.name.slice(3), what: r.what })),
 ]
 const REAL = { id: 'real', key: 'R', name: 'A real truck', what: 'A recording, only to compare: another engine, another microphone' }

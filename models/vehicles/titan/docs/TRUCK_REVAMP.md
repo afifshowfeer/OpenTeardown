@@ -1,6 +1,6 @@
 # Titan revamp: mechanisms, looks, sound, controls
 
-Status: **planned and decided 2026-12-25 (answers in section 9), phases 0 to 4 built (section 8).** Tracker task 13. This is the brief for the
+Status: **planned and decided 2026-12-25 (answers in section 9), every phase built 2026-12-26 (section 8).** Tracker task 13. This is the brief for the
 sessions that do the work. It lives next to `TRACKER.md`, outside git, like `TRUCK.md`. The last session copies it into the repo
 (`models/vehicles/titan/docs/TRUCK_REVAMP.md`).
 
@@ -408,10 +408,10 @@ A trailer, a flatbed body, new roads, damage, and any pull request into `main`.
 | 6 Air and brakes | **done 2026-12-25, merged (#62)** | On `feature/titan-air`, on top of the branch above. Notes below |
 | 7 Body, lamps, guards | **done 2026-12-25, merged (#63)** | On `feature/titan-body`, on top of the branch above. Notes below |
 | 8 Controls | **done 2026-12-25, merged (#64)** | On `feature/titan-controls`, on top of the branch above. Notes below |
-| 9 Sound samples | **built 2026-12-25, merged (#65); waits for the user's ears** | On `feature/titan-sound-samples`, on top of phase 8. Listening page: `truck-revamp/sound/listen.html` (double-click), and as a private artifact "Titan sound test" for the phone. Notes below |
+| 9 Sound samples | **done 2026-12-25, merged (#65); the user picked D on 2026-12-26** | On `feature/titan-sound-samples`, on top of phase 8. Listening page: `truck-revamp/sound/listen.html` (double-click), and as a private artifact "Titan sound test" for the phone. Notes below |
 | 11 The cab inside | **done 2026-12-25, merged (#66)** | On `feature/titan-cab-inside`, on top of phase 9. Notes below |
-| 12 Proof | **done 2026-12-26, PR #67 into `truck`** | On `feature/titan-proof`, on top of phase 11. Every target but the sound's (phase 10). Notes below. Merging stays the user's |
-| 10 | waits for the user's ears | after phase 9 |
+| 12 Proof | **done 2026-12-26, merged (#67)** | On `feature/titan-proof`, on top of phase 11. Every target but the sound's (phase 10). Notes below |
+| 10 Sound | **done 2026-12-26, in a pull request into `truck`** | On `feature/titan-sound` from `origin/truck` 4c03bcb, in `mod 2/OpenTeardown-truck-core`. Notes below |
 
 ### Phases 0 to 2 notes (2026-12-25)
 
@@ -539,7 +539,7 @@ Each fuzz episode now has a new truck, so `--only <seed>` replays it.
 | Air | Pass: 0.3 s to 95 % of full braking; 80 km/h to rest in 33.5 m with the ABS, 39.1 m without (limit 45); air used equals air taken |
 | Looks | Eight cameras and the cab, before and after, in `truck-revamp/`: **the user judges**. Nothing through anything but the known tyre-to-rail grazes |
 | Lamps | Pass: each from its own switch, in the Lights view and the cab |
-| Sound | **Open:** the user has not chosen (phase 9, 10) |
+| Sound | Chosen by the user: D. Figures in phase 10's notes |
 | Controls | Pass at the five sizes, wheel and tilt, three help levels: nothing overlaps, all at least 44 px. LL to 8H and back with two thumbs in phase 8. **Not tried on a real phone** |
 | Tests, typecheck, build | Pass: 241 truck tests, 466 for the A1 and the shared code |
 | Fuzz, 8 minutes | **33.2 km, 18.0 off road, 197 episodes: 0 falls, 0 launches, 0 NaN, 0 rescues** (2 times a point more than 0.3 m in a solid). `docs/fuzz/2026-12-25-revamp/` |
@@ -549,6 +549,25 @@ Each fuzz episode now has a new truck, so `--only <seed>` replays it.
 **Speed.** The lap at phone size with the processor held to a quarter, old and new: 55.9 and 59.1 ms a frame on the fast chip, 92.6 and 98.0 on the built-in one: 6 % slower.
 Uncapped on the built-in chip at 1280x720: gearbox camera 9.0 and 13.4 ms, ready to drive in 14.1 and 15.8 s. A first comparison said 36 against 59 ms; it was
 wrong: the old truck had stood still.
+
+### Phase 10: the sound (2026-12-26)
+
+- **The engine** is D as the user heard it, with rumble at 145 % and turbo at 120 % (`src/sim/truckVoice.ts`, `CHOSEN_MIX` in `src/sim/truckSound.ts`),
+  worked out live from the V6's own crank table in six parts. Against the listening page's D: each moment's level within 0.2 dB. It costs about 50 ms
+  of processor time a second of sound here, against 61 for the old six and 52 for the A1's (the listening page's own way took 160 to 260).
+- **Places:** each part has its level and side; outside with the ground's echoes, in the cab with its walls and boom. The exhaust changes
+  ear as the camera goes round the truck.
+- **Air and clunks** are the four short recordings (`sounds/`, 327 KB, `CREDITS.md`; the CC BY one is credited in Settings, Display and sound).
+- **The whole game's sound recorded in Chrome** (`docs/sound/live.mjs`, `livecheck.ts`) against the pick: left against right within 0.6 dB, the tone within
+  3 dB in every third octave that matters, the widest gaps below 65 Hz. 31 % of the engine's energy between 100 and 400 Hz at idle, 30 % at full load (target 25).
+- **Put right on the way:** peaks reached 1.55 at full load, where a browser cuts off at 1. The volume now comes after the limiter: 0.94 at the usual
+  volume, with a soft ceiling above. The truck is about 4 dB quieter than before at the same volume.
+- **Engine view:** the same sound, quieter, with a switch and M. In slow motion the crank itself slows and each cylinder knocks as the drawn one fires.
+- **Not in the listening test, so the user has not heard them** (*provisional*): the starter, the driveline's clunk as its slack is taken up, the
+  indicators' relay in the cab, the puff and clunk of the locks and the front drive. **Left out:** cab creaks and rattles.
+- **Idle** still pulses about three times as much as the real truck's recording. Left as it is: it is what the user picked.
+- Tests: 255 for the truck and the shared code, 456 for the A1, typecheck and build pass. Driven in Chrome at Helped, outside and in the cab,
+  slow motion and pause: no errors. No fuzz: the physics is not touched. **Not heard on a real phone.**
 
 ## 9. The user's answers (2026-12-25)
 
@@ -562,7 +581,7 @@ wrong: the old truck had stood still.
 Answer 1 is read as a V-shaped six, not as "keep the straight six". *Provisional on that reading*; if the user meant the engine of today, 4.1 falls away, phase 2
 shrinks to the crank angle, and phase 3 draws the straight six.
 
-**Still to ask:** which sound sample, at the end of phase 9. It holds up phase 10 only.
+**The sound sample (2026-12-26):** "D, open and raw, with rumble 145 %, turbo 120 %". Nothing is left to ask.
 
 ## 10. Prompts, one per session
 

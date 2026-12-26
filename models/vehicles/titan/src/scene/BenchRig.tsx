@@ -5,9 +5,13 @@ import type { RigProps } from '@openteardown/core/views'
 import { COURSE, courseHeight, type Course } from '../sim/bench.ts'
 import { CRAWL_KMH, type BenchView } from '../sim/benchStore.ts'
 import { WHEELS } from '../sim/contracts.ts'
+import { ENGINE_LAYOUT } from '../spec.ts'
 import { poseQuaternion } from '../sim/pose.ts'
 import { drivelineView, engineView, gearboxView, suspensionView } from '../sim/viewStores.ts'
+import { useDrive } from '../sim/driveStore.ts'
+import { SoundEvents } from '../sim/truckSound.ts'
 import { TruckPoser } from './truckPose.ts'
+import { useEar, useTruckSound } from './useTruckSound.ts'
 import { useTorqueLight } from './torqueLight.ts'
 
 /**
@@ -110,7 +114,33 @@ const DRY = new Color('#59616b')
 const ICE = new Color('#8fd3ff')
 
 export function EngineRig(p: RigProps) {
-  return <RollerRig {...p} view={engineView} />
+  return <><RollerRig {...p} view={engineView} /><EngineSound {...p} /></>
+}
+
+/** The Engine view's sound against the test drive's: quieter, as it is there to be watched. */
+const QUIETLY = 0.45
+
+/** The truck's sound in the Engine view, with the test drive's switch and volume. Its slow motion slows the crank itself. */
+function EngineSound({ root, pose }: RigProps) {
+  const active = engineView.useStore((s) => s.active)
+  const sound = useTruckSound(active)
+  const placeEar = useEar()
+  const camera = useThree((s) => s.camera)
+  const events = useMemo(() => new SoundEvents(), [])
+  const engine = useMemo(() => new Vector3(0, ENGINE_LAYOUT.crankY + 0.3, ENGINE_LAYOUT.backZ + 0.5), [])
+  useFrame(() => {
+    const b = engineView.bench(), snd = sound.current
+    if (!b || !snd) return
+    if (b.sounds !== events) {
+      b.sounds = events
+      events.reset(b.truck)
+    }
+    const s = engineView.useStore.getState(), d = useDrive.getState()
+    placeEar(snd, false, camera, root, pose, engine)
+    snd.setVolume(QUIETLY * d.volume)
+    snd.update(b.truck, events, s.scale, !d.sound || s.paused || document.hidden, true)
+  }, -400)
+  return null
 }
 
 export function DrivelineRig(p: RigProps) {

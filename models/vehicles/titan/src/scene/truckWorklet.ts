@@ -1,47 +1,47 @@
 /**
- * The AudioWorklet that runs the Titan's engine: the car's physical voice (aster-a1 sim/engineVoice.ts, imported) with the
- * truck's six cylinders, exhaust and intake (sim/truckSound.ts `TITAN_ACOUSTICS`). A copy of the car's worklet's pattern
- * (shared at the join, TRUCK.md phase 5). truckSound.ts loads it with `?worker&url`.
+ * The AudioWorklet that runs the Titan's engine: the V6's voice (sim/truckVoice.ts), one output for each of its parts
+ * (`STEMS`), which truckSound.ts then places. truckSound.ts loads it with `?worker&url`.
  */
 
-import { EngineVoice, type VoiceParams } from '../../../aster-a1/src/sim/engineVoice.ts'
-import { TITAN_ACOUSTICS } from '../sim/truckSound.ts'
+import { newVoiceParams, STEMS, TruckVoice } from '../sim/truckVoice.ts'
 
 declare const sampleRate: number
 declare function registerProcessor(name: string, processor: unknown): void
 declare const AudioWorkletProcessor: { new (): object }
 
 type Params = Record<string, Float32Array>
+const param = (name: string, maxValue: number, minValue = 0, defaultValue = 0) => ({ name, defaultValue, minValue, maxValue, automationRate: 'k-rate' })
 
 class TitanEngineProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
-      { name: 'rpm', defaultValue: 0, minValue: 0, maxValue: 6000, automationRate: 'k-rate' },
-      { name: 'load', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
-      { name: 'throttle', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
-      { name: 'firing', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' },
-      { name: 'exhaust', defaultValue: 1, minValue: 0, maxValue: 2, automationRate: 'k-rate' },
-      { name: 'intake', defaultValue: 0.5, minValue: 0, maxValue: 2, automationRate: 'k-rate' },
-      { name: 'block', defaultValue: 0.5, minValue: 0, maxValue: 2, automationRate: 'k-rate' },
+      param('rpm', 6000), param('load', 1), param('burning', 1), param('boost', 1), param('stage', 3), param('input', 20000), param('gears', 1),
+      param('starter', 1), param('dump', 1), param('crank', 720, -1, -1),
     ]
   }
 
-  private readonly voice = new EngineVoice(sampleRate, TITAN_ACOUSTICS)
-  private readonly p: VoiceParams = { rpm: 0, load: 0, throttle: 0, firing: false, exhaust: 1, intake: 0.5, block: 0.5 }
+  private readonly voice = new TruckVoice(sampleRate)
+  private readonly p = newVoiceParams()
+  private readonly out: Float32Array[] = STEMS.map(() => new Float32Array(0))
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][], params: Params) {
-    const out = outputs[0]?.[0]
-    if (!out) return true
-    const p = this.p
+    const { p, out } = this
+    for (let i = 0; i < out.length; i++) {
+      const o = outputs[i]?.[0]
+      if (!o) return true
+      out[i] = o
+    }
     p.rpm = params.rpm[0]
     p.load = params.load[0]
-    p.throttle = params.throttle[0]
-    p.firing = params.firing[0] > 0.5
-    p.exhaust = params.exhaust[0]
-    p.intake = params.intake[0]
-    p.block = params.block[0]
-    this.voice.process(out, out.length, p)
-    for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out)
+    p.burning = params.burning[0] > 0.5
+    p.boost = params.boost[0]
+    p.stage = Math.round(params.stage[0])
+    p.input = params.input[0]
+    p.gears = params.gears[0]
+    p.starter = params.starter[0] > 0.5
+    p.dump = params.dump[0]
+    p.crank = params.crank[0]
+    this.voice.process(out, out[0].length, p)
     return true
   }
 }
