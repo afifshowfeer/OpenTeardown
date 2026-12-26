@@ -99,6 +99,9 @@ const PETROL_G_PER_L = 745
 const body = new Quaternion()
 const rear = new Vector3()
 const toCamera = new Vector3()
+/** The camera's right, and the car's. */
+const ear = new Vector3()
+const carRight = new Vector3()
 
 /** A finger passing over the car must not swap the copy for the real parts (a mouse resting on a part lights it). */
 const noHover = typeof window !== 'undefined' && window.matchMedia('(hover: none)').matches
@@ -109,7 +112,7 @@ if (typeof location !== 'undefined' && new URLSearchParams(location.search).has(
 
 /** A frame of silence, for the sound while the simulation is not ready. */
 const SILENT = {
-  rpm: 0, engine: 'off' as const, engineTorque: 0, pedals: { throttle: 0 }, speed: 0,
+  rpm: 0, inputRpm: 0, gear: 'N' as const, engine: 'off' as const, engineTorque: 0, pedals: { throttle: 0 }, speed: 0,
   slip: [0, 0, 0, 0], slipAngle: [0, 0, 0, 0], load: [0, 0, 0, 0], grounded: [0, 0, 0, 0], surface: [0, 0, 0, 0],
 }
 
@@ -467,11 +470,13 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     if (sound.current) try {
       if (f) {
         const silent = !state.sound || state.paused || document.hidden
-        // Where the camera listens from: the car's tail points along the model's −Z.
+        // Where the camera listens from: the car's tail points along the model's −Z, its right-hand side along −X.
         rear.set(0, 0, -1).applyQuaternion(pose.quaternion)
+        ear.setFromMatrixColumn(camera.matrixWorld, 0)
+        const across = rear.dot(ear), facing = carRight.set(-1, 0, 0).applyQuaternion(pose.quaternion).dot(ear)
         toCamera.subVectors(camera.position, pose.position)
         const distance = toCamera.length()
-        sound.current.setListener(inCabin(state.camera.mode), distance, distance > 0 ? rear.dot(toCamera) / distance : 0)
+        sound.current.setListener(inCabin(state.camera.mode), distance, distance > 0 ? rear.dot(toCamera) / distance : 0, across, facing)
         sound.current.update(f, state.timeScale, silent)
         if (effects) sound.current.ground(effects.sim.out, Math.abs(f.speed), state.timeScale, silent)
         const flash = lampOutput()

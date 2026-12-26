@@ -106,7 +106,7 @@ test('world to scene: the inverse of the cameras\' scene-to-ground mapping, the 
 })
 
 const frame = (over: Partial<SoundFrame> = {}): SoundFrame => ({
-  rpm: 850, engine: 'running', engineTorque: 5, pedals: { throttle: 0 }, speed: 0,
+  rpm: 850, inputRpm: 0, gear: 'N', engine: 'running', engineTorque: 5, pedals: { throttle: 0 }, speed: 0,
   slip: [0, 0, 0, 0], slipAngle: [0, 0, 0, 0], load: [3400, 3400, 2300, 2300], grounded: [1, 1, 1, 1], surface: [1, 1, 1, 1],
   ...over,
 })
@@ -131,6 +131,9 @@ test('sound: the engine note follows the revs and grows with load; tyres squeal 
   const spinning = soundMix(frame({ speed: 3, slip: [0.6, 0.6, 0, 0] }))
   assert.ok(spinning.squeal > 0.5, 'wheelspin squeals too')
   assert.equal(soundMix(frame({ speed: 0.5, slip: [1, 1, 0, 0] })).squeal, 0, 'not at a standstill')
+  assert.ok(gravel.stony === 1 && soundMix(frame({ speed: 20, surface: [8, 8, 8, 8] })).stony === 0, 'gravel has stones, sand none')
+  assert.ok(soundMix(frame({ gear: 2, inputRpm: 3000, speed: 10 })).gears > soundMix(frame({ gear: 5, inputRpm: 3000, speed: 10 })).gears, 'the low gears whine most')
+  assert.equal(soundMix(frame({ gear: 'N', inputRpm: 900, speed: 10 })).gears, 0)
   assert.ok(soundMix(frame({ speed: 40 })).wind > soundMix(frame({ speed: 20 })).wind * 3)
 })
 

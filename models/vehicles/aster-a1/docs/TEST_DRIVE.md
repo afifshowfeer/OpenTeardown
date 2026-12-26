@@ -897,10 +897,10 @@ Each phase ends with something to drive.
    the tyre diagram of 6.1.
 5. **Polish.** Engine and tyre sound (the engine note following rpm and load is itself a lesson), gamepad, trackside
    cameras, performance pass. *Done 2026-12-16.*
-   - Sound (`sim/sound.ts`, `scene/carSound.ts`) is Web Audio with no sound files: tyre squeal past
+   - Sound (`sim/sound.ts`, `sim/engineVoice.ts`, `scene/carSound.ts`) is Web Audio: tyre squeal past
      grip on hard ground, crunch on loose ground, road roar and wind, and a knock for bump stops and solids. The
-     engine is a physical model of this engine (see 11, *Sound*). It starts on the first press, pitches down in
-     slow motion, and is quiet when paused. `M` or Settings turns it off.
+     engine is a physical model of this engine, with short recordings round it (see 11, *Sound*). It starts on the
+     first press, pitches down in slow motion, and is quiet when paused. `M` or Settings turns it off.
    - Gamepad and trackside camera: see 5.1 and 7. Every key and controller input can be reassigned, and the
      pedals and steering can be analogue or on/off (7, *added 2026-12-16*).
    - Performance: see 8.4.
@@ -955,7 +955,8 @@ Each phase ends with something to drive.
 - **Island or larger?** 1.2 km keeps it quick to cross and cheap to draw. A bigger world would need streaming the
   height data.
 - **Sound** is listed for phase 5. It could move earlier: hearing the engine labour is one of the clearest signals.
-  *Built in phase 5; the engine replaced 2026-12-16 by a physical model.* The first version was a sawtooth at the
+  *Built in phase 5; the engine replaced 2026-12-16 by a physical model, and 2026-12-26 by the voice the user picked
+  in a listening test (below).* The first version was a sawtooth at the
   firing frequency, and treated the engine as a four (rpm / 30 Hz); the Aster's engine is an inline three
   (ENGINE_RIG.md: firing order 1-3-2, every 240°), whose note is at rpm / 40 Hz with the three's uneven thrum.
 
@@ -966,7 +967,7 @@ Each phase ends with something to drive.
   Delle Monache and Boussard (2015), needs only the engine's own facts. (3) is built: `sim/engineVoice.ts`, run in
   an AudioWorklet (`scene/engineWorklet.ts`), with the oscillator note kept only where AudioWorklet is missing.
 
-  The model: the crank turns at the simulation's revs; each cylinder's exhaust valve opens 130° after it fires and
+  That first model, until 2026-12-26: the crank turns at the simulation's revs; each cylinder's exhaust valve opens 130° after it fires and
   lets out a blowdown pulse (120° long) as strong as its load, with a 9 % spread from firing to firing, the
   cylinders 240° apart. The pulses run down three manifold runners (0.36 to 0.48 m) into a chain of waveguide tubes
   with the exhaust's parts and lengths from the model (`Exhaust_System` runs 3.1 m along the car): converter, front
@@ -983,7 +984,27 @@ Each phase ends with something to drive.
   about 10 dB louder at 5000 rpm than at 900 and 3 times the overrun at the same revs; switched off it falls
   silent; one second of sound takes about 20 ms to make (2 % of one core). In the browser: silent off, 0.015 rms
   at idle, 0.17 to 0.20 revving or pulling. What is still guessed: the valve timing, the chambers' effective
-  areas and losses, and the block's resonances. They are the numbers to tune by ear (`ENGINE_ACOUSTICS`).
+  areas and losses, and the block's resonances.
+
+  *Replaced 2026-12-26.* That model hummed: at 3000 rpm and full load 12 % of its energy was above 160 Hz, below which
+  a phone plays little. Three candidates were made to be heard against it (docs/sound/README.md), and the user picked
+  **D, warm hatch**, as it was. The voice now has six parts, each with its own level and side for where the camera is:
+  exhaust (sharp blowdowns through unequal runners, an open rear silencer, crackle off the accelerator after a hard pull),
+  weight (the block and body shaken by each firing, overdriven so that its overtones carry the low note), intake,
+  mechanical (injectors, tappets, chain, pumps), tyres (road, wind, loose ground, stones in the arches, squeal), and the rest
+  (gears' whine, starter, gear lever). Starter, lever and squeal are six short CC0 recordings (`sounds/`). The place comes
+  after the parts: the ground's echoes outside; in the cabin the bulkhead, the box's boom and its short echoes.
+  **The recipe (`RECIPE`) is the user's choice by ear: no change to it without samples to hear first.**
+
+  The load is the torque that burning makes, worked out from the frame (`burningTorque`), so the limiter's cuts and the
+  overrun are heard, and a replay sounds as the drive did.
+
+  Checked: `docs/sound/check.ts` (the voice alone) and `docs/sound/live.ts` (everything the game plays, recorded in Chrome)
+  hold it against the pick over eight moments, outside and in the cabin: levels within 0.2 dB of each other as picked, no
+  third octave more than 1 dB out, and the whole as loud as the sound before it. One second takes as long to make as with
+  the model before (about 40 ms each, side by side on a busy laptop). *Provisional*, since the listening test had only the
+  views from behind and inside: how the parts change towards the front and beside the car (`LISTENER.front`, `along`), and
+  loose ground other than gravel. Not checked: a real phone.
 - **Damage:** this design has none. A *wear* layer (pad thickness, clutch wear over a session) would fit the idea
   of mechanisms without crashes, if wanted later.
 - **Ridge descent length:** at 840 m (760 m of it at 14 %) one run may not heat the front discs enough to show
