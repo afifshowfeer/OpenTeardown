@@ -1,13 +1,14 @@
-import { Fragment, Suspense, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Fragment, Suspense, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { ContactShadows, OrbitControls, useProgress } from '@react-three/drei'
 import { canExplodeCar, hasChildren, pathTo, type Index } from '../data/hierarchy.ts'
 import { picks, useStore } from '../store.ts'
-import CameraRig, { HOME_POSITION, HOME_TARGET } from './CameraRig.tsx'
+import CameraRig from './CameraRig.tsx'
 import ModelView from './ModelView.tsx'
+import Passage from './Passage.tsx'
 import Stage from './Stage.tsx'
 import Studio, { Floor } from './Studio.tsx'
-import { stageFor, useActiveView, type ModelPack } from '../views.ts'
+import { CAR_SIZE, homeOf, stageFor, useActiveView, type ModelPack, type Passing, type Size } from '../views.ts'
 import { leaveView, openView } from '../openView.ts'
 import { PaintButton, PaintPanel } from '../ui/PaintPicker.tsx'
 import Icon from '../controls/Icon.tsx'
@@ -22,12 +23,37 @@ function Loading() {
 }
 
 /**
+ * The model's soft shadow on the floor. ContactShadows draws it anew each time it is rendered, and only rightly where the
+ * model stands: `held` keeps the last one while the model moves across the floor.
+ */
+function Shadow({ size, held }: { size: Size; held: boolean }) {
+  const last = useRef<ReactNode>(null)
+  if (!held || !last.current) {
+    last.current = <ContactShadows position={[0, 0, size.middle]} opacity={0.55} scale={9 * size.scale} blur={2.4} far={2} frames={1} />
+  }
+  return last.current
+}
+
+/** Says once that the model is on the screen: it hangs beside the model, so its frames start when the model's do. */
+function Drawn({ onDrawn }: { onDrawn: () => void }) {
+  const frames = useRef(0)
+  useFrame(() => {
+    // The first frames build the shaders and take the longest.
+    if (++frames.current === 4) onDrawn()
+  })
+  return null
+}
+
+/**
  * `info`: the switch for the information drawer (the car's, or in a working view its readouts); the explorer keeps
  * whether it is open. `news` puts a dot on it: a picked part's specifications are in it.
  */
-export default function Viewer({ index, pack, info }: {
+export default function Viewer({ index, pack, onDrawn, passing = null, bare = false, info }: {
   index: Index
   pack: ModelPack
+  onDrawn?: () => void
+  passing?: Passing | null
+  bare?: boolean
   info?: { open: boolean; toggle: () => void; news?: boolean }
 }) {
   const { focusId, hoveredId, hoveredPart, exploded, drawing, setExploded, toggleDrawing, reset } = useStore()
@@ -47,6 +73,13 @@ export default function Viewer({ index, pack, info }: {
   // A view with a world of its own brings its own light and sky; a view may also move the camera itself.
   const stage = stageFor(working)
   const World = working?.World
+  const size = pack.size ?? CAR_SIZE
+  const home = useMemo(() => homeOf(size), [size])
+  const [drawn, setDrawn] = useState(false)
+  const onScreen = () => {
+    setDrawn(true)
+    onDrawn?.()
+  }
   const leave = () => leaveView(pack.views)
 
   return (
@@ -67,8 +100,8 @@ export default function Viewer({ index, pack, info }: {
       style={{ cursor: hovered ? 'pointer' : 'grab' }}
     >
       {/* The pixel ratio a world asks for, or the screen's within 1 to 2 (R3F applies it again on every render of this). */}
-      <Canvas camera={{ position: HOME_POSITION, fov: 35 }} dpr={canvasDpr ?? DEFAULT_DPR}>
-        <Stage stage={stage} drawing={drawing} />
+      <Canvas camera={{ position: home.position, fov: 35 }} dpr={canvasDpr ?? DEFAULT_DPR}>
+        <Stage stage={stage} drawing={drawing} bare={bare} />
         {stage.homeLighting && (
           <>
             {/* The drawing style is flat ink and paper: nothing to mirror, and the light it was drawn for. */}
@@ -85,18 +118,20 @@ export default function Viewer({ index, pack, info }: {
           </Suspense>
         )}
         <Suspense fallback={null}>
-          <ModelView index={index} pack={pack} />
-          {stage.homeLighting && !drawing && !isolated && (
-            <>
-            <Floor />
-            <ContactShadows position={[0, 0, 0]} opacity={0.55} scale={9} blur={2.4} far={2} frames={1} />
-            </>
-          )}
+          <Passage passing={passing}>
+            <ModelView index={index} pack={pack} />
+            {stage.homeLighting && !drawing && !isolated && (
+              <Shadow size={size} held={passing !== null} />
+            )}
+          </Passage>
+          <Drawn onDrawn={onScreen} />
+          {stage.homeLighting && !drawing && !isolated && !bare && <Floor size={size} />}
         </Suspense>
-        <OrbitControls makeDefault target={HOME_TARGET} {...stage.orbit} />
-        <CameraRig index={index} views={pack.views} />
+        <OrbitControls makeDefault target={home.target} {...stage.orbit} {...(!working && { maxDistance: home.maxDistance })} />
+        <CameraRig index={index} views={pack.views} home={home} />
       </Canvas>
-      <Loading />
+      {/* With the whole model on show, whatever still loads is for later (the model beside it, say). */}
+      {!(drawn && !working && !focusId) && <Loading />}
       {working && <working.Controls />}
       {hovered && (
         <div className="tooltip" style={{ left: pointer.x, top: pointer.y }}>

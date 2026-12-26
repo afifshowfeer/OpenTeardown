@@ -1291,6 +1291,8 @@ The car is unchanged:
   repeat runs after one cold-server outlier (6 levels on 300 pixels). Straight, yard and climb vary from run to run by the same amount with
   or without the seam (base against base: up to 3, 3 and 23 levels; seam against base: 1, 4 and 42 on the same strip of distant tiles).
 
+*(Since 2026-12-26 there is no picker: the site opens on the car, and an arrow at the edge slides to the Titan, `apps/explorer/src/ModelSlider.tsx`.)*
+
 **Explorer, the car's old addresses.** With two models the explorer opens on its picker, so the car's `?testdrive=…` addresses (its scripts
 and pictures use them) no longer opened the car. `apps/explorer/src/main.tsx`: without `?model=`, a `?testdrive=` address opens the car
 (*provisional*).

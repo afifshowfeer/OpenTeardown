@@ -28,6 +28,7 @@ export const titan: ModelPack = {
   summary: `${titanInfo.summary} Drive it round the island: Real, Helped or Automatic.`,
   dataUrl,
   modelUrl,
+  size: { scale: 1.95, middle: 0.3 },
   insides: { url: insidesUrl, views: ['engine', 'gearbox', 'driveline', 'steering', 'air'], components: ['engine', 'gearbox', 'transfer', 'axle_1', 'axle_2', 'axle_3', 'axle_4', 'steering', 'air_system'] },
   views,
   // The model's own champagne first; then colours heavy trucks wear.

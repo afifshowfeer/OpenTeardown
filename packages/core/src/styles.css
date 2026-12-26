@@ -30,7 +30,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   display: grid;
   grid-template: auto minmax(0, 1fr) / 230px minmax(0, 1fr) 320px;
 }
-/* The header (2026-12-23): at the left the ways round the page (all models, the parts list), then the model's name;
+/* The header (2026-12-23): at the left the ways round the page (the parts list), then the model's name;
    at the right the site's own buttons and, on a phone, the Info drawer. One line at every width. */
 header {
   grid-column: 1 / -1;
@@ -123,6 +123,23 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 .tool[aria-pressed='true'], .tool[aria-expanded='true'] { background: #2a1d10; border-color: #ff8a1f; color: #ffd2a8; }
 .tool .paint-dot { width: 1.3rem; height: 1.3rem; margin: 0; border: 2px solid #ffffff55; }
 
+/* The way to the model beside this one: an arrow over its name, at the edge, half way up. */
+.turn {
+  position: absolute; z-index: 3; top: 50%; translate: 0 -50%; display: grid; justify-items: center; gap: 0.15rem; min-width: 3.6rem;
+  padding: 0.8rem 0.4rem 0.6rem; background: #0b0e12d9; border-radius: 14px; color: #dfe5ee; font-size: 0.76rem; line-height: 1.1;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.turn .icon { width: 2rem; height: 2rem; transition: translate 0.15s; }
+.turn.next { right: calc(0.6rem + env(safe-area-inset-right)); }
+.turn.previous { left: calc(0.6rem + env(safe-area-inset-left)); }
+.turn:hover { border-color: #ff8a1f; color: #ffd2a8; }
+.turn.next:hover .icon { translate: 0.15rem 0; }
+.turn.previous:hover .icon { translate: -0.15rem 0; }
+/* Its model is on its way. */
+.turn[aria-busy='true'] { border-color: #ff8a1f; color: #ffd2a8; }
+.turn[aria-busy='true'] .icon { animation: turn-busy 0.7s ease-in-out infinite alternate; }
+@keyframes turn-busy { to { opacity: 0.25; } }
+
 /* The side panel with nothing picked: what the model is and how to start. */
 .welcome h2 { font-size: 1.25rem; margin-bottom: 0.4rem; }
 .welcome > p { color: #c9d3df; line-height: 1.5; margin: 0; }
@@ -211,6 +228,7 @@ dd { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; ali
   header { gap: 0.45rem; padding: 0.35rem 0.5rem; padding-left: calc(0.5rem + env(safe-area-inset-left)); padding-right: calc(0.5rem + env(safe-area-inset-right)); }
   header h1 { font-size: 0.95rem; }
   header p, header .title p { display: none; }
+  .notice + .head-end { margin-left: auto; } /* the notice is in the Info drawer here */
   .head-button { padding: 0.3rem 0.55rem; }
   /* Symbols alone for the site's own buttons (their words to screen readers); Parts keeps its. */
   .head-label { display: none; }
@@ -228,7 +246,15 @@ dd { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; ali
   .viewport.driving .view-tools { top: 3.2rem; }
   .tool { width: 3.5rem; padding: 0.3rem 0.15rem 0.25rem; font-size: 0.68rem; }
   .tool .icon, .tool .paint-dot { width: 1.15rem; height: 1.15rem; }
+  .turn { min-width: 3rem; padding: 0.55rem 0.3rem 0.45rem; font-size: 0.7rem; }
+  .turn .icon { width: 1.6rem; height: 1.6rem; }
+  .turn.next { right: calc(0.4rem + env(safe-area-inset-right)); }
+  .turn.previous { left: calc(0.4rem + env(safe-area-inset-left)); }
   .paint-panel { top: 0.4rem; right: calc(4.6rem + env(safe-area-inset-right)); max-width: calc(100% - 5.2rem); }
+}
+/* A phone held upright: the arrow goes under the model, which fills the width. */
+@media (max-width: 560px) and (orientation: portrait) {
+  .turn { top: 70%; }
 }
 /* Not room for the row: tiles shrink a little. */
 @container viewport (max-width: 720px) {
@@ -246,6 +272,8 @@ dd { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; ali
   .systems:not(.in-view) .systems-divider { display: none; }
 }
 @media (max-height: 520px) and (min-width: 600px) {
+  /* A phone on its side: the view tools fill the right edge, so the arrow stands beside them. */
+  .turn.next { right: calc(4.8rem + env(safe-area-inset-right)); }
   aside { justify-self: end; align-self: stretch; width: min(20rem, 60vw); max-height: none; border-top: 0; border-left: 1px solid #3a4452; }
 }
 
