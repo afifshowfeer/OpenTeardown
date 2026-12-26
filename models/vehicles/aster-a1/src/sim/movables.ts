@@ -7,7 +7,7 @@
  * Build axes (X east, Y north, Z up). Quaternions are (w, x, y, z).
  */
 
-import type { Ground, MovableSpec } from '../world/ground.ts'
+import type { Ground, MovableSpec } from '@openteardown/drive/world/ground.ts'
 import type { Vehicle } from './vehicle.ts'
 
 export const AWAKE = 16

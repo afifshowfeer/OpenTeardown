@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Titan sound test</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);--ink:light-dark(#16181b,#f1f0ec);--soft:light-dark(#5b6068,#a9adb3);--line:light-dark(#d8dadd,#363a40);--slab:light-dark(#d9361e,#c2301b);--on:#fff;--key:light-dark(#d0301a,#ff6a4d);--panel:light-dark(#f1f1ef,#1e2125);--load:light-dark(#e9b8ae,#5a2a22);--hold:light-dark(#b9c4d1,#36424f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.in{max-width:1160px;margin:auto}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px);font-weight:700}h2{font-size:26px;font-weight:600}
+p{margin:.5em 0;max-width:68ch}small{font-size:14px;color:var(--soft);display:block;line-height:1.35}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#moments{margin-top:18px}
+#stage{background:var(--slab);color:var(--on)}
+#stage .in{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 20px;align-items:center}
+#stage button{border-color:#fff9;color:#fff}#stage button[aria-pressed=true]{background:#fff;color:#7d1a0c;border-color:#fff}
+#stage :focus-visible{outline-color:#fff}
+#play{width:72px;height:72px;border-radius:50%;background:#fff;padding:0;display:grid;place-items:center}
+#play svg{width:32px;fill:#b52a15}#play .b{display:none}#play.on .a{display:none}#play.on .b{display:block}
+.busy #play svg{animation:wait .7s infinite alternate}@keyframes wait{to{opacity:.2}}
+#what{margin:0;font-weight:500}#now{font:600 24px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+#chart{grid-column:1/-1;width:100%;height:clamp(200px,30vh,280px);display:block;cursor:pointer;touch-action:manipulation}
+#chart text{paint-order:stroke;stroke:var(--slab);stroke-width:4px;fill:#fff;font:500 13px Barlow,"Segoe UI",sans-serif}
+#chart .load{fill:#fff;opacity:.2}#chart .hold{fill:#000;opacity:.22}#chart .grid{stroke:#fff;opacity:.28}#chart .mark{stroke:#fff;stroke-dasharray:2 4;opacity:.8}#chart .revs{fill:none;stroke:#fff;stroke-width:3;stroke-linejoin:round}#head{stroke:#1a0502;stroke-width:3}
+#sounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px}
+#sounds button{display:flex;gap:12px;align-items:flex-start;text-align:start;padding:14px}
+#sounds b{width:20px;flex:none;font:700 40px/.9 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--key)}#sounds [aria-pressed=true] b,#sounds [aria-pressed=true] small{color:inherit}
+#sounds strong{font-size:18px;display:block}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:clamp(20px,4vw,56px);background:none}
+.panel{background:var(--panel)}
+fieldset{border:0;padding:0;margin:0}fieldset:disabled{opacity:.45}
+#sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 28px;margin:14px 0}
+label span{display:flex;justify-content:space-between}output{font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--key) var(--at,50%),var(--line) 0)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--key) var(--at,50%),var(--line) 0)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+#pick{font:600 28px/1.15 "Barlow Condensed","Arial Narrow",sans-serif;margin:12px 0}
+#copy{background:var(--slab);border-color:var(--slab);color:#fff;font-weight:600}
+#note{min-height:1.5em}
+#stage #volume{height:44px;--key:#fff;--line:#0004;--ink:#fff;--bg:#b52a15}#vol{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,220px);gap:12px;align-items:center;justify-content:start}
+footer{border-top:1px solid var(--line)}footer li{margin:.3em 0}footer ul{padding-inline-start:1.1em}a{color:inherit}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}#sounds{grid-template-columns:minmax(0,1fr);gap:8px}#sounds button{padding:10px 12px}#stage .in{grid-template-columns:auto minmax(0,1fr)}#places{grid-column:1/-1}#places button{flex:1}#chart{height:210px}}
+@media(max-width:400px){#sliders{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Which truck should the Titan sound like?</h1>
+<p>Pick a moment, press play, then switch between A, B, C and D: the sound changes, the moment carries on. Use headphones or good speakers for the low notes, and turn an iPhone’s silent switch off.</p>
+<div class="row" id="moments" role="group" aria-label="Moment"></div>
+</div></header>
+<section class="band" id="stage"><div class="in">
+<button id="play" type="button" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="a" d="M6 3l15 9-15 9z"/><path class="b" d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
+<div><p id="what"></p><div id="now"></div></div>
+<div class="row" id="places" role="group" aria-label="Heard from"><button id="p-outside" type="button">Outside</button><button id="p-cab" type="button">In the cab</button></div>
+<svg id="chart" role="img" aria-label="Engine speed through the moment, with the pull of the engine shaded. Press a place to jump there."></svg>
+<label id="vol" for="volume">Volume<input id="volume" type="range" min="0" max="100"></label>
+</div></section>
+<section class="band"><div class="in">
+<h2>The sounds</h2>
+<div id="sounds" role="group" aria-label="Sound"></div>
+</div></section>
+<section class="band panel"><div class="in two">
+<fieldset id="mixer"><h2>Turn its parts up or down</h2><small id="fixed"></small>
+<div id="sliders"></div><button id="reset" type="button">Back to 100 %</button></fieldset>
+<div><h2>Your pick</h2><div id="pick"></div><button id="copy" type="button">Copy my pick</button><p id="note" role="status"></p></div>
+</div></section>
+<footer class="band"><div class="in">
+<h2>What you are hearing</h2>
+<p>All four drive exactly the same moments, recorded from the game’s simulation, at matched loudness. A is the game’s sound as it is. B, C and D are worked out from the V6’s own crank, with its uneven 90° and 150° between firings; only the air and the clunks are short recordings.</p>
+<ul>
+<li>Brake air: <a href="https://freesound.org/people/InspectorJ/sounds/361546/">“Bus, Air Brake, A”</a> by InspectorJ, Freesound, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cut and pitched</li>
+<li>Dryer and splitter air: <a href="https://freesound.org/people/brunoboselli/sounds/457294/">“Air (or steam) pressure release”</a> by brunoboselli, Freesound, CC0</li>
+<li>Clunks: <a href="https://bigsoundbank.com/pneumatic-brake-released-s1490.html">“Pneumatic brake released”</a>, and the real truck: <a href="https://bigsoundbank.com/truck-engine-1-s1442.html">“Truck engine” 1</a> and <a href="https://bigsoundbank.com/truck-engine-2-s1443.html">2</a>, by Joseph Sardin, BigSoundBank, CC0</li>
+</ul>
+</div></footer>
+<script type="application/json" id="data"><!--DATA--></script>
+<script><!--CODE--></script>
+</body>
+</html>

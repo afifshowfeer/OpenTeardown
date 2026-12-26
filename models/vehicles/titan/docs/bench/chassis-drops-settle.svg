@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<rect width="900" height="440" fill="#ffffff"/>
+<text x="70" y="24" font-size="16" font-weight="600" fill="#191919">Drops onto flat ground: time to settle once every tyre is down</text>
+<text x="70" y="44" font-size="12" fill="#666666">Target 2 s: within 1 cm of rest and under 5 cm/s from then on</text>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="362.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.0</text>
+<line x1="70" x2="876" y1="326.8" y2="326.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="326.8" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.2</text>
+<line x1="70" x2="876" y1="291.5" y2="291.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="291.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.4</text>
+<line x1="70" x2="876" y1="256.3" y2="256.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="256.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.6</text>
+<line x1="70" x2="876" y1="221.0" y2="221.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="221.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0.8</text>
+<line x1="70" x2="876" y1="185.8" y2="185.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="185.8" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.0</text>
+<line x1="70" x2="876" y1="150.5" y2="150.5" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="150.5" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.2</text>
+<line x1="70" x2="876" y1="115.3" y2="115.3" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="115.3" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.4</text>
+<line x1="70" x2="876" y1="80.0" y2="80.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="80.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">1.6</text>
+<text x="204.3" y="380" font-size="11" fill="#666666" text-anchor="middle">0.5 m</text>
+<path d="M166.3,362.0 V258.5 Q166.3,254.5 170.3,254.5 H186.3 Q190.3,254.5 190.3,258.5 V362.0 Z" fill="#257de0"/>
+<text x="178.3" y="248.5" font-size="10" fill="#191919" text-anchor="middle">flat</text>
+<path d="M192.3,362.0 V247.2 Q192.3,243.2 196.3,243.2 H212.3 Q216.3,243.2 216.3,247.2 V362.0 Z" fill="#f47230"/>
+<text x="204.3" y="237.2" font-size="10" fill="#191919" text-anchor="middle">nose down</text>
+<path d="M218.3,362.0 V240.9 Q218.3,236.9 222.3,236.9 H238.3 Q242.3,236.9 242.3,240.9 V362.0 Z" fill="#00b894"/>
+<text x="230.3" y="230.9" font-size="10" fill="#191919" text-anchor="middle">on one side</text>
+<text x="473.0" y="380" font-size="11" fill="#666666" text-anchor="middle">1 m</text>
+<path d="M435.0,362.0 V243.5 Q435.0,239.5 439.0,239.5 H455.0 Q459.0,239.5 459.0,243.5 V362.0 Z" fill="#257de0"/>
+<path d="M461.0,362.0 V209.1 Q461.0,205.1 465.0,205.1 H481.0 Q485.0,205.1 485.0,209.1 V362.0 Z" fill="#f47230"/>
+<path d="M487.0,362.0 V156.3 Q487.0,152.3 491.0,152.3 H507.0 Q511.0,152.3 511.0,156.3 V362.0 Z" fill="#00b894"/>
+<text x="741.7" y="380" font-size="11" fill="#666666" text-anchor="middle">2 m</text>
+<path d="M703.7,362.0 V157.0 Q703.7,153.0 707.7,153.0 H723.7 Q727.7,153.0 727.7,157.0 V362.0 Z" fill="#257de0"/>
+<path d="M729.7,362.0 V128.1 Q729.7,124.1 733.7,124.1 H749.7 Q753.7,124.1 753.7,128.1 V362.0 Z" fill="#f47230"/>
+<path d="M755.7,362.0 V86.5 Q755.7,82.5 759.7,82.5 H775.7 Q779.7,82.5 779.7,86.5 V362.0 Z" fill="#00b894"/>
+<line x1="70" x2="876" y1="362.0" y2="362.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="473" y="402" font-size="12" fill="#666666" text-anchor="middle">drop height</text>
+<text transform="translate(18 221) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">settles in, s</text>
+<rect x="70" y="415" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="86" y="421" font-size="12" fill="#191919" dominant-baseline="middle">flat</text>
+<rect x="126.4" y="415" width="10" height="10" rx="2" fill="#f47230"/>
+<text x="142.4" y="421" font-size="12" fill="#191919" dominant-baseline="middle">nose down</text>
+<rect x="215.8" y="415" width="10" height="10" rx="2" fill="#00b894"/>
+<text x="231.8" y="421" font-size="12" fill="#191919" dominant-baseline="middle">on one side</text>
+</svg>

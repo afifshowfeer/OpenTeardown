@@ -9,7 +9,7 @@ import { Effects } from '../../src/sim/effects.ts'
 import { soundMix } from '../../src/sim/sound.ts'
 import { TestDrive } from '../../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../../src/sim/vehicle.ts'
-import { ASPHALT, flatGround, type Ground, type SurfaceGrip } from '../../src/world/ground.ts'
+import { ASPHALT, flatGround, type Ground, type SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 import type { Track } from './track.ts'
 
 const buffer = readFileSync(new URL('../../model.glb', import.meta.url))

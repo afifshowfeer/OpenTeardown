@@ -20,8 +20,8 @@ import { TestDrive } from '../src/sim/testDrive.ts'
 import { Drivetrain } from '../src/sim/drivetrain.ts'
 import { play, type Recording } from '../src/sim/bugRecorder.ts'
 import { Watchdog } from '../src/sim/watchdog.ts'
-import { ASPHALT, flatGround, type Ground, type Solid } from '../src/world/ground.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import { ASPHALT, flatGround, type Ground, type Solid } from '@openteardown/drive/world/ground.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))
 const nodes: { name: string; extras?: Record<string, unknown> }[] = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12))).nodes

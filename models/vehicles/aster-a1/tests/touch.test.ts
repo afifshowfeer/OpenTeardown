@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { combineInputs, newKeys, newPointer, steerLimit, TILT, tiltAngle, tiltSteer, WHEEL_LOCK } from '../src/sim/testDriveLogic.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 import { attachGeometry, setGroundLoader, setTilt, tick, useTestDrive, whenReady } from '../src/sim/testDriveStore.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 
 // The touch layout (TEST_DRIVE 7): the 900° wheel, tilt steering, the touch clutch, the camera lists.
 

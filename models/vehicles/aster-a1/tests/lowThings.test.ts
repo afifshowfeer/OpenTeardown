@@ -5,11 +5,11 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { ASPHALT, type Ground, type Solid } from '../src/world/ground.ts'
-import { LOW, solidHeight, type LowThing } from '../src/world/lowThings.ts'
-import { createTerrain, type Terrain } from '../src/world/terrain.ts'
-import { readTerrainData } from '../src/world/terrainNode.ts'
-import type { TerrainData } from '../src/world/terrainTypes.ts'
+import { ASPHALT, type Ground, type Solid } from '@openteardown/drive/world/ground.ts'
+import { LOW, solidHeight, type LowThing } from '@openteardown/drive/world/lowThings.ts'
+import { createTerrain, type Terrain } from '@openteardown/drive/world/terrain.ts'
+import { readTerrainData } from '@openteardown/drive/world/terrainNode.ts'
+import type { TerrainData } from '@openteardown/drive/world/terrainTypes.ts'
 
 // World revamp 6.4: stones, logs and stumps under 0.45 m are ground a wheel climbs (wb/low_things.py); larger ones are
 // solids with their own rounded shape.

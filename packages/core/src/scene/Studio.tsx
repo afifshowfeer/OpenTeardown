@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import { BackSide, BoxGeometry, Color, Mesh, MeshBasicMaterial, PMREMGenerator, Scene, ShaderMaterial } from 'three'
+import type { Size } from '../views.ts'
 
 /** A glowing panel of the studio: where it is, its size (m) and its brightness (1 is white). */
 interface Panel { at: [number, number, number]; size: [number, number, number]; light: number; colour?: string }
@@ -62,7 +63,7 @@ export default function Studio({ intensity = 1 }: { intensity?: number }) {
 }
 
 /** A pool of light on the studio floor, fading into the background, so the model stands on something. */
-export function Floor() {
+export function Floor({ size }: { size: Size }) {
   const material = useMemo(() => new ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -77,7 +78,7 @@ void main() {
   }), [])
   useEffect(() => () => material.dispose(), [material])
   return (
-    <mesh material={material} rotation-x={-Math.PI / 2} position-y={-0.004} renderOrder={-1} raycast={() => null}>
+    <mesh material={material} rotation-x={-Math.PI / 2} position={[0, -0.004 * size.scale, size.middle]} scale={size.scale} renderOrder={-1} raycast={() => null}>
       <circleGeometry args={[7, 64]} />
     </mesh>
   )

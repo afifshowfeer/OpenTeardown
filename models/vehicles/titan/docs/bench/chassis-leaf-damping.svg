@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="440" viewBox="0 0 900 440" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">
+<rect width="900" height="440" fill="#ffffff"/>
+<text x="70" y="24" font-size="16" font-weight="600" fill="#191919">Leaf friction as damping: the damper that would take the same energy per cycle</text>
+<text x="70" y="44" font-size="12" fill="#666666">Seat stroked ±X; friction 5 % of the load. The leaves hold within 2 mm of give, then fade as 1/X; the damper does most of the work</text>
+<line x1="70" x2="770" y1="362.0" y2="362.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="362.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">0</text>
+<line x1="70" x2="770" y1="302.4" y2="302.4" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="302.4" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">10</text>
+<line x1="70" x2="770" y1="242.8" y2="242.8" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="242.8" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">20</text>
+<line x1="70" x2="770" y1="183.2" y2="183.2" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="183.2" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">30</text>
+<line x1="70" x2="770" y1="123.6" y2="123.6" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="123.6" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">40</text>
+<line x1="70" x2="770" y1="64.0" y2="64.0" stroke="#e7e7e7" stroke-width="1"/>
+<text x="62" y="64.0" font-size="11" fill="#666666" text-anchor="end" dominant-baseline="middle">50</text>
+<line x1="70.0" x2="70.0" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="70.0" y="380" font-size="11" fill="#666666" text-anchor="middle">0</text>
+<line x1="147.8" x2="147.8" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="147.8" y="380" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<line x1="225.6" x2="225.6" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="225.6" y="380" font-size="11" fill="#666666" text-anchor="middle">20</text>
+<line x1="303.3" x2="303.3" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="303.3" y="380" font-size="11" fill="#666666" text-anchor="middle">30</text>
+<line x1="381.1" x2="381.1" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="381.1" y="380" font-size="11" fill="#666666" text-anchor="middle">40</text>
+<line x1="458.9" x2="458.9" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="458.9" y="380" font-size="11" fill="#666666" text-anchor="middle">50</text>
+<line x1="536.7" x2="536.7" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="536.7" y="380" font-size="11" fill="#666666" text-anchor="middle">60</text>
+<line x1="614.4" x2="614.4" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="614.4" y="380" font-size="11" fill="#666666" text-anchor="middle">70</text>
+<line x1="692.2" x2="692.2" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="692.2" y="380" font-size="11" fill="#666666" text-anchor="middle">80</text>
+<line x1="770.0" x2="770.0" y1="64" y2="362" stroke="#e7e7e7" stroke-width="1"/>
+<text x="770.0" y="380" font-size="11" fill="#666666" text-anchor="middle">90</text>
+<line x1="70" x2="770" y1="362.0" y2="362.0" stroke="#c2c2c2" stroke-width="1"/>
+<text x="420" y="402" font-size="12" fill="#666666" text-anchor="middle">stroke amplitude X, mm</text>
+<text transform="translate(18 213) rotate(-90)" font-size="12" fill="#666666" text-anchor="middle">equivalent damping, kN·s/m</text>
+<clipPath id="plot"><rect x="70" y="62" width="700" height="302"/></clipPath>
+<polyline clip-path="url(#plot)" points="73.9,330.2 74.5,330.2 75.3,330.2 76.2,330.2 77.3,330.2 78.5,330.2 80.0,330.2 81.7,330.2 83.7,330.2 86.0,319.6 88.7,274.8 91.9,251.1 95.6,241.1 99.9,239.9 105.0,244.1 111.0,251.5 118.0,260.5 126.1,270.2 135.6,279.8 146.8,289.1 159.9,297.8 175.1,305.8 193.0,313.0 213.9,319.4 238.4,325.1 267.0,330.1 300.5,334.5 339.7,338.3 385.5,341.6 439.2,344.5 501.9,346.9 575.3,349.1 661.3,350.9 761.8,352.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline clip-path="url(#plot)" points="73.9,330.4 74.5,330.4 75.3,330.4 76.2,330.4 77.3,330.4 78.5,330.4 80.0,330.4 81.7,330.4 83.7,330.7 86.0,332.0 88.7,330.3 91.9,330.9 95.6,332.8 99.9,335.2 105.0,337.9 111.0,340.6 118.0,343.2 126.1,345.5 135.6,347.7 146.8,349.6 159.9,351.3 175.1,352.8 193.0,354.1 213.9,355.2 238.4,356.2 267.0,357.0 300.5,357.7 339.7,358.3 385.5,358.9 439.2,359.3 501.9,359.7 575.3,360.0 661.3,360.3 761.8,360.6" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline clip-path="url(#plot)" points="73.9,343.6 74.5,343.6 75.3,343.6 76.2,343.6 77.3,343.6 78.5,343.6 80.0,343.6 81.7,343.6 83.7,343.6 86.0,337.5 88.7,311.6 91.9,297.9 95.6,292.2 99.9,291.5 105.0,293.9 111.0,298.1 118.0,303.4 126.1,308.9 135.6,314.5 146.8,319.9 159.9,324.9 175.1,329.5 193.0,333.7 213.9,337.4 238.4,340.7 267.0,343.6 300.5,346.1 339.7,348.3 385.5,350.2 439.2,351.9 501.9,353.3 575.3,354.5 661.3,355.6 761.8,356.5" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline clip-path="url(#plot)" points="73.9,128.1 74.5,128.1 75.3,128.1 76.2,128.1 77.3,128.1 78.5,128.1 80.0,128.1 81.7,128.1 83.7,128.1 86.0,128.1 88.7,128.1 91.9,128.1 95.6,128.1 99.9,128.1 105.0,128.1 111.0,128.1 118.0,128.1 126.1,128.1 135.6,128.1 146.8,128.1 159.9,128.1 175.1,128.1 193.0,128.1 213.9,128.1 238.4,128.1 267.0,128.1 300.5,128.1 339.7,128.1 385.5,128.1 439.2,128.1 501.9,128.1 575.3,128.1 661.3,128.1 761.8,128.1" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+<rect x="776" y="127.1" width="10" height="2" rx="1" fill="#f2a600"/>
+<text x="790" y="128.1" font-size="11" fill="#191919" dominant-baseline="middle">front damper</text>
+<rect x="776" y="351.5" width="10" height="2" rx="1" fill="#257de0"/>
+<text x="790" y="352.5" font-size="11" fill="#191919" dominant-baseline="middle">front seat 21.2 kN, 1.5 Hz</text>
+<rect x="776" y="365.5" width="10" height="2" rx="1" fill="#00b894"/>
+<text x="790" y="366.5" font-size="11" fill="#191919" dominant-baseline="middle">rear trunnion 12.2 kN, 1.5 Hz</text>
+<rect x="776" y="379.5" width="10" height="2" rx="1" fill="#f47230"/>
+<text x="790" y="380.5" font-size="11" fill="#191919" dominant-baseline="middle">front seat, 10 Hz</text>
+<rect x="70" y="419" width="14" height="3" rx="1.5" fill="#257de0"/>
+<text x="90" y="421" font-size="12" fill="#191919" dominant-baseline="middle">front seat 21.2 kN, 1.5 Hz</text>
+<rect x="275.6" y="419" width="14" height="3" rx="1.5" fill="#f47230"/>
+<text x="295.6" y="421" font-size="12" fill="#191919" dominant-baseline="middle">front seat, 10 Hz</text>
+<rect x="421.8" y="419" width="14" height="3" rx="1.5" fill="#00b894"/>
+<text x="441.8" y="421" font-size="12" fill="#191919" dominant-baseline="middle">rear trunnion 12.2 kN, 1.5 Hz</text>
+<rect x="647.2" y="419" width="14" height="3" rx="1.5" fill="#f2a600"/>
+<text x="667.2" y="421" font-size="12" fill="#191919" dominant-baseline="middle">front damper</text>
+</svg>

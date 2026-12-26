@@ -9,7 +9,7 @@
 import type { DriveInputs, TestDrive } from './testDrive.ts'
 import type { Gear } from './drivetrain.ts'
 import { steer } from './steering.ts'
-import type { RoadsJson } from '../world/terrainTypes.ts'
+import type { RoadsJson } from '@openteardown/drive/world/terrainTypes.ts'
 
 /** A driving line: points about 1 m apart, with their arc length and curvature (1/m, + turning left). */
 export interface Path { x: Float64Array; y: Float64Array; s: Float64Array; k: Float64Array; length: number }

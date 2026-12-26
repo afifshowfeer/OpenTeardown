@@ -8,9 +8,9 @@ import { TestDrive } from '../src/sim/testDrive.ts'
 import { DEFAULT_SPEC, type Gear } from '../src/sim/drivetrain.ts'
 import { AutoDrive, makePath, nearestS, pointAt, roadPath, type Path } from '../src/sim/autodrive.ts'
 import { Challenges, type ChallengeResult } from '../src/sim/challenges.ts'
-import type { Terrain } from '../src/world/terrain.ts'
-import type { Feature, RoadsJson } from '../src/world/terrainTypes.ts'
-import { loadTerrainFromDir } from '../src/world/terrainNode.ts'
+import type { Terrain } from '@openteardown/drive/world/terrain.ts'
+import type { Feature, RoadsJson } from '@openteardown/drive/world/terrainTypes.ts'
+import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 // World step 8h: the real island driven headless by a scripted driver (src/sim/autodrive.ts), checking the figures
 // TEST_DRIVE 3.2 gives each zone where the world sets them. Skips when the export is missing (it is not in git);

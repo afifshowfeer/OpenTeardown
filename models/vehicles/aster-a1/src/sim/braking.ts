@@ -8,6 +8,8 @@
  * behave alike. All values are SI (Pa, N, N·m, m, rad/s) and illustrative: the car is fictional.
  */
 
+import { tyreGrip } from '@openteardown/drive/sim/tyre.ts'
+
 export type Axle = 'front' | 'rear'
 /** What an ABS channel is doing: following the pedal, holding pressure, or letting it out. */
 export type AbsMode = 'off' | 'hold' | 'release' | 'reapply'
@@ -64,10 +66,8 @@ export type BrakeSpec = typeof BRAKE_SPEC
 const area = (bore: number) => (Math.PI * bore * bore) / 4
 const STEP = 1 / 4000
 
-/** Tyre grip against slip (0 rolling freely, 1 locked): a simplified Pacejka curve, peak near 14 %. */
-export function tyreGrip(slip: number, peak = 1) {
-  return peak * Math.sin(1.65 * Math.atan(10 * slip))
-}
+/** Tyre grip against slip: the tyre model's curve (shared at the join, packages/drive/src/sim/tyre.ts). */
+export { tyreGrip }
 
 /** Master cylinder pressure for a pedal position, in Pa. */
 export function masterPressure(pedal: number, spec: BrakeSpec = BRAKE_SPEC) {

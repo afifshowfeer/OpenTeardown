@@ -1,5 +1,5 @@
 import { Quaternion, Vector3, type BufferAttribute, type Mesh } from 'three'
-import type { MovableSpec } from '../world/ground.ts'
+import type { MovableSpec } from '@openteardown/drive/world/ground.ts'
 import { PLACE } from '../sim/movables.ts'
 
 /**

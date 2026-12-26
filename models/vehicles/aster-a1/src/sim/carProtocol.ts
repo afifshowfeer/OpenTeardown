@@ -6,7 +6,7 @@
 import type { Recording } from './bugRecorder.ts'
 import type { Gear } from './drivetrain.ts'
 import type { Load } from './mass.ts'
-import type { MovableSpec } from '../world/ground.ts'
+import type { MovableSpec } from '@openteardown/drive/world/ground.ts'
 import type { WatchEvent } from './watchdog.ts'
 
 /** Slots at the head of every buffer, written by the page before it goes to the worker: the frame's inputs. */

@@ -6,7 +6,7 @@ import { BRAKE_HEAT, fade, TestDrive } from '../src/sim/testDrive.ts'
 import { Drivetrain, type Gear } from '../src/sim/drivetrain.ts'
 import { turningCircle } from '../src/sim/steering.ts'
 import { FAN_ON } from '../src/sim/cooling.ts'
-import { ASPHALT, flatGround, type Ground } from '../src/world/ground.ts'
+import { ASPHALT, flatGround, type Ground } from '@openteardown/drive/world/ground.ts'
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))
 const nodes: { name: string; extras?: Record<string, unknown> }[] =

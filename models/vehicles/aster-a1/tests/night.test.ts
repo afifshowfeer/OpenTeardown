@@ -7,7 +7,7 @@ import { dusk, exposureFor, moveDusk, NIGHT, useMoonlight } from '../src/scene/w
 import { newOutput, packLamps } from '../src/sim/lights.ts'
 import { attachGeometry, lampOutput, replayRecording, setGroundLoader, tick, useTestDrive, whenReady } from '../src/sim/testDriveStore.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 
 // The headlamps' beam on the island, and its night (docs/CAR_REVAMP.md 8.4 and 8.5).
 

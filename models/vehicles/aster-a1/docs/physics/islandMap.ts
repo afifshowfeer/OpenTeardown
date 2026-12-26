@@ -6,7 +6,7 @@
 
 import { writeFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
-import type { Terrain } from '../../src/world/terrain.ts'
+import type { Terrain } from '@openteardown/drive/world/terrain.ts'
 
 export interface Dot { x: number; y: number; colour: [number, number, number]; radius?: number }
 

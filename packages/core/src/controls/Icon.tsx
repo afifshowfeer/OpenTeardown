@@ -50,6 +50,7 @@ const PATHS = {
   flag: <path d="M5 21V4M5 4.5h12l-2.5 4 2.5 4H5" />,
   // The explorer's own page (2026-12-23): header, view tools, and a symbol for each kind of working view.
   back: <path d="M14.5 5.5 8 12l6.5 6.5" />,
+  forward: <path d="M9.5 5.5 16 12l-6.5 6.5" />,
   parts: <path d="M9.5 6.5h11M9.5 12h11M9.5 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.8v.1" /></>,
   install: <path d="M12 3.5v11M7.5 10 12 14.5l4.5-4.5M5 19.5h14" />,

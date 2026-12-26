@@ -12,7 +12,7 @@
 import { AutoDrive, makePath } from './autodrive.ts'
 import { Recorder, type Recording } from './bugRecorder.ts'
 import type { Gear } from './drivetrain.ts'
-import { FramePacker } from './framePack.ts'
+import { FramePacker } from '@openteardown/drive/sim/framePack.ts'
 import type { TestDrive } from './testDrive.ts'
 import { Watchdog, type WatchEvent } from './watchdog.ts'
 import { INPUTS, MOVES, type CarCommand, type CarStart } from './carProtocol.ts'

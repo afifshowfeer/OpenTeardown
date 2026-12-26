@@ -5,7 +5,7 @@ import { EngineVoice, newVoiceParams, STEMS, type Stem, type VoiceParams } from 
 import { burningTorque, FULL_TORQUE, listenerMix, LISTENER, soundMix } from '../src/sim/sound.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { releaseClutch } from '../src/sim/drivetrain.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
 
 // The car's voice (TEST_DRIVE 11): checked by what it measures like, not by ear. docs/sound/check.ts holds it against the

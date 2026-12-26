@@ -5,7 +5,7 @@ import { TYRE } from '../src/sim/tyre.ts'
 import { Replay } from '../src/sim/replay.ts'
 import { TestDrive } from '../src/sim/testDrive.ts'
 import { vehicleGeometry } from '../src/sim/vehicle.ts'
-import { flatGround } from '../src/world/ground.ts'
+import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { readFileSync } from 'node:fs'
 
 const buffer = readFileSync(new URL('../model.glb', import.meta.url))

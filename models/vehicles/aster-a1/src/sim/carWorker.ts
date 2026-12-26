@@ -3,7 +3,7 @@
  * page loads, from the browser's cache), builds the `TestDrive` and answers each frame (`carWorkerCore.ts`).
  */
 
-import { loadTerrain } from '../world/terrain.ts'
+import { loadTerrain } from '@openteardown/drive/world/terrain.ts'
 import { CarCore } from './carWorkerCore.ts'
 import type { FromWorker, ToWorker } from './carProtocol.ts'
 import { TestDrive } from './testDrive.ts'
