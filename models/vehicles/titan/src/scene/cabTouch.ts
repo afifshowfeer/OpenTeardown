@@ -33,7 +33,7 @@ export const CAB_SWITCHES: CabSwitch[] = [
   { node: 'EngineBrakeStalk', label: 'Engine brake', work: (d) => (d.cycleStalk(), `Engine brake: ${d.sw.engineBrake ? `stage ${d.sw.engineBrake}` : 'off'}`) },
   { node: 'HandValve', label: 'Spring brake', work: (d) => (d.togglePark(), d.sw.parkBrake ? 'Spring brake on: parked' : 'Spring brake released') },
   { node: 'RangeSwitch', label: 'Range switch', work: (d, t) => (d.toggleRange(t), `Range: ${d.sw.range ? 'high' : 'low'}`) },
-  { node: 'SplitterButton', label: 'Splitter', work: (d) => (d.toggleSplit(), `Split: ${d.sw.split ? 'high' : 'low'}`) },
+  { node: 'SplitterButton', label: 'Splitter', work: (d) => (d.toggleSplit(), `Split: ${d.sw.split ? 'H' : 'L'}`) },
 ]
 const LOCKS = ['off', 'centre and inter-axle', 'the rear axles too', 'the front axles too']
 

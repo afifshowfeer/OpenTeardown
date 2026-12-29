@@ -187,7 +187,7 @@ would be no use. Range is a 3.73 to 1 step, so 4 to 8 at 1,800 rpm drops the eng
 2,240, over its limit. 4 to 5 is the change a driver makes. At **Helped**, Range with the clutch down in 4 will also move the lever to
 neutral for you, ready for 5.
 
-Gear names everywhere: **LL, LH, 1L, 1H … 8L, 8H, RL, RH** (since 2026-12-29, as drivers write them: **LO, LO-OD, 1D, 1OD … 8D, 8OD**; D direct, OD overdrive). The number 1 to 18 stays in Readouts.
+Gear names everywhere: **LL, LH, 1L, 1H … 8L, 8H, RL, RH**. The number 1 to 18 stays in Readouts.
 
 ### 4.4 Decision 4: the views on the truck's page
 

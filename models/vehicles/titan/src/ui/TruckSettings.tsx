@@ -304,10 +304,10 @@ function PadPanel() {
 function Help({ assist, touch }: { assist: number; touch: boolean }) {
   return (
     <div className="tk-help">
-      <p>The Titan has an 18-speed range-splitter gearbox: a lever with six slots (R, LO and four that are 1 to 4 or 5 to 8) and two switches
-        you set beforehand. <b>Range</b>{touch ? '' : <> (<kbd>Z</kbd>)</>} picks LOW (LO, 1 to 4) or HIGH (5 to 8) and goes over as the lever passes
-        neutral. <b>Split</b>{touch ? '' : <> (<kbd>X</kbd>)</>} picks DIRECT or OVERDRIVE in any gear and goes over as you ease the accelerator; it needs
-        no clutch. A switch pulses while the gearbox has yet to follow. 3OD is third, overdrive.</p>
+      <p>The Titan has an 18-speed range-splitter gearbox: a lever with six slots (R, L and four that are 1 to 4 or 5 to 8) and two switches
+        you set beforehand. <b>Range</b>{touch ? '' : <> (<kbd>Z</kbd>)</>} picks LOW (L, 1 to 4) or HIGH (5 to 8) and goes over as the lever passes
+        neutral. <b>Split</b>{touch ? '' : <> (<kbd>X</kbd>)</>} picks L or H, the low or high half, in any gear and goes over as you ease the accelerator; it needs
+        no clutch. A switch pulses while the gearbox has yet to follow. 3H is third, high half.</p>
       <ol>
         <li>It starts parked on its spring brakes: {touch ? 'tap (P) under the gate to release them' : <><kbd>Space</kbd> releases them</>}.</li>
         {assist === Assist.automatic && <li>Automatic: the lever is the selector. {touch ? 'Drag the knob up to D' : <>Press <kbd>1</kbd> for drive</>}, then

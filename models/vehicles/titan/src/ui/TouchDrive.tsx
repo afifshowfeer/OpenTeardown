@@ -133,8 +133,8 @@ function Coach({ real, ultra, onClose }: { real: boolean; ultra: boolean; onClos
             : <>tap <b>+</b> for a gear, then accelerate.</>}
         </p>
         <ul className="td-coach-keys">
-          <li><b>Range</b> LOW is LO to 4, HIGH is 5 to 8: set it first, it goes over as the lever passes neutral</li>
-          <li><b>Split</b> DIRECT or OVERDRIVE in any gear: set it, then ease off the accelerator (coasting, touch it) and it goes over. No clutch</li>
+          <li><b>Range</b> LOW is L and 1 to 4, HIGH is 5 to 8: set it first, it goes over as the lever passes neutral</li>
+          <li><b>Split</b> L or H in any gear: set it, then ease off the accelerator (coasting, touch it) and it goes over. No clutch</li>
           <li><b>EB</b> Engine brake, for long hills</li>
           <li><Icon name="updown" className="inline" /> Locks, front drive, hand throttle, horn</li>
           <li><Icon name="power" className="inline" /> Engine</li>

@@ -178,7 +178,6 @@
   display: grid; place-items: center; color: #ffd2a8; font-size: 0.95rem; font-weight: 700;
 }
 .tk-gate.large .tk-knob { width: 3.1rem; height: 3.1rem; }
-.tk-knob.long { font-size: 0.66rem; }
 /* Range and Split beside the gate: at least 48 px each way. */
 .tk-rangesplit { display: flex; flex-direction: column; gap: 0.4rem; }
 .tk-rs {

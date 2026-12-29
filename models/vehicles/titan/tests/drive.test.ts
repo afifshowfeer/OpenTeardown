@@ -46,23 +46,23 @@ function drive(truck: Truck, driver: Driver, seconds: number, carry: { t: number
   }
 }
 
-test('gears are named in Roadranger notation, and a slot by the range switch', () => {
-  assert.deepEqual(Array.from({ length: 23 }, (_, k) => gearName(k - 4)), ['R2OD', 'R2D', 'ROD', 'RD', 'N', 'LO', 'LO-OD',
-    '1D', '1OD', '2D', '2OD', '3D', '3OD', '4D', '4OD', '5D', '5OD', '6D', '6OD', '7D', '7OD', '8D', '8OD'])
-  assert.equal(gearText(12), '5OD (12 of 18)')
-  assert.equal(gearText(-1), 'RD')
-  assert.deepEqual([2, 3, 4, 5, MAIN_L, MAIN_R, 0].map((m) => slotName(m, 0)), ['1', '2', '3', '4', 'LO', 'R', 'N'])
-  assert.deepEqual([2, 3, 4, 5, MAIN_L, MAIN_R, 0].map((m) => slotName(m, 1)), ['5', '6', '7', '8', 'LO', 'R', 'N'])
+test('gears are named by slot and splitter side, L or H, and a slot by the range switch', () => {
+  assert.deepEqual(Array.from({ length: 23 }, (_, k) => gearName(k - 4)), ['R2H', 'R2L', 'RH', 'RL', 'N', 'LL', 'LH',
+    '1L', '1H', '2L', '2H', '3L', '3H', '4L', '4H', '5L', '5H', '6L', '6H', '7L', '7H', '8L', '8H'])
+  assert.equal(gearText(12), '5H (12 of 18)')
+  assert.equal(gearText(-1), 'RL')
+  assert.deepEqual([2, 3, 4, 5, MAIN_L, MAIN_R, 0].map((m) => slotName(m, 0)), ['1', '2', '3', '4', 'L', 'R', 'N'])
+  assert.deepEqual([2, 3, 4, 5, MAIN_L, MAIN_R, 0].map((m) => slotName(m, 1)), ['5', '6', '7', '8', 'L', 'R', 'N'])
 })
 
 test('the range switch in 4 with the clutch down: the box waits for neutral, which Helped takes the lever to; then 1 is 5th', () => {
-  /** Rolling in 4D at 20 km/h. */
+  /** Rolling in 4L at 20 km/h. */
   const inFourth = (assist: number) => {
     const truck = new Truck(), driver = new Driver(assist), carry = { t: 0 }
     truck.reset(FLAT, 0, 0, Math.PI / 2, { gear: 9, kmh: 20, running: true, parked: false, assist })
     driver.takeFrom(truck)
     drive(truck, driver, 0.3, carry)
-    assert.equal(gearName(truck.gearbox.gear), '4D')
+    assert.equal(gearName(truck.gearbox.gear), '4L')
     return { truck, driver, carry }
   }
   for (const assist of [Assist.helped, Assist.ultra]) {
@@ -73,7 +73,7 @@ test('the range switch in 4 with the clutch down: the box waits for neutral, whi
     assert.equal(driver.sw.range, 1, 'the switch (and the gate with it) goes over at once')
     drive(truck, driver, 1.2, carry)
     if (assist === Assist.ultra) {
-      assert.equal(gearName(truck.gearbox.gear), '4D', 'at Ultra Realistic the lever is the driver\'s: still in 4, the range waiting')
+      assert.equal(gearName(truck.gearbox.gear), '4L', 'at Ultra Realistic the lever is the driver\'s: still in 4, the range waiting')
     } else {
       assert.ok(truck.gearbox.neutral, 'at Helped the hand pulls the lever out')
       assert.equal(truck.gearbox.range.actual, 1)
@@ -87,14 +87,14 @@ test('the range switch in 4 with the clutch down: the box waits for neutral, whi
     if (assist === Assist.helped) {
       driver.keys.clutch = false
       drive(truck, driver, 4, carry)
-      assert.equal(gearName(truck.gearbox.gear), '5D')
+      assert.equal(gearName(truck.gearbox.gear), '5L')
     }
   }
   // With the clutch up the switch only preselects, at any help.
   const { truck, driver, carry } = inFourth(Assist.helped)
   driver.toggleRange(truck)
   drive(truck, driver, 1, carry)
-  assert.equal(gearName(truck.gearbox.gear), '4D')
+  assert.equal(gearName(truck.gearbox.gear), '4L')
 })
 
 test('the keys: the accelerator comes in at its rate and goes faster than it came; the wheel slows with speed', () => {

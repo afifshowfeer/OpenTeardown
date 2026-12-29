@@ -96,22 +96,21 @@ export const newSwitches = (assist: number = Assist.helped): Switches => ({
   antiStall: 0, assist,
 })
 
-/** What a slot of the lever gives with the range switch low (0) or high (1): N, LO, R, 1 to 4 or 5 to 8. */
+/** What a slot of the lever gives with the range switch low (0) or high (1): N, L, R, 1 to 4 or 5 to 8. */
 export function slotName(main: number, range: number) {
-  if (main === MAIN_L) return 'LO'
+  if (main === MAIN_L) return 'L'
   if (main === MAIN_R) return 'R'
   return main >= 2 && main <= 5 ? String(main - 1 + (range ? 4 : 0)) : 'N'
 }
 
 /**
- * A gear in Roadranger notation, D for direct and OD for overdrive: LO, LO-OD, 1D, 1OD … 8D, 8OD for 1 to 18; RD, ROD for
- * reverse, and R2D, R2OD for the two reverse gears of the high range; N for none.
+ * A gear by its slot and the splitter's side, L (direct) or H (overdrive): LL, LH, 1L, 1H … 8L, 8H for 1 to 18; RL, RH for
+ * reverse, and R2L, R2H for the two reverse gears of the high range; N for none.
  */
 export function gearName(gear: number) {
   if (gear === 0) return 'N'
   const s = selection(gear)
-  if (s.main === MAIN_L) return s.split ? 'LO-OD' : 'LO'
-  return `${slotName(s.main, s.range)}${gear < 0 && s.range ? '2' : ''}${s.split ? 'OD' : 'D'}`
+  return `${slotName(s.main, s.range)}${gear < 0 && s.range ? '2' : ''}${s.split ? 'H' : 'L'}`
 }
 /** The same with its number among the 18, for the readouts. */
 export const gearText = (gear: number) => (gear > 0 ? `${gearName(gear)} (${gear} of 18)` : gearName(gear))
@@ -202,7 +201,7 @@ export class Driver {
   }
 
   /**
-   * At Realistic, + / −: the lever to the next slot (LO, 1 to 4; 5 to 8 in high range). The range switch and splitter button are
+   * At Realistic, + / −: the lever to the next slot (L, 1 to 4; 5 to 8 in high range). The range switch and splitter button are
    * the driver's: from 4 up, HIGH must be preselected, from 5 down, LOW. From neutral 1 (5), or rolling the slot for the speed.
    */
   private realShift(dir: 1 | -1, truck: Truck) {
@@ -221,7 +220,7 @@ export class Driver {
       return
     }
     const inHigh = going ? high : box.range.actual === 1
-    // The collar numbers run on: 1 LO, 2 to 5 the slots 1/5 to 4/8.
+    // The collar numbers run on: 1 L, 2 to 5 the slots 1/5 to 4/8.
     if (dir > 0 && main === 5) {
       if (inHigh) return
       if (!high) this.note = 'Select HIGH range first, then shift up: 5 is in the same slot as 1.'
