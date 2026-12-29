@@ -68,7 +68,7 @@ precise enough to build from. The changes are provisional, like everything else 
 | Figure | Phase 0 | Now | Why |
 |---|---|---|---|
 | Engine layout (task 13) | 12.8 l straight six, firing order 1-5-3-6-2-4 | **12.8 l 90° V6, 132 x 156 mm, firing order 1-4-2-5-3-6 at gaps of 90° and 150° in turn, three crank throws with two rods on each** (`ENGINE`, `ENGINE_LAYOUT`, `src/sim/crank.ts`) | The user's choice (2026-12-25). Torque, turbo, clutch and engine brake figures, the 1,450 kg and its centre are kept, so it drives as before to the last digit; the engine brake's stage 1 is one bank. Shorter and wider, it stands 25 cm further forward, and the cab's tunnel is to be widened for its heads. The sound (phase 10) still plays the six. |
-| Gear teeth, drawn (task 13) | none | whole teeth for every gear (`GEAR_TEETH`, `DRIVE_TEETH`), all 22 ratios within 1.5 % of the ones driven (worst 1.27 %) | The simulation keeps its own ratios; the difference shows nowhere (`src/scene/trains.ts`). The centre differential is a planetary of 40, 10 and 60 teeth, which gives the 40 : 60 split by itself; the hubs' 24, 12 and 48 give 3 : 1. |
+| Gear teeth, drawn (task 13) | none | whole teeth for every gear (`GEAR_TEETH`, `DRIVE_TEETH`), all 22 ratios within 1.5 % of the ones driven (worst 1.45 %) | The simulation keeps its own ratios; the difference shows nowhere (`src/scene/trains.ts`). The centre differential is a planetary of 40, 10 and 60 teeth, which gives the 40 : 60 split by itself; the hubs' 24, 12 and 48 give 3 : 1. |
 | Valve gear (task 13) | none | one camshaft in the valley, pushrods and rockers; exhaust open 135 to 370°, intake 345 to 590° after firing, 13 and 12 mm (`VALVE_GEAR`, `src/sim/valves.ts`) | Drawn and read out only; usual figures for a truck diesel, *provisional*. |
 | Friction and pumping | 70 N·m at idle, 140 at 1,800, 170 at 2,150 | **155 at idle, 185 at 1,200, 220 at 1,800, 245 at 2,150** | Idling on 2.5 l/h burns about 25 kW of fuel, 10 kW at the crank: about 160 N·m at 600 rpm, as a friction mean effective pressure of 1.5 to 2.5 bar gives 12.8 l. With the old curve the engine took 5 s to fall from 2,150 rpm to idle; now about 3. The engine brake's hold grades rise a little (stage 0 empty 10.5 → 11.4 %, stage 2 laden 11.1 → 11.5 %). |
 | What the torque table means | full-load torque | **at the flywheel**, as published curves are | Fuel burns into the table's torque plus friction, so the flywheel gives the table. |
@@ -79,7 +79,7 @@ precise enough to build from. The changes are provisional, like everything else 
 | Figure | Before | Now | Why |
 |---|---|---|---|
 | Splitter | a dog collar | **a dog behind a small synchroniser cone** (400 N·m at the range shaft), air-pushed, going in only within 5 rpm (the blocker ring) | With a bare dog the light shafts behind a split (mainshaft, range shaft) could never be brought into the dog's window while the main box is in neutral. Real range-splitter boxes synchronise the splitter for this reason. |
-| Range cone | not given | **600 N·m** at the mainshaft, in within 5 rpm | Brings the mainshaft through the 3.73 change within the 0.4 s air time. |
+| Range cone | not given | **600 N·m** at the mainshaft, in within 5 rpm | Brings the mainshaft through the 3.74 change within the 0.4 s air time. |
 | Main collar travel, knock interval | not given | **0.05 s** to the teeth; a knock every **0.025 s** while grinding | So a careful driver can always shift cleanly, and a grind sounds like one. |
 | Lever | not given | moves at 8 gate units a second; the neutral rail and slots ±0.15 wide; the teeth met halfway along a slot | shifter.ts's gate. |
 | Target: split time | 0.2 ± 0.05 s | **kept, measured from the splitter leaving to going in** | Met with the driver's usual technique: on an up-split the engine brake is left on, so the revs fall quickly once the splitter is out. With a plain lift, up-splits in low range wait 0.3 to 0.4 s for the revs to fall on friction (tested too). |
@@ -177,6 +177,15 @@ moving shift once the gear's revs are within the engine's reach, and waits in ne
 
 | Figure | Before | Now | Why |
 |---|---|---|---|
+| Main box synchronisers (Real only, 2026-12-26) | none at any level | a cone of **350 N·m** at the input shaft on the gear being selected, in within **10 rpm**, refused after **0.8 s** or at once if the gear would turn the input past **2,400 rpm**; works only with the clutch down (`GEARBOX.synchro`). *Provisional.* | The user asked for Real to shift like a car. A real box of this kind has bare dogs: that is Ultra real, called Real until then (also in this file). |
+| Gear ratios (2026-12-29) | main L 3.81, 1 2.30, 2 1.64, 3 1.18, R 3.51; low range 3.73; high split 0.852 | main L **3.85**, 1 **2.29**, 2 **1.62**, 3 **1.17**, 4 0.86, R **4.03**; low range **3.74**; high split **0.8525** | The user asked for the published ratios of this gearbox. The family's published table (RTLO-18918B): 14.40 / 12.29, 8.56 / 7.30, 6.05 / 5.16, 4.38 / 3.74, 2.73 (9th's direct is 3.20), 2.29 / 1.95, 1.62 / 1.38, 1.17 / 1.00, 0.86 / 0.73; reverse 15.06, 12.85, 4.03, 3.43. These sections give all 18 within 0.51 % (the most is 4D: 3.216 against 3.20; the table is rounded to two places). Reverse's drawn teeth became 30 and 15 (were 28 and 16). |
+| Realistic and Ultra Realistic (2026-12-29) | Real, Ultra real | the names of the two manual modes; same gearbox, clutch and masses in both. Realistic adds only: the synchroniser torque above (standing for the driver's revs matching, with the engine's own revs matched too), a splitter held while going direct would pass **2,050 rpm**, and hints. Ultra Realistic adds nothing. "Real" and "Ultra real" elsewhere in this file mean these two | The user's brief for the two modes. |
+| Range switch at Realistic (2026-12-29) | followed the lever (4 to 5 by itself) | the driver's, set beforehand while still in gear; it changes as the lever passes neutral | The same brief: the range must be preselected. |
+| LOW range guard, every level (`GEARBOX.rangeLowMax`) | none | LOW is not taken while it would turn the main box's output shaft past **2,800 rpm** (about 28 km/h in direct, 33 in overdrive; 4D at 28 km/h is 2,400 rpm at the input); the switch stays set and it goes over once slow enough. *Provisional.* | The brief: no unsafe range change. Without it the range cone would drag that shaft to 8,000 rpm at 80 km/h. |
+| Wear of a gear's teeth (`GEARBOX.wear`) | none | **0.0008** a knock and **0.006** a refusal, kept per gear for the drive; a fully worn gear engages within windows up to **35 %** narrower. *Provisional.* | The brief: repeated bad engagement adds wear. No source for the rate: set so that a few clumsy shifts are not felt and a habit is. |
+| Stuck in gear (`GEARBOX.dog.stuckAfter`, 2026-12-29) | told the instant the lever pulled at loaded teeth | told once it has held **0.25 s**. *Provisional.* | A moment of it, while the shafts let go, is part of a good shift: the message came on shifts done right. |
+| Double-clutch time's floor | 1.0 s | **0.95 s** | 7OD to 8D is now a step of 1.160 (was 1.169), so the revs have less to fall: 0.98 s (it was 1.00). |
+| Lever between planes (`shifter.ts`, 2026-12-26) | 1 to 3 or 2 to 4 in one pull stopped at the teeth | the lever goes back to the rail first, then across | A bug: the hand never came back to the rail, so the lever hung there. |
 | Anti-stall (Real) | "as the car's (off by default)", not built | the car's rule with the truck's figures (`assists.ts`, `ANTI_STALL`): the clutch may not come up further below **540 rpm**, is pressed back down below **470** (faster the nearer the stall at 300), is pressed at **6 a second** when stopping in gear (brake on, accelerator off) below **590 rpm** or at a standstill, and the floor drops at **0.8 a second** once the revs recover; off by default | A clutch dumped in gear 9 from rest then slips the truck away instead of stalling, and a stop in gear leaves the clutch down. The crawl in gear 1 at idle is untouched (the idle governor holds 600 rpm). |
 | 0 to 60 km/h target | 20 to 30 s "with good shifts (Helped)" | **at Real with good double-clutched shifts** (21.3 s from gear 5, 23.0 s from gear 3); Helped's 16.5 s is quicker because its assist shifts in about 0.6 s, as an automated manual does | Phase 0's estimate (20.2 s) assumed 1.2 s a shift, a driver's double clutch. The truck's power and gearing meet the target; the assist was not slowed to match it. |
 | Automatic's matching (`assists.ts`) | a shift matched the gear it chose, however long it took | a target whose revs the engine cannot reach (past **2,050 rpm**, `REACH_RPM`, just under the cut; or under idle while rolling) is given up for the gear for this speed; a split still waiting for its splitter after **0.5 s** with its revs out of reach becomes a whole shift | Down the switchbacks at full accelerator the truck ran on while a 5 to 6 split waited; gear 6's revs passed the governor and the box stayed in neutral for 580 m. |
@@ -244,28 +253,28 @@ Axle ratio 5.800, rolling radius 0.58 m. Force at the tyres at 2,300 N·m (the p
 
 | Gear | lever, range, split | ratio | step | overall | km/h at 1,000 | at 1,500 | at 1,800 | efficiency | force, kN | grade, empty | grade, laden |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | L low lo | 14.211 | – | 82.4 | 2.7 | 4.0 | 4.8 | 0.847 | 277 | ∞ | 258 % |
-| 2 | L low hi | 12.108 | 17 % | 70.2 | 3.1 | 4.7 | 5.6 | 0.822 | 229 | ∞ | 120 % |
-| 3 | 1 low lo | 8.579 | 41 % | 49.8 | 4.4 | 6.6 | 7.9 | 0.847 | 167 | ∞ | 67 % |
-| 4 | 1 low hi | 7.309 | 17 % | 42.4 | 5.2 | 7.7 | 9.3 | 0.822 | 138 | 733 % | 52 % |
-| 5 | 2 low lo | 6.117 | 19 % | 35.5 | 6.2 | 9.2 | 11.1 | 0.847 | 119 | 163 % | 43 % |
-| 6 | 2 low hi | 5.212 | 17 % | 30.2 | 7.2 | 10.9 | 13.0 | 0.822 | 98 | 99 % | 35 % |
-| 7 | 3 low lo | 4.401 | 18 % | 25.5 | 8.6 | 12.8 | 15.4 | 0.847 | 86 | 77 % | 30 % |
-| 8 | 3 low hi | 3.750 | 17 % | 21.7 | 10.1 | 15.1 | 18.1 | 0.822 | 71 | 58 % | 24 % |
-| 9 | 4 low lo | 3.208 | 17 % | 18.6 | 11.8 | 17.6 | 21.2 | 0.847 | 62 | 49 % | 21 % |
-| 10 | 4 low hi | 2.733 | 17 % | 15.9 | 13.8 | 20.7 | 24.8 | 0.822 | 52 | 39 % | 17 % |
-| 11 | 1 high lo | 2.300 | 19 % | 13.3 | 16.4 | 24.6 | 29.5 | 0.873 | 46 | 34 % | 15 % |
-| 12 | 1 high hi | 1.960 | 17 % | 11.4 | 19.2 | 28.9 | 34.6 | 0.847 | 38 | 28 % | 12 % |
-| 13 | 2 high lo | 1.640 | 19 % | 9.5 | 23.0 | 34.5 | 41.4 | 0.873 | 33 | 24 % | 11 % |
-| 14 | 2 high hi | 1.397 | 17 % | 8.1 | 27.0 | 40.5 | 48.6 | 0.847 | 27 | 19 % | 9 % |
-| 15 | 3 high lo | 1.180 | 18 % | 6.8 | 31.9 | 47.9 | 57.5 | 0.873 | 24 | 17 % | 7 % |
-| 16 | 3 high hi | 1.005 | 17 % | 5.8 | 37.5 | 56.2 | 67.5 | 0.847 | 20 | 14 % | 6 % |
-| 17 | 4 high lo | 0.860 | 17 % | 5.0 | 43.8 | 65.8 | 78.9 | 0.873 | 17 | 12 % | 5 % |
-| 18 | 4 high hi | 0.733 | 17 % | 4.2 | 51.5 | 77.2 | 92.6 | 0.847 | 14 | 10 % | 4 % |
-| R1 | R low lo | 13.092 | – | 75.9 | 2.9 | 4.3 | 5.2 | 0.834 | 251 | ∞ | 158 % |
-| R2 | R low hi | 11.155 | – | 64.7 | 3.4 | 5.1 | 6.1 | 0.809 | 208 | ∞ | 97 % |
-| R3 | R high lo | 3.510 | – | 20.4 | 10.7 | 16.1 | 19.3 | 0.860 | 69 | 57 % | 23 % |
-| R4 | R high hi | 2.991 | – | 17.3 | 12.6 | 18.9 | 22.7 | 0.834 | 57 | 44 % | 19 % |
+| 1 | L low lo | 14.399 | – | 83.5 | 2.6 | 3.9 | 4.7 | 0.847 | 280 | ∞ | 288 % |
+| 2 | L low hi | 12.275 | 17 % | 71.2 | 3.1 | 4.6 | 5.5 | 0.822 | 232 | ∞ | 124 % |
+| 3 | 1 low lo | 8.565 | 43 % | 49.7 | 4.4 | 6.6 | 7.9 | 0.847 | 167 | ∞ | 67 % |
+| 4 | 1 low hi | 7.301 | 17 % | 42.3 | 5.2 | 7.7 | 9.3 | 0.822 | 138 | 691 % | 52 % |
+| 5 | 2 low lo | 6.059 | 21 % | 35.1 | 6.2 | 9.3 | 11.2 | 0.847 | 118 | 157 % | 43 % |
+| 6 | 2 low hi | 5.165 | 17 % | 30.0 | 7.3 | 10.9 | 13.1 | 0.822 | 98 | 97 % | 34 % |
+| 7 | 3 low lo | 4.376 | 18 % | 25.4 | 8.6 | 12.9 | 15.5 | 0.847 | 85 | 76 % | 29 % |
+| 8 | 3 low hi | 3.730 | 17 % | 21.6 | 10.1 | 15.2 | 18.2 | 0.822 | 70 | 58 % | 24 % |
+| 9 | 4 low lo | 3.216 | 16 % | 18.7 | 11.7 | 17.6 | 21.1 | 0.847 | 63 | 50 % | 21 % |
+| 10 | 4 low hi | 2.742 | 17 % | 15.9 | 13.7 | 20.6 | 24.7 | 0.822 | 52 | 39 % | 17 % |
+| 11 | 1 high lo | 2.290 | 20 % | 13.3 | 16.5 | 24.7 | 29.6 | 0.873 | 46 | 34 % | 15 % |
+| 12 | 1 high hi | 1.952 | 17 % | 11.3 | 19.3 | 29.0 | 34.8 | 0.847 | 38 | 28 % | 12 % |
+| 13 | 2 high lo | 1.620 | 21 % | 9.4 | 23.3 | 34.9 | 41.9 | 0.873 | 33 | 23 % | 10 % |
+| 14 | 2 high hi | 1.381 | 17 % | 8.0 | 27.3 | 40.9 | 49.1 | 0.847 | 27 | 19 % | 9 % |
+| 15 | 3 high lo | 1.170 | 18 % | 6.8 | 32.2 | 48.3 | 58.0 | 0.873 | 23 | 16 % | 7 % |
+| 16 | 3 high hi | 0.997 | 17 % | 5.8 | 37.8 | 56.7 | 68.0 | 0.847 | 19 | 13 % | 6 % |
+| 17 | 4 high lo | 0.860 | 16 % | 5.0 | 43.8 | 65.8 | 78.9 | 0.873 | 17 | 12 % | 5 % |
+| 18 | 4 high hi | 0.733 | 17 % | 4.3 | 51.4 | 77.1 | 92.6 | 0.847 | 14 | 10 % | 4 % |
+| R1 | R low lo | 15.072 | – | 87.4 | 2.5 | 3.8 | 4.5 | 0.834 | 289 | ∞ | 437 % |
+| R2 | R low hi | 12.849 | – | 74.5 | 2.9 | 4.4 | 5.3 | 0.809 | 239 | ∞ | 135 % |
+| R3 | R high lo | 4.030 | – | 23.4 | 9.4 | 14.0 | 16.8 | 0.860 | 80 | 69 % | 27 % |
+| R4 | R high hi | 3.436 | – | 19.9 | 11.0 | 16.5 | 19.8 | 0.834 | 66 | 53 % | 22 % |
 
 ### Hill starts: grip against the engine in L
 
@@ -275,9 +284,9 @@ Grip 0.8 on dry asphalt at 24 kN a wheel, 8 % less per doubling of load; with 8x
 |---|---|---|---|
 | Empty, 8x8 | 85 % | ∞ | 40 % |
 | Empty, 8x4 | 32 % | ∞ | – |
-| Full ballast, 8x8 | 78 % | 258 % | 25 % |
-| Full ballast, 8x4 | 51 % | 258 % | – |
-| Clutch heat, laden start in L on 25 % | 687 N·m at the clutch | 72 kJ | +4.0 °C |
+| Full ballast, 8x8 | 78 % | 288 % | 25 % |
+| Full ballast, 8x4 | 51 % | 288 % | – |
+| Clutch heat, laden start in L on 25 % | 678 N·m at the clutch | 71 kJ | +3.9 °C |
 
 ### Spring brakes (axles 3 and 4) holding on a grade
 
@@ -297,16 +306,16 @@ Grip 0.8 on dry asphalt at 24 kN a wheel, 8 % less per doubling of load; with 8x
 | Empty | 1.78 g | 7.28 m/s² | 36.1 m | ≤ 45 m |
 | Full ballast | 0.84 g | 6.70 m/s² | 39.1 m | – |
 
-### Engine brake: the steepest downhill held at 60 km/h in gear 14 (2224 rpm) with no pedal
+### Engine brake: the steepest downhill held at 60 km/h in gear 14 (2198 rpm) with no pedal
 
 Retarding torque grows in proportion to rpm above 700; engine friction adds to it, and so do the driveline's losses; air drag 1000 N (Cd·A 6 m²).
 
-|  | kW at 2,100 rpm | kW at 2224 rpm | grade held, empty | grade held, full ballast |
+|  | kW at 2,100 rpm | kW at 2198 rpm | grade held, empty | grade held, full ballast |
 |---|---|---|---|---|
-| Off (engine friction only) | – | 59 | 4.3 % | – |
-| Stage 0 | 120 | 138 | 11.4 % | 5.7 % |
-| Stage 1 | 220 | 254 | 17.4 % | 8.4 % |
-| Stage 2 | 330 | 380 | 24.3 % | 11.5 % |
+| Off (engine friction only) | – | 57 | 4.2 % | – |
+| Stage 0 | 120 | 134 | 11.1 % | 5.5 % |
+| Stage 1 | 220 | 246 | 17.0 % | 8.2 % |
+| Stage 2 | 330 | 370 | 23.7 % | 11.2 % |
 
 ### Natural frequencies, and what they ask of the 1 kHz step
 
@@ -367,9 +376,9 @@ Service circuits 60 l each, four 0.9 l chambers each; Boyle's law, the compresso
 
 |  | value | target |
 |---|---|---|
-| Crawl in gear 1 at idle (600 rpm), no slip | 1.59 km/h | 1.5 to 1.7 km/h |
+| Crawl in gear 1 at idle (600 rpm), no slip | 1.57 km/h | 1.5 to 1.7 km/h |
 | 0 to 60 km/h, empty, 8x4 (estimate) | 20.2 s, gears 3, 5, 7, 9, 11, 13, 15, 17 | 20 to 30 s |
-| Engine speed at 90 km/h in gear 18 | 1749 rpm | limiter at 90 km/h |
+| Engine speed at 90 km/h in gear 18 | 1750 rpm | limiter at 90 km/h |
 | Power needed at 90 km/h on the flat, empty | 91 kW of 338 | – |
 | Time to 90 % torque from no boost at 1,000 rpm | 1.19 s | 1 to 1.6 s |
 
@@ -522,7 +531,7 @@ under `perf.lock`), the tests, the fuzz and the drives (`docs/proof/drives.md`).
 | Engine on the bench | idle 600 ± 15 rpm; full-load torque within 2 %; cut-off 2,150 ± 25; turbo lag 1.0 to 1.6 s | idle 600.0 rpm on 2.5 l/h; 2,300 N·m from 1,000 to 1,400 rpm, 338 kW; cut-off 2,150; lag 1.25 s (phase 1, tests unchanged) | pass |
 | Crawl | 1.5 to 1.7 km/h in gear 1 at idle | **1.591 km/h**, steady, no stall | pass |
 | Gear engagement | nothing in over 150 rpm; a good script through all 18 with no grind; bad timing grinds or refuses | as phase 2; at Real the island drives' good hands shifted 17 to 44 times a drive with **0 knocks** | pass |
-| Shift times (Real) | range 0.4 ± 0.1 s; split 0.2 ± 0.05; double clutch 1.0 to 1.8 | range 0.40 s; split 0.20 to 0.22; double clutch 1.00 to 1.73 (phase 2) | pass |
+| Shift times (Real) | range 0.4 ± 0.1 s; split 0.2 ± 0.05; double clutch 0.95 to 1.8 | range 0.40 s; split 0.20 to 0.22; double clutch 0.98 to 1.73 (0.98 since the published ratios) | pass |
 | 0 to 60 km/h, empty, 8x4 | 20 to 30 s with good shifts | **Real 21.3 s** (from gear 5; 23.0 from gear 3), 0 knocks, 0 refusals; Helped 16.5 s and Automatic 14.6 s are quicker (their shifts take 0.3 to 0.6 s) | pass at Real (*provisional*, the target read as Real: section 3) |
 | Top speed | held at 90 km/h by the limiter | **89.15 km/h** | pass |
 | Hill starts | 40 % empty in L, 8x8; 25 % laden | 40 %: 37.8 m climbed, no roll-back; 25 % laden: 41.5 m, no roll-back | pass |
@@ -535,7 +544,7 @@ under `perf.lock`), the tests, the fuzz and the drives (`docs/proof/drives.md`).
 | Turning circle | 20 to 23 m; the bogie scrubs | 21.9 / 22.0 m wall to wall, the bogie scrubs | pass |
 | Locks | split slope: 0 and 1 no climb, 3 climbs; wind-up in a tight circle | split slope: −120.3 / −47.1 / +34.6 / +33.1 m (0 and 1 slide back, 2 and 3 climb); steered side force 8,879 → 23,569 N with all locks, wind-up 183 → 806 | pass |
 | Drops | bounce under 15 %, settled in 2 s, nothing deeper than 3 cm | bounce ≤ 12.8 %, settled ≤ 1.59 s, 0 cm (after task 13's phase 12, with the tyres' damping at 10,000 N·s/m) | pass |
-| Fuzz | 10,000 km, half off road: 0 falls, launches, NaN, resets | 8 minutes at the user's word (10,000 km would take days): **41.1 km, 22.5 off road, 437 episodes: 0 falls, 0 launches, 0 NaN, 0 rescues** (the final code); an earlier run before the Automatic fix had one launch, not reproduced alone; after the front's change (`docs/fuzz/2026-12-25-front`) 40.1 km, 21.2 off road, 327 episodes: 0 falls, launches, NaN, rescues (the truck righted itself 20 times, 13 before) | pass on what was driven (*provisional*: 41 km, not 10,000) |
+| Fuzz | 10,000 km, half off road: 0 falls, launches, NaN, resets | 8 minutes at the user's word (10,000 km would take days): **41.1 km, 22.5 off road, 437 episodes: 0 falls, 0 launches, 0 NaN, 0 rescues** (the final code); an earlier run before the Automatic fix had one launch, not reproduced alone; after the front's change (`docs/fuzz/2026-12-25-front`) 40.1 km, 21.2 off road, 327 episodes: 0 falls, launches, NaN, rescues (the truck righted itself 20 times, 13 before); after the published ratios (`docs/fuzz/2026-12-29`, Helped and Automatic) 19.3 km, 10.7 off road, 101 episodes: 0 falls, launches, NaN, rescues (shorter because the machine was shared) | pass on what was driven (*provisional*: 41 km, not 10,000) |
 | Same input, same drive | to the last digit | the same drive twice and a resumed drive: no difference (worker: phase 5, the join) | pass on the main thread |
 | Cost | physics ≤ 1.5 ms a frame on the PC | **0.79 ms flat, 1.67 on the hill climb** at phase 12; after the looks body and the front's change 0.82 and 1.82 (measured while task 10's jobs ran on the same PC; the looks body alone read 0.84 and 1.86); with task 10's phase 8 merged in, the PC quiet under perf.lock, **0.80 flat, 1.25 on the hill climb**, and again after the assist fix 0.79 / 1.30 | **pass** (two readings on a quiet PC; the earlier misses were read with other jobs running) |
 | The car | every car test passes; pictures unchanged | every car test passes; still pictures with the seam against main's World.tsx: beach identical, car, climb, forest, rocks and town within 1 level on 3 to 41 pixels (run-to-run noise) | pass |

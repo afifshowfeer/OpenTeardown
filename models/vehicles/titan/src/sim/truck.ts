@@ -34,7 +34,7 @@
 
 import type { Ground } from '@openteardown/drive/world/ground.ts'
 import { Air, Circuit } from './air.ts'
-import { Assists } from './assists.ts'
+import { Assist, Assists } from './assists.ts'
 import { Brakes, retarderReady, type BrakeInputs } from './brakes.ts'
 import { Chassis } from './chassis.ts'
 import { Clutch, clutchEngagement } from './clutch.ts'
@@ -47,6 +47,7 @@ import { Engine } from './engine.ts'
 import { quatToMat } from './pose.ts'
 import { AXLE_Z, GEOMETRY } from '../spec.ts'
 import { Shifter, selection } from './shifter.ts'
+import { ShiftJudge } from './transmission.ts'
 import { turnRate } from './hydraulics.ts'
 
 /** Tipped past this (rad) for `RIGHT_AFTER` s, the truck is set back on its wheels over `RIGHT_TIME` s (the car's figures). */
@@ -103,7 +104,7 @@ export interface StartOptions {
   running?: boolean
   /** The spring brakes on (parked): the default at a standstill. */
   parked?: boolean
-  /** Assist level: 0 Real, 1 Helped (the default), 2 Automatic. */
+  /** Assist level: 0 Realistic, 1 Helped (the default), 2 Automatic, 3 Ultra Realistic. */
   assist?: number
 }
 
@@ -117,6 +118,8 @@ export class Truck {
   readonly air: Air
   readonly brakes: Brakes
   readonly assists: Assists
+  /** How each shift was done (transmission.ts): it only watches. */
+  readonly shifts: ShiftJudge
   readonly buffer: Float64Array
   /** What the driver does: set by keys, pad, touch, a script, the fuzz driver or a replay, once per body step. */
   readonly controls: Controls = newControls()
@@ -138,7 +141,7 @@ export class Truck {
   private readonly groundSpeed = new Float64Array(WHEELS)
   private readonly brakeInputs: BrakeInputs = { pedal: 0, park: 0, stalk: 0, retarderReady: false }
   private readonly inputs: DriveInputs = {
-    clutchTorque: 0, clutchBrake: 0, want: 0, range: 0, split: 0, air: 8, heading: 0, locks: 0, frontDrive: 0,
+    clutchTorque: 0, clutchBrake: 0, want: 0, range: 0, split: 0, air: 8, heading: 0, synchro: 0, clutchUp: 0, locks: 0, frontDrive: 0,
   }
   private readonly qa = new Float64Array(4)
 
@@ -153,6 +156,7 @@ export class Truck {
     this.air = new Air(L)
     this.brakes = new Brakes(L)
     this.assists = new Assists(L)
+    this.shifts = new ShiftJudge(L)
     this.buffer = L.allocate()
     this.s = L.view(this.buffer, this.slice)
     this.chassis.bind(this.buffer)
@@ -163,6 +167,7 @@ export class Truck {
     this.air.bind(L, this.buffer)
     this.brakes.bind(L, this.buffer)
     this.assists.bind(L, this.buffer)
+    this.shifts.bind(L, this.buffer)
     this.air.reset(!options.startCold)
     this.brakes.reset(true, 0)
     this.engine.reset()
@@ -226,6 +231,7 @@ export class Truck {
     } else k.key = 0
     this.driveline.sys.invalidate()
     this.assists.reset(this)
+    this.shifts.reset(this.gearbox)
     const s = this.s
     s[TIPPED] = 0; s[RIGHTING] = 0; s[SEA_CLOCK] = 0; s[SAFE_CLOCK] = SAFE_EVERY
     s[SAFE] = s[SAFE_NEXT] = x; s[SAFE + 1] = s[SAFE_NEXT + 1] = y; s[SAFE + 2] = s[SAFE_NEXT + 2] = heading
@@ -295,6 +301,8 @@ export class Truck {
       inp.split = c.split
       inp.air = air.pressure(Circuit.auxiliary)
       inp.heading = this.shifter.heading
+      inp.synchro = c.assist === Assist.real ? 1 : 0
+      inp.clutchUp = engagement > 0.1 ? 1 : 0
       inp.locks = c.locks
       inp.frontDrive = c.frontDrive
       line.step(hd, inp, loads, out)
@@ -307,6 +315,7 @@ export class Truck {
       e.integrate(hd, tc)
       this.clutch.heat(hd, we, wi, brakeCap, moving)
     }
+    this.shifts.step(h, box, pedal, c.throttle, e.rpm, this.gearEvents)
     const inv = 1 / SUBSTEPS
     re.engineReaction *= inv
     for (let a = 0; a < AXLES; a++) {

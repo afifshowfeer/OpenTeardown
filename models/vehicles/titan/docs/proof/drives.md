@@ -6,7 +6,7 @@ Driven by the bench's line driver (`tests/bench/lib/pilot.ts`). At Real it uses 
 double clutch up and down, at most gear 3 to pull away. At Helped the line driver picks the gears and the assist does each
 shift; at Automatic the truck picks.
 
-    node --experimental-strip-types models/vehicles/titan/tests/bench/proofDrives.ts --level real|helped|automatic --out <dir>
+    node --experimental-strip-types models/vehicles/titan/tests/bench/proofDrives.ts --level ultra|helped|automatic --out <dir>
     node models/vehicles/titan/docs/proof/pictures.mjs <dir>/drives-automatic.json <dir>/pics
 
 The first writes the figures and the truck's whole state every 150 m. The second puts each state back in the test drive

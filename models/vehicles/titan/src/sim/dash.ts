@@ -83,5 +83,5 @@ export function screenLines(t: Truck): { gear: string; chosen: string; note: str
   if (d.key <= 0) return null
   const note = t.air.lowWarning ? 'LOW AIR' : !t.engine.running ? 'START' : t.brakes.springLamp ? 'PARKED' : d.engineBrake > 0 ? `BRAKE ${Math.round(d.engineBrake) - 1}`
     : d.handThrottle > 0 ? `${d.handThrottle} RPM` : ''
-  return { gear: gearName(t.gearbox.gear), chosen: `${d.range ? 'HIGH' : 'LOW'} ${d.split ? 'H' : 'L'}`, note, warn: t.air.lowWarning }
+  return { gear: gearName(t.gearbox.gear), chosen: `${d.range ? 'HIGH' : 'LOW'} ${d.split ? 'OD' : 'D'}`, note, warn: t.air.lowWarning }
 }

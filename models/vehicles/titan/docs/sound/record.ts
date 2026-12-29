@@ -22,7 +22,7 @@ function moment(id: string, name: string, what: string, seconds: number, start: 
   const ground = opts.slope ? slopeGround(opts.slope) : flatGround(0)
   const t = new Truck({ ballast: opts.ballast ?? 0 })
   t.reset(ground, 0, 0, opts.heading ?? 1.57, start)
-  const d = new Driver(start!.assist ?? Assist.real)
+  const d = new Driver(start!.assist ?? Assist.ultra)
   d.takeFrom(t)
   const events = new SoundEvents()
   events.reset(t)
@@ -66,16 +66,16 @@ const key = (k: 'throttle' | 'clutch' | 'brake', on: boolean) => (d: Driver) => 
 const pedal = (v: number) => (d: Driver) => { d.touch.throttle = v }
 
 const tracks = [
-  moment('idle', 'Idle', 'Standing, 600 rpm, then the dryer spits', 7, { gear: 0, running: true, parked: true, assist: Assist.real }, []),
-  moment('blip', 'A blip', 'Two taps of the accelerator in neutral', 7, { gear: 0, running: true, parked: true, assist: Assist.real },
+  moment('idle', 'Idle', 'Standing, 600 rpm, then the dryer spits', 7, { gear: 0, running: true, parked: true, assist: Assist.ultra }, []),
+  moment('blip', 'A blip', 'Two taps of the accelerator in neutral', 7, { gear: 0, running: true, parked: true, assist: Assist.ultra },
     [[1, key('throttle', true)], [1.45, key('throttle', false)], [3.8, key('throttle', true)], [4.6, key('throttle', false)]]),
   moment('away', 'Pulling away in 1L', 'Spring brakes off, then 1L and away, half loaded', 9, { gear: 0, running: true, parked: true, assist: Assist.helped },
     [[0.5, (d) => d.togglePark()], [1.4, (d, t) => d.slot(2, t)], [2.6, pedal(0.6)], [6.2, pedal(0)]], { skip: 0.5, ballast: 1 }),
-  moment('pull', 'Full load', 'Accelerator down in 6H from 1,000 to 1,800 rpm, 30 t', 14, { gear: 14, kmh: 27.5, running: true, parked: false, assist: Assist.real },
+  moment('pull', 'Full load', 'Accelerator down in 6H from 1,000 to 1,800 rpm, 30 t', 14, { gear: 14, kmh: 27.5, running: true, parked: false, assist: Assist.ultra },
     [[0, key('throttle', true)]], { ballast: 2, until: (t) => t.rpm > 1850 }),
   moment('shift', 'An upshift', '4H, up through the range change into 5L', 7, { gear: 10, kmh: 22, running: true, parked: false, assist: Assist.helped },
     [[0, key('throttle', true)], [1.7, (d, t) => d.shift(1, t)], [5.6, key('throttle', false)]], { ballast: 1 }),
-  moment('brake', 'Engine brake downhill', 'Off the accelerator on an 8 % hill, the stalk to 1, then to 2', 9, { gear: 13, kmh: 47, running: true, parked: false, assist: Assist.real },
+  moment('brake', 'Engine brake downhill', 'Off the accelerator on an 8 % hill, the stalk to 1, then to 2', 9, { gear: 13, kmh: 47, running: true, parked: false, assist: Assist.ultra },
     [[1.2, (d) => d.stalk(1)], [1.5, (d) => d.stalk(1)], [4.5, (d) => d.stalk(1)]], { slope: 0.08, heading: DOWNHILL, ballast: 1 }),
 ]
 // The compressor would take a minute to reach the governor's cut-out: the dryer's purge at idle is put in by hand.

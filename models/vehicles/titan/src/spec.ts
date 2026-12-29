@@ -335,13 +335,19 @@ export type MainGear = 'L' | 1 | 2 | 3 | 4 | 'R'
 export type Range = 'low' | 'high'
 export type Split = 'lo' | 'hi'
 
+/**
+ * The overall ratios are those published for the Eaton Fuller RTLO-18918B and its 18-speed family (brochure TRSL0250; docs/SPEC.md),
+ * the same at every help level: 14.40 and 12.29 in LO; 8.56 / 7.30, 6.05 / 5.16, 4.38 / 3.74, 3.20 / 2.73 in 1 to 4; 2.29 / 1.95,
+ * 1.62 / 1.38, 1.17 / 1.00, 0.86 / 0.73 in 5 to 8; reverse 15.06 / 12.85 and 4.03 / 3.43. The sections below multiply out to
+ * every one of them within 0.6 % (tests/spec.test.ts; the published ones are rounded).
+ */
 export const GEARBOX = {
   /** Main box, not synchronised. */
-  main: { L: 3.81, 1: 2.3, 2: 1.64, 3: 1.18, 4: 0.86, R: 3.51 } as Record<MainGear, number>,
+  main: { L: 3.85, 1: 2.29, 2: 1.62, 3: 1.17, 4: 0.86, R: 4.03 } as Record<MainGear, number>,
   /** Range (planetary, synchronised, air-shifted). */
-  range: { low: 3.73, high: 1.0 } as Record<Range, number>,
+  range: { low: 3.74, high: 1.0 } as Record<Range, number>,
   /** Splitter (dog clutch, air-shifted): low is direct, high overdrive (a 17 % step). */
-  split: { lo: 1.0, hi: 0.852 } as Record<Split, number>,
+  split: { lo: 1.0, hi: 0.8525 } as Record<Split, number>,
   /** Gear meshes each section adds (for losses): main box through the countershaft 2, the range's planetary in low 2,
    *  the splitter's overdrive pair 2; direct is none. */
   meshes: { main: 2, rangeLow: 2, rangeHigh: 0, splitLo: 0, splitHi: 2 },
@@ -351,12 +357,23 @@ export const GEARBOX = {
   inertia: { mainshaft: 0.3, range: 0.15, output: 0.1 },
   /** Dog collars: speed across the teeth, rpm, under which a collar slides in cleanly; up to which it grinds; above,
    *  it refuses. Each grinding knock brings the speeds `knock` of the way closer. provisional, tuned in phase 2 */
-  dog: { clean: 40, grind: 150, knock: 0.1, hysteresis: 10, travel: 0.05, knockEvery: 0.025 },
+  dog: { clean: 40, grind: 150, knock: 0.1, hysteresis: 10, travel: 0.05, knockEvery: 0.025, stuckAfter: 0.25 },
+  // `stuckAfter`: the lever pulled this long against loaded teeth is called stuck, s. provisional
+  /** Wear of a main gear's dog teeth, 0 new to 1 worn out: what one grinding knock at the edge of the grinding window adds, and
+   *  one refusal (at 1,000 rpm across the teeth and over). Worn teeth's rounded tips leave a narrower window: at 1 the clean and
+   *  the grinding windows are `narrow` of themselves less. provisional */
+  wear: { knock: 0.0008, refusal: 0.006, narrow: 0.35 },
   /** The range's and the splitter's synchroniser cones (air-pushed): their friction capacity, N·m at the range's mainshaft
    *  side and at the splitter's range side, and the slip over which it builds (as the clutch's tanh), rad/s. The splitter's
    *  cone is provisional: with a bare dog the light shafts behind a split could never be brought into the dog's window, and
    *  real range-splitter boxes synchronise it. `window`: the blocker ring lets the collar in only within this, rpm. */
   cone: { range: 600, split: 400, slipScale: 3, window: 5 },
+  /** The main box's synchronisers, only at the help level Realistic (assists.ts), whose matching is done for the driver; a real truck box
+   *  of this kind has none (Ultra Realistic). A cone on the gear being selected brings the input shaft to its speed: its friction
+   *  capacity, N·m at the input shaft; the slip over which it builds, rad/s; the speed left across the teeth, rpm, under which
+   *  the collar goes in; how long the lever may push before it is refused, s (the clutch is up: the engine holds the shaft);
+   *  the fastest it will turn the input shaft, rpm (a gear too low for the speed is refused). provisional */
+  synchro: { torque: 350, slipScale: 3, window: 10, limit: 0.8, maxInput: 2400 },
   /** The gear lever (shifter.ts): how fast the hand moves it, gate units a second; the half-width of the neutral rail and
    *  of each plane's slot; how far along a slot the collar meets the teeth (the lever's block point); how fast the neutral
    *  spring centres it across. provisional */
@@ -366,6 +383,9 @@ export const GEARBOX = {
   /** Range shift by air: time, s, and the least air pressure it works with, bar. */
   rangeTime: 0.4,
   rangeMinBar: 5,
+  /** The range will not go down to LOW while that would turn the mainshaft faster than this, rpm (4 direct at 2,400): about 28 km/h
+   *  with the splitter in direct, 33 in overdrive. A real box has no such guard and burns its range synchroniser. provisional */
+  rangeLowMax: 2800,
   /** Splitter shift by air: time, s; least pressure, bar; the torque through it under which it moves, N·m at the input. */
   splitTime: 0.2,
   splitMinBar: 5,
@@ -388,7 +408,7 @@ export const GEAR_TEETH = {
   centres: 0.132,
   auxCentres: 0.13,
   input: [22, 44],
-  main: { L: [44, 23], 1: [36, 31], 2: [30, 37], 3: [24, 41], 4: [20, 46], R: [28, 16] } as Record<MainGear, readonly [number, number]>,
+  main: { L: [44, 23], 1: [36, 31], 2: [30, 37], 3: [24, 41], 4: [20, 46], R: [30, 15] } as Record<MainGear, readonly [number, number]>,
   idler: 14,
   drive: [22, 43],
   splitter: [24, 40],

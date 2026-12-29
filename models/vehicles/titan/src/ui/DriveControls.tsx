@@ -2,6 +2,8 @@ import { useState, useSyncExternalStore } from 'react'
 import { Icon, useKeys } from '@openteardown/core/controls'
 import { useDrive } from '../sim/driveStore.ts'
 import { ACTIONS } from './driveActions.ts'
+import ModeCard from './ModeCard.tsx'
+import ShiftDiagnostics, { ShiftHint } from './ShiftDiagnostics.tsx'
 import HGate, { PlusMinus, RangeSplit } from './HGate.tsx'
 import TouchDrive, { TouchParts } from './TouchDrive.tsx'
 import Switches from './Switches.tsx'
@@ -41,6 +43,7 @@ export default function DriveControls() {
   const replay = useDrive((s) => s.replay)
   const timeScale = useDrive((s) => s.timeScale)
   const menu = useDrive((s) => s.menu)
+  const askMode = useDrive((s) => s.askMode)
   const [help, setHelp] = useState(false)
   const failed = world.state === 'missing' || world.state === 'error' ? world.message : sim.state === 'error' ? sim.message : ''
   const busy = !failed && (world.state === 'loading' || sim.state === 'loading')
@@ -55,9 +58,11 @@ export default function DriveControls() {
         {timeScale !== 1 && <p>Slow motion: {timeScale === 0.25 ? '¼' : '1/10'}</p>}
         {messages.map((m) => <p key={m.id}>{m.text}</p>)}
       </div>
+      {!replay && !lapRunning && <><ShiftHint /><ShiftDiagnostics keyName={touch ? undefined : keys.name('diagnostics')} /></>}
       <TruckPerformance />
       {replay && <ReplayBar />}
       {touch ? !replay && <TouchDrive help={help} onHelp={setHelp} /> : <DesktopDrive rangeKey={keys.name('range')} splitKey={keys.name('split')} />}
+      {askMode && !failed && <ModeCard />}
       {menu && <TruckSettings keys={keys} touch={touch} onHelp={touch ? () => { td().setMenu(null); setHelp(true) } : undefined} />}
     </>
   )

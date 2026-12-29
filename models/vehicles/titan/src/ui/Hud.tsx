@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
-import { currentTruck, MATCH_GRIND, MATCH_WINDOW } from '../sim/driveStore.ts'
+import { currentTruck, MATCH_GRIND, MATCH_WINDOW, useDrive } from '../sim/driveStore.ts'
 import { ENGINE, AIR } from '../spec.ts'
 import { Lock } from '../sim/driveline.ts'
 import { Assist } from '../sim/assists.ts'
+import { TransState, transmission, transState, transText } from '../sim/transmission.ts'
 import { gearName } from '../sim/driveHand.ts'
 import type { LampLevels } from '../sim/lamps.ts'
 import type { Truck } from '../sim/truck.ts'
@@ -11,13 +12,23 @@ import { useLive } from './useLive.ts'
 
 /**
  * The truck's dashboard over the road (TRUCK.md phase 9 step 3): the rev counter with its green band, the speed, the gear
- * (1 to 18, R1 to R4, N) with the lever's slot, the range and the split (preselected shown apart from engaged), the two air
- * gauges, boost, the engine brake's stage, the lock lamps, the front drive lamp, the low air lamp (its buzzer is in scene/truckSound.ts), the
+ * in Roadranger notation (LO, LO-OD, 1D … 8OD, N), the range and the splitter (preselected shown apart from engaged), what the
+ * transmission is doing (transmission.ts), the clutch pedal, the two air gauges, boost, the engine brake's stage, the lock lamps, the front drive lamp, the low air lamp (its buzzer is in scene/truckSound.ts), the
  * spring brake lamp and ABS. On a phone the same, smaller. Read from the truck every frame and written straight into the
  * page (no React render per frame).
  */
 
 const RPM_MAX = 2500
+
+/**
+ * Whether the match meter shows: while the lever heads for a gear that is not in; never at Realistic, which matches it, and at Ultra
+ * Realistic only with its diagnostics on.
+ */
+function meterShown(t: Truck) {
+  const aim = t.shifter.heading, main = t.gearbox.main, level = t.drive.assist
+  if (level === Assist.real || (level === Assist.ultra && !useDrive.getState().diagnostics)) return false
+  return aim !== 0 && !(main.engaged && main.gear === aim)
+}
 const ARC = 240
 /** A point on the rev counter's arc for an rpm, on a circle of radius r centred at (50, 50). */
 function arcPoint(rpm: number, r: number) {
@@ -52,6 +63,8 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
     const gear = q<HTMLElement>('.tk-gear b')
     const range = q<HTMLElement>('.tk-range')
     const split = q<HTMLElement>('.tk-split')
+    const state = q<HTMLElement>('.tk-state')
+    const clutch = q<HTMLElement>('.tk-clutch i'), clutchT = q<HTMLElement>('.tk-clutch b')
     const airF = q<HTMLElement>('.tk-air-front i'), airR = q<HTMLElement>('.tk-air-rear i')
     const airFt = q<HTMLElement>('.tk-air-front b'), airRt = q<HTMLElement>('.tk-air-rear b')
     const boost = q<HTMLElement>('.tk-boost i'), boostT = q<HTMLElement>('.tk-boost b')
@@ -77,11 +90,20 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
       const box = t.gearbox, d = t.drive
       gear.textContent = gearName(box.gear)
       // Range and split: engaged, and the preselection apart while it waits.
-      const r = box.range.actual, rp = d.range, s = box.split.actual, sp = d.split
+      const r = box.range.actual, rp = d.range, s = box.split.actual, sp = t.controls.assist === Assist.automatic ? d.split : t.controls.split
       range.textContent = r ? 'HIGH' : 'LOW'
       range.dataset.pre = rp !== r ? (rp ? '▸ HIGH' : '▸ LOW') : ''
-      split.textContent = s ? 'hi' : 'lo'
-      split.dataset.pre = sp !== s ? (sp ? '▸ hi' : '▸ lo') : ''
+      split.textContent = s ? 'OVERDRIVE' : 'DIRECT'
+      split.dataset.pre = sp !== s ? (sp ? '▸ OVERDRIVE' : '▸ DIRECT') : ''
+      const now = transmission(t)
+      const text = transText(now)
+      if (state.textContent !== text) {
+        state.textContent = text
+        state.dataset.state = transState(now) === TransState.neutral ? 'neutral' : transState(now) === TransState.engaged ? 'engaged' : 'shifting'
+      }
+      const pedal = Math.round(t.clutchPedal * 100)
+      clutch.style.width = `${pedal}%`
+      clutchT.textContent = `${pedal}%`
       const air = (v: number) => `${Math.max(0, Math.min(100, (v / 12) * 100)).toFixed(0)}%`
       airF.style.width = air(t.air.frontService)
       airR.style.width = air(t.air.rearService)
@@ -112,8 +134,7 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
       lampOn(hold, d.assist === Assist.automatic && d.autoHold > 0)
       // The match meter: the speed across the teeth of the gear the lever heads for, while it heads for one.
       const m = box.match
-      const aim = t.shifter.heading
-      const heading = aim !== 0 && !(box.main.engaged && box.main.gear === aim)
+      const heading = meterShown(t)
       match.classList.toggle('on', heading)
       if (heading) {
         const x = Math.max(-1, Math.min(1, m / (2 * MATCH_GRIND)))
@@ -149,8 +170,9 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
         <div className="tk-gear" aria-label="Gear"><b>N</b>
           <span className="tk-gearline">
             <span className="tk-range" title="Range: engaged (▸ preselected)">LOW</span>
-            <span className="tk-split" title="Split: engaged (▸ preselected)">lo</span></span>
+            <span className="tk-split" title="Splitter: engaged (▸ preselected)">DIRECT</span></span>
         </div>
+        <span className="tk-state" title="Transmission">Neutral</span>
         <div className="tk-match" title={`Match meter: speed across the teeth of the gear the lever heads for (in within ${MATCH_WINDOW} rpm)`}>
           <span className="tk-match-window" /><i />
         </div>
@@ -159,6 +181,7 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
         <div className="tk-bar tk-air-front" title="Air, front service circuit, bar"><span>Air 1</span><em><i /></em><b>0</b></div>
         <div className="tk-bar tk-air-rear" title="Air, rear service circuit, bar"><span>Air 2</span><em><i /></em><b>0</b></div>
         <div className="tk-bar tk-boost" title="Boost, bar"><span>Boost</span><em><i /></em><b>0</b></div>
+        <div className="tk-bar tk-clutch" title="Clutch pedal: 100 % is on the floor"><span>Clutch</span><em><i /></em><b>0%</b></div>
       </div>
       <div className="tk-lamps">
         {LOCK_LAMPS.map(([k, label, title]) => <span key={k} className="tk-lamp tk-lock amber" title={title}>{label}</span>)}
@@ -186,16 +209,16 @@ const LAMP_TELLS: [keyof LampLevels, LampSymbolId, string, string][] = [
  */
 export function Tells({ touch, lit }: { touch?: boolean; lit: Record<keyof LampLevels, boolean> }) {
   const now = useLive((t) => {
-    const aim = t.shifter.heading, main = t.gearbox.main
-    const heading = aim !== 0 && !(main.engaged && main.gear === aim)
-    const m = t.gearbox.match
+    const heading = meterShown(t)
+    const m = t.gearbox.match, now = transmission(t)
     return {
+      moving: transState(now) === TransState.shifting ? transText(now) : '',
       spring: t.brakes.springLamp, air: t.air.lowWarning ? Math.min(t.air.frontService, t.air.rearService).toFixed(1) : '', abs: t.brakes.absActive,
       eb: Math.round(t.brakes.stalk), locks: LOCK_LAMPS.filter(([k]) => (t.driveline.lockLamps & (1 << k)) !== 0).map(([, l]) => l).join(' '),
       front: t.driveline.frontIn, hand: t.drive.handThrottle, hold: t.drive.assist === Assist.automatic && t.drive.autoHold > 0,
       match: heading ? Math.round(Math.max(-1, Math.min(1, m / (2 * MATCH_GRIND))) * 25) : 99, state: Math.abs(m) < MATCH_WINDOW ? 'clean' : Math.abs(m) < MATCH_GRIND ? 'grind' : 'far',
     }
-  }, { spring: false, air: '', abs: false, eb: 0, locks: '', front: false, hand: 0, hold: false, match: 99, state: 'far' })
+  }, { moving: '', spring: false, air: '', abs: false, eb: 0, locks: '', front: false, hand: 0, hold: false, match: 99, state: 'far' })
   const chip = (on: boolean, tone: string, text: string, title: string) => on && <span className={`tk-lamp on ${tone}`} title={title} role="img" aria-label={title}>{text}</span>
   return (
     <span className="telltales">
@@ -204,6 +227,7 @@ export function Tells({ touch, lit }: { touch?: boolean; lit: Record<keyof LampL
       ))}
       {touch && (
         <>
+          {chip(now.moving !== '', 'amber', now.moving.replace('Shifting: ', ''), now.moving)}
           {chip(now.spring, 'red', '(P)', 'Spring brakes on')}
           {chip(now.air !== '', 'red', `AIR ${now.air}`, 'Low air, bar: stop and let the tanks fill')}
           {chip(now.eb > 0, 'blue', `EB ${now.eb - 1}`, 'Engine brake stage')}

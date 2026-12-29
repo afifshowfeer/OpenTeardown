@@ -257,8 +257,8 @@ test('a drive at Helped: spring brakes off, collars in, the splitter and range, 
   for (const [k, v] of Object.entries(seen)) assert.ok(v > 0, `${k}: ${v}`)
 })
 
-test('the clutch brake squeals when the clutch goes to the floor standing still in neutral (Real)', () => {
-  const { truck, driver } = parked(Assist.real)
+test('the clutch brake squeals when the clutch goes to the floor standing still in neutral (Ultra Realistic)', () => {
+  const { truck, driver } = parked(Assist.ultra)
   const e = new SoundEvents()
   e.reset(truck)
   const carry = { t: 0 }

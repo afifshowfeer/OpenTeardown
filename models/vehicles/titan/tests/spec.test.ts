@@ -25,11 +25,11 @@ test('the layout adds up: axle spacing, overhangs, length, the bogie in the midd
   assert.ok(BALLAST.z - BALLAST.length / 2 > AXLE_Z[3] - 0.5 && BALLAST.z + BALLAST.length / 2 < GEOMETRY.cabBackZ)
 })
 
-test('the 18 gears are the brief\'s table: ratios and speeds at 1,800 rpm', () => {
-  // TRUCK.md 2.4: ratio and km/h at 1,800 rpm for gears 1 to 18.
+test('the 18 gears are the published RTLO-18918B ratios, and their speeds at 1,800 rpm', () => {
+  // Eaton's table for the 18-speed family (docs/SPEC.md), and km/h at 1,800 rpm, for gears 1 to 18.
   const table = [
-    [14.2, 4.8], [12.1, 5.6], [8.58, 7.9], [7.31, 9.3], [6.12, 11.1], [5.21, 13.0], [4.4, 15.4], [3.75, 18.1], [3.21, 21.2],
-    [2.73, 24.9], [2.3, 29.5], [1.96, 34.6], [1.64, 41.4], [1.4, 48.5], [1.18, 57.5], [1.005, 67.6], [0.86, 79.0], [0.733, 92.6],
+    [14.4, 4.7], [12.29, 5.5], [8.56, 7.9], [7.3, 9.3], [6.05, 11.2], [5.16, 13.1], [4.38, 15.5], [3.74, 18.2], [3.2, 21.1],
+    [2.73, 24.8], [2.29, 29.7], [1.95, 34.8], [1.62, 41.9], [1.38, 49.2], [1.17, 58.0], [1.0, 68.1], [0.86, 79.0], [0.73, 92.6],
   ]
   assert.equal(FORWARD.length, 18)
   FORWARD.forEach((g, i) => {
@@ -37,7 +37,7 @@ test('the 18 gears are the brief\'s table: ratios and speeds at 1,800 rpm', () =
     assert.ok(Math.abs(ratio - table[i][0]) / table[i][0] < 0.006, `gear ${g.gear}: ratio ${ratio.toFixed(3)}`)
     assert.ok(Math.abs(kmh(1800, ratio) - table[i][1]) < 0.15, `gear ${g.gear}: ${kmh(1800, ratio).toFixed(2)} km/h`)
   })
-  const rev = [13.1, 11.2, 3.51, 2.99]
+  const rev = [15.06, 12.85, 4.03, 3.43]
   REVERSE.forEach((g, i) => assert.ok(Math.abs(gearboxRatio(g.lever, g.range, g.split) - rev[i]) < 0.06, g.gear))
   assert.ok(Math.abs(AXLE_RATIO - 5.8) < 1e-9)
   // L is in low range only; every split step is the same 17 %.

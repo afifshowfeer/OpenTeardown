@@ -668,7 +668,7 @@
         },
         {
           "label": "Lowest ratio",
-          "value": 14.21,
+          "value": 14.4,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"
@@ -773,7 +773,7 @@
         },
         {
           "label": "Main box ratio",
-          "value": 3.81,
+          "value": 3.85,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"
@@ -796,7 +796,7 @@
         },
         {
           "label": "Main box ratio",
-          "value": 2.3,
+          "value": 2.29,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"
@@ -819,7 +819,7 @@
         },
         {
           "label": "Main box ratio",
-          "value": 1.64,
+          "value": 1.62,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"
@@ -842,7 +842,7 @@
         },
         {
           "label": "Main box ratio",
-          "value": 1.18,
+          "value": 1.17,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"
@@ -882,13 +882,13 @@
       "specs": [
         {
           "label": "Teeth, gear and countershaft",
-          "value": "28 and 16",
+          "value": "30 and 15",
           "sourceId": "design",
           "status": "illustrative"
         },
         {
           "label": "Main box ratio",
-          "value": 3.51,
+          "value": 4.03,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"
@@ -905,7 +905,7 @@
       "specs": [
         {
           "label": "High split",
-          "value": 0.852,
+          "value": 0.8525,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"
@@ -996,7 +996,7 @@
         },
         {
           "label": "Low range",
-          "value": 3.73,
+          "value": 3.74,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"
@@ -1031,7 +1031,7 @@
       "specs": [
         {
           "label": "Reverse main ratio",
-          "value": 3.51,
+          "value": 4.03,
           "unit": ": 1",
           "sourceId": "design",
           "status": "illustrative"

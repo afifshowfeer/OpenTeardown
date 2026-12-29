@@ -4,8 +4,8 @@ import SettingsFrame from '@openteardown/drive/ui/SettingsFrame.tsx'
 import { Row, SCALE_NAMES, Segmented, Switch } from '@openteardown/drive/ui/settingsParts.tsx'
 import { SteerRows } from '@openteardown/drive/ui/SteerRows.tsx'
 import { chip, chipOf, currentGraphics, plainName, useGraphicsPrefs, type GraphicsChoice } from '../../../aster-a1/src/scene/graphics.ts'
-import { ASSIST_HINTS, CAMERA_LABELS, currentDriver, DRIVING_CAMERAS, SCALES, SPOTS, SYSTEM_CAMERAS, useDrive, type CameraMode } from '../sim/driveStore.ts'
-import { ASSIST_NAMES } from '../sim/assists.ts'
+import { ASSIST_HINTS, CAMERA_LABELS, currentDriver, DRIVING_CAMERAS, modeLock, SCALES, SPOTS, SYSTEM_CAMERAS, useDrive, type CameraMode } from '../sim/driveStore.ts'
+import { Assist, ASSIST_NAMES, ASSIST_ORDER } from '../sim/assists.ts'
 import { HEAD_SWITCH, headAt, LAMP } from '../sim/lamps.ts'
 import { REPLAY_SECONDS } from '../sim/driveRecord.ts'
 import { bindings, firstMoved, inputName, PAD_AXES, PAD_LABELS, PAD_PEDALS, PAD_PRESSES, type PadAction, type PadRaw, usePadBindings } from '../sim/padBindings.ts'
@@ -41,6 +41,8 @@ export default function TruckSettings({ keys, touch, onHelp }: { keys: Keymap; t
 
 function DrivingPage({ touch, k, onClose }: { touch: boolean; k: Hint; onClose: () => void }) {
   const s = useDrive()
+  // Said here as well: the road's messages are behind this page.
+  const locked = ASSIST_ORDER.map(modeLock).find((l) => l !== '')
   const turns = <Row label="Real turns" hint="The wheel turns 5½ times from lock to lock, as the truck’s own; off, 2½ times">
     <Switch label="Real turns" checked={s.realTurns} onChange={s.setRealTurns} />
   </Row>
@@ -54,11 +56,15 @@ function DrivingPage({ touch, k, onClose }: { touch: boolean; k: Hint; onClose: 
         </section>
       )}
       <section>
-        <h3>Driving aids</h3>
-        <Row label="Help" wide hint={`${ASSIST_NAMES[s.assist]}: ${ASSIST_HINTS[s.assist]}`}>
-          <Segmented label="Help" value={s.assist} onChange={s.setAssist} options={ASSIST_NAMES.map((n, i) => [i, n] as const)} />
+        <h3>Gearbox</h3>
+        <Row label="Mode" wide hint={`${ASSIST_NAMES[s.assist]}: ${ASSIST_HINTS[s.assist]}`}>
+          <Segmented label="Mode" value={s.assist} onChange={s.setAssist} options={ASSIST_ORDER.map((a) => [a, ASSIST_NAMES[a]] as const)} />
         </Row>
-        <Row label="Anti-stall" hint="At Real: the clutch is held at the bite before the engine stalls">
+        {locked && <p className="td-menu-note" role="status">{locked}</p>}
+        <Row label="Shift diagnostics" hotkey={k('diagnostics')} hint="At Ultra Realistic: the speed each gear needs, how far out you are, and how the last shift was done">
+          <Switch label="Shift diagnostics" checked={s.diagnostics} onChange={s.setDiagnostics} />
+        </Row>
+        <Row label="Anti-stall" hint="At Realistic and Ultra Realistic: the clutch is held at the bite before the engine stalls">
           <Switch label="Anti-stall" checked={s.antiStall} onChange={s.setAntiStall} />
         </Row>
         {!touch && turns}
@@ -298,21 +304,27 @@ function PadPanel() {
 function Help({ assist, touch }: { assist: number; touch: boolean }) {
   return (
     <div className="tk-help">
-      <p>The Titan is an 8x8 with an 18-speed range-splitter box: a lever with six slots (R, L and four that are 1 to 4 or 5 to 8),
-        and two buttons beside it. Range{touch ? '' : <> (<kbd>Z</kbd>)</>} picks 1 to 4 or 5 to 8, and goes over as the lever passes neutral.
-        Split{touch ? '' : <> (<kbd>X</kbd>)</>} picks the low or high half of any gear, and goes over as you ease the accelerator or dip the
-        clutch. A button pulses while the gearbox has yet to follow. The gear reads as drivers say it: 3H is third, high split.</p>
+      <p>The Titan has an 18-speed range-splitter gearbox: a lever with six slots (R, LO and four that are 1 to 4 or 5 to 8) and two switches
+        you set beforehand. <b>Range</b>{touch ? '' : <> (<kbd>Z</kbd>)</>} picks LOW (LO, 1 to 4) or HIGH (5 to 8) and goes over as the lever passes
+        neutral. <b>Split</b>{touch ? '' : <> (<kbd>X</kbd>)</>} picks DIRECT or OVERDRIVE in any gear and goes over as you ease the accelerator; it needs
+        no clutch. A switch pulses while the gearbox has yet to follow. 3OD is third, overdrive.</p>
       <ol>
         <li>It starts parked on its spring brakes: {touch ? 'tap (P) under the gate to release them' : <><kbd>Space</kbd> releases them</>}.</li>
-        {assist === 2 && <li>Automatic: the lever is the selector. {touch ? 'Drag the knob up to D' : <>Press <kbd>1</kbd> for drive</>}, then
+        {assist === Assist.automatic && <li>Automatic: the lever is the selector. {touch ? 'Drag the knob up to D' : <>Press <kbd>1</kbd> for drive</>}, then
           accelerate; {touch ? 'R' : <kbd>R</kbd>} reverses. + and − ask for one gear up or down.</li>}
-        {assist === 1 && <li>Helped: {touch ? 'tap +' : <>press <kbd>E</kbd> (+)</>} for a starting gear, then accelerate; the clutch
+        {assist === Assist.helped && <li>Helped: {touch ? 'tap +' : <>press <kbd>E</kbd> (+)</>} for a starting gear, then accelerate; the clutch
           lets in by itself. + and − step through the 18 gears; you may also move the lever and press Range and Split yourself.</li>}
-        {assist === 0 && <li>Real: clutch down ({touch ? 'hold its strip, slide down to let it up' : <kbd>Shift</kbd>}), lever into a slot ({touch ? 'drag the knob' : <>
-          <kbd>1</kbd> to <kbd>5</kbd>, <kbd>R</kbd></>}), let the clutch up slowly with a little accelerator. To change up:
-          accelerator off, clutch, neutral, clutch up, let the revs fall to the new gear's, clutch, into the slot. Watch the
-          match meter: in within its green window the collar slides in. Easier, as drivers do: accelerator off, lever to neutral
-          without the clutch, and into the next slot as the revs fall.</li>}
+        {assist === Assist.real && <li>Realistic: clutch down ({touch ? 'hold its strip, slide down to let it up' : <>hold <kbd>Shift</kbd></>}), lever to 1
+          ({touch ? 'tap + or drag it' : <><kbd>E</kbd> or <kbd>1</kbd></>}), then let the clutch up with a little accelerator. Every main shift is the same: clutch down, next slot
+          ({touch ? '+ or −' : <><kbd>E</kbd> up, <kbd>Q</kbd> down, or <kbd>1</kbd> to <kbd>5</kbd></>}), clutch up; the revs are matched for you. From 4 to 5, set Range to HIGH while still
+          in 4, then shift; from 5 to 4, set it to LOW. To split, set Split and lift off the accelerator for a moment. Press the clutch before you stop, or
+          the engine stalls.</li>}
+        {assist === Assist.ultra && <li>Ultra Realistic: clutch to the floor ({touch ? 'hold its strip, slide down to let it up' : <kbd>Shift</kbd>}), lever into a slot ({touch ? 'drag the knob' : <>
+          <kbd>1</kbd> to <kbd>5</kbd>, <kbd>R</kbd></>}), and let the clutch up slowly with a little accelerator. To change up: accelerator off, clutch, neutral
+          {touch ? '' : <> (<kbd>N</kbd>)</>}, clutch up, let the revs fall to the new gear&rsquo;s, clutch, into the slot, clutch up. To change down, blip the accelerator in
+          neutral instead of waiting. Or float it, as drivers do: ease off, lever out without the clutch, and in as the revs meet. Too far out it grinds or is
+          kicked back, and that wears the teeth. On the move, keep the clutch off the floor: there the clutch brake stops the input shaft.
+          {touch ? ' Shift diagnostics, in Driving,' : <> <kbd>;</kbd></>} shows the figures.</li>}
         <li>Off road: the locks ({touch ? 'the ↕ button' : <kbd>J</kbd>}) and front drive ({touch ? 'the same' : <kbd>O</kbd>}) go
           in at a crawl or standing still. Take them out on firm roads.</li>
         <li>Down hills: the engine brake ({touch ? 'EB' : <kbd>B</kbd>}) saves the drums.</li>

@@ -1,11 +1,11 @@
 /**
  * Phase 12's drives (TRUCK.md phase 12 step 2): every road of the island end to end, the switchbacks both ways, the hill
  * climb laden, the forest trail's mud in 8x8 (the island has no ford: the wettest ground there is) and the rock crawl's easy
- * line, at one assist level, driven by the pilot (lib/pilot.ts) and at Real by the pilot with the good driver's hands
+ * line, at one assist level, driven by the pilot (lib/pilot.ts) and at Ultra Realistic by the pilot with the good driver's hands
  * (lib/realHand.ts). Every 150 m the truck's whole state is kept, so the test drive can put it back and picture it on the
  * island (docs/proof/pictures.mjs).
  *
- *   node --experimental-strip-types models/vehicles/titan/tests/bench/proofDrives.ts --level real|helped|automatic --out <dir>
+ *   node --experimental-strip-types models/vehicles/titan/tests/bench/proofDrives.ts --level ultra|helped|automatic --out <dir>
  *
  * Writes <dir>/drives-<level>.json (figures and states) and prints a table.
  */
@@ -46,7 +46,7 @@ export function jobs(level: number): Job[] {
     if (r.name === 'switchbacks') out.push({ name: 'switchbacks, back', road: r.name, line: roadLine(T, r.name, 0, Infinity, true), half, o: { ...o } })
     if (r.name === 'hill_climb') out.push({ name: 'hill climb, laden', road: r.name, line: roadLine(T, r.name), half, o: { ...o, ballast: 1, seconds: 600 } })
   }
-  // The rock crawl's easy line as phase 6 fitted it to the truck (Automatic has no hold in L: Helped and Real only).
+  // The rock crawl's easy line as phase 6 fitted it to the truck (Automatic has no hold in L: Helped and Ultra Realistic only).
   if (level !== Assist.automatic) {
     const line = makeLine(truckLine(T, crawlLines(TERRAIN_DIR).easy).line)
     out.push({ name: 'rock crawl, easy line', line, half: Infinity, o: { kmh: 4, level, frontDrive: 1, locks: 2, startGear: 1, topGear: 2, lateral: 0.6, seconds: 300 } })
@@ -62,7 +62,7 @@ export function run(level: number) {
   for (const j of jobs(level)) {
     let hand: RealHand | null = null
     const o: DriveOptions = { ...j.o }
-    if (level === Assist.real) o.makeHand = (t: Truck, p: Pilot) => (hand = new RealHand(t, p, { topGear: o.topGear, startGear: o.startGear }))
+    if (level === Assist.ultra) o.makeHand = (t: Truck, p: Pilot) => (hand = new RealHand(t, p, { topGear: o.topGear, startGear: o.startGear }))
     const shots: Shot[] = []
     const t0 = Date.now()
     const r = driveLine(T, j.name, j.line, o, (t, s) => {
@@ -80,7 +80,7 @@ export function run(level: number) {
       `${x.kmhMean.toFixed(1)}/${x.kmhMost.toFixed(1)} km/h`, `off ${x.offMost.toFixed(2)}`, `tilt ${x.tiltMost.toFixed(1)}`,
       `walls ${x.wheelMost.toFixed(2)} corners ${x.cornerMost.toFixed(2)} / ${Number.isFinite(x.half) ? x.half.toFixed(2) : '-'}`,
       `stall ${x.stalls} rescue ${x.rescues} sea ${x.sea} right ${x.rightings}`,
-      level === Assist.real ? `shifts ${x.shifts} knocks ${x.knocks} refused ${x.refusals} stuck ${x.stuck}` : '', `cpu ${x.cpu.toFixed(0)} s`].join('  '))
+      level === Assist.ultra ? `shifts ${x.shifts} knocks ${x.knocks} refused ${x.refusals} stuck ${x.stuck}` : '', `cpu ${x.cpu.toFixed(0)} s`].join('  '))
   }
   return rows
 }
@@ -89,7 +89,7 @@ if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || proc
   const args = process.argv.slice(2)
   const opt = (k: string, d: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : d)
   const name = opt('--level', 'automatic')
-  const level = { real: Assist.real, helped: Assist.helped, automatic: Assist.automatic }[name as 'real']
+  const level = { ultra: Assist.ultra, helped: Assist.helped, automatic: Assist.automatic }[name as 'ultra']
   const out = opt('--out', '.')
   mkdirSync(out, { recursive: true })
   const rows = run(level)

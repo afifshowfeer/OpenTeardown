@@ -52,8 +52,8 @@ test("a view's bench is the test drive's truck: the same steps give the same sta
   assert.deepEqual(readBench(b).drive, readout(truck))
 })
 
-test('the Gearbox view at Real: a double clutch goes in clean, a shift without one is refused', () => {
-  const b = new Bench({ assist: Assist.real, gear: 0, parked: false })
+test('the Gearbox view at Ultra Realistic: a double clutch goes in clean, a shift without one is refused', () => {
+  const b = new Bench({ assist: Assist.ultra, gear: 0, parked: false })
   const t = b.truck, d = b.driver
   const run = (s: number, until?: () => boolean) => {
     for (let k = 0; k < s * 100; k++) {
@@ -221,9 +221,9 @@ test("the views' stores open a bench, publish its readout, change options and cl
     assert.equal(v.bench(), null)
     assert.equal(s().active, false)
   }
-  // The Gearbox view starts at Real; changing the help changes the driver, not the truck.
+  // The Gearbox view starts at Ultra Realistic; changing the help changes the driver, not the truck.
   const g = gearboxView.useStore.getState()
-  assert.equal(g.options.assist, Assist.real)
+  assert.equal(g.options.assist, Assist.ultra)
   g.open()
   const truck = gearboxView.bench()!.truck
   gearboxView.useStore.getState().setOption('assist', Assist.helped)
@@ -235,6 +235,6 @@ test("the views' stores open a bench, publish its readout, change options and cl
   sv.setOption('course', 'ramp')
   assert.equal(suspensionView.bench()!.ground.course, 'ramp')
   sv.close()
-  gearboxView.useStore.getState().setOption('assist', Assist.real)
+  gearboxView.useStore.getState().setOption('assist', Assist.ultra)
   gearboxView.useStore.getState().close()
 })

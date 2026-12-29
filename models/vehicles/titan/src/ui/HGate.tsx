@@ -54,6 +54,7 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
       const gear = gearName(gearNumber(box.main.engaged ? box.main.gear : 0, box.range.actual, box.split.actual))
       if (k.textContent !== gear) {
         k.textContent = gear
+        k.classList.toggle('long', gear.length > 3)
         gate.current!.setAttribute('aria-valuetext', gear)
       }
       const range = src.current.driver()?.sw.range ?? 0
@@ -76,7 +77,7 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
   // Each label, its place, and (for the numbers that follow the range switch) its main collar gear.
   const labels: [string, number, number, number?][] = auto
     ? [['R', -1, 1], ['L', -1, -1], ['D', 0, 1], ['N', 0, 0], ['D', 1, 1]]
-    : [['R', -1, 1, MAIN_R], ['L', -1, -1, MAIN_L], ['1', 0, 1, 2], ['2', 0, -1, 3], ['3', 1, 1, 4], ['4', 1, -1, 5]]
+    : [['R', -1, 1, MAIN_R], ['LO', -1, -1, MAIN_L], ['1', 0, 1, 2], ['2', 0, -1, 3], ['3', 1, 1, 4], ['4', 1, -1, 5]]
 
   return (
     <div
@@ -146,26 +147,26 @@ export function RangeSplit({ source, rangeKey, splitKey }: { source?: LeverSourc
   }, [shown, src])
   if (!shown) return null
   // Pressed as the thumb lands: a second finger on a phone gets no click. A key on the button still clicks (detail 0).
-  const button = (ref: React.RefObject<HTMLButtonElement | null>, name: string, title: string, key: string | undefined, press: () => void) => (
+  const button = (ref: React.RefObject<HTMLButtonElement | null>, name: string, title: string, sides: [string, string], key: string | undefined, press: () => void) => (
     <button ref={ref} className="tk-rs" aria-label={title} title={key ? `${title} (${key})` : title}
       onPointerDown={(e) => { if (e.button === 0) { e.preventDefault(); press() } }}
       onClick={(e) => { if (e.detail === 0) press() }}>
       <span className="tk-rs-name">{name}{key && <kbd>{key}</kbd>}</span>
-      <span className="tk-rs-sides"><i>L</i><i>H</i></span>
+      <span className="tk-rs-sides"><i>{sides[0]}</i><i>{sides[1]}</i></span>
     </button>
   )
   return (
     <div className="tk-rangesplit" role="group" aria-label="Range and split">
-      {button(range, 'Range', 'Range switch: low (L, 1 to 4) or high (5 to 8)', rangeKey, () => src.current.driver()?.toggleRange(src.current.truck()))}
-      {button(split, 'Split', 'Splitter button: the low or the high half of each gear', splitKey, () => src.current.driver()?.toggleSplit())}
+      {button(range, 'Range', 'Range switch: LOW (LO, 1 to 4) or HIGH (5 to 8); it goes over as the lever passes neutral', ['LOW', 'HIGH'], rangeKey, () => src.current.driver()?.toggleRange(src.current.truck()))}
+      {button(split, 'Split', 'Splitter button: DIRECT or OVERDRIVE; it goes over as the accelerator lifts', ['DIR', 'OD'], splitKey, () => src.current.driver()?.toggleSplit())}
     </div>
   )
 }
 
-/** + and − beside the gate: at Helped the next of the 18 gears, at Automatic one up or down. */
+/** + and − beside the gate: at Helped the next of the 18 gears, at Realistic the lever's next slot (the clutch down), at Automatic one up or down. */
 export function PlusMinus({ source }: { source?: LeverSource } = {}) {
   const { assist, src } = useSource(source)
-  if (assist === Assist.real) return null
+  if (assist === Assist.ultra) return null
   const shift = (dir: 1 | -1) => {
     const t = src.current.truck()
     if (t) src.current.driver()?.shift(dir, t)

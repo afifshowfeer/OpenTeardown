@@ -65,6 +65,10 @@
 .tk-speed span { font-size: 0.7rem; color: #8e9aab; }
 .tk-gear { display: flex; align-items: center; gap: 0.4rem; }
 .tk-gear > b { font-size: 1.45rem; line-height: 1; color: #ffd2a8; min-width: 2.2ch; text-align: center; }
+.tk-gear > b { white-space: nowrap; }
+.tk-state { font-size: 0.68rem; line-height: 1.2; min-width: 11.5rem; text-align: center; color: #9fb0c4; white-space: nowrap; }
+.tk-state[data-state='engaged'] { color: #7fdca2; }
+.tk-state[data-state='shifting'] { color: #ffb35c; }
 .tk-gearline { display: flex; gap: 0.3rem; font-size: 0.72rem; color: #c9d3e0; }
 .tk-gearline span { padding: 0 0.25rem; border: 1px solid #2c3541; border-radius: 5px; }
 .tk-range[data-pre]:not([data-pre=''])::after, .tk-split[data-pre]:not([data-pre=''])::after {
@@ -82,6 +86,7 @@
 .tk-gauges i { display: block; height: 100%; background: #3aa0ff; }
 .tk-gauges i.low { background: #e5483b; }
 .tk-gauges .tk-boost i { background: #b08cff; }
+.tk-gauges .tk-clutch i { background: #ffb35c; }
 .tk-gauges b { color: #e4eaf2; text-align: right; font-weight: 500; }
 .tk-lamps { display: grid; grid-template-columns: repeat(7, auto); gap: 0.15rem; font-size: 0.6rem; }
 .tk-lamp { padding: 0.05rem 0.2rem; border-radius: 4px; border: 1px solid #262e39; color: #4e5866; text-align: center; white-space: nowrap; }
@@ -99,11 +104,43 @@
 .tk-hud.compact .tk-mid { min-width: 5.4rem; }
 .tk-hud.compact .tk-speed b { font-size: 1.2rem; }
 .tk-hud.compact .tk-gear > b { font-size: 1.1rem; }
+.tk-hud.compact .tk-state { font-size: 0.56rem; min-width: 8.5rem; }
 .tk-hud.compact .tk-gearline { font-size: 0.6rem; gap: 0.15rem; }
 .tk-hud.compact .tk-match { width: 5rem; }
 .tk-hud.compact .tk-gauges { font-size: 0.56rem; }
 .tk-hud.compact .tk-gauges .tk-bar { grid-template-columns: 2.1rem 2.2rem 1.5rem; }
 .tk-hud.compact .tk-lamps { font-size: 0.5rem; }
+
+/* Realistic's next step, under the bar; Ultra Realistic's figures, when asked for; and the choice of mode before the first drive. */
+.tk-hint {
+  position: absolute; z-index: 2; left: 50%; top: calc(var(--bar-top, 0.5rem) + 7.6rem); translate: -50% 0; margin: 0; padding: 0.35rem 0.8rem;
+  border-radius: 999px; background: #0b0e12e0; border: 1px solid #ffb35c88; color: #ffd2a8; font-size: 0.92rem; font-weight: 600; text-align: center; pointer-events: none;
+}
+.tk-diagnostics {
+  position: absolute; z-index: 2; right: calc(0.8rem + env(safe-area-inset-right)); top: calc(var(--bar-top, 0.5rem) + 7.6rem); width: 17.5rem; padding: 0.5rem 0.7rem;
+  border-radius: 12px; background: #0b0e12d8; border: 1px solid #2c3541; color: #dfe5ee; font-size: 0.78rem; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.tk-diagnostics h4 { margin: 0 0 0.3rem; font-size: 0.72rem; color: #9fb0c4; text-transform: uppercase; letter-spacing: 0.04em; }
+.tk-diagnostics h4 kbd { margin-left: 0.3rem; font: inherit; color: #8e9aab; }
+.tk-diagnostics dl { display: grid; grid-template-columns: auto 1fr; gap: 0.12rem 0.6rem; margin: 0; }
+.tk-diagnostics dt { color: #9fb0c4; }
+.tk-diagnostics dd { margin: 0; text-align: right; }
+.tk-diagnostics dd.good { color: #7fdca2; }
+.tk-diagnostics dd.near { color: #ffc531; }
+.tk-diagnostics dd.far { color: #ff8a7a; }
+.tk-diagnostics p { margin: 0.35rem 0 0; padding-top: 0.35rem; border-top: 1px solid #232b36; color: #ffd2a8; }
+.tk-modes { z-index: 9; }
+.tk-modes .td-coach-card { display: grid; grid-template-columns: 1fr; gap: 0.6rem; width: min(40rem, 94vw); max-height: 94dvh; overflow: auto; box-sizing: border-box; }
+.tk-modes-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.tk-mode {
+  display: grid; gap: 0.25rem; align-content: start; padding: 0.7rem 0.8rem; min-height: 44px; border-radius: 12px; border: 1px solid #2c3541; background: #151a21;
+  color: #c9d3e0; font: inherit; font-size: 0.82rem; line-height: 1.35; text-align: left; cursor: pointer;
+}
+.tk-mode strong { font-size: 0.95rem; color: #e6eaf0; }
+.tk-mode span::first-letter { text-transform: uppercase; }
+.tk-mode.main { border-color: #ff8a1f88; }
+.tk-mode.main strong { font-size: 1.1rem; color: #ffd2a8; }
+.tk-mode:hover, .tk-mode:focus-visible { border-color: #ff8a1f; background: #1d232b; }
 
 /* Messages, loading, replay. */
 .tk-messages {
@@ -141,17 +178,18 @@
   display: grid; place-items: center; color: #ffd2a8; font-size: 0.95rem; font-weight: 700;
 }
 .tk-gate.large .tk-knob { width: 3.1rem; height: 3.1rem; }
+.tk-knob.long { font-size: 0.66rem; }
 /* Range and Split beside the gate: at least 48 px each way. */
 .tk-rangesplit { display: flex; flex-direction: column; gap: 0.4rem; }
 .tk-rs {
-  min-width: 54px; min-height: 48px; padding: 0.25rem; border-radius: 12px; border: 1px solid #2c3541; background: #0b0e12c8; color: #e4eaf2;
+  min-width: 74px; min-height: 48px; padding: 0.25rem; border-radius: 12px; border: 1px solid #2c3541; background: #0b0e12c8; color: #e4eaf2;
   display: flex; flex-direction: column; justify-content: space-between; gap: 0.2rem; font: inherit; touch-action: manipulation; cursor: pointer;
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
 }
 .tk-rs-name { font-size: 0.72rem; font-weight: 600; text-align: center; white-space: nowrap; }
 .tk-rs-name kbd { margin-left: 0.25rem; font: inherit; font-weight: 400; color: #8e9aab; }
 .tk-rs-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 100%; }
-.tk-rs-sides i { padding: 0.1rem 0; border-radius: 6px; background: #1a2029; color: #7d8999; font-style: normal; font-size: 0.85rem; font-weight: 700; text-align: center; }
+.tk-rs-sides i { padding: 0.1rem 0; border-radius: 6px; background: #1a2029; color: #7d8999; font-style: normal; font-size: 0.68rem; font-weight: 700; text-align: center; }
 .tk-rs[data-side='low'] i:first-child, .tk-rs[data-side='high'] i:last-child { background: #ffb35c; color: #1a0d00; }
 .tk-rs.waiting { border-color: #ffb35c; }
 .tk-rs.waiting .tk-rs-sides { animation: tk-blink 0.7s ease-in-out infinite; }
@@ -180,7 +218,7 @@
 .tk-touch .tk-gate.large { width: clamp(8rem, 38vh, 11rem); height: clamp(5.6rem, 31vh, 9.5rem); }
 .tk-touch .tk-gate.large .tk-knob { width: 2.6rem; height: 2.6rem; }
 .tk-touch .tk-plusminus button { width: 48px; height: 48px; }
-.tk-touch .tk-rs { width: 62px; min-height: 44px; }
+.tk-touch .tk-rs { width: 74px; min-height: 44px; }
 .tk-round {
   display: grid; place-items: center; min-width: 46px; width: 46px; height: 44px; padding: 0; border-radius: 12px; border: 1px solid #2c3541;
   background: #0b0e12c8; color: #c9d3e0; font: inherit; font-size: 1.15rem; -webkit-tap-highlight-color: transparent;
@@ -273,6 +311,8 @@
 /* On a touch screen: under the symbols of what is lit; and the replay's buttons for a thumb. */
 @media (hover: none) and (pointer: coarse) {
   .tk-messages { top: calc(var(--bar-top, 0.5rem) + 5.3rem); }
+  .tk-hint { top: calc(var(--bar-top, 0.5rem) + 4.6rem); font-size: 0.78rem; padding: 0.2rem 0.6rem; }
+  .tk-diagnostics { right: auto; left: 50%; translate: -50% 0; top: calc(var(--bar-top, 0.5rem) + 4.6rem); width: 14.5rem; font-size: 0.66rem; padding: 0.3rem 0.5rem; }
   .tk-replay button { min-width: 44px; min-height: 44px; }
   .tk-replay input { height: 44px; }
 }

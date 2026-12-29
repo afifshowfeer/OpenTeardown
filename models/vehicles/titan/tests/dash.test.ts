@@ -84,12 +84,12 @@ test('the tell-tales: parked, then lamps, locks and front drive, then the key of
 test('the screen says the gear, what is chosen and what to know', () => {
   const { truck, driver } = parked()
   run(truck, driver, 0.1)
-  assert.deepEqual(screenLines(truck), { gear: 'N', chosen: 'LOW L', note: 'PARKED', warn: false })
+  assert.deepEqual(screenLines(truck), { gear: 'N', chosen: 'LOW D', note: 'PARKED', warn: false })
   driver.toggleRange(truck)
   driver.toggleSplit()
   driver.togglePark()
   run(truck, driver, 1)
-  assert.equal(screenLines(truck)?.chosen, 'HIGH H')
+  assert.equal(screenLines(truck)?.chosen, 'HIGH OD')
   assert.equal(screenLines(truck)?.note, '')
 })
 
