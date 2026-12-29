@@ -77,7 +77,7 @@ test('shift times (good driver, Real): range 0.4 ± 0.1 s; split 0.2 ± 0.05 s; 
   assert.equal(mains.length, 16)
   for (const l of mains) {
     const t = l.end - l.start
-    // 0.95, not 1.0, since the published ratios: 7OD to 8D is a step of 1.160 (was 1.169), so its revs have less to fall.
+    // 0.95, not 1.0, since the published ratios: 7H to 8L is a step of 1.160 (was 1.169), so its revs have less to fall.
     assert.ok(t >= 0.95 && t <= 1.8, `double clutch ${l.from} → ${l.to}: ${t.toFixed(2)} s`)
   }
 })

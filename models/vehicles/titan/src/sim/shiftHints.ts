@@ -45,7 +45,7 @@ export function shiftHint(t: Truck, split: number = t.controls.split): string {
   if (box.neutral) {
     if (c.range === 0 && box.rangeTooFast) return `Too fast for LOW range: select HIGH range, or slow to ${Math.floor(lowRangeKmh(box.split.actual))} km/h`
     if (t.shifter.heading !== 0 || v < -0.5) return ''
-    if (v < 0.5) return c.range ? 'Select LOW range to pull away' : 'Clutch down, lever to LO or 1, clutch up'
+    if (v < 0.5) return c.range ? 'Select LOW range to pull away' : 'Clutch down, lever to L or 1, clutch up'
     // The lowest whole gear that does not race the engine at this speed.
     let g = 1
     while (g < 17 && rpmAt(g + c.split, v) > 1500) g += 2
@@ -54,7 +54,7 @@ export function shiftHint(t: Truck, split: number = t.controls.split): string {
     return `Clutch down, then ${gearName(g + c.split)}`
   }
   if (!box.main.engaged || box.split.shifting) return ''
-  if (split === 0 && splitTooFast(t)) return 'Too fast to split down: slow down, or put the splitter back to OVERDRIVE'
+  if (split === 0 && splitTooFast(t)) return 'Too fast to split down: slow down, or put the splitter back to H'
   if (split !== box.split.actual) return c.throttle > 0.02 ? 'Release throttle to split gear' : 'Touch the accelerator and release it to split gear'
   const g = box.gear
   if (g <= 0 || c.clutch > 0.5) return ''
@@ -64,11 +64,11 @@ export function shiftHint(t: Truck, split: number = t.controls.split): string {
   if (Math.min(rpm, rpmAt(g, v)) > H.up && c.brake < 0.05 && g < 18) {
     if (s.main === 5 && s.range === 0) {
       const to = gearName(gearNumber(2, 1, c.split))
-      return c.range ? `Shift up to ${to}` : `Select HIGH range${c.split ? ' and DIRECT' : ''}, then shift up to 5D`
+      return c.range ? `Shift up to ${to}` : `Select HIGH range${c.split ? ' and splitter L' : ''}, then shift up to 5L`
     }
     if (c.range !== s.range) return 'Put the range switch back to LOW'
     if (g + 2 <= 18 && rpmAt(g + 2, v) >= H.land) return `Shift up to ${gearName(g + 2)}`
-    return s.split ? `Select DIRECT, then shift up to ${gearName(g + 1)}` : 'Select OVERDRIVE and release throttle to split up'
+    return s.split ? `Set the splitter to L, then shift up to ${gearName(g + 1)}` : 'Set the splitter to H and release throttle to split up'
   }
   if (v > 1 && g > 1 && (rpm < H.low || (rpm < H.down && c.throttle > 0.2))) {
     if (s.main === 2 && s.range === 1) {
@@ -76,7 +76,7 @@ export function shiftHint(t: Truck, split: number = t.controls.split): string {
     }
     if (c.range !== s.range) return 'Put the range switch back to HIGH'
     if (g > 2 && rpmAt(g - 2, v) <= H.most) return `Shift down to ${gearName(g - 2)}`
-    return s.split ? 'Select DIRECT and release throttle to split down' : `Select OVERDRIVE, then shift down to ${gearName(g - 1)}`
+    return s.split ? 'Set the splitter to L and release throttle to split down' : `Set the splitter to H, then shift down to ${gearName(g - 1)}`
   }
   return ''
 }

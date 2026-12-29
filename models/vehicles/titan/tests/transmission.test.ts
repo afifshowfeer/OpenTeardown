@@ -229,5 +229,5 @@ test('the last shift is told in a line: from, to, how, how far apart, how long',
   truck.controls.throttle = 0
   truck.controls.split = 1
   run(1)
-  assert.match(shiftVerdict(truck.shifts), /^6D → 6OD · split.* · clean · \d\.\d s$/i)
+  assert.match(shiftVerdict(truck.shifts), /^6L → 6H · split.* · clean · \d\.\d s$/i)
 })

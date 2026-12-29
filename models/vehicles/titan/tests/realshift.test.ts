@@ -61,7 +61,7 @@ for (const ballast of [0, 2] as const) {
       assert.ok(run(1.6, () => gear() === want), `${want}: in ${gear()} (${driver.note})`)
       driver.keys.throttle = true
     }
-    change(1, '1D')
+    change(1, '1L')
     run(4)
     assert.ok(truck.speedKmh > 3, `away at ${truck.speedKmh.toFixed(1)} km/h`)
     for (let g = 2; g <= 8; g++) {
@@ -70,10 +70,10 @@ for (const ballast of [0, 2] as const) {
         // HIGH preselected while still pulling in 4: the box stays in LOW until the lever passes neutral.
         driver.toggleRange(truck)
         run(0.5)
-        assert.equal(gear(), '4D')
+        assert.equal(gear(), '4L')
         assert.equal(truck.gearbox.range.actual, 0)
       }
-      change(1, `${g}D`)
+      change(1, `${g}L`)
       assert.ok(truck.engine.running, `running in ${g}`)
     }
     run(2)
@@ -83,7 +83,7 @@ for (const ballast of [0, 2] as const) {
       run(60, () => truck.engine.rpm < 1000)
       driver.keys.brake = false
       if (g === 4) driver.toggleRange(truck)
-      change(-1, `${g}D`)
+      change(-1, `${g}L`)
       driver.keys.throttle = false
       run(1.2)
       assert.ok(truck.engine.running, `running in ${g}`)
@@ -103,13 +103,13 @@ test('Realistic: from 4 up and from 5 down the range must be preselected; + and 
   assert.equal(a.driver.hand.force, 0)
   a.driver.toggleRange(a.truck)
   a.driver.shift(1, a.truck)
-  assert.ok(a.run(1.8, () => a.gear() === '5D'), a.gear())
+  assert.ok(a.run(1.8, () => a.gear() === '5L'), a.gear())
   a.run(0.2)
   a.driver.shift(-1, a.truck)
   assert.match(a.driver.note, /Select LOW range first/)
   a.driver.toggleRange(a.truck)
   a.driver.shift(-1, a.truck)
-  assert.ok(a.run(1.8, () => a.gear() === '4D'), a.gear())
+  assert.ok(a.run(1.8, () => a.gear() === '4L'), a.gear())
   // Preselected too early, + does not jump from 2 to 7.
   const b = rig({ gear: 5, kmh: 12 })
   b.driver.keys.clutch = true
@@ -120,14 +120,14 @@ test('Realistic: from 4 up and from 5 down the range must be preselected; + and 
   assert.equal(b.driver.hand.force, 0)
 })
 
-test('Realistic: 4OD to 5D as drivers do it: HIGH and DIRECT preselected in gear, then clutch, lever, clutch', () => {
+test('Realistic: 4H to 5L as drivers do it: HIGH and L preselected in gear, then clutch, lever, clutch', () => {
   const { truck, driver, run, gear, seen } = rig({ gear: 10, kmh: 26 })
   driver.keys.throttle = true
   run(1)
   driver.toggleRange(truck)
   driver.toggleSplit()
   run(0.6)
-  assert.equal(gear(), '4OD', 'pulling, both wait')
+  assert.equal(gear(), '4H', 'pulling, both wait')
   assert.equal(truck.gearbox.range.actual, 0)
   driver.keys.throttle = false
   driver.keys.clutch = true
@@ -135,7 +135,7 @@ test('Realistic: 4OD to 5D as drivers do it: HIGH and DIRECT preselected in gear
   driver.slot(2, truck)
   run(0.2)
   driver.keys.clutch = false
-  assert.ok(run(2, () => gear() === '5D'), gear())
+  assert.ok(run(2, () => gear() === '5L'), gear())
   assert.equal(seen.events & GRINDS, 0)
 })
 
@@ -168,7 +168,7 @@ test('Realistic: a split down past what the engine can turn is held back, and go
   const { truck, driver, run, gear } = rig({ gear: 14, kmh: 57 })
   driver.toggleSplit()
   run(1)
-  assert.equal(gear(), '6OD')
+  assert.equal(gear(), '6H')
   assert.match(shiftHint(truck), /Too fast to split down/)
   driver.keys.brake = true
   assert.ok(run(10, () => truck.speedKmh < 40))
@@ -176,7 +176,7 @@ test('Realistic: a split down past what the engine can turn is held back, and go
   driver.touch.throttle = 0.2
   run(0.3)
   driver.touch.throttle = 0
-  assert.ok(run(2, () => gear() === '6D'), gear())
+  assert.ok(run(2, () => gear() === '6L'), gear())
 })
 
 test('Realistic: a downshift matches the engine by itself: no blip from the driver, and the clutch comes up to equal speeds', () => {
@@ -186,7 +186,7 @@ test('Realistic: a downshift matches the engine by itself: no blip from the driv
   driver.keys.clutch = true
   run(0.15)
   driver.shift(-1, truck)
-  assert.ok(run(1.5, () => gear() === '6D'), gear())
+  assert.ok(run(1.5, () => gear() === '6L'), gear())
   run(0.45)
   const want = truck.gearbox.input * 30 / Math.PI
   assert.ok(want > before + 250, `${want.toFixed(0)} from ${before.toFixed(0)} rpm`)
@@ -214,7 +214,7 @@ test('Realistic: with the clutch up a gear is not asked for, but said why; force
   driver.keys.clutch = true
   run(0.3)
   driver.drag(0, -1, true)
-  assert.ok(run(1.5, () => gear() === '2D'), gear())
+  assert.ok(run(1.5, () => gear() === '2L'), gear())
 })
 
 test('Realistic: a slot far too low for the speed is not gone for; dragged there it is refused; the next one goes in', () => {
@@ -222,8 +222,8 @@ test('Realistic: a slot far too low for the speed is not gone for; dragged there
   driver.keys.clutch = true
   run(0.2)
   driver.slot(2, truck)
-  assert.match(driver.note, /Too fast for 5D/)
-  assert.equal(gear(), '6D', 'still in gear, not left in neutral')
+  assert.match(driver.note, /Too fast for 5L/)
+  assert.equal(gear(), '6L', 'still in gear, not left in neutral')
   driver.drag(0, 0, true)
   run(0.3)
   driver.drag(0, 1, true)
@@ -232,13 +232,13 @@ test('Realistic: a slot far too low for the speed is not gone for; dragged there
   assert.ok(truck.gearbox.neutral)
   driver.drag(0, 0, false)
   driver.slot(3, truck)
-  assert.ok(run(1.6, () => gear() === '6D'), gear())
+  assert.ok(run(1.6, () => gear() === '6L'), gear())
   // And one far too high goes in, with a word.
   const b = rig({ gear: 11, kmh: 20 })
   b.driver.keys.clutch = true
   b.run(0.2)
   b.driver.slot(5, b.truck)
-  assert.match(b.driver.note, /8D is too high/)
+  assert.match(b.driver.note, /8L is too high/)
 })
 
 test('Realistic: + twice is two gears; rolling in neutral + finds the slot for the speed; reverse at rest, and + is first again', () => {
@@ -247,7 +247,7 @@ test('Realistic: + twice is two gears; rolling in neutral + finds the slot for t
   a.run(0.1)
   a.driver.shift(1, a.truck)
   a.driver.shift(1, a.truck)
-  assert.ok(a.run(1.6, () => a.gear() === '4D'), a.gear())
+  assert.ok(a.run(1.6, () => a.gear() === '4L'), a.gear())
   a.run(0.1)
   a.driver.slot(0, a.truck)
   a.run(0.5)
@@ -258,9 +258,9 @@ test('Realistic: + twice is two gears; rolling in neutral + finds the slot for t
   b.driver.keys.clutch = true
   b.run(0.2)
   b.driver.slot(MAIN_R, b.truck)
-  assert.ok(b.run(1.6, () => b.gear() === 'RD'), b.gear())
+  assert.ok(b.run(1.6, () => b.gear() === 'RL'), b.gear())
   b.driver.shift(1, b.truck)
-  assert.ok(b.run(1.6, () => b.gear() === '1D'), b.gear())
+  assert.ok(b.run(1.6, () => b.gear() === '1L'), b.gear())
 })
 
 test('LOW range asked for too fast is held back at every level, in neutral, until the speed or the switch allows it', () => {
@@ -290,7 +290,7 @@ test('LOW range asked for too fast is held back at every level, in neutral, unti
 test('the hints at Realistic: pulling away, up, HIGH range, down, LOW range; none at Ultra Realistic', () => {
   const still = rig()
   still.run(0.1)
-  assert.match(shiftHint(still.truck), /lever to LO or 1/)
+  assert.match(shiftHint(still.truck), /lever to L or 1/)
   const at = (gear: number, kmh: number, throttle: boolean, assist: number = Assist.real, prepare?: (d: Driver) => void) => {
     const r = rig({ gear, kmh, assist })
     r.driver.keys.throttle = throttle
@@ -298,11 +298,11 @@ test('the hints at Realistic: pulling away, up, HIGH range, down, LOW range; non
     r.run(0.15)
     return shiftHint(r.truck)
   }
-  assert.equal(at(5, 11, true), 'Shift up to 3D')
-  assert.equal(at(9, 21, true), 'Select HIGH range, then shift up to 5D')
-  assert.equal(at(10, 25, true), 'Select HIGH range and DIRECT, then shift up to 5D')
-  assert.equal(at(9, 21, true, Assist.real, (d) => d.toggleRange()), 'Shift up to 5D')
-  assert.equal(at(13, 17, true), 'Shift down to 5D')
+  assert.equal(at(5, 11, true), 'Shift up to 3L')
+  assert.equal(at(9, 21, true), 'Select HIGH range, then shift up to 5L')
+  assert.equal(at(10, 25, true), 'Select HIGH range and splitter L, then shift up to 5L')
+  assert.equal(at(9, 21, true, Assist.real, (d) => d.toggleRange()), 'Shift up to 5L')
+  assert.equal(at(13, 17, true), 'Shift down to 5L')
   assert.equal(at(11, 12, true), 'Select LOW range, then shift down to 4')
   assert.equal(at(13, 30, true), '', 'in the green band: nothing to say')
   for (const [g, v] of [[5, 11], [9, 21], [13, 17]]) assert.equal(at(g, v, true, Assist.ultra), '')
@@ -316,7 +316,7 @@ test('Ultra Realistic: the same clutch, gear, clutch is still refused by the bar
   run(0.3)
   driver.keys.clutch = false
   run(1)
-  assert.notEqual(gear(), '4D')
+  assert.notEqual(gear(), '4L')
   assert.ok(seen.events & ((1 << GearEvent.refused) | (1 << GearEvent.knock)))
   assert.ok(truck.gearbox.wear(5) > 0, '4/8\'s teeth')
   assert.equal(truck.gearbox.wear(4), 0, 'only the gear tried')

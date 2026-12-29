@@ -337,7 +337,7 @@ export type Split = 'lo' | 'hi'
 
 /**
  * The overall ratios are those published for the Eaton Fuller RTLO-18918B and its 18-speed family (brochure TRSL0250; docs/SPEC.md),
- * the same at every help level: 14.40 and 12.29 in LO; 8.56 / 7.30, 6.05 / 5.16, 4.38 / 3.74, 3.20 / 2.73 in 1 to 4; 2.29 / 1.95,
+ * the same at every help level: 14.40 and 12.29 in L; 8.56 / 7.30, 6.05 / 5.16, 4.38 / 3.74, 3.20 / 2.73 in 1 to 4; 2.29 / 1.95,
  * 1.62 / 1.38, 1.17 / 1.00, 0.86 / 0.73 in 5 to 8; reverse 15.06 / 12.85 and 4.03 / 3.43. The sections below multiply out to
  * every one of them within 0.6 % (tests/spec.test.ts; the published ones are rounded).
  */

@@ -205,8 +205,8 @@ Three sections in a row, each a dog clutch (section 3.3):
 - **Range, synchronised, air-shifted:** low 3.74, high 1.00. Low range gives L and 1 to 4; high range turns 1 to 4 into 5 to 8.
 - **Splitter, air-shifted, dog clutch:** low (direct) 1.00, high (overdrive) 0.8525 (a 17 % step).
 
-The screen, the switches and the messages name gears as drivers do (since 2026-12-29): LO, LO-OD, 1D, 1OD … 8D, 8OD; D is direct (lo below),
-OD overdrive (hi).
+The screen, the switches and the messages name gears LL, LH, 1L, 1H … 8L, 8H: the second letter is the splitter's side, L (direct, lo below)
+or H (overdrive, hi). At the user's word; D and OD were tried on 2026-12-29 and taken out the same day.
 
 | Gear (1 to 18) | Lever, range, split | Ratio | km/h at 1,800 rpm |
 |---|---|---|---|
@@ -1367,7 +1367,7 @@ DriveReadouts), `styles.css`, `docs/drive/drive.mjs` (drives it in a headless Ch
 
 **Touch** (the two thumbs). Left thumb: the steering bar (slide; let go and it centres), with the clutch bar beside it at Real (slide
 down; it stays where left; its top and bottom tenth count as fully up and down). Right thumb: the H gate, with the range switch (LOW/HIGH) and
-the splitter button (DIR/OD) above it. A press on them that moves more than 8 px becomes a drag of the lever. Beside the gate: + and −
+the splitter button (L/H) above it. A press on them that moves more than 8 px becomes a drag of the lever. Beside the gate: + and −
 (not at Ultra Realistic), brake and accelerator (higher on the pad is harder). Everything else (spring brakes, stalk, locks, front drive, hand
 throttle, lamps, horn, key) is behind one **Switches** button; on a phone held sideways that panel is in two columns. With a mouse: the gate
 and + / − bottom right, Switches and Mouse pedals bottom left.

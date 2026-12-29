@@ -40,7 +40,7 @@ export function GearboxReadouts() {
         <table className="tk-table">
           <tbody>
             <tr><th>Main box</th><td>{r.engaged ? `in ${slotName(r.main, r.range)}` : 'neutral'}</td><th>Lever</th><td>{r.leverX.toFixed(2)}, {r.leverY.toFixed(2)}</td></tr>
-            <tr><th>Splitter</th><td>{r.splitShifting ? 'moving' : r.split ? 'overdrive' : 'direct'}</td><th>Range</th><td>{r.rangeShifting ? 'moving' : r.range ? 'high' : 'low'}</td></tr>
+            <tr><th>Splitter</th><td>{r.splitShifting ? 'moving' : r.split ? 'H' : 'L'}</td><th>Range</th><td>{r.rangeShifting ? 'moving' : r.range ? 'high' : 'low'}</td></tr>
           </tbody>
         </table>
         <p className="muted">The main box has no synchronisers of its own (at Realistic the matching is done for you): its collar goes in only when the speeds across its teeth nearly match (within {r.drive.window} rpm). The splitter and range shift by air when they can.</p>

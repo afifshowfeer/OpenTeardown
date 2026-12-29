@@ -12,7 +12,7 @@ import { useLive } from './useLive.ts'
 
 /**
  * The truck's dashboard over the road (TRUCK.md phase 9 step 3): the rev counter with its green band, the speed, the gear
- * in Roadranger notation (LO, LO-OD, 1D … 8OD, N), the range and the splitter (preselected shown apart from engaged), what the
+ * (LL, LH, 1L … 8H, N), the range and the splitter (preselected shown apart from engaged), what the
  * transmission is doing (transmission.ts), the clutch pedal, the two air gauges, boost, the engine brake's stage, the lock lamps, the front drive lamp, the low air lamp (its buzzer is in scene/truckSound.ts), the
  * spring brake lamp and ABS. On a phone the same, smaller. Read from the truck every frame and written straight into the
  * page (no React render per frame).
@@ -93,8 +93,8 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
       const r = box.range.actual, rp = d.range, s = box.split.actual, sp = t.controls.assist === Assist.automatic ? d.split : t.controls.split
       range.textContent = r ? 'HIGH' : 'LOW'
       range.dataset.pre = rp !== r ? (rp ? '▸ HIGH' : '▸ LOW') : ''
-      split.textContent = s ? 'OVERDRIVE' : 'DIRECT'
-      split.dataset.pre = sp !== s ? (sp ? '▸ OVERDRIVE' : '▸ DIRECT') : ''
+      split.textContent = s ? 'H' : 'L'
+      split.dataset.pre = sp !== s ? (sp ? '▸ H' : '▸ L') : ''
       const now = transmission(t)
       const text = transText(now)
       if (state.textContent !== text) {
@@ -170,7 +170,7 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
         <div className="tk-gear" aria-label="Gear"><b>N</b>
           <span className="tk-gearline">
             <span className="tk-range" title="Range: engaged (▸ preselected)">LOW</span>
-            <span className="tk-split" title="Splitter: engaged (▸ preselected)">DIRECT</span></span>
+            <span className="tk-split" title="Splitter: engaged (▸ preselected)">L</span></span>
         </div>
         <span className="tk-state" title="Transmission">Neutral</span>
         <div className="tk-match" title={`Match meter: speed across the teeth of the gear the lever heads for (in within ${MATCH_WINDOW} rpm)`}>

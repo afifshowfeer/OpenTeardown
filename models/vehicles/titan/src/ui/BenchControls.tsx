@@ -68,11 +68,11 @@ export function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boole
       { id: 'slot2', label: 'Lever to 2/6', keys: ['Digit2'], press: slot(3) },
       { id: 'slot3', label: 'Lever to 3/7', keys: ['Digit3'], press: slot(4) },
       { id: 'slot4', label: 'Lever to 4/8', keys: ['Digit4'], press: slot(5) },
-      { id: 'slotL', label: 'Lever to LO, the crawler', keys: ['Digit5'], press: slot(MAIN_L) },
+      { id: 'slotL', label: 'Lever to L, the crawler', keys: ['Digit5'], press: slot(MAIN_L) },
       { id: 'slotR', label: 'Lever to R, reverse', keys: ['KeyR'], press: slot(MAIN_R) },
       { id: 'neutral', label: 'Lever to neutral', keys: ['KeyN', 'Digit0'], press: slot(0) },
       { id: 'range', label: 'Range switch: LOW or HIGH', keys: ['KeyZ'], press: () => dr()?.toggleRange(truck()) },
-      { id: 'split', label: 'Splitter button: DIRECT or OVERDRIVE', keys: ['KeyX'], press: () => dr()?.toggleSplit() },
+      { id: 'split', label: 'Splitter button: L or H', keys: ['KeyX'], press: () => dr()?.toggleSplit() },
     )
   }
   if (which.locks) {
