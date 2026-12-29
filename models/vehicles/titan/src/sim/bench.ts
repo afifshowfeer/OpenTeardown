@@ -16,7 +16,7 @@ import { ASPHALT, type Ground, type Solid, type SurfaceGrip } from '@openteardow
 import { Assist } from './assists.ts'
 import { BODY_STEP, WHEELS } from './contracts.ts'
 import { Driver, stepsFor } from './driveHand.ts'
-import { GearEvent } from './gearbox.ts'
+import { gearNews } from './gearbox.ts'
 import { Truck } from './truck.ts'
 import type { SoundEvents } from './truckSound.ts'
 
@@ -182,9 +182,9 @@ export class Bench {
     for (let k = 0; k < n; k++) {
       t.step(this.ground)
       this.sounds?.take(t)
-      const g = t.gearbox.event
+      const g = gearNews(t.gearEvents)
       // The collars' clunks are no news; a word is.
-      if (g && g < GearEvent.collarIn) e.gear = g
+      if (g) e.gear = g
       if (t.air.event) e.air = t.air.event
       if (t.brakes.event) e.brake = t.brakes.event
       if (t.driveline.event) e.drive = t.driveline.event

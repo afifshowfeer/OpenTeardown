@@ -3,7 +3,7 @@ import { benchView, type BenchOptions } from './benchStore.ts'
 
 /**
  * The truck's working views' stores (TRUCK.md phase 11): how each starts its truck. *Provisional* choices: the Gearbox view
- * at Real (the lever, clutch, range and splitter yours, so a double clutch can be tried), rolling free on its road with the
+ * at Ultra Realistic (the lever, clutch, range and splitter yours, so a double clutch can be tried), rolling free on its road with the
  * spring brakes off; the Driveline view at Helped in neutral, front drive in; Air and brakes parked with the engine running;
  * the Engine view as the Driveline's; the Steering view standing with the engine idling; Suspension crawling over the twist ramp, front drive in.
  */
@@ -35,7 +35,7 @@ export const steeringView = benchView<SteeringLook>({
 
 export const gearboxView = benchView<GearboxLook>({
   look: 'all',
-  options: { ...base, assist: Assist.real },
+  options: { ...base, assist: Assist.ultra },
   setup: (o) => ({ assist: o.assist, gear: 0, parked: false, ballast: o.ballast }),
 })
 

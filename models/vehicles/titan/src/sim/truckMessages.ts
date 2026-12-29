@@ -5,7 +5,8 @@
  */
 
 import { ENGINE_MESSAGES, EngineEvent } from './engine.ts'
-import { GEAR_MESSAGES } from './gearbox.ts'
+import { Assist } from './assists.ts'
+import { GEAR_MESSAGES, gearNews, ULTRA_GEAR_MESSAGES } from './gearbox.ts'
 import { AIR_MESSAGES } from './air.ts'
 import { BRAKE_MESSAGES } from './brakes.ts'
 import { CLUTCH_MESSAGES } from './clutch.ts'
@@ -27,7 +28,7 @@ export class TruckMessages {
       const text = ev ? table[ev] : undefined
       if (text) say(text)
     }
-    m(GEAR_MESSAGES, t.gearbox.event)
+    m(t.drive.assist === Assist.ultra ? ULTRA_GEAR_MESSAGES : GEAR_MESSAGES, gearNews(t.gearEvents))
     m(AIR_MESSAGES, t.air.event)
     m(BRAKE_MESSAGES, t.brakes.event)
     m(CLUTCH_MESSAGES, t.clutch.event)

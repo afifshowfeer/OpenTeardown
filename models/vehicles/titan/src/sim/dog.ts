@@ -9,6 +9,9 @@
  *   the lever has been back to neutral. The window has `hysteresis` so a grind at the edge does not flicker into refusals.
  * - A gear the gearbox's rules forbid (the range interlock, L in high range, reverse on the move) is blocked: the lever is
  *   held at the gate and the collar goes in once the block lifts.
+ * - Worn teeth (`narrow`, gearbox.ts) go in and grind within narrower windows.
+ * - With a synchroniser (`syncFor`, the help level Realistic only) it never grinds: held at the teeth while the gearbox's cone brings
+ *   the speeds together, it slides in within `synchro.window`, and is refused if that takes longer than `syncFor`.
  * - Coming out, the teeth hold while they carry more than `hold` N·m (at the input): "stuck in gear".
  *
  * **Synchronised collar** (the range and the splitter): pushed by air when it may move (no torque through it, enough air).
@@ -47,7 +50,7 @@ const PHASE = 0
 const GEAR = 1
 const TIMER = 2
 const KNOCK = 3
-/** The gear a refusal or a block was for (no new try until the lever leaves it), and the stuck latch. */
+/** The gear a refusal or a block was for (no new try until the lever leaves it), and how long the teeth have held a pull, s. */
 const LATCH = 4
 const STUCK = 5
 /** Set while a block is being reported, so it is reported once per attempt. */
@@ -72,6 +75,8 @@ export class Dog {
   /** The gear engaged, or being tried; 0 none. */
   get gear() { return this.s[GEAR] }
   get engaged() { return this.s[PHASE] === DogPhase.engaged }
+  /** At the teeth of a gear, not yet in: a synchroniser's cone works here. */
+  get atTeeth() { return this.s[PHASE] === DogPhase.moving && this.s[TIMER] >= GEARBOX.dog.travel }
   /** Fully out of every gear: the main box is in neutral. */
   get out() { return this.s[PHASE] === DogPhase.out }
   /** Puts it in a gear at once (a test's or a drive's start). */
@@ -83,20 +88,23 @@ export class Dog {
   /**
    * One step. `want`: the gear the lever pushes towards (0: neutral, the lever pulled out). `delta`: speed across the teeth
    * of `want`'s gear, rpm. `torque`: what the collar carries now, N·m at the input. `blocked`: the gearbox's rules forbid
-   * `want` now. Returns a CollarAction.
+   * `want` now. `syncFor`: how long a synchroniser may take, s; 0 without one. `narrow`: the share worn teeth take off the
+   * windows. Returns a CollarAction.
    */
-  step(h: number, want: number, delta: number, torque: number, blocked: boolean): number {
+  step(h: number, want: number, delta: number, torque: number, blocked: boolean, syncFor = 0, narrow = 0): number {
     const s = this.s
     const d = GEARBOX.dog
+    const clean = d.clean * (1 - narrow), grind = d.grind * (1 - narrow)
     if (s[PHASE] === DogPhase.engaged) {
       if (want === s[GEAR]) {
         s[STUCK] = 0
         return CollarAction.none
       }
       if (Math.abs(torque) > GEARBOX.holdTorque) {
-        if (s[STUCK]) return CollarAction.none
-        s[STUCK] = 1
-        return CollarAction.stuck
+        // Told once it has held a while: a moment of it, while the shafts let go, is part of a good shift.
+        const before = s[STUCK]
+        s[STUCK] += h
+        return before < d.stuckAfter && s[STUCK] >= d.stuckAfter ? CollarAction.stuck : CollarAction.none
       }
       s[STUCK] = 0
       s[PHASE] = DogPhase.out
@@ -125,8 +133,12 @@ export class Dog {
     if (s[PHASE] === DogPhase.moving) {
       s[TIMER] += h
       if (s[TIMER] < d.travel) return CollarAction.none
-      if (delta < d.clean) return this.engage()
-      if (delta <= d.grind) {
+      if (syncFor > 0) {
+        if (delta < GEARBOX.synchro.window) return this.engage()
+        return s[TIMER] > syncFor ? this.refuse(want) : CollarAction.none
+      }
+      if (delta < clean) return this.engage()
+      if (delta <= grind) {
         s[PHASE] = DogPhase.grinding
         s[KNOCK] = 0
         return CollarAction.knock
@@ -134,8 +146,8 @@ export class Dog {
       return this.refuse(want)
     }
     // Grinding.
-    if (delta < d.clean) return this.engage()
-    if (delta > d.grind + d.hysteresis) return this.refuse(want)
+    if (delta < clean) return this.engage()
+    if (delta > grind + d.hysteresis) return this.refuse(want)
     s[KNOCK] += h
     if (s[KNOCK] >= d.knockEvery) {
       s[KNOCK] = 0

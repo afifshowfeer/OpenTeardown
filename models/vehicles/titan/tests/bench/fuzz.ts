@@ -14,7 +14,7 @@
  *
  * Writes <out>/summary.json, events.json and report.md. Default out: docs/fuzz/<date>. Not the car's: no recordings (the
  * truck's bug recorder comes with its test drive, phase 9) and no map (the car's island map is not among the borrowed entry
- * points); Real is left out (the pilot needs the assist's clutch).
+ * points); Real and Ultra Realistic are left out (the pilot needs the assist's clutch).
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'

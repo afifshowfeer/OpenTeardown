@@ -8,7 +8,9 @@
  *   it there, pushing, until that gear is in, as a driver's hand does; then lets go (the detent holds it). Neutral pulls it
  *   out. Dragging the knob on the screen moves the hand itself. At Helped, + / − picks the next gear of the 18 and sets the
  *   lever, switch and button for it (the assist works the clutch and revs); at Automatic the lever is the selector and + / −
- *   asks the gearbox for one up or down (assists.ts).
+ *   asks the gearbox for one up or down (assists.ts). At Realistic a gear is asked for with the clutch down: + / − takes the
+ *   lever to the next slot of the pattern, across the range only once the driver has preselected it (5 from 4 needs HIGH), and a
+ *   clutch key let go early waits for the gear to be in. At Ultra Realistic the lever, switch and button are all the driver's.
  * - **Switches:** the range switch, splitter button, engine brake stalk, spring brake valve, lock switch, front drive switch,
  *   hand throttle, key, horn and lamps are latched here and copied into the controls each frame.
  *
@@ -16,11 +18,12 @@
  */
 
 import { BODY_STEP, type Controls } from './contracts.ts'
-import { Assist } from './assists.ts'
-import { MAIN_L, MAIN_R } from './gearbox.ts'
+import { Assist, rpmAt } from './assists.ts'
+import { gearNumber, MAIN_L, MAIN_R } from './gearbox.ts'
 import { HEAD_BITS, HEAD_SWITCH, headAt, LAMP } from './lamps.ts'
 import { selection, slotTarget } from './shifter.ts'
 import type { Truck } from './truck.ts'
+import { GEARBOX } from '../spec.ts'
 
 /** Rates for keys, per second: the accelerator and brake go down and come up, the clutch, the steering wheel. *Provisional.* */
 export const RATES = {
@@ -40,6 +43,13 @@ export const HAND_THROTTLE = { lowest: 800, step: 100, highest: 1600 }
 
 /** How long a slot key keeps the hand pushing for a gear that will not go in, s (then it lets go). *Provisional.* */
 export const HAND_PATIENCE = 4
+/** The same at Realistic, where a gear goes in at once or not at all, s. *Provisional.* */
+const REAL_PATIENCE = 1.8
+/** At Realistic a gear is asked for with the clutch pedal at least this far down (past the bite). */
+const REAL_CLUTCH = 0.5
+/** At Realistic, + from neutral while rolling faster than this, m/s, picks the slot for the speed: the lowest gear of the range
+ *  chosen under these revs; a gear asked for that would turn the engine slower than `lug` rpm is too high to pull. */
+const REAL_ROLLING = { speed: 1.5, rpm: 1500, lug: 650 }
 
 /** How long one press of the start button keeps the key at start, s (the engine fires after about a second). */
 export const CRANK_PATIENCE = 6
@@ -86,21 +96,22 @@ export const newSwitches = (assist: number = Assist.helped): Switches => ({
   antiStall: 0, assist,
 })
 
-/** What a slot of the lever gives with the range switch low (0) or high (1): N, L, R, 1 to 4 or 5 to 8. */
+/** What a slot of the lever gives with the range switch low (0) or high (1): N, LO, R, 1 to 4 or 5 to 8. */
 export function slotName(main: number, range: number) {
-  if (main === MAIN_L) return 'L'
+  if (main === MAIN_L) return 'LO'
   if (main === MAIN_R) return 'R'
   return main >= 2 && main <= 5 ? String(main - 1 + (range ? 4 : 0)) : 'N'
 }
 
 /**
- * A gear as drivers say it (TRUCK_REVAMP.md 4.3): LL, LH, 1L, 1H … 8L, 8H for 1 to 18; RL, RH for reverse, and R2L, R2H for
- * the two reverse gears of the high range; N for none.
+ * A gear in Roadranger notation, D for direct and OD for overdrive: LO, LO-OD, 1D, 1OD … 8D, 8OD for 1 to 18; RD, ROD for
+ * reverse, and R2D, R2OD for the two reverse gears of the high range; N for none.
  */
 export function gearName(gear: number) {
   if (gear === 0) return 'N'
   const s = selection(gear)
-  return `${slotName(s.main, s.range)}${gear < 0 && s.range ? '2' : ''}${s.split ? 'H' : 'L'}`
+  if (s.main === MAIN_L) return s.split ? 'LO-OD' : 'LO'
+  return `${slotName(s.main, s.range)}${gear < 0 && s.range ? '2' : ''}${s.split ? 'OD' : 'D'}`
 }
 /** The same with its number among the 18, for the readouts. */
 export const gearText = (gear: number) => (gear > 0 ? `${gearName(gear)} (${gear} of 18)` : gearName(gear))
@@ -166,12 +177,65 @@ export class Driver {
       Object.assign(h, { x: p.x, y: p.y, force: 1, slot: main, wish: 0, time: 0 })
       return
     }
+    if (this.sw.assist === Assist.real && main !== 0 && !(this.clutchDown() && this.fitsSpeed(main, truck))) return
     const t = slotTarget(main)
     Object.assign(h, { x: t.x, y: t.y, force: 1, slot: main, wish: 0, time: 0 })
-    void truck
   }
 
-  /** + / −: one gear up or down. At Helped the next of the 18 (lever, switch and button set for it); at Automatic the box's. */
+  /** At Realistic: a slot whose gear would overspeed the engine is not gone for (it would be refused, and the truck left in neutral); one far too high is, with a word. */
+  private fitsSpeed(main: number, truck: Truck) {
+    if (main === MAIN_R || truck.speed < REAL_ROLLING.speed) return true
+    const g = gearNumber(main, this.sw.range, this.sw.split), rpm = rpmAt(g, truck.speed)
+    if (rpm > GEARBOX.synchro.maxInput) {
+      this.note = `Too fast for ${gearName(g)}: slow down first, or pick a higher gear.`
+      return false
+    }
+    if (rpm < REAL_ROLLING.lug) this.note = `${gearName(g)} is too high for this speed: the engine will labour. Pick a lower gear.`
+    return true
+  }
+
+  /** At Realistic: the clutch is down (its key counts as soon as it is pressed), or a word that it must be. */
+  private clutchDown() {
+    if (this.keys.clutch || Math.max(this.kClutch, this.pad.clutch, this.touch.clutch) >= REAL_CLUTCH) return true
+    this.note = 'Clutch down first (hold Shift, LB or the clutch strip), then the gear, then let the clutch up.'
+    return false
+  }
+
+  /**
+   * At Realistic, + / −: the lever to the next slot (LO, 1 to 4; 5 to 8 in high range). The range switch and splitter button are
+   * the driver's: from 4 up, HIGH must be preselected, from 5 down, LOW. From neutral 1 (5), or rolling the slot for the speed.
+   */
+  private realShift(dir: 1 | -1, truck: Truck) {
+    if (!this.clutchDown()) return
+    const box = truck.gearbox, h = this.hand, high = this.sw.range === 1
+    // A slot the hand is already on its way to counts as in, so + twice is two gears.
+    const going = h.force > 0 && h.slot > 0
+    const main = going ? h.slot : box.main.engaged ? box.main.gear : 0
+    if (main === MAIN_R || main === 0) {
+      if (dir < 0) return
+      let next = 2
+      if (truck.speed > REAL_ROLLING.speed) {
+        while (next < 5 && rpmAt(gearNumber(next, this.sw.range, this.sw.split), truck.speed) > REAL_ROLLING.rpm) next++
+      }
+      this.slot(next, truck)
+      return
+    }
+    const inHigh = going ? high : box.range.actual === 1
+    // The collar numbers run on: 1 LO, 2 to 5 the slots 1/5 to 4/8.
+    if (dir > 0 && main === 5) {
+      if (inHigh) return
+      if (!high) this.note = 'Select HIGH range first, then shift up: 5 is in the same slot as 1.'
+      else this.slot(2, truck)
+    } else if (dir < 0 && main === 2 && inHigh) {
+      if (high) this.note = 'Select LOW range first, then shift down: 4 is in the same slot as 8.'
+      else this.slot(5, truck)
+    } else if (high !== inHigh) {
+      this.note = high ? 'HIGH range is for shifting up from 4: put the range switch back to LOW first.'
+        : 'LOW range is for shifting down from 5: put the range switch back to HIGH first.'
+    } else if (main + dir >= MAIN_L) this.slot(main + dir, truck)
+  }
+
+  /** + / −: one gear up or down. At Helped the next of the 18 (lever, switch and button set for it); at Realistic the lever's next slot; at Automatic the box's. */
   shift(dir: 1 | -1, truck: Truck) {
     this.note = ''
     if (this.sw.assist === Assist.automatic) {
@@ -180,7 +244,11 @@ export class Driver {
       return
     }
     if (this.sw.assist === Assist.real) {
-      this.note = 'At Real the lever is yours: a slot key (1 to 5, R), the range switch and the splitter button.'
+      this.realShift(dir, truck)
+      return
+    }
+    if (this.sw.assist === Assist.ultra) {
+      this.note = 'At Ultra Realistic the lever is yours: a slot key (1 to 5, R), the range switch and the splitter button.'
       return
     }
     const box = truck.gearbox
@@ -197,7 +265,7 @@ export class Driver {
     this.toGear(next, truck)
   }
 
-  /** At Helped: sets the lever, range switch and splitter button for gear `g` (1 to 18, −1 to −4). */
+  /** At Helped and Realistic: sets the lever, range switch and splitter button for gear `g` (1 to 18, −1 to −4). */
   toGear(g: number, truck: Truck) {
     const sel = selection(g)
     this.sw.range = sel.range
@@ -205,7 +273,7 @@ export class Driver {
     const box = truck.gearbox
     const h = this.hand
     h.wish = g
-    if (sel.main !== box.main.gear || !box.main.engaged) {
+    if (sel.main !== box.main.gear || !box.main.engaged || (this.sw.assist === Assist.real && sel.range !== box.range.actual)) {
       const t = slotTarget(sel.main)
       Object.assign(h, { x: t.x, y: t.y, force: 1, slot: sel.main, time: 0 })
     } else {
@@ -299,7 +367,9 @@ export class Driver {
     const move = (v: number, on: boolean, up: number, down: number) => (on ? Math.min(1, v + up * dt) : Math.max(0, v - down * dt))
     this.kThrottle = move(this.kThrottle, k.throttle, RATES.throttleUp, RATES.throttleDown)
     this.kBrake = move(this.kBrake, k.brake, RATES.brakeUp, RATES.brakeDown)
-    this.kClutch = move(this.kClutch, k.clutch, RATES.clutchDown, RATES.clutchUp)
+    // At Realistic a foot waits for the hand: the clutch, let go too soon, comes up once the gear is in (or given up).
+    const changing = this.sw.assist === Assist.real && this.hand.slot > 0 && this.hand.force > 0 && !this.hand.dragging
+    if (k.clutch || !changing) this.kClutch = move(this.kClutch, k.clutch, RATES.clutchDown, RATES.clutchUp)
     // The wheel: towards the held side at a rate that falls with speed, back to the middle faster when let go.
     const v = Math.abs(truck.speed)
     const rate = RATES.steer / (1 + v / 12)
@@ -357,19 +427,28 @@ export class Driver {
       if (h.time > 0.1) h.force = 0
       return
     }
+    const real = this.sw.assist === Assist.real
+    if (real && h.slot > 0) {
+      // The range goes over in neutral: the hand waits on the rail for it, then goes on into the slot.
+      const t = slotTarget(h.slot)
+      const waits = box.range.actual !== this.sw.range || box.range.shifting
+      h.x = waits && box.main.engaged ? Math.round(truck.shifter.x) : t.x
+      h.y = waits ? 0 : t.y
+    }
     if (h.slot === 0) {
       if (box.neutral && Math.abs(truck.shifter.y) < 0.05) h.force = 0
     } else if (h.slot > 0) {
       const inGear = box.main.engaged && box.main.gear === h.slot
-      if (inGear && (h.wish === 0 || box.gear === h.wish || box.gear === 0)) {
+      if (real) {
+        if (inGear && h.y !== 0) h.force = h.wish = 0
+      } else if (inGear && (h.wish === 0 || box.gear === h.wish || box.gear === 0)) {
         h.force = 0
         if (box.gear === h.wish) h.wish = 0
       }
     }
-    if (h.force > 0 && h.time > HAND_PATIENCE && truck.assists.phase === 0) {
+    if (h.force > 0 && h.time > (real ? REAL_PATIENCE : HAND_PATIENCE) && truck.assists.phase === 0) {
       h.force = 0
       h.wish = 0
-      if (this.sw.assist === Assist.real) this.note = 'The gear would not go in: revs not matched. Neutral, clutch up, let the revs fall (or blip down), then into the slot.'
     }
   }
 }

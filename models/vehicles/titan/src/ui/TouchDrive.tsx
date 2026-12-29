@@ -6,7 +6,7 @@ import { WHEEL_LOCK } from '@openteardown/drive/ui/steerMath.ts'
 import { useTilt } from '@openteardown/drive/ui/tilt.ts'
 import SharedClutch from '@openteardown/drive/ui/TouchClutch.tsx'
 import TouchFoot from '@openteardown/drive/ui/TouchFoot.tsx'
-import { Assist } from '../sim/assists.ts'
+import { Assist, isManual } from '../sim/assists.ts'
 import { clutchEngagement } from '../sim/clutch.ts'
 import { currentDriver, useDrive } from '../sim/driveStore.ts'
 import { LOCK_TURNS } from '../sim/steering.ts'
@@ -30,9 +30,9 @@ const useNow = () => useLive((t, d) => ({
 
 /**
  * The truck on a touch screen (TRUCK_REVAMP.md 4.7), the car's layout with the truck's own buttons on the right: held sideways in
- * two hands. The left thumb has the 900° wheel, with the clutch's strip beside it at Real; or, tilting the phone, the clutch
+ * two hands. The left thumb has the 900° wheel, with the clutch's strip beside it at Realistic and Ultra Realistic; or, tilting the phone, the clutch
  * alone. The right thumb has the brake and accelerator side by side at the edge, and inside them the H gate with Range and
- * Split above it, + and − beside it (not at Real), and under it the spring brakes, the engine brake and a tray with the rest.
+ * Split above it, + and − beside it (not at Ultra Realistic), and under it the spring brakes, the engine brake and a tray with the rest.
  */
 export default function TouchDrive({ help, onHelp }: { help: boolean; onHelp: (open: boolean) => void }) {
   const assist = useDrive((s) => s.assist)
@@ -40,9 +40,10 @@ export default function TouchDrive({ help, onHelp }: { help: boolean; onHelp: (o
   const steer = useTouchPrefs((s) => s.steer)
   const reverse = useTouchPrefs((s) => s.reverse)
   const coached = useTouchPrefs((s) => s.coached)
+  const asking = useDrive((s) => s.askMode) // the mode first, then how its controls work
   const [tray, setTray] = useState(false)
   const now = useNow()
-  const tilt = steer === 'tilt', real = assist === Assist.real
+  const tilt = steer === 'tilt', real = isManual(assist)
   useTilt(tilt, reverse, steerTouch)
   return (
     <div className={`td-touch tk-touch ${tilt ? 'tilt' : 'wheel'}${real ? ' real' : ''}`}>
@@ -55,7 +56,7 @@ export default function TouchDrive({ help, onHelp }: { help: boolean; onHelp: (o
         <div className="tk-lever">
           <RangeSplit />
           <div className="tk-lever-row">
-            {!tilt && <PlusMinus />}
+            {(!tilt || real) && <PlusMinus />}
             <HGate size="large" />
           </div>
           <div className="tk-lever-row tk-under">
@@ -71,7 +72,7 @@ export default function TouchDrive({ help, onHelp }: { help: boolean; onHelp: (o
       </div>
       {tilt && <TiltBar steer={now.steer} />}
       {tray && <Switches touch onClose={() => setTray(false)} />}
-      {(help || !coached) && <Coach real={real} onClose={() => {
+      {!asking && (help || !coached) && <Coach real={real} ultra={assist === Assist.ultra} onClose={() => {
         onHelp(false)
         useTouchPrefs.getState().setCoached(true)
       }} />}
@@ -105,7 +106,7 @@ export function TouchParts() {
 }
 
 /** How to drive: where each thumb is, pulling away and the buttons. Shown once, and from Settings. */
-function Coach({ real, onClose }: { real: boolean; onClose: () => void }) {
+function Coach({ real, ultra, onClose }: { real: boolean; ultra: boolean; onClose: () => void }) {
   const tilt = useTouchPrefs((s) => s.steer) === 'tilt'
   const card = useRef<HTMLDivElement>(null)
   return (
@@ -121,18 +122,19 @@ function Coach({ real, onClose }: { real: boolean; onClose: () => void }) {
           </div>
           <div>
             <h3>Right thumb</h3>
-            <p><b>Brake | Accelerate</b> side by side: higher up for more, rock across to change. {real ? <>Drag the <b>lever</b> in the gate.</>
+            <p><b>Brake | Accelerate</b> side by side: higher up for more, rock across to change. {ultra ? <>Drag the <b>lever</b> in the gate.</>
+              : real ? <>Clutch down, then <b>+</b> or <b>−</b>, or drag the lever; set <b>Range</b> to HIGH before 5.</>
               : <><b>+</b> and <b>−</b> change gear, or drag the lever.</>}</p>
           </div>
         </div>
         <p className="td-coach-how">
           <b>Pulling away:</b> tap <Icon name="parked" className="inline" /> to let the spring brakes off, {real
-            ? <>clutch down, drag the lever to 1, then slide the clutch up slowly with a little accelerator.</>
+            ? <>clutch down, {ultra ? 'drag the lever to 1' : <>tap <b>+</b></>}, then slide the clutch up slowly with a little accelerator.</>
             : <>tap <b>+</b> for a gear, then accelerate.</>}
         </p>
         <ul className="td-coach-keys">
-          <li><b>Range</b> L is 1 to 4, H is 5 to 8: it goes over as the lever passes neutral</li>
-          <li><b>Split</b> The low or high half of any gear: ease off the accelerator (coasting, touch it) and it goes over</li>
+          <li><b>Range</b> LOW is LO to 4, HIGH is 5 to 8: set it first, it goes over as the lever passes neutral</li>
+          <li><b>Split</b> DIRECT or OVERDRIVE in any gear: set it, then ease off the accelerator (coasting, touch it) and it goes over. No clutch</li>
           <li><b>EB</b> Engine brake, for long hills</li>
           <li><Icon name="updown" className="inline" /> Locks, front drive, hand throttle, horn</li>
           <li><Icon name="power" className="inline" /> Engine</li>

@@ -200,22 +200,26 @@ scaled to the plates' mass.
 
 Three sections in a row, each a dog clutch (section 3.3):
 
-- **Main box, not synchronised:** deep (L), 1, 2, 3, 4 and reverse. Ratios L 3.81, 1 2.30, 2 1.64, 3 1.18, 4 0.86, R 3.51.
-- **Range, synchronised, air-shifted:** low 3.73, high 1.00. Low range gives L and 1 to 4; high range turns 1 to 4 into 5 to 8.
-- **Splitter, air-shifted, dog clutch:** low (direct) 1.00, high (overdrive) 0.852 (a 17 % step).
+- **Main box, not synchronised:** deep (L), 1, 2, 3, 4 and reverse. Ratios L 3.85, 1 2.29, 2 1.62, 3 1.17, 4 0.86, R 4.03
+  (the published RTLO-18918B figures since 2026-12-29; SPEC.md, section 2).
+- **Range, synchronised, air-shifted:** low 3.74, high 1.00. Low range gives L and 1 to 4; high range turns 1 to 4 into 5 to 8.
+- **Splitter, air-shifted, dog clutch:** low (direct) 1.00, high (overdrive) 0.8525 (a 17 % step).
+
+The screen, the switches and the messages name gears as drivers do (since 2026-12-29): LO, LO-OD, 1D, 1OD … 8D, 8OD; D is direct (lo below),
+OD overdrive (hi).
 
 | Gear (1 to 18) | Lever, range, split | Ratio | km/h at 1,800 rpm |
 |---|---|---|---|
-| 1, 2 | L low, lo / hi | 14.2, 12.1 | 4.8, 5.6 |
-| 3, 4 | 1 low, lo / hi | 8.58, 7.31 | 7.9, 9.3 |
-| 5, 6 | 2 low, lo / hi | 6.12, 5.21 | 11.1, 13.0 |
-| 7, 8 | 3 low, lo / hi | 4.40, 3.75 | 15.4, 18.1 |
-| 9, 10 | 4 low, lo / hi | 3.21, 2.73 | 21.2, 24.9 |
-| 11, 12 | 5 (1 high), lo / hi | 2.30, 1.96 | 29.5, 34.6 |
-| 13, 14 | 6 (2 high), lo / hi | 1.64, 1.40 | 41.4, 48.5 |
-| 15, 16 | 7 (3 high), lo / hi | 1.18, 1.005 | 57.5, 67.6 |
+| 1, 2 | L low, lo / hi | 14.4, 12.3 | 4.7, 5.5 |
+| 3, 4 | 1 low, lo / hi | 8.56, 7.30 | 7.9, 9.3 |
+| 5, 6 | 2 low, lo / hi | 6.06, 5.17 | 11.2, 13.1 |
+| 7, 8 | 3 low, lo / hi | 4.38, 3.73 | 15.5, 18.2 |
+| 9, 10 | 4 low, lo / hi | 3.22, 2.74 | 21.1, 24.7 |
+| 11, 12 | 5 (1 high), lo / hi | 2.29, 1.95 | 29.6, 34.8 |
+| 13, 14 | 6 (2 high), lo / hi | 1.62, 1.38 | 41.9, 49.1 |
+| 15, 16 | 7 (3 high), lo / hi | 1.17, 0.997 | 58.0, 68.0 |
 | 17, 18 | 8 (4 high), lo / hi | 0.86, 0.733 | 79.0, 92.6 (limited to 90) |
-| R1 to R4 | R low lo / hi, R high lo / hi | 13.1, 11.2, 3.51, 2.99 | 5.2, 6.1, 19.4, 22.7 |
+| R1 to R4 | R low lo / hi, R high lo / hi | 15.07, 12.85, 4.03, 3.44 | 4.5, 5.3, 16.8, 19.8 |
 
 Speeds use the axle ratio 5.80 and rolling radius 0.58 m (below). L is offered only in low range; the lever's deep slot is blocked in
 high range. The gate (lever positions, with the neutral rail across the middle):
@@ -434,9 +438,17 @@ bug recorder all work for the truck. The truck is much heavier: movables (cones,
 
 ### 3.10 Driver assists
 
-Three levels (*provisional*; Settings, Driving):
+Four modes, two of them manual (*provisional*; asked before the first drive, then in Settings, Driving). Names changed twice: what is now
+Ultra Realistic was called Real until 2026-12-26 and Ultra real until 2026-12-29; Realistic was Real between those days. Read "Real" as
+Ultra Realistic in everything below and in SPEC.md written before 2026-12-26.
 
-1. **Real:** clutch pedal, no help. Grinds, refusals, stalls, the clutch brake. The default **when a clutch pedal or an H-shifter is bound**.
+0. **Ultra Realistic:** the gearbox of bare dogs and nothing else. Double clutch, or float it; the driver's own blip; knocks, refusals, wear,
+   stalls, the clutch brake. The screen says what happened, not what to do; **shift diagnostics** (off at first; key `;`) show the speed the gear
+   needs, how far out it is, the torque on the teeth and how the last shift was done (`sim/transmission.ts`, `ShiftJudge`).
+1. **Realistic:** the same gearbox and the same clutch, one clutch operation for every main shift: clutch down, next slot, clutch up. The input
+   shaft and the engine are matched for the driver (SPEC.md, `GEARBOX.synchro`). Range and splitter are the driver's, set beforehand: the range
+   changes as the lever passes neutral, the splitter as the accelerator is eased, no clutch. With the clutch up a gear is refused, and so is
+   one that would spin the input shaft past 2,400 rpm. Hints say the next step (`sim/shiftHints.ts`). No clutch brake. It still stalls.
 2. **Helped** (the default otherwise, phones included): the clutch is worked for the driver when pulling away and stopping; on a lever
    move the engine **blips or waits** to match the revs, and the clutch dips, as a skilled driver's feet would. The lever, range and splitter
    are still the driver's.
@@ -445,7 +457,8 @@ Three levels (*provisional*; Settings, Driving):
    and + / − to pick.
 
 All assists drive the **same parts through the same rules**: they work the pedals and the lever as a driver would, so nothing differs in
-the physics. Anti-stall as the car's (off by default).
+the physics but Realistic's synchronisers. Changing to or from a manual mode needs the truck standing in neutral (`modeLock`); Helped and
+Automatic change over on the move. Anti-stall as the car's (off by default).
 
 ### 3.11 Code layout and time steps
 
@@ -499,7 +512,7 @@ Phase 0 checks each against a hand calculation from section 2 and may correct a 
 | **Engine on the bench** | idle 600 ± 15 rpm with any load the idle can hold; full-load torque within 2 % of the table at steady speed; no-load cut-off at 2,150 ± 25 rpm; from closed accelerator at 1,000 rpm, 90 % of full torque within 1.0 to 1.6 s (turbo lag) |
 | **Crawl** | in gear 1 (L low) on the flat at idle, no accelerator: 1.5 to 1.7 km/h, steady (corrected in phase 0: 600 rpm in gear 1 is 1.59 km/h) |
 | **Gear engagement** | no gear engages with more than 150 rpm across its teeth; double clutching, float shifting, range and splitter shifts done by a scripted driver through all 18 gears up and down with no grind; the same script with bad timing grinds or refuses; nothing engages by key alone |
-| **Shift times** (scripted good driver, Real) | range change 0.4 ± 0.1 s; split 0.2 ± 0.05 s; main box with double clutch 1.0 to 1.8 s |
+| **Shift times** (scripted good driver, Real) | range change 0.4 ± 0.1 s; split 0.2 ± 0.05 s; main box with double clutch 0.95 to 1.8 s |
 | **Acceleration, empty, 8x4, dry asphalt** | 0 to 60 km/h in 20 to 30 s with good shifts (Helped); top speed held at 90 km/h by the limiter |
 | **Hill** | starts from rest on 40 % dry asphalt in L, empty, 8x8; laden (full ballast) on 25 %; spring brakes hold empty on 25 % facing uphill and 18 % facing downhill, laden on 18 % either way (corrected in phase 0) |
 | **Braking, empty, dry asphalt, ABS** | 80 to 0 km/h in at most 45 m, straight (within 0.5 m of the line); with 0.3 s air lag visible in the readout |
@@ -1316,7 +1329,7 @@ DriveReadouts), `styles.css`, `docs/drive/drive.mjs` (drives it in a headless Ch
 | Accelerator / brake | W, ↑ / S, ↓ |
 | Clutch | Shift (left or right) |
 | Steer left / right | A, ← / D, → |
-| Gear up / down (+ / −; Helped and Automatic) | E, = / Q, − |
+| Gear up / down (+ / −; not at Ultra real) | E, = / Q, − |
 | Lever to slot 1/5, 2/6, 3/7, 4/8 | 1, 2, 3, 4 |
 | Lever to L / R | 5 / R |
 | Lever to neutral | N, 0 |
@@ -1353,9 +1366,9 @@ DriveReadouts), `styles.css`, `docs/drive/drive.mjs` (drives it in a headless Ch
 | Stalk back, hand throttle, lamps, key, replay, reset | not bound |
 
 **Touch** (the two thumbs). Left thumb: the steering bar (slide; let go and it centres), with the clutch bar beside it at Real (slide
-down; it stays where left; its top and bottom tenth count as fully up and down). Right thumb: the H gate, with the range switch (LO/HI) and
-the splitter button (lo/hi) on the knob. A press on them that moves more than 8 px becomes a drag of the lever. Beside the gate: + and −
-(not at Real), brake and accelerator (higher on the pad is harder). Everything else (spring brakes, stalk, locks, front drive, hand
+down; it stays where left; its top and bottom tenth count as fully up and down). Right thumb: the H gate, with the range switch (LOW/HIGH) and
+the splitter button (DIR/OD) above it. A press on them that moves more than 8 px becomes a drag of the lever. Beside the gate: + and −
+(not at Ultra Realistic), brake and accelerator (higher on the pad is harder). Everything else (spring brakes, stalk, locks, front drive, hand
 throttle, lamps, horn, key) is behind one **Switches** button; on a phone held sideways that panel is in two columns. With a mouse: the gate
 and + / − bottom right, Switches and Mouse pedals bottom left.
 

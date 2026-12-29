@@ -36,7 +36,7 @@ export function EngineControls() {
           <TorqueLightToggle s={s} />
           <Toggle label="Sound" checked={sound} onChange={(on) => useDrive.getState().setSound(on)} />
           <Select label="Help" value={s.options.assist} onChange={(v) => s.setOption('assist', v)}
-            options={[[Assist.real, 'Real: all yours'], [Assist.helped, 'Helped: clutch and revs worked for you']]} />
+            options={[[Assist.ultra, 'Ultra Realistic: double clutch'], [Assist.real, 'Realistic: revs matched for you'], [Assist.helped, 'Helped: clutch and revs worked for you']]} />
           <Select label="Lock switch" value={r?.locks ?? 0} onChange={(v) => { const d = driverOf(engineView); if (d) d.sw.locks = v }}
             options={LOCK_POSITIONS.map((l, k) => [k, l] as [number, string])} />
         </CommonSettings>

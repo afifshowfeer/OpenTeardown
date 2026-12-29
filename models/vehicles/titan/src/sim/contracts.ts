@@ -200,7 +200,7 @@ export interface Controls {
   /** Lamps as bits: 1 dipped, 2 main, 4 indicator left, 8 indicator right, 16 hazards, 32 beacon. Tail, brake and
    *  reversing lamps follow the truck. */
   lamps: number
-  /** Assist level (3.10): 0 Real, 1 Helped, 2 Automatic. In the record so a replay drives the same. */
+  /** Assist level (3.10): 0 Realistic, 1 Helped, 2 Automatic, 3 Ultra Realistic. In the record so a replay drives the same. */
   assist: number
   /** Automatic's + / − and hold: −1, 0 or 1 per press; 1 while hold is on. */
   autoShift: number

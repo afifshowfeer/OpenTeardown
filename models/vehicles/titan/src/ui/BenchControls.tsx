@@ -62,17 +62,17 @@ export function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boole
   if (which.lever) {
     out.push(
       { id: 'clutch', label: 'Clutch', keys: ['ShiftLeft', 'ShiftRight'], hold: hold('clutch') },
-      { id: 'up', label: 'Gear up (+): Helped', keys: ['KeyE', 'Equal'], press: () => { const d = dr(), t = truck(); if (d && t) d.shift(1, t) } },
-      { id: 'down', label: 'Gear down (−): Helped', keys: ['KeyQ', 'Minus'], press: () => { const d = dr(), t = truck(); if (d && t) d.shift(-1, t) } },
+      { id: 'up', label: 'Gear up (+): not at Ultra Realistic', keys: ['KeyE', 'Equal'], press: () => { const d = dr(), t = truck(); if (d && t) d.shift(1, t) } },
+      { id: 'down', label: 'Gear down (−): not at Ultra Realistic', keys: ['KeyQ', 'Minus'], press: () => { const d = dr(), t = truck(); if (d && t) d.shift(-1, t) } },
       { id: 'slot1', label: 'Lever to 1/5', keys: ['Digit1'], press: slot(2) },
       { id: 'slot2', label: 'Lever to 2/6', keys: ['Digit2'], press: slot(3) },
       { id: 'slot3', label: 'Lever to 3/7', keys: ['Digit3'], press: slot(4) },
       { id: 'slot4', label: 'Lever to 4/8', keys: ['Digit4'], press: slot(5) },
-      { id: 'slotL', label: 'Lever to L, the crawler', keys: ['Digit5'], press: slot(MAIN_L) },
+      { id: 'slotL', label: 'Lever to LO, the crawler', keys: ['Digit5'], press: slot(MAIN_L) },
       { id: 'slotR', label: 'Lever to R, reverse', keys: ['KeyR'], press: slot(MAIN_R) },
       { id: 'neutral', label: 'Lever to neutral', keys: ['KeyN', 'Digit0'], press: slot(0) },
-      { id: 'range', label: 'Range switch (low, high)', keys: ['KeyZ'], press: () => dr()?.toggleRange(truck()) },
-      { id: 'split', label: 'Splitter button (lo, hi)', keys: ['KeyX'], press: () => dr()?.toggleSplit() },
+      { id: 'range', label: 'Range switch: LOW or HIGH', keys: ['KeyZ'], press: () => dr()?.toggleRange(truck()) },
+      { id: 'split', label: 'Splitter button: DIRECT or OVERDRIVE', keys: ['KeyX'], press: () => dr()?.toggleSplit() },
     )
   }
   if (which.locks) {
@@ -204,11 +204,11 @@ export function GearboxControls() {
   return (
     <ViewBar looks={{ looks: GEARBOX_LOOKS, value: s.look, onChange: s.setLook }} keys={keys} aside={[left, <FeetStick key="feet" view={gearboxView} />]}
       status={s.note || undefined}
-      note="Double clutch: clutch in, lever to neutral, clutch out; let the revs fall (up) or blip them (down) to the next gear's; clutch in, into the slot. On the move press the clutch most of the way, not to the floor: there the clutch brake stops the input shaft (it is for first gear at a standstill)."
+      note="At Ultra Realistic, double clutch: clutch in, lever to neutral, clutch out; let the revs fall (up) or blip them (down) to the next gear's; clutch in, into the slot. On the move press the clutch most of the way, not to the floor: there the clutch brake stops the input shaft (it is for first gear at a standstill)."
       settings={
         <CommonSettings s={s}>
           <Select label="Help" value={s.options.assist} onChange={(v) => s.setOption('assist', v)}
-            options={[[Assist.real, 'Real: all yours'], [Assist.helped, 'Helped: clutch and revs worked for you']]} />
+            options={[[Assist.ultra, 'Ultra Realistic: double clutch'], [Assist.real, 'Realistic: revs matched for you'], [Assist.helped, 'Helped: clutch and revs worked for you']]} />
         </CommonSettings>
       }>
       <Pill label="Engine"><KeyButton view={gearboxView} hotkey={keys.name('key')} /><ParkButton view={gearboxView} hotkey={keys.name('park')} /></Pill>

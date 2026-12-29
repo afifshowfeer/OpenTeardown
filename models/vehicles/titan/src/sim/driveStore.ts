@@ -20,7 +20,7 @@ import { PLACES } from '@openteardown/drive/drive/places.ts'
 import { nextTimeScale, TIME_SCALES } from '@openteardown/drive/drive/timeScale.ts'
 import { Truck } from './truck.ts'
 import { BODY_STEP } from './contracts.ts'
-import { Assist, ASSIST_NAMES } from './assists.ts'
+import { Assist, ASSIST_NAMES, changeLock, isManual } from './assists.ts'
 import { Driver, stepsFor } from './driveHand.ts'
 import { Recording } from './driveRecord.ts'
 import { GEARBOX } from '../spec.ts'
@@ -134,6 +134,11 @@ export interface DriveState {
   guards: boolean
   startCold: boolean
   antiStall: boolean
+  /** Ultra Realistic's figures for each shift on the screen (ui/ShiftDiagnostics.tsx); off, nothing but the dashboard. */
+  diagnostics: boolean
+  /** The driver has chosen a mode at least once (kept); the card that asks is up (ui/ModeCard.tsx). */
+  modeChosen: boolean
+  askMode: boolean
   /** The wheel on the screen turns as far as the truck's own (5.5 times, lock to lock), not the 900° of a car's. */
   realTurns: boolean
   /** The truck's sound on or off, and its volume 0 to 1. */
@@ -154,6 +159,9 @@ export interface DriveState {
   setNight: (on: boolean) => void
   setStartCold: (on: boolean) => void
   setAntiStall: (on: boolean) => void
+  setDiagnostics: (on: boolean) => void
+  /** The mode card's choice: the level, and the card away. */
+  chooseMode: (level: number) => void
   setRealTurns: (on: boolean) => void
   setSound: (on: boolean) => void
   setVolume: (v: number) => void
@@ -230,7 +238,7 @@ export const useDrive = create<DriveState>()(
       look: 'chase',
       xray: false,
       open: () => {
-        set({ active: true, paused: false, replay: null, menu: null })
+        set((s) => ({ active: true, paused: false, replay: null, menu: null, askMode: !s.modeChosen }))
         void start()
       },
       close: () => {
@@ -254,6 +262,9 @@ export const useDrive = create<DriveState>()(
       night: false,
       startCold: false,
       antiStall: false,
+      diagnostics: false,
+      modeChosen: false,
+      askMode: false,
       realTurns: false,
       sound: true,
       volume: 0.7,
@@ -269,9 +280,23 @@ export const useDrive = create<DriveState>()(
       nextCamera: (list) => get().pickCamera(list[(list.indexOf(get().camera.mode) + 1) % list.length]),
       pickCamera: (mode) => set({ camera: { mode, yaw: 0, pitch: 0, zoom: 1 } }),
       setAssist: (level) => {
+        const locked = modeLock(level)
+        if (locked) return get().say(locked)
+        if (truck && level !== get().assist) {
+          // The switches as the gearbox stands: Automatic works its own, and the driver's would be a preselection never made.
+          driver.sw.range = truck.gearbox.range.actual
+          driver.sw.split = truck.gearbox.split.actual
+        }
         driver.setAssist(level)
         set({ assist: level })
         get().say(`${ASSIST_NAMES[level]}: ${ASSIST_HINTS[level]}`)
+      },
+      setDiagnostics: (on) => set({ diagnostics: on }),
+      chooseMode: (level) => {
+        get().setAssist(level)
+        if (get().assist !== level) return
+        if (welcome) welcome = welcomeFor(get())
+        set({ askMode: false, modeChosen: true })
       },
       setBallast: (b) => {
         set({ ballast: b })
@@ -343,16 +368,33 @@ export const useDrive = create<DriveState>()(
     }),
     {
       name: 'openteardown-titan-drive',
-      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, guards: s.guards, startCold: s.startCold, antiStall: s.antiStall, realTurns: s.realTurns, sound: s.sound, volume: s.volume }),
+      partialize: (s) => ({ assist: s.assist, ballast: s.ballast, guards: s.guards, startCold: s.startCold, antiStall: s.antiStall, diagnostics: s.diagnostics, modeChosen: s.modeChosen, realTurns: s.realTurns, sound: s.sound, volume: s.volume }),
     },
   ),
 )
 
 /** What each level means, said when it is chosen. */
 export const ASSIST_HINTS = [
-  'the clutch, the lever, the range switch and the splitter are all yours.',
+  'the full 18 speeds, the revs matched for you: one press of the clutch a shift; you preselect the range and the splitter.',
   'the clutch and the revs are worked for you; you move the lever (or + / −).',
   'the gearbox shifts itself; the lever is the selector (D, N, R, L).',
+  'the same gearbox with nothing done for you: double clutch or float, match the revs yourself, or it grinds.',
+]
+
+/** Why the mode cannot be changed to `level` now, or '' (assists.ts `changeLock`; nor in a replay). */
+export function modeLock(level: number): string {
+  const s = useDrive.getState()
+  if (!truck || level === s.assist) return ''
+  if (s.replay && (isManual(level) || isManual(s.assist))) return 'Drive on from the replay before changing mode.'
+  return changeLock(truck, s.assist, level)
+}
+
+/** How to pull away at each level, for the welcome. */
+const ASSIST_STARTS = [
+  'clutch down (Shift), + (E) for first, and clutch up with a little accelerator',
+  '+ (E) for a gear, and accelerate',
+  'the lever to D (1), and accelerate',
+  'clutch down (Shift), the lever to 1, and clutch up with a little accelerator',
 ]
 
 const td = () => useDrive.getState()
@@ -440,10 +482,12 @@ async function rebuild() {
   useDrive.setState({ replay: null })
   putAt(SPOTS[s.spot] ?? SPOTS.yard)
   useDrive.setState({ sim: { state: 'ready', message: '' } })
-  welcome = s.startCold
-    ? 'Cold start: the tanks are empty. Let the engine run until the low air lamp goes out, then release the spring brakes (Space, or the P button).'
-    : 'Parked on the spring brakes: release them (Space, or the P button), then W or the right pedal to go. How to drive is in Settings.'
+  welcome = welcomeFor(s)
 }
+
+const welcomeFor = (s: DriveState) => s.startCold
+    ? 'Cold start: the tanks are empty. Let the engine run until the low air lamp goes out, then release the spring brakes (Space, or the P button).'
+    : `Parked in neutral: release the spring brakes (Space, or the P button), then ${ASSIST_STARTS[s.assist]}. How to drive is in Settings.`
 
 /** Puts the truck at rest at (or near) a place: in neutral, the engine running, parked. */
 function putAt(spot: Spot) {
@@ -607,7 +651,7 @@ export function resetDriveForTests() {
   driver = new Driver()
   liveState = null
   carry.t = 0
-  useDrive.setState({ active: false, replay: null, paused: false, menu: null, timeScale: 1, messages: [], readout: null, sim: { state: 'idle', message: '' } })
+  useDrive.setState({ active: false, askMode: false, replay: null, paused: false, menu: null, timeScale: 1, messages: [], readout: null, sim: { state: 'idle', message: '' } })
 }
 
 /** Waits until the drive is ready (tests). */
@@ -616,7 +660,7 @@ export async function whenReady() {
 }
 
 /**
- * `?model=titan&drive=<place>[&assist=0|1|2][&camera=<mode>][&ballast=0|1|2][&night=1]`: opens the test drive at a place (for scripted
+ * `?model=titan&drive=<place>[&assist=0|1|2|3][&camera=<mode>][&ballast=0|1|2][&night=1][&diagnostics=1]`: opens the test drive at a place (for scripted
  * pictures and drives, as the car's `?testdrive=`), and puts the store where a script can reach it (`__truckDrive`).
  */
 export function openFromUrl(search: string) {
@@ -626,7 +670,8 @@ export function openFromUrl(search: string) {
   ;(globalThis as { __truckDrive?: unknown }).__truckDrive = { useDrive, truck: currentTruck, driver: currentDriver, ground: currentGround, writePlace, physicsWhere }
   const s = td()
   const assist = Number(p.get('assist'))
-  if (p.has('assist') && assist >= 0 && assist <= 2) useDrive.setState({ assist })
+  if (p.has('assist') && ASSIST_NAMES[assist]) useDrive.setState({ assist })
+  if (p.has('diagnostics')) useDrive.setState({ diagnostics: p.get('diagnostics') !== '0' })
   const ballast = Number(p.get('ballast'))
   if (p.has('ballast') && ballast >= 0 && ballast <= 2) useDrive.setState({ ballast })
   if (p.has('night')) useDrive.setState({ night: p.get('night') !== '0' })
@@ -634,4 +679,6 @@ export function openFromUrl(search: string) {
   const mode = p.get('camera') as CameraMode | null
   if (mode && CAMERAS.includes(mode)) s.setCamera({ mode, yaw: 0, pitch: 0, zoom: 1 })
   s.open()
+  // A script's drive (or a link to a place) is not asked.
+  useDrive.setState({ askMode: false })
 }

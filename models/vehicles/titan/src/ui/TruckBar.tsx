@@ -3,7 +3,7 @@ import BarButton from '@openteardown/drive/ui/BarButton.tsx'
 import * as Shared from '@openteardown/drive/ui/barParts.tsx'
 import { lastTab } from '@openteardown/drive/ui/SettingsFrame.tsx'
 import { Segmented } from '@openteardown/drive/ui/settingsParts.tsx'
-import { ASSIST_NAMES } from '../sim/assists.ts'
+import { ASSIST_NAMES, ASSIST_ORDER } from '../sim/assists.ts'
 import { gearName } from '../sim/driveHand.ts'
 import { REPLAY_SECONDS } from '../sim/driveRecord.ts'
 import { CAMERA_LABELS, currentDriver, currentTruck, DRIVING_CAMERAS, SYSTEM_CAMERAS, useDrive } from '../sim/driveStore.ts'
@@ -120,8 +120,8 @@ export default function TruckBar({ touch, compact, keys }: { touch?: boolean; co
         <BarButton icon="settings" label="Settings" expanded={!!menu} onClick={() => td().setMenu(menu ? null : lastTab())} />
         {!touch && <BarButton icon={paused ? 'play' : 'pause'} label={paused ? 'Resume' : 'Pause'} hotkey={k('pause')} pressed={paused} onClick={() => td().togglePause()} />}
         {!touch && <BarButton icon="keyboard" label="Keys and controller" onClick={() => td().setMenu('controls')} />}
-        {!touch && <button className="tk-btn tk-assist" title={`Help: ${ASSIST_NAMES[assist]} (tap for the next)`}
-          onClick={() => td().setAssist((assist + 1) % 3)}>{ASSIST_NAMES[assist]}</button>}
+        {!touch && <button className="tk-btn tk-assist" title={`Mode: ${ASSIST_NAMES[assist]} (tap for the next; Realistic and Ultra Realistic change standing still in neutral)`}
+          onClick={() => td().setAssist(ASSIST_ORDER[(ASSIST_ORDER.findIndex((a) => a === assist) + 1) % ASSIST_ORDER.length])}>{ASSIST_NAMES[assist]}</button>}
       </div>
       <div className="td-bar-hud"><Middle touch={touch} compact={compact} keys={keys} /></div>
       <div className="td-bar-group" role="group" aria-label="Engine and lamps">

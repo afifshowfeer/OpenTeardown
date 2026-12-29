@@ -33,7 +33,7 @@ export function select(t: Truck, gear: number, force = 1) {
 
 export function crawl(seconds = 40) {
   const t = new Truck()
-  t.reset(FLAT, 0, 0, UPHILL, { gear: 1, assist: Assist.real })
+  t.reset(FLAT, 0, 0, UPHILL, { gear: 1, assist: Assist.ultra })
   const c = t.controls
   c.parkBrake = 0
   // The driver lets the clutch up over 3 s, no accelerator.
@@ -118,7 +118,7 @@ export function hillStart(grade: number, ballast = 0, frontDrive = 1, seconds = 
 export function springHold(grade: number, facingUp: boolean, ballast = 0, seconds = 10) {
   const g = slopeGround(grade)
   const t = new Truck({ ballast })
-  t.reset(g, 0, 0, facingUp ? UPHILL : DOWNHILL, { assist: Assist.real, parked: true })
+  t.reset(g, 0, 0, facingUp ? UPHILL : DOWNHILL, { assist: Assist.ultra, parked: true })
   t.controls.parkBrake = 1
   t.run(g, 1)
   const p0 = [t.chassis.pos[0], t.chassis.pos[1]]
@@ -160,7 +160,7 @@ export function stop(kmh = 80, ballast = 0, abs = true) {
 export function engineBrakeRoad(grade: number, ballast: number, stalk: number, seconds = 90, gear = 14) {
   const g = slopeGround(grade)
   const t = new Truck({ ballast })
-  t.reset(g, 0, 0, DOWNHILL, { gear, kmh: 60, assist: Assist.real, parked: false })
+  t.reset(g, 0, 0, DOWNHILL, { gear, kmh: 60, assist: Assist.ultra, parked: false })
   const c = t.controls
   c.parkBrake = 0
   c.clutch = 0
@@ -211,7 +211,7 @@ export function splitSlope(position: number, grade = 0.1, seconds = 25) {
  */
 export function lockCircle(position: number, seconds = 20) {
   const t = new Truck()
-  t.reset(FLAT, 0, 0, UPHILL, { gear: 1, assist: Assist.real, frontDrive: 1, parked: false })
+  t.reset(FLAT, 0, 0, UPHILL, { gear: 1, assist: Assist.ultra, frontDrive: 1, parked: false })
   const c = t.controls
   c.frontDrive = 1
   c.locks = position
@@ -301,7 +301,7 @@ export function cost(ground: Ground, at: [number, number, number], seconds = 20)
 /** A pull at the coupling (3.12, again with the whole truck): the acceleration from rest in neutral, m/s². */
 export function couplingPull(force = 10000) {
   const t = new Truck()
-  t.reset(FLAT, 0, 0, UPHILL, { assist: Assist.real, parked: false })
+  t.reset(FLAT, 0, 0, UPHILL, { assist: Assist.ultra, parked: false })
   t.controls.parkBrake = 0
   t.run(FLAT, 1)
   const e = (t.external = newExternalLoad())

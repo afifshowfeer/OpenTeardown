@@ -1,10 +1,16 @@
 /**
- * The driver's assists (TRUCK.md 3.10, phase 7): three levels that work the truck's controls as a driver's feet and hand
- * would, never the physics. Each body step they turn the driver's `Controls` into the controls the parts feel (`out`); they
+ * The driver's assists (TRUCK.md 3.10, phase 7): levels that work the truck's controls as a driver's feet and hand
+ * would, never the physics (but for Realistic's synchronisers, below). Each body step they turn the driver's `Controls` into the controls the parts feel (`out`); they
  * think at 100 Hz (ASSIST_STEP) and hold what they decided in between. Everything they remember lives in the truck's state
  * buffer, so a replay or a snapshot goes on exactly.
  *
- * - **Real (0):** the driver's controls, untouched. Grinds, refusals, stalls and the clutch brake are the driver's.
+ * - **Ultra Realistic (3):** the driver's controls, untouched, on the truck's own box of bare dogs. Double clutching, grinds,
+ *   refusals, stalls and the clutch brake are the driver's.
+ * - **Realistic (0):** the driver's controls too, on the same box, with the matching done for them: one press of the clutch a
+ *   shift. A synchronising torque on the input shaft (gearbox.ts, `synchro`) brings it to the gear's speed while the clutch is
+ *   down, and the assist's foot holds the engine at the speed the clutch will meet (`realSync`), and at the new split's while the
+ *   splitter goes over, so nothing needs a blip. The pedal stops short of the clutch brake (the synchronising stops the
+ *   shafts at a standstill). With the clutch up a gear is refused. Range and splitter are the driver's to preselect.
  * - **Helped (1, the default):** the driver keeps the accelerator, brake, steering, lever, range switch and splitter button.
  *   The assist works the clutch: it lets it in when pulling away (by the revs, as a careful foot does) and takes it out
  *   when the truck slows to a stop. When the hand moves the lever out of its gear it does what a skilled driver's feet do
@@ -20,7 +26,7 @@
  *   governor); `autoShift` + / − asks one gear up or down.
  *
  * All levels drive the same parts through the same rules (contracts.ts): nothing here engages a gear the gearbox would
- * refuse. **Anti-stall** (`antiStall`, at Real; off by default, *provisional*) is the car's rule given the truck's figures: a
+ * refuse. **Anti-stall** (`antiStall`, at Realistic and Ultra Realistic; off by default, *provisional*) is the car's rule given the truck's figures: a
  * floor under the driver's clutch pedal that holds it at the bite while the revs sag, presses it further as they fall towards
  * a stall and quickly when stopping in gear, and lets it come up again at a foot's pace once they recover (Helped and
  * Automatic work the clutch themselves). No allocation in a step.
@@ -38,8 +44,13 @@ import { selection, slotGear, slotTarget } from './shifter.ts'
 import { RPM } from './table.ts'
 import type { Truck } from './truck.ts'
 
-export const Assist = { real: 0, helped: 1, automatic: 2 } as const
-export const ASSIST_NAMES = ['Real', 'Helped', 'Automatic'] as const
+export const Assist = { real: 0, helped: 1, automatic: 2, ultra: 3 } as const
+/** By level. */
+export const ASSIST_NAMES = ['Realistic', 'Helped', 'Automatic', 'Ultra Realistic'] as const
+/** The levels from the least help to the most, as the menus show them. */
+export const ASSIST_ORDER = [Assist.ultra, Assist.real, Assist.helped, Assist.automatic] as const
+/** The clutch, the lever and the revs are the driver's own. */
+export const isManual = (level: number) => level === Assist.real || level === Assist.ultra
 
 /** Shift phases (Helped's lever moves and splits, Automatic's every shift). */
 export const Phase = { idle: 0, out: 1, match: 2, into: 3, release: 4, split: 5, standstill: 6 } as const
@@ -76,8 +87,27 @@ export function pedalFor(engagement: number) {
   return CLUTCH.biteStart - CLUTCH.biteSpan * Math.sqrt(Math.min(1, Math.max(0, engagement)))
 }
 
+/**
+ * Why the level cannot change now, or ''. To or from Realistic and Ultra Realistic only standing still in neutral: the clutch and
+ * the revs change hands. (Helped and Automatic change over on the move, as they always have.)
+ */
+export function changeLock(truck: Truck, from: number, to: number): string {
+  if (from === to || !(isManual(from) || isManual(to))) return ''
+  const first = Math.abs(truck.speed) > 0.3 ? 'Stop first' : truck.gearbox.neutral ? '' : 'Neutral first'
+  return first && `${first}: ${ASSIST_NAMES[isManual(to) ? to : from]} can only be switched on or off standing still in neutral.`
+}
+
+/** Splitting down to direct now would ask the engine for more revs than it reaches: the splitter would hang between the two, with no drive. */
+export function splitTooFast(truck: Truck) {
+  const box = truck.gearbox
+  return box.main.engaged && box.split.actual === 1 && !box.split.shifting && !box.range.shifting &&
+    Math.abs(box.input / SPLIT_RATIO[1]) * RPM > REACH_RPM
+}
+
 /** Pressed past the bite, short of the clutch brake. */
 const CLUTCH_DOWN = 0.9
+/** Realistic: as far as the pedal goes, short of the clutch brake. */
+const CAR_FLOOR = CLUTCH.brakeFrom - 0.01
 /** Clean dog window the assists aim inside, rpm (the collar takes 40). */
 const MATCH_RPM = 25
 /**
@@ -138,10 +168,11 @@ const LEVEL = N_OUT + 17 // the level the shift started in (a change of level mi
 const RELEASE_FROM = N_OUT + 18
 const RETRY = N_OUT + 19 // a refusal at rest: the lever back to the rail before trying again
 const BRAKE_A = N_OUT + 20 // the assist's hand on the engine brake stalk (the revs brought down for an upshift)
-const ANTI = N_OUT + 21 // anti-stall's floor under the driver's clutch pedal (Real)
-const SIZE = N_OUT + 22
+const ANTI = N_OUT + 21 // anti-stall's floor under the driver's clutch pedal (Realistic, Ultra Realistic)
+const SYNC = N_OUT + 22 // Realistic: a clutch shift is in hand (out of gear with the clutch down, until it has met again)
+const SIZE = N_OUT + 23
 
-/** Anti-stall (Real): below `HOLD` rpm the clutch may not come up further, below `BACK` it is pressed back down (faster the
+/** Anti-stall (Realistic, Ultra Realistic): below `HOLD` rpm the clutch may not come up further, below `BACK` it is pressed back down (faster the
  *  nearer the stall); stopping in gear (brake on, foot off the accelerator) it is pressed at `PRESS` a second below
  *  `STOP_RPM`; once the revs are back over `HOLD`, the floor drops at `LET` a second (a foot easing up through the bite).
  *  The truck's idle governor holds 600 rpm with any load it can; it stalls at 300. *provisional* */
@@ -201,7 +232,7 @@ export class Assists {
     const level = driver.assist
     o.brake = driver.brake
     o.steer = driver.steer
-    o.engineBrake = level === Assist.real ? driver.engineBrake : Math.max(driver.engineBrake, s[BRAKE_A])
+    o.engineBrake = isManual(level) ? driver.engineBrake : Math.max(driver.engineBrake, s[BRAKE_A])
     o.parkBrake = driver.parkBrake
     o.locks = driver.locks
     o.frontDrive = driver.frontDrive
@@ -213,10 +244,15 @@ export class Assists {
     o.autoShift = driver.autoShift
     o.autoHold = driver.autoHold
     o.antiStall = driver.antiStall
-    if (level === Assist.real) {
+    if (isManual(level)) {
       unpackControls(this.pack(driver), 0, o)
       if (driver.antiStall) o.clutch = this.antiStall(h, driver, truck, lastClutch)
       else s[ANTI] = 0
+      if (level === Assist.real) {
+        o.clutch = Math.min(Math.max(o.clutch, s[CLUTCH_A]), CAR_FLOOR)
+        if (s[THROTTLE] >= 0) o.throttle = s[THROTTLE]
+        if (splitTooFast(truck)) o.split = 1
+      }
     } else {
       o.throttle = s[THROTTLE] >= 0 ? s[THROTTLE] : driver.throttle
       o.clutch = Math.max(driver.clutch, s[CLUTCH_A])
@@ -237,7 +273,7 @@ export class Assists {
     return o
   }
 
-  /** Anti-stall at Real: the clutch pedal the parts feel, never less than the driver's (see ANTI_STALL). */
+  /** Anti-stall at Realistic and Ultra Realistic: the clutch pedal the parts feel, never less than the driver's (see ANTI_STALL). */
   private antiStall(h: number, d: Controls, truck: Truck, last: number) {
     const s = this.s, e = truck.engine, box = truck.gearbox
     const pedal = d.clutch
@@ -282,9 +318,10 @@ export class Assists {
       s[SPLIT_A] = truck.gearbox.split.actual
       s[LAST_SPLIT] = d.split
     }
-    if (level === Assist.real) {
-      s[CLUTCH_A] = 0
+    if (isManual(level)) {
       s[PHASE] = Phase.idle
+      if (level === Assist.real) this.realSync(h, d, truck)
+      else s[CLUTCH_A] = 0
       return
     }
     if (s[PHASE] !== Phase.idle) s[TIMER] += h
@@ -300,6 +337,38 @@ export class Assists {
     else this.automatic(h, d, truck)
     // The launch control works the clutch whenever no shift holds it.
     if (s[PHASE] === Phase.idle || s[PHASE] === Phase.release) this.launchClutch(h, d, truck)
+  }
+
+  /**
+   * Realistic: the engine brought to the speed the shift needs, by the accelerator alone, while the driver cannot (their foot
+   * counts again as soon as the speeds have met). In a clutch shift, from the box coming out of gear with the clutch down until
+   * the plates turn together again; in a split, while the splitter is on its way over.
+   */
+  private realSync(h: number, d: Controls, truck: Truck) {
+    const s = this.s, box = truck.gearbox, e = truck.engine
+    s[THROTTLE] = -1
+    s[CLUTCH_A] = Math.max(0, s[CLUTCH_A] - 2 * h)
+    if (!e.running) {
+      s[SYNC] = 0
+      return
+    }
+    const engaged = box.main.engaged
+    if (box.neutral) s[SYNC] = d.clutch > 0.5 ? 1 : 0
+    else if (engaged && (d.clutch < 0.1 || (d.clutch < CLUTCH.biteStart && Math.abs(e.rpm - box.input * RPM) < 40))) s[SYNC] = 0
+    const splitting = engaged && box.split.shifting
+    if (!s[SYNC] && !splitting) return
+    const main = engaged ? box.main.gear : truck.shifter.heading
+    if (main === 0) return
+    const gear = this.gearOf(main, engaged ? box.range.actual : d.range, !engaged || splitting ? d.split : box.split.actual)
+    const want = this.wantRpm(truck, gear)
+    if (want < ENGINE.idleRpm + 50) {
+      // Slower than the engine idles: a split's cone cannot pull the idling engine down, so the clutch is dipped for it.
+      if (splitting) s[CLUTCH_A] = CLUTCH_DOWN
+      return
+    }
+    if (want > REACH_RPM) return
+    this.matchRevs(e.rpm, want)
+    s[BRAKE_A] = 0
   }
 
   /** Gives the driver back the accelerator and the lever; no shift in hand. */

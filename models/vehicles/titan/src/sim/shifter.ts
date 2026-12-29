@@ -21,7 +21,7 @@
 
 import { GEARBOX } from '../spec.ts'
 import type { StateLayout, StateSlice } from './contracts.ts'
-import { GearEvent, MAIN_L, MAIN_R } from './gearbox.ts'
+import { isRefusal, MAIN_L, MAIN_R } from './gearbox.ts'
 import type { Gearbox } from './gearbox.ts'
 
 /** The main collar's gear for a slot: plane −1, 0 or 1 and direction 1 (forwards) or −1 (back). */
@@ -59,7 +59,7 @@ export interface LeverHand {
 
 const X = 0
 const Y = 1
-const KICK = 2
+const KICK = 2 // the main gear that refused the lever; 0 none
 const WANT = 3
 const SIZE = 4
 
@@ -109,11 +109,12 @@ export class Shifter {
     let x = s[X]
     let y = s[Y]
 
-    if (box.event === GearEvent.refused) {
+    if (isRefusal(box.event)) {
+      s[KICK] = slotGear(Math.round(x), y)
       y = 0
-      s[KICK] = 1
     }
-    if (s[KICK] && (f === 0 || Math.abs(ty) < L.engage)) s[KICK] = 0
+    // Until the hand lets go, heads back, or goes for another slot.
+    if (s[KICK] && (f === 0 || Math.abs(ty) < L.engage || slotGear(Math.round(tx), ty) !== s[KICK])) s[KICK] = 0
 
     const move = L.speed * h * Math.min(1, 2 * f)
     if (f > 0) {
@@ -121,7 +122,8 @@ export class Shifter {
       const plane = Math.round(x)
       if (Math.abs(x - plane) <= L.rail) {
         x = Math.abs(y) > L.rail ? plane : x
-        y = approach(y, ty, move)
+        // For a slot in another plane, first back to the rail (1 to 3, 2 to 4), then across.
+        y = approach(y, Math.round(tx) === plane ? ty : 0, move)
       }
     } else if (Math.abs(y) < L.engage) {
       y = approach(y, 0, L.spring * h)

@@ -16,7 +16,9 @@
  *
  * **Rules** (3.3): the main collar is refused while the range moves (interlock); L only in low range; reverse only below
  * 2 km/h; the range shifts only with the main box in neutral, the splitter only when the torque through it breaks, both
- * only with air. The clutch brake (clutch.ts) acts only in neutral.
+ * only with air; the range not down to LOW at a speed that would overspeed the mainshaft (`rangeTooFast`). The clutch brake
+ * (clutch.ts) acts only in neutral. Grinding and refusals wear the teeth of the gear tried (spec GEARBOX.wear), which
+ * narrows its windows. All of it is the same at every help level.
  *
  * State lives in the truck's buffer (contracts.ts). No allocation in a step; the same inputs give the same results.
  */
@@ -66,7 +68,21 @@ export const GearEvent = {
   rangeShifted: 10,
   splitShifted: 11,
   collarOut: 12,
+  /** The synchronised main box (Realistic): the clutch was up, or the gear too low for the speed. */
+  syncClutch: 13,
+  syncFast: 14,
+  /** LOW range asked for at a speed that would overspeed the mainshaft. */
+  rangeFast: 15,
 } as const
+
+/** The most important event with something to say to the driver among a body step's (truck.ts `gearEvents`, a bit each); 0 none. */
+export function gearNews(bits: number) {
+  let best = 0
+  for (let e = 1; bits >> e; e++) if (bits & (1 << e) && GEAR_MESSAGES[e] && rank(e) > rank(best)) best = e
+  return best
+}
+/** The main collar was pushed back out, and the lever with it. */
+export const isRefusal = (e: number) => e === GearEvent.refused || e === GearEvent.syncClutch || e === GearEvent.syncFast
 
 /** Short messages in the car's style, saying what to do. */
 export const GEAR_MESSAGES: Record<number, string> = {
@@ -74,10 +90,25 @@ export const GEAR_MESSAGES: Record<number, string> = {
   [GearEvent.refused]: 'Refused: the speeds were too far apart. Back to neutral, match the revs, then try again.',
   [GearEvent.stuck]: 'Stuck in gear: ease off the accelerator or press the clutch.',
   [GearEvent.rangeInterlock]: 'Wait for the range to change before selecting a gear.',
-  [GearEvent.lowRangeOnly]: 'L is only in low range: put the range switch down.',
+  [GearEvent.lowRangeOnly]: 'LO is only in LOW range: put the range switch down.',
   [GearEvent.reverseMoving]: 'Stop before selecting reverse.',
   [GearEvent.splitWaiting]: 'Splitter waiting: lift the accelerator a moment (coasting, touch it).',
+  [GearEvent.syncClutch]: 'The gear would not go in: clutch right down, change gear, then let the clutch up.',
+  [GearEvent.syncFast]: 'Too fast for that gear: slow down first, or pick a higher one.',
   [GearEvent.airLow]: 'Not enough air to shift the range or splitter.',
+  [GearEvent.rangeFast]: 'Too fast for LOW range: slow down first, or put the range switch back to HIGH.',
+}
+
+/** The same at Ultra Realistic: what happened, not what to do about it (that is the diagnostics', ui/ShiftDiagnostics.tsx). */
+export const ULTRA_GEAR_MESSAGES: Record<number, string> = {
+  [GearEvent.knock]: 'Grinding.',
+  [GearEvent.refused]: 'Missed: kicked back to neutral.',
+  [GearEvent.stuck]: 'The lever will not come out.',
+  [GearEvent.rangeInterlock]: 'The range is still moving.',
+  [GearEvent.lowRangeOnly]: 'LO is locked out in HIGH range.',
+  [GearEvent.reverseMoving]: 'Reverse is locked out on the move.',
+  [GearEvent.airLow]: 'Not enough air to shift the range or splitter.',
+  [GearEvent.rangeFast]: 'Too fast for LOW range.',
 }
 
 /** What the gearbox is given each step. */
@@ -95,6 +126,10 @@ export interface GearboxInputs {
   air: number
   /** The main gear of the slot the lever is in or heading along (shifter.ts `heading`), for the match meter; 0 none. */
   heading: number
+  /** 1: the main box is synchronised (the help level Realistic); absent or 0: bare dogs. */
+  synchro?: number
+  /** 1: the clutch joins the engine to the input shaft, which no synchroniser can then bring to a gear's speed. */
+  clutchUp?: number
 }
 
 /** The load behind the output shaft: inertia, torque and implicit friction (as contracts.ts `WheelLoads`), at the output. */
@@ -110,7 +145,8 @@ const T_SPLIT = 1 // torque through the splitter, N·m at the input
 const EVENT = 2
 const MATCH = 3 // speed across the teeth of the gear the lever heads for, rpm (signed: + the mainshaft side faster)
 const ENGAGED_AT = 4 // speed across the teeth when a collar last went in, rpm (for the tests: never over the clean window)
-const SIZE = 5
+const WEAR = 5 // wear of each main gear's dog teeth, 0 to 1, by the collar's number (WEAR + 0 unused)
+const SIZE = WEAR + 7
 
 const J = [CLUTCH.inputInertia, GEARBOX.inertia.mainshaft, GEARBOX.inertia.range, GEARBOX.inertia.output] as const
 const REVERSE_OMEGA = ((GEARBOX.reverseKmh / 3.6) / TYRE.rollingRadius) * AXLE_RATIO // at the output
@@ -135,6 +171,7 @@ export class Gearbox {
   private readonly rowMain: number
   private readonly rowRange: number
   private readonly rowSplit: number
+  private readonly coneMain: number
   private readonly coneRange: number
   private readonly coneSplit: number
   private s: Float64Array = new Float64Array(SIZE)
@@ -164,6 +201,7 @@ export class Gearbox {
     this.rowMain = y.addGear('main collar', b.input, b.main, 1, false)
     this.rowRange = y.addGear('range', b.main, b.range, RANGE_RATIO[0])
     this.rowSplit = y.addGear('splitter', b.range, b.output, SPLIT_RATIO[0])
+    this.coneMain = y.addCoupling('main cone', b.input, b.main)
     this.coneRange = y.addCoupling('range cone', b.main, b.range, RANGE_RATIO[0])
     this.coneSplit = y.addCoupling('splitter cone', b.range, b.output, SPLIT_RATIO[0])
     if (this.own) y.seal(layout)
@@ -245,6 +283,20 @@ export class Gearbox {
     this.sys.invalidate()
   }
 
+  /** Wear of a main gear's dog teeth, 0 new to 1 worn out. */
+  wear(gear: number) { return this.s[WEAR + gear] }
+  /** The most worn main gear (a MAIN_GEARS index). */
+  get mostWorn() {
+    let g = 1
+    for (let k = 2; k <= MAIN_R; k++) if (this.s[WEAR + k] > this.s[WEAR + g]) g = k
+    return g
+  }
+
+  /** LOW range now would turn the mainshaft faster than it may (spec GEARBOX.rangeLowMax). */
+  get rangeTooFast() {
+    return this.range.actual === 1 && !this.range.shifting && Math.abs(this.rangeShaft) * RANGE_RATIO[0] * RPM > GEARBOX.rangeLowMax
+  }
+
   /** Speed across the main collar's teeth for a gear, rpm (signed). */
   mainDelta(gear: number) {
     const k = mainRatio(gear)
@@ -284,16 +336,21 @@ export class Gearbox {
     // The main collar.
     const want = i.want
     const airOk = i.air >= GEARBOX.rangeMinBar
+    const rangeFast = i.range === 0 && this.rangeTooFast
     const rangeMoving = this.range.shifting || (this.main.out && airOk && i.range !== this.range.actual)
     let blockedBy: number = GearEvent.none
     if (want !== 0 && !this.main.engaged) {
-      if (rangeMoving && want !== this.main.gear) blockedBy = GearEvent.rangeInterlock
+      if (rangeMoving && want !== this.main.gear) blockedBy = rangeFast ? GearEvent.rangeFast : GearEvent.rangeInterlock
       else if (want === MAIN_L && (this.range.actual === 1 || this.range.shifting)) blockedBy = GearEvent.lowRangeOnly
       else if (want === MAIN_R && Math.abs(this.output) > REVERSE_OMEGA) blockedBy = GearEvent.reverseMoving
     }
     const delta = want ? Math.abs(this.mainDelta(want)) : 0
     s[MATCH] = i.heading ? this.mainDelta(i.heading) : 0
-    const a = this.main.step(h, want, delta, s[T_MAIN], blockedBy !== GearEvent.none)
+    // Synchronised (Realistic): a cone brings the input to the gear's speed; one that would spin it too fast is refused at once.
+    const sync = GEARBOX.synchro
+    const tooFast = !!i.synchro && want !== 0 && Math.abs(this.mainshaft * mainRatio(want)) * RPM > sync.maxInput
+    const syncFor = !i.synchro ? 0 : tooFast ? GEARBOX.dog.travel : sync.limit
+    const a = this.main.step(h, want, delta, s[T_MAIN], blockedBy !== GearEvent.none, syncFor, GEARBOX.wear.narrow * s[WEAR + want])
     if (a === CollarAction.engaged) {
       this.raise(GearEvent.collarIn)
       s[ENGAGED_AT] = delta
@@ -302,18 +359,22 @@ export class Gearbox {
     else if (a === CollarAction.knock) {
       this.raise(GearEvent.knock)
       this.knock(want)
-    } else if (a === CollarAction.refused) this.raise(GearEvent.refused)
+      this.wearBy(want, GEARBOX.wear.knock * (delta / GEARBOX.dog.grind))
+    } else if (a === CollarAction.refused) {
+      this.raise(!i.synchro ? GearEvent.refused : tooFast ? GearEvent.syncFast : GearEvent.syncClutch)
+      if (!i.synchro) this.wearBy(want, GEARBOX.wear.refusal * Math.min(1, delta / 1000))
+    }
     else if (a === CollarAction.stuck) this.raise(GearEvent.stuck)
     else if (a === CollarAction.blocked) this.raise(blockedBy)
 
-    // The range: only with the main box in neutral, and air.
+    // The range: only with the main box in neutral, and air, and not down to LOW too fast.
     const rd = Math.abs(this.rangeDelta(i.range))
-    const r = this.range.step(h, i.range, this.main.out && airOk, rd)
+    const r = this.range.step(h, i.range, this.main.out && airOk && !rangeFast, rd)
     if (r === CollarAction.engaged) {
       this.raise(GearEvent.rangeShifted)
       s[ENGAGED_AT] = rd
     }
-    else if (r === CollarAction.waiting && !airOk && this.main.out) this.raise(GearEvent.airLow)
+    else if (r === CollarAction.waiting && this.main.out) this.raise(airOk ? GearEvent.rangeFast : GearEvent.airLow)
 
     // The splitter: when the torque through it breaks, and air.
     const splitAir = i.air >= GEARBOX.splitMinBar
@@ -330,6 +391,7 @@ export class Gearbox {
     // The cones of a moving range or splitter, implicit (they are stiff through the range's 3.73): each a friction torque
     // t(rel) between its two sides at the new ratio, linearised about now: t = t0 + k·(rel_new − rel0).
     const y = this.sys, b = this.body
+    if (i.synchro && !i.clutchUp && !tooFast && this.main.atTeeth) this.cone(this.coneMain, b.input, b.main, mainRatio(want), sync.torque, sync.slipScale)
     if (this.range.shifting) this.cone(this.coneRange, b.main, b.range, RANGE_RATIO[this.range.target], GEARBOX.cone.range)
     if (this.split.shifting) this.cone(this.coneSplit, b.range, b.output, SPLIT_RATIO[this.split.target], GEARBOX.cone.split)
     const rate = i.clutchBrake / Math.max(Math.abs(this.input), HOLD)
@@ -359,13 +421,16 @@ export class Gearbox {
     y.setRatio(this.rowSplit, SPLIT_RATIO[this.split.actual])
   }
 
-  private cone(coupling: number, a: number, b: number, r: number, cap: number) {
+  private cone(coupling: number, a: number, b: number, r: number, cap: number, scale: number = GEARBOX.cone.slipScale) {
     const w = this.sys.omega
-    const scale = GEARBOX.cone.slipScale
     const rel = w[a] - r * w[b]
     const th = Math.tanh(rel / scale)
     const k = (cap / scale) * (1 - th * th)
     this.sys.setCoupling(coupling, r, cap * th - k * rel, k)
+  }
+
+  private wearBy(gear: number, by: number) {
+    this.s[WEAR + gear] = Math.min(1, this.s[WEAR + gear] + by)
   }
 
   private raise(e: number) {
@@ -390,11 +455,14 @@ export class Gearbox {
 /** Which event wins when two happen in one step: failures over clunks, clunks over nothing. */
 function rank(e: number) {
   switch (e) {
-    case GearEvent.refused: return 9
+    case GearEvent.refused:
+    case GearEvent.syncClutch:
+    case GearEvent.syncFast: return 9
     case GearEvent.stuck: return 8
     case GearEvent.knock: return 7
     case GearEvent.reverseMoving:
     case GearEvent.lowRangeOnly:
+    case GearEvent.rangeFast:
     case GearEvent.rangeInterlock: return 6
     case GearEvent.airLow: return 5
     case GearEvent.splitWaiting: return 4

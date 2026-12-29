@@ -17,7 +17,7 @@ import { LOCK_TURNS } from '../src/sim/steering.ts'
 import { Truck } from '../src/sim/truck.ts'
 
 const FLAT = flatGround(0)
-const start = (running: boolean, assist: number = Assist.real) => {
+const start = (running: boolean, assist: number = Assist.ultra) => {
   const t = new Truck()
   t.reset(FLAT, 0, 0, 0, { gear: 0, running, parked: true, assist })
   const d = new Driver(assist)
@@ -72,7 +72,7 @@ test('the clutch let go under a thumb comes up at the foot’s rate, not at once
 })
 
 test('the engine brake and the locks go round from one press', () => {
-  const d = new Driver(Assist.real)
+  const d = new Driver(Assist.ultra)
   const stalk = [0, 1, 2, 3].map(() => (d.cycleStalk(), d.sw.engineBrake)), locks = [0, 1, 2, 3].map(() => (d.cycleLocks(), d.sw.locks))
   assert.deepEqual(stalk, [1, 2, 3, 0])
   assert.deepEqual(locks, [1, 2, 3, 0])
