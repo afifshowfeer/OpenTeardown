@@ -12,13 +12,21 @@ const STATUS_LABEL: Record<Spec['status'], string> = {
   unavailable: 'Unavailable',
 }
 
-/** The side panel: the picked part's specifications, or `intro` while nothing is picked. */
-export default function SpecPanel({ index, sources, intro }: { index: Index; sources: ModelFile['sources']; intro?: ReactNode }) {
+/**
+ * The side panel: the picked part's specifications, or `intro` while nothing is picked. Over a table with invented figures a line says
+ * so; the badges are for the rest (verified, estimated, unavailable).
+ */
+export default function SpecPanel({ index, model, sources, intro }: {
+  index: Index
+  model: ModelFile['model']
+  sources: ModelFile['sources']
+  intro?: ReactNode
+}) {
   const { selectedId, select } = useStore()
   const component = selectedId ? index.byId.get(selectedId) : null
 
   if (!component) {
-    return intro ?? <p className="muted">Select a part on the car or in the list to see its specifications.</p>
+    return intro ?? <p className="muted">Select a part on the model or in the list to see its specifications.</p>
   }
 
   return (
@@ -28,6 +36,9 @@ export default function SpecPanel({ index, sources, intro }: { index: Index; sou
       <p>{component.description}</p>
       <Share key={component.id} />
 
+      {component.specs.some((s) => s.status === 'illustrative') && (
+        <p className="spec-note">Illustrative figures{model.fictional ? ` for a fictional ${model.kind}` : ''}</p>
+      )}
       {component.specs.length > 0 && (
         <dl>
           {component.specs.map((spec) => {

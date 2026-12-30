@@ -32,7 +32,11 @@ interface State {
   canvasDpr: number | null
   /** The model's insides (ModelPack.insides) are in the scene: the camera frames its parts again when they arrive. */
   insidesShown: boolean
+  /** As `insidesShown`, once the view's rig has made its own of the new model too (its lamps, its screens). */
+  insidesReady: boolean
   setCanvasDpr: (dpr: number | null) => void
+  /** Bumped to build the open view's World anew, when it could not load (openView.ts `retryView`). */
+  attempt: number
 }
 
 export const useStore = create<State>((set) => ({
@@ -44,6 +48,8 @@ export const useStore = create<State>((set) => ({
   resetCount: 0,
   canvasDpr: null,
   insidesShown: false,
+  insidesReady: false,
+  attempt: 0,
   setCanvasDpr: (canvasDpr) => set({ canvasDpr }),
   drawing: false,
   toggleDrawing: () => set((state) => ({ drawing: !state.drawing })),

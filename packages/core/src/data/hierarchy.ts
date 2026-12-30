@@ -43,6 +43,19 @@ export function viewPath(index: Index, focusId: string | null, id: string | null
   return pathTo(index, id)
 }
 
+/**
+ * What is open or picked, in words, for those who do not see it light up: "Engine, in Engine bay: 24 parts". The whole model has
+ * no words of its own (`null`).
+ */
+export function sayOpen(index: Index, focusId: string | null, selectedId: string | null): string | null {
+  const path = viewPath(index, focusId, selectedId ?? focusId)
+  const part = path.at(-1)
+  if (!part) return null
+  const parts = (index.children.get(part.id)?.length ?? 0) + includedIds(index, part.id).length
+  const within = path.length > 1 ? `, in ${path.at(-2)!.name}` : ''
+  return `${part.name}${within}${parts ? `: ${parts} ${parts === 1 ? 'part' : 'parts'}` : ''}`
+}
+
 /** Whether `id` stays solid (rather than dimmed) while `focusId` is open. */
 export function isInView(index: Index, focusId: string | null, id: string): boolean {
   if (focusId === null) return true

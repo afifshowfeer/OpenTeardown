@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useThree } from '@react-three/fiber'
 import { Color, PerspectiveCamera, type Vector3 } from 'three'
 import type { Stage as StageMode } from '../views.ts'
-import { clearWorld, restoreCamera, restoreRenderer, saveCamera, saveRenderer } from './keep.ts'
+import { clearWorld, restoreCamera, restoreRenderer, saveCamera, saveRenderer, type SavedRenderer } from './keep.ts'
 
 /**
  * The explorer's side of a working view's world and camera. Drawn in the canvas before the view's World, so its
@@ -14,10 +14,19 @@ export default function Stage({ stage, drawing, bare }: { stage: StageMode; draw
   const camera = useThree((s) => s.camera)
   const gl = useThree((s) => s.gl)
   const controls = useThree((s) => s.controls) as { target?: Vector3; update?: () => void } | null
+  const invalidate = useThree((s) => s.invalidate)
+
+  // Saved before the World's own layout effect sets its look. Both come in one commit once the World's code is loaded (from the second
+  // time on): a passive effect would then keep the World's look, and leave the explorer in it.
+  const renderer = useRef<SavedRenderer | null>(null)
+  useLayoutEffect(() => {
+    renderer.current = stage.world ? saveRenderer(gl) : null
+  }, [stage.world, gl])
 
   // The home background, or, while a world is shown, nothing of ours. Passive effects run after every cleanup of
   // the same commit, the World's included, so on leaving the home colour is set last and wins.
   useEffect(() => {
+    invalidate()
     if (!stage.world) {
       if (bare) return
       const home = new Color(drawing ? '#dbe4ff' : '#11151b')
@@ -27,12 +36,12 @@ export default function Stage({ stage, drawing, bare }: { stage: StageMode; draw
         if (scene.background === home) scene.background = null
       }
     }
-    const renderer = saveRenderer(gl)
+    const saved = renderer.current
     return () => {
       clearWorld(scene)
-      restoreRenderer(gl, renderer)
+      if (saved) restoreRenderer(gl, saved)
     }
-  }, [stage.world, drawing, bare, scene, gl])
+  }, [stage.world, drawing, bare, scene, gl, invalidate])
 
   // Layout effects run before the first frame after the view opens, so the camera is saved untouched.
   useLayoutEffect(() => {

@@ -1,3 +1,4 @@
+import { useEscape } from '../controls/escape.ts'
 import { currentPaint, usePaint } from '../paint.ts'
 import type { ModelPack } from '../views.ts'
 
@@ -21,10 +22,12 @@ export function PaintPanel({ pack, onClose }: { pack: ModelPack; onClose: () => 
   const roof = usePaint((s) => !!s.roof[pack.id])
   const { pick, setRoof } = usePaint.getState()
   const paints = pack.paints
+  // Escape shuts the panel and leaves the car as it is.
+  useEscape(true, onClose)
   if (!paints) return null
   const current = currentPaint(paints, picked)
   return (
-    <div id="paint-panel" className="paint-panel" role="dialog" aria-label="Paint" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <div id="paint-panel" className="paint-panel" role="dialog" aria-label="Paint">
       <div className="paint-swatches" role="radiogroup" aria-label="Colour">
         {paints.choices.map((p) => (
           <button key={p.name} role="radio" aria-checked={p === current} aria-label={p.name} title={p.name}

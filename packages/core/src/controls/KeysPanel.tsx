@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useEscape } from './escape.ts'
 import { keyName, normalise, reserved, type Keymap } from './keys.ts'
 
 /** The list of keys. Click an action's key, then press the key you want instead. */
@@ -7,11 +8,11 @@ export default function KeysPanel({ keymap, note }: { keymap: Keymap; note?: str
 
   useEffect(() => {
     if (!waiting) return
-    // Ahead of everything else, so the key being chosen neither works the car nor (Escape) closes the view.
+    // Ahead of everything else, so the key being chosen does not work the car.
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return
       e.preventDefault()
       e.stopImmediatePropagation()
-      if (e.code === 'Escape') return setWaiting(null)
       if (reserved(e.code)) return
       keymap.rebind(waiting, normalise(e.code))
       setWaiting(null)
@@ -19,6 +20,7 @@ export default function KeysPanel({ keymap, note }: { keymap: Keymap; note?: str
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [waiting, keymap])
+  useEscape(waiting !== null, () => setWaiting(null))
 
   return (
     <div className="dock-drawer dock-keys">

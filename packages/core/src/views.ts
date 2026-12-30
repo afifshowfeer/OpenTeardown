@@ -19,6 +19,7 @@ export interface ViewState {
   look: string
   /** Casings drawn see-through. */
   xray: boolean
+  /** Opens the view; again while it is open, it asks for what could not be loaded. */
   open: () => void
   close: () => void
 }
@@ -36,7 +37,10 @@ export interface ViewStore {
  */
 export interface WorkingView {
   id: string
-  /** Toolbar button, and its label while the view is open. */
+  /**
+   * The name of its toolbar button, and of the same button while the view is open. The button shows `short`, or else `label`: `label`
+   * begins with what is shown and `leave` has it too, so that somebody who works the page by voice can say what they see.
+   */
   label: string
   leave: string
   /** A shorter name for its button, where `label` is long (the button's words are always shown, under the symbol). */
@@ -77,6 +81,8 @@ export interface WorkingView {
    * lens and the orbit target are put back as they were when the view closes.
    */
   ownsCamera?: boolean
+  /** The view draws the model its own way (a copy of it, on layers of its own): the explorer leaves each part to be drawn by itself. */
+  ownsModel?: boolean
   /** The camera's far plane while the view is open, in metres (the default is 1000); put back when it closes. */
   far?: number
   /**
@@ -89,7 +95,10 @@ export interface WorkingView {
 
 /** What a view's rig is given. */
 export interface RigProps {
-  /** The model, in its own frame (glTF axes). Its own transform is never changed by the explorer. */
+  /**
+   * The model, in its own frame (glTF axes). Its own transform is never changed by the explorer. Parts that look alike are drawn
+   * together (scene/batches.ts); a ray caster of the rig's own has to be told of them (`hitsBatched`).
+   */
   root: Object3D
   /**
    * The model's pose in the scene: the group `root` hangs from. The open view's rig may set its position and
@@ -164,6 +173,8 @@ export interface ModelPack {
   /** Shown on the arrow that leads to it, and before the data has loaded. */
   name: string
   kind: string
+  /** What it is, as a sentence has it: "any part of the car". */
+  noun: string
   summary: string
   /** URLs of the parts data (see data/schema.ts) and the glTF binary model. */
   dataUrl: string
@@ -187,9 +198,10 @@ export interface ModelPack {
   paints?: Paints
   /**
    * Adds to the model what its glTF does not carry (textures loaded on the side, for example), once each time it is
-   * shown, on the explorer's own copy of it. May return what undoes it.
+   * shown, on the explorer's own copy of it. May return what undoes it. The explorer draws only when something changes: what comes
+   * in later calls `redraw`.
    */
-  dress?: (root: Object3D, renderer: WebGLRenderer) => void | (() => void)
+  dress?: (root: Object3D, renderer: WebGLRenderer, redraw: () => void) => void | (() => void)
 }
 
 /** A body colour: as seen (sRGB hex), and its metalness and roughness under the clear coat. */

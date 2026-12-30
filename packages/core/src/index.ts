@@ -5,6 +5,7 @@
 export { default as Explorer, type Beside } from './Explorer.tsx'
 export * from './views.ts'
 export { sameOpened, type Opened } from './opened.ts'
+export { frameStep } from './frameStep.ts'
 export * from './data/index.ts'
 export { preloadModel } from './scene/ModelView.tsx'
 export { useStore, picks } from './store.ts'

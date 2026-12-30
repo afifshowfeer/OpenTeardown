@@ -52,8 +52,23 @@ const NAMES: Record<string, string> = {
 /** A key as it is printed. */
 export const keyName = (code: string) => NAMES[code] ?? code.replace(/^(Key|Digit)/, '')
 
+/**
+ * Whether the focus was last moved with the keyboard. Only then do Space and Enter belong to the button that has it: one clicked with
+ * the mouse keeps the focus too, and Space would press it again in the middle of a drive instead of pulling the handbrake.
+ */
+let tabbed = false
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') tabbed = true
+  }, true)
+  window.addEventListener('pointerdown', () => {
+    tabbed = false
+  }, true)
+}
+
 /** Keys the focused control needs for itself. */
 function busy(target: EventTarget | null, code: string) {
+  if (tabbed && (code === 'Space' || code === 'Enter') && target instanceof HTMLElement && target.closest('button, a[href], summary')) return true
   if (target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return true
   if (!(target instanceof HTMLInputElement)) return false
   if (target.type === 'checkbox') return code === 'Space'

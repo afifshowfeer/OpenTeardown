@@ -2,7 +2,8 @@ import { useState, type PointerEvent } from 'react'
 
 /**
  * A joystick worked with the mouse or a finger: push up or down from the middle. It springs back
- * when let go. `value` is what to show when it is not being dragged (keys working the same pedals).
+ * when let go. `value` is what to show when it is not being dragged (keys working the same pedals). As it springs back, a screen
+ * reader gets a meter and not a slider to set: the view's own keys do that job.
  */
 export default function Stick({ value, onChange, up, down }: {
   /** -1 (full down) to 1 (full up). */
@@ -27,11 +28,12 @@ export default function Stick({ value, onChange, up, down }: {
       <span className="stick-end up">{up}</span>
       <div
         className="stick"
-        role="slider"
+        role="meter"
         aria-label={`${up} and ${down}`}
         aria-valuemin={-100}
         aria-valuemax={100}
         aria-valuenow={Math.round(at * 100)}
+        aria-valuetext={Math.abs(at) < 0.01 ? 'in the middle' : `${at > 0 ? up : down} ${Math.round(Math.abs(at) * 100)}%`}
         onPointerDown={(e) => {
           if (e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)

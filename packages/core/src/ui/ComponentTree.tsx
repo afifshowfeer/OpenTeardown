@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { pathTo, type Index } from '../data/hierarchy.ts'
 import type { Component } from '../data/schema.ts'
+import { searchParts } from '../data/search.ts'
 import { useStore } from '../store.ts'
 
 /** Systems are listed first. */
@@ -21,20 +22,32 @@ export default function ComponentTree({ index }: { index: Index }) {
       else next.add(id)
       return next
     })
-  const { selectedId, focusId, select, hover } = useStore()
+  // Not what lights up: the list stays as it is while the pointer or the focus goes down it.
+  const selectedId = useStore((s) => s.selectedId)
+  const focusId = useStore((s) => s.focusId)
+  const select = useStore((s) => s.select)
+  const hover = useStore((s) => s.hover)
   const open = new Set(pathTo(index, focusId).map((c) => c.id))
-  const needle = query.trim().toLowerCase()
-  const matches = needle
-    ? [...index.byId.values()].filter((c) => `${c.name} ${c.category}`.toLowerCase().includes(needle))
-    : null
+  // The matches may come a moment after the letters, so that the field keeps up with fast typing.
+  const asked = useDeferredValue(query.trim())
+  const matches = useMemo(() => (asked ? searchParts(index, asked) : null), [index, asked])
+  // Put away with a line lit: nothing would put it out.
+  useEffect(() => () => hover(null), [hover])
 
-  const item = (component: Component, label = component.name) => (
+  const item = (component: Component, label: ReactNode = component.name) => (
     <button
       className={component.id === selectedId ? 'current' : undefined}
       aria-current={component.id === selectedId}
       onClick={() => select(index, component.id)}
       onMouseEnter={() => hover(component.id)}
       onMouseLeave={() => hover(null)}
+      // The keyboard lights a part as the pointer does; a line that was clicked keeps the focus, but its part is picked already.
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) hover(component.id)
+      }}
+      onBlur={() => {
+        if (useStore.getState().hoveredId === component.id) hover(null)
+      }}
     >
       {label}
     </button>
@@ -81,16 +94,21 @@ export default function ComponentTree({ index }: { index: Index }) {
   return (
     <>
       <input type="search" placeholder="Search parts" aria-label="Search parts" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <p className="muted found" role="status">
+        {matches && (matches.length ? `${matches.length} ${matches.length === 1 ? 'part' : 'parts'}` : 'No matching parts.')}
+      </p>
       {matches ? (
-        matches.length ? (
-          <ul>
-            {matches.map((c) => (
-              <li key={c.id}>{item(c, pathTo(index, c.id).map((p) => p.name).join(' › '))}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">No matching parts.</p>
-        )
+        <ul>
+          {matches.map(({ part, where, why }) => (
+            <li key={part.id}>
+              {item(part, <>
+                {part.name}
+                {where && <small>{where}</small>}
+                {why && <small className="why">{why}</small>}
+              </>)}
+            </li>
+          ))}
+        </ul>
       ) : (
         branch(null)
       )}

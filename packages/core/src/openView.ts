@@ -1,6 +1,6 @@
 import { enterFullscreen, TOUCH_SCREEN } from './fullscreen.ts'
 import { useStore } from './store.ts'
-import { closeAll, type WorkingView } from './views.ts'
+import { closeAll, type ViewStore, type WorkingView } from './views.ts'
 
 /**
  * Opens a working view from a tap or click (the toolbar, or the side panel's welcome): the explorer is put back, any
@@ -17,4 +17,10 @@ export function openView(views: WorkingView[], view: WorkingView) {
 export function leaveView(views: WorkingView[]) {
   closeAll(views)
   useStore.getState().reset()
+}
+
+/** Tries an open view again after part of it could not be loaded: its World is built anew, and `open` asks for the rest. */
+export function retryView(view: ViewStore) {
+  useStore.setState((s) => ({ attempt: s.attempt + 1 }))
+  view.getState().open()
 }

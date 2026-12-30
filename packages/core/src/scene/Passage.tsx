@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { Box3, Group, MathUtils, PerspectiveCamera, Sphere, Vector3 } from 'three'
 import type { Passing } from '../views.ts'
 
@@ -9,16 +9,19 @@ import type { Passing } from '../views.ts'
  */
 export default function Passage({ passing, children }: { passing: Passing | null; children: ReactNode }) {
   const group = useRef<Group>(null)
+  const invalidate = useThree((s) => s.invalidate)
   /** Half the model's length, measured as it sets off. */
   const reach = useRef(0)
   useLayoutEffect(() => {
+    invalidate()
     const at = group.current!
     if (!passing) return void at.position.set(0, 0, 0)
     const box = new Box3().setFromObject(at)
     reach.current = box.isEmpty() ? 0 : box.getBoundingSphere(new Sphere()).radius
-  }, [passing])
+  }, [passing, invalidate])
   useFrame(({ camera, controls, size }) => {
     if (!passing || !group.current) return
+    invalidate()
     const away = passing.enter ? passing.side * (1 - passing.progress()) : -passing.side * passing.progress()
     const target = (controls as { target?: Vector3 } | null)?.target ?? new Vector3()
     // The picture's half width where the model's far end is, and the model itself.

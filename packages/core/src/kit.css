@@ -1,6 +1,6 @@
 /* Building blocks for working views: control panels along the bottom of the 3D view, keys, sliders,
    and the side panel's explanation and readout rows. A model pack imports this and adds its own. */
-kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; color: #c9d3e0; }
+kbd { font: 0.79rem ui-monospace, monospace; border: 1px solid #3a4452; border-bottom-width: 2px; border-radius: 4px; padding: 0 0.3rem; color: #c9d3e0; }
 .looks { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .looks button { padding: 0.15rem 0.4rem; font-size: 0.8rem; }
 .looks button[aria-pressed='true'] { border-color: #ff8a1f; }
@@ -15,7 +15,7 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 .pedal-value { color: #98a4b5; font-variant-numeric: tabular-nums; }
 .drive-readouts p { line-height: 1.45; }
 .drive-message { background: #3a2a12; border: 1px solid #ffc46b; border-radius: 6px; padding: 0.45rem 0.6rem; color: #ffe2b0; }
-.chip { font-size: 0.75rem; border: 1px solid currentColor; border-radius: 99px; padding: 0 0.5rem; width: fit-content; }
+.chip { font-size: 0.79rem; border: 1px solid currentColor; border-radius: 99px; padding: 0 0.5rem; width: fit-content; }
 .explain { background: #141a22; border-left: 3px solid #3aa0ff; padding: 0.5rem 0.6rem; border-radius: 4px; }
 .shafts > div { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.35rem 0; border-top: 1px solid #222a34; }
 .shafts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -77,7 +77,7 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
   position: absolute; left: 50%; width: 2.8rem; height: 2.8rem; translate: -50% -50%; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #8a96a8, #2a313b); border: 1px solid #98a4b5; pointer-events: none;
 }
-.stick-end { font-size: 0.75rem; color: #98a4b5; }
+.stick-end { font-size: 0.79rem; color: #98a4b5; }
 
 .dock { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .dock button { touch-action: manipulation; }
@@ -93,11 +93,10 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
   .dock-main { gap: 0.45rem; max-height: 46dvh; overflow-y: auto; }
   .dock-main button { font-size: 0.8rem; }
   .dock-drawer { max-height: 38dvh; overflow-y: auto; }
-  .pedal { gap: 0.1rem; font-size: 0.72rem; }
+  .pedal { gap: 0.1rem; font-size: 0.79rem; }
   .pedal-track { height: 6rem; width: 3.2rem; }
   .stick { height: 6rem; width: 5.5rem; }
   .stick-knob { width: 2.3rem; height: 2.3rem; }
-  .stick-end { font-size: 0.65rem; }
 }
 
 /* A working view's slim bar (bar.tsx, 2026-12-23): the test drive's look. Pills of small symbol buttons along the
@@ -108,8 +107,8 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
   display: grid; justify-items: center; gap: 0.35rem; pointer-events: none;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.vb-dock > * { pointer-events: auto; }
-.vb { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.35rem; max-width: 100%; --btn: 2.15rem; }
+.vb-dock > *, .vb > * { pointer-events: auto; }
+.vb { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.8rem 0.35rem; max-width: 100%; pointer-events: none; --btn: 2.15rem; }
 .vb-pill {
   position: relative; display: flex; align-items: center; gap: 2px; padding: 2px; flex: none; border-radius: 12px;
   background: #0b0e12c4; border: 1px solid #232b36; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
@@ -120,7 +119,7 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
   background: transparent; color: #c9d3e0; font-size: 1rem; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
 .vb-button.text { padding: 0 0.55rem; }
-.vb-text { font-size: 0.78rem; font-weight: 650; letter-spacing: 0.02em; white-space: nowrap; }
+.vb-text { font-size: 0.79rem; font-weight: 650; letter-spacing: 0.02em; white-space: nowrap; }
 .vb-button > * { pointer-events: none; }
 .vb-button:hover:not(:disabled) { background: #ffffff14; }
 .vb-button:disabled { opacity: 0.35; }
@@ -133,9 +132,10 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
   color: var(--lit); background: color-mix(in srgb, var(--lit) 16%, transparent);
 }
 .vb-button[aria-pressed='true'] .icon, .vb-button[aria-pressed='true'] .lamp-symbol { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--lit) 70%, transparent)); }
+/* Its key, over the pill's lower edge, so the symbol stays clear. */
 .vb-key {
-  position: absolute; right: 1px; bottom: 1px; padding: 0 2px; border: 0; border-radius: 3px; font-size: 0.52rem; line-height: 1.25;
-  background: #0b0e12e0; color: #8e9aab;
+  position: absolute; right: 50%; bottom: -0.7rem; translate: 50% 0; padding: 0 0.2rem; border-width: 1px; line-height: 1.15;
+  background: #0b0e12; border-color: #2c3541; color: #98a4b5;
 }
 .vb-lead { flex: none; width: 1.05rem; height: 1.05rem; margin: 0 0.25rem 0 0.4rem; color: #6b7686; }
 
@@ -150,7 +150,7 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 }
 .vb-mark:hover { background: #ff8a1f; }
 .vb-value { min-width: 3.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums; color: #e6eaf0; white-space: nowrap; }
-.vb-value small { color: #8e9aab; }
+.vb-value small { font-size: 0.79rem; color: #8e9aab; }
 .vb-slider.cold-hot .vb-track input { accent-color: #ff6a3d; }
 .vb-slider.cold-hot .vb-track::before {
   content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px;
@@ -161,10 +161,10 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 .vb-tools { position: relative; }
 .vb-pop {
   position: absolute; bottom: calc(100% + 0.45rem); right: 0; z-index: 6; display: grid; gap: 2px; min-width: 13rem; max-width: min(26rem, 92vw);
-  max-height: 60vh; overflow: auto; padding: 0.45rem; border-radius: 12px;
+  max-height: min(60vh, 100dvh - 11.5rem); overflow: auto; padding: 0.45rem; border-radius: 12px;
   background: #0d1116f2; border: 1px solid #2c3541; box-shadow: 0 10px 30px #0008;
 }
-.vb-pop h4 { margin: 0.1rem 0.45rem 0.3rem; color: #8e9aab; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.vb-pop h4 { margin: 0.1rem 0.45rem 0.3rem; color: #8e9aab; font-size: 0.79rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
 .vb-pop > button { text-align: left; padding: 0.4rem 0.6rem; border: 0; border-radius: 8px; background: transparent; font-size: 0.88rem; }
 .vb-pop > button:hover { background: #ffffff12; }
 .vb-pop > button[aria-checked='true'] { color: #ffd2a8; background: #ff8a1f1f; }
@@ -176,28 +176,46 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 .vb-keys .dock-drawer { background: none; border: 0; padding: 0.2rem; max-height: none; }
 .vb-status { padding: 0.25rem 0.7rem; border-radius: 8px; background: #3a2a12e6; border: 1px solid #ffc46b; color: #ffe2b0; font-size: 0.82rem; }
 
-/* Larger controls at the sides (the engine's), faint until used. */
-.vb-aside { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+/* Larger controls at the sides (the engine's), faint until used. They and the bar share the width: the bar is in the middle while there
+   is room, then moves over, then breaks into lines, and never lies over them. */
+.vb-dock:has(> .vb-aside) { grid-template: 1fr auto / 1fr auto 1fr; align-items: end; }
+.vb-dock:has(> .vb-aside) > .vb-status { grid-area: 1 / 2; }
+.vb-dock:has(> .vb-aside) > .vb { grid-area: 2 / 2; }
+.vb-aside { display: contents; }
+.vb-aside > div:first-child { grid-area: 1 / 1 / span 2; justify-self: start; }
+.vb-aside > div:last-child { grid-area: 1 / 3 / span 2; justify-self: end; }
 .vb-aside > div {
   pointer-events: auto; display: flex; align-items: flex-end; gap: 0.6rem; padding: 0.4rem 0.6rem;
   background: #0b0e1266; border: 1px solid #222a3466; border-radius: 12px; opacity: 0.5; transition: opacity 0.2s;
 }
 .vb-aside > div:hover, .vb-aside > div:focus-within, .vb-aside > div:active { opacity: 1; }
-.vb-aside > div:empty { display: none; }
+.vb-aside > div:not(:has(> :not(:empty))) { display: none; }
 
+@media (max-width: 800px), (max-height: 520px) {
+  .vb-dock { left: 0.3rem; right: 0.3rem; bottom: calc(0.3rem + env(safe-area-inset-bottom)); gap: 0.25rem; }
+  .vb { column-gap: 0.25rem; --btn: 2rem; }
+  .vb-track { width: 5rem; }
+  .vb-value { min-width: 3rem; font-size: 0.79rem; }
+}
+/* A phone held upright: no room beside the bar, so the side controls sit in a row over it, a thumb each side. */
+@container viewport (max-width: 40rem) {
+  .vb-dock:has(> .vb-aside) { grid-template: none / 1fr auto; }
+  .vb-dock:has(> .vb-aside) > :is(.vb, .vb-status) { grid-area: auto / 1 / auto / -1; }
+  .vb-aside > div:first-child { grid-area: 1 / 1; }
+  .vb-aside > div:last-child { grid-area: 1 / 2; }
+  .vb-aside > div { gap: 0.45rem; padding-inline: 0.4rem; }
+}
+
+/* On a touch screen: no keys to name, and whatever is pressed is 44 px each way. */
 @media (hover: none) and (pointer: coarse) {
   .vb-key, .vb-keys-tool { display: none; }
   .vb-aside > div { opacity: 1; background: #0b0e12b3; }
-}
-@media (max-width: 800px), (max-height: 520px) {
-  .vb-dock { left: 0.3rem; right: 0.3rem; bottom: calc(0.3rem + env(safe-area-inset-bottom)); gap: 0.25rem; }
-  .vb { gap: 0.25rem; --btn: 2rem; }
-  .vb-track { width: 5rem; }
-  .vb-value { min-width: 3rem; font-size: 0.75rem; }
-}
-/* A phone held upright: no room beside the bar, so the side controls sit in a row over it, a thumb each side. */
-@media (max-width: 600px) and (orientation: portrait) {
-  .vb-aside { position: static; justify-self: stretch; }
+  .vb { row-gap: 0.25rem; --btn: 44px; }
+  .vb-pill { gap: 0; padding: 1px; }
+  .vb-slider { gap: 0.4rem; height: calc(var(--btn) + 4px); padding: 0 0.6rem 0 0.5rem; }
+  .vb-track input { height: 44px; }
+  .vb-mark { pointer-events: none; } /* the finger is on the slider there */
+  .vb-pop > button, .vb-form > label, .vb-form select { min-height: 44px; }
 }
 
 /* The pedals' colours, and the pads they are pressed on (Pedal.tsx). */
@@ -216,7 +234,7 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 .vb-button .lamp-symbol { width: 1.35rem; height: 0.95rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .vb-button.vb-flash .lamp-symbol path + path { stroke-dasharray: 2.2 1.6; }
 /* In the bar: gauges, the gear the big figure. */
-.vb-gauges { gap: 0.75rem; padding: 0 0.75rem; color: #8e9aab; font-size: 0.78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vb-gauges { gap: 0.75rem; padding: 0 0.75rem; color: #8e9aab; font-size: 0.79rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .vb-gauges strong { color: #e6eaf0; font-size: 0.95rem; }
 .vb-gauges .vb-gear { min-width: 1.1rem; color: #ff8a1f; font-size: 1.1rem; font-weight: 700; text-align: center; }
 /* The dock's button that folds it. */
