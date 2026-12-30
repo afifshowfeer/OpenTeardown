@@ -300,10 +300,13 @@ export class TestDrive {
     return this.drivetrain.selectGear(gear, this.pedals)
   }
 
-  /** Advances by `realDt` seconds of real time, scaled by `timeScale`, unless paused. */
+  /**
+   * Advances by `realDt` seconds of real time, scaled by `timeScale`, unless paused. Time never runs backwards: a step below zero,
+   * or one that is not a number, is no step (added to the time still to run, it would stop the car for as long).
+   */
   update(realDt: number) {
     this.frame.events.length = 0
-    this.advance(this.paused ? 0 : Math.min(this.maxStep, realDt * this.timeScale))
+    this.advance(this.paused || !(realDt > 0) ? 0 : Math.min(this.maxStep, realDt * this.timeScale))
   }
 
   /**

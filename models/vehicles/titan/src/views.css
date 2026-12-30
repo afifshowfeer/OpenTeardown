@@ -17,25 +17,49 @@
 }
 .tk-grip {
   display: grid; gap: 0.15rem; padding: 0.4rem 0.5rem; border-radius: 10px; background: rgba(12, 15, 20, 0.72);
-  color: #dfe5ee; font-size: 0.72rem; width: 9.5rem;
+  color: #dfe5ee; font-size: 0.79rem; width: 9.5rem;
 }
 .tk-grip-title { opacity: 0.75; }
 .tk-grip-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .tk-grip-row input { width: 100%; margin: 0; accent-color: #8fd3ff; }
 .tk-grip-keys { display: flex; gap: 0.3rem; margin-top: 0.2rem; }
 .tk-grip-keys button {
-  flex: 1; border: 1px solid #2c3541; border-radius: 6px; background: #151a21; color: #dfe5ee; padding: 0.15rem 0.2rem; font: inherit; font-size: 0.68rem;
+  flex: 1; border: 1px solid #2c3541; border-radius: 6px; background: #151a21; color: #dfe5ee; padding: 0.15rem 0.2rem; font: inherit; font-size: 0.79rem;
 }
-@media (max-width: 520px), (max-height: 440px) {
+@media (max-width: 520px), (max-height: 27.5rem) {
   .tk-grip { width: 8rem; }
 }
-/* A phone held sideways: the lever stands above the bar, which would cover the gate's lower slots. */
-@media (max-width: 900px) and (orientation: landscape) {
-  .vb-aside > div:has(> .tk-bench-left) { margin-bottom: 2.9rem; }
+/* A low window: + and - beside the gate, not under it. */
+@media (max-height: 32.5rem) {
+  .tk-bench-gate { flex-direction: row; align-items: flex-end; }
+  .tk-grip-title { display: none; }
 }
-/* The smallest phones held sideways: the lever a size smaller, clear of the toolbar; the Steering view's bar on one line. */
-@media (max-height: 360px) and (orientation: landscape) {
-  .tk-bench-left { transform: scale(0.74); transform-origin: bottom left; }
+/* A small phone held sideways has no room for the bar between the lever and the stick: it goes under them, the engine's bar on one line. */
+@container viewport (max-width: 58rem) {
+  .vb-dock:has(.tk-bench-left) { grid-template: none / 1fr auto; }
+  .vb-dock:has(.tk-bench-left) > :is(.vb, .vb-status) { grid-area: auto / 1 / auto / -1; }
+  .vb-aside > div:has(> .tk-bench-left) { grid-area: 1 / 1; }
+  .vb-aside > div:has(> .tk-bench-left) + div { grid-area: 1 / 2; }
+}
+@container viewport (max-width: 45rem) {
+  .tk-speed > :nth-child(n + 3) { display: none; } /* the lever's knob has the gear, the readouts the torque */
+  .vb-dock:has(.tk-bench-left) .vb-lead { display: none; }
+}
+/* Held upright: Range and Split over the gate, + and - beside it. */
+@container viewport (max-width: 40rem) {
+  .tk-bench-gate { display: grid; grid-template: 'range range' 'gate step' / auto auto; justify-items: start; align-items: end; }
+  .tk-bench-gate .tk-gatebox { display: contents; }
+  .tk-bench-gate .tk-rangesplit { grid-area: range; flex-direction: row; }
+  .tk-bench-gate .tk-gate { grid-area: gate; }
+  .tk-bench-gate .tk-plusminus { grid-area: step; }
+}
+@container viewport (max-width: 24rem) {
+  .tk-bench-gate .tk-gate { width: 8rem; }
+  .vb-aside > div:has(> .tk-bench-left) + div .stick { width: 4.4rem; }
+}
+@media (hover: none) and (pointer: coarse) {
+  .tk-bench-gate .tk-plusminus button, .tk-grip-keys button, .tk-bench-restart { min-width: 44px; min-height: 44px; }
+  @media (min-height: 32.5rem) { .tk-grip-row input { height: 44px; } }
 }
 @media (max-width: 700px) {
   .tk-steer-slider ~ .tk-speed { display: none; }
@@ -44,7 +68,7 @@
 @media (max-width: 700px) {
   .tk-compressor { display: none; }
 }
-.tk-leak-title { padding: 0 0.3rem; font-size: 0.75rem; opacity: 0.75; }
+.tk-leak-title { padding: 0 0.3rem; font-size: 0.79rem; opacity: 0.75; }
 @media (max-width: 700px) {
   .tk-leak-title { display: none; }
 }

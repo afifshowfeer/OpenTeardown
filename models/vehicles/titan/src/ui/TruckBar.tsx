@@ -28,6 +28,11 @@ function EngineButton({ hotkey }: { hotkey?: string }) {
   return <Shared.EngineButton engine={engine} hotkey={hotkey} onClick={() => dr().startStop(!!currentTruck()?.engine.running)} />
 }
 
+function DayNightButton() {
+  const night = useDrive((s) => s.night)
+  return <Shared.DayNightButton night={night} onClick={() => td().setNight(!night)} />
+}
+
 function HazardButton({ hotkey }: { hotkey?: string }) {
   const lamps = useLamps(), lit = useLitLamps()
   return <Shared.HazardButton on={(lamps & LAMP.hazards) !== 0} lit={lit.turnL} hotkey={hotkey} onClick={() => dr().toggleLamp(LAMP.hazards)} />
@@ -62,7 +67,8 @@ function LampsButton({ keys }: { keys?: Keymap }) {
             <button aria-pressed={has(LAMP.main)} className="blue" {...tap(() => dr().toggleLamp(LAMP.main))}>
               <LampSymbol id="main" />Main beam {k('mainBeam') && <kbd>{k('mainBeam')}</kbd>}</button>
             <button className="blue" aria-label="Flash the main beam (while held)" aria-pressed={has(LAMP.flash)}
-              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); dr().flash(true) }} onLostPointerCapture={() => dr().flash(false)}>
+              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); dr().flash(true) }} onLostPointerCapture={() => dr().flash(false)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dr().flash(true) } }} onKeyUp={() => dr().flash(false)} onBlur={() => dr().flash(false)}>
               <LampSymbol id="main" />Flash (hold) {k('flash') && <kbd>{k('flash')}</kbd>}</button>
             <button aria-pressed={has(LAMP.hazards)} className="red" {...tap(() => dr().toggleLamp(LAMP.hazards))}>
               <LampSymbol id="hazard" />Hazards {k('hazardLamps') && <kbd>{k('hazardLamps')}</kbd>}</button>
@@ -103,8 +109,8 @@ function Middle({ touch, compact, keys }: { touch?: boolean; compact: boolean; k
 
 /**
  * The truck's top bar (TRUCK_REVAMP.md 4.7), the car's with the truck's own things in it: settings; the speed and gear between
- * the indicator arrows; the engine, every lamp behind one button, the hazards; the camera, the replay and the reset. On a
- * narrow phone the hazards and the replay give way (they are also behind the lamps' button and in Settings).
+ * the indicator arrows; the engine, every lamp behind one button, the hazards, day or night; the camera, the replay and the reset.
+ * On a narrow phone day or night, the hazards and the replay give way (they are also in Settings and behind the lamps' button).
  */
 export default function TruckBar({ touch, compact, keys }: { touch?: boolean; compact: boolean; keys?: Keymap }) {
   const paused = useDrive((s) => s.paused)
@@ -118,8 +124,8 @@ export default function TruckBar({ touch, compact, keys }: { touch?: boolean; co
     <div className={`td-bar tk-tbar${touch ? ' touch' : ''}`} role="toolbar" aria-label="Test drive">
       <div className="td-bar-group" role="group" aria-label="Menu">
         <BarButton icon="settings" label="Settings" expanded={!!menu} onClick={() => td().setMenu(menu ? null : lastTab())} />
-        {!touch && <BarButton icon={paused ? 'play' : 'pause'} label={paused ? 'Resume' : 'Pause'} hotkey={k('pause')} pressed={paused} onClick={() => td().togglePause()} />}
-        {!touch && <BarButton icon="keyboard" label="Keys and controller" onClick={() => td().setMenu('controls')} />}
+        {!touch && <BarButton icon={paused ? 'play' : 'pause'} label={paused ? 'Resume' : 'Pause'} hotkey={k('pause')} pressed={paused} className="pause" onClick={() => td().togglePause()} />}
+        {!touch && <BarButton icon="keyboard" label="Keys and controller" className="keys" onClick={() => td().setMenu('controls')} />}
         {!touch && <button className="tk-btn tk-assist" title={`Mode: ${ASSIST_NAMES[assist]} (tap for the next; Realistic and Ultra Realistic change standing still in neutral)`}
           onClick={() => td().setAssist(ASSIST_ORDER[(ASSIST_ORDER.findIndex((a) => a === assist) + 1) % ASSIST_ORDER.length])}>{ASSIST_NAMES[assist]}</button>}
       </div>
@@ -128,6 +134,7 @@ export default function TruckBar({ touch, compact, keys }: { touch?: boolean; co
         <EngineButton hotkey={k('ignition')} />
         <LampsButton keys={keys} />
         <HazardButton hotkey={k('hazardLamps')} />
+        <DayNightButton />
       </div>
       <div className="td-bar-group" role="group" aria-label="View and replay">
         <Shared.CameraButton mode={camera} labels={CAMERA_LABELS} driving={DRIVING_CAMERAS} parts={SYSTEM_CAMERAS} onPick={(c) => td().pickCamera(c)} hotkey={k('driving')} />

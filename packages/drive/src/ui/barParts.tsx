@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { tap, type IconName } from '@openteardown/core/controls'
+import { tap, useEscape, type IconName } from '@openteardown/core/controls'
 import BarButton from './BarButton.tsx'
 import { SCALE_NAMES } from './settingsParts.tsx'
 
@@ -94,14 +94,14 @@ export function DayNightButton({ night, onClick }: { night: boolean; onClick: ()
 
 export function TimeScaleButton({ scale, hotkey, onClick }: { scale: number; hotkey?: string; onClick: () => void }) {
   return (
-    <BarButton icon="slow" hotkey={hotkey} pressed={scale !== 1} onClick={onClick}
+    <BarButton icon="slow" className="slow" hotkey={hotkey} pressed={scale !== 1} onClick={onClick}
       label={`Game speed: ${SCALE_NAMES[scale] ?? `${scale}×`}. Tap for slower`}>
       {scale !== 1 && <span className="lamp-badge wide" aria-hidden>{scale === 0.25 ? '¼' : '⅒'}</span>}
     </BarButton>
   )
 }
 
-/** A button that opens a panel under it; a press anywhere else shuts it. `children` gets the function that shuts it. */
+/** A button that opens a panel under it; a press anywhere else, or Escape, shuts it. `children` gets the function that shuts it. */
 export function BarPop({ icon, symbol, label, title, hotkey, className, buttonClass, children }: {
   icon?: IconName
   symbol?: ReactNode
@@ -123,6 +123,7 @@ export function BarPop({ icon, symbol, label, title, hotkey, className, buttonCl
     window.addEventListener('pointerdown', away, true)
     return () => window.removeEventListener('pointerdown', away, true)
   }, [open])
+  useEscape(open, () => setOpen(false))
   return (
     <div className="bar-pop-anchor" ref={box}>
       <BarButton icon={icon} symbol={symbol} hotkey={hotkey} expanded={open} aria-haspopup="menu" className={buttonClass} onClick={() => setOpen(!open)}

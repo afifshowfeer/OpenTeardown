@@ -10,7 +10,8 @@ export function footDepth(up: number) {
 /**
  * Brake and accelerator for the right thumb, side by side in one pad as under a right foot: the thumb presses the one
  * it is on, higher up for more, and rocks across from one to the other without lifting (the other one comes up).
- * The accelerator is the wider, outer one, under the thumb's resting place.
+ * The accelerator is the wider, outer one, under the thumb's resting place. Meters, not sliders: they spring back, and the drive's
+ * own keys work them.
  */
 export default function TouchFoot({ brake, throttle, onChange }: {
   brake: number
@@ -49,11 +50,11 @@ export default function TouchFoot({ brake, throttle, onChange }: {
         onChange('throttle', 0)
       }}
     >
-      <div className="td-pedal brake" role="slider" aria-label="Brake" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(brake * 100)}>
+      <div className="td-pedal brake" role="meter" aria-label="Brake" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(brake * 100)}>
         <div className="td-pedal-fill" style={{ height: `${brake * 100}%` }} />
         <span>Brake</span>
       </div>
-      <div className="td-pedal throttle" role="slider" aria-label="Accelerator" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(throttle * 100)}>
+      <div className="td-pedal throttle" role="meter" aria-label="Accelerator" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(throttle * 100)}>
         <div className="td-pedal-fill" style={{ height: `${throttle * 100}%` }} />
         <span>Accelerate</span>
       </div>

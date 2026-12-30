@@ -4,6 +4,7 @@ import { replayMoment, useTestDrive } from '../sim/testDriveStore.ts'
 import { PipBar, PipTip } from './PipControls.tsx'
 import { OffCourse } from './OffCourse.tsx'
 import { FoundCard } from './FoundCard.tsx'
+import { FirstDriveNote } from './FirstDriveNote.tsx'
 import Shifter from './Shifter.tsx'
 import { ChallengeCard, ChallengeHud } from './ChallengeCard.tsx'
 import { Performance } from './Performance.tsx'
@@ -14,6 +15,7 @@ import { SCALE_NAMES } from '@openteardown/drive/ui/settingsParts.tsx'
 import TouchDrive from './TouchDrive.tsx'
 import TestDriveBar from './TestDriveBar.tsx'
 import BarButton from '@openteardown/drive/ui/BarButton.tsx'
+import IslandCover, { failureOf, useOpened } from '@openteardown/drive/ui/IslandCover.tsx'
 import { TOUCH } from './touchPrefs.ts'
 import { startBugRecorder } from './bugReport.ts'
 import { LoadingPanel } from './LoadingPanel.tsx'
@@ -44,7 +46,8 @@ export default function TestDriveControls() {
   // whole layout (TouchDrive and DesktopDock subscribe to the figures they show themselves).
   const worldMessage = useTestDrive((s) => s.world.message)
   const worldState = useTestDrive((s) => s.world.state)
-  const simState = useTestDrive((s) => s.sim)
+  const world = { state: worldState, message: worldMessage }
+  const sim = useTestDrive((s) => s.sim)
   const readoutMessage = useTestDrive((s) => s.readout?.message)
   const messages = useTestDrive((s) => s.messages)
   const timeScale = useTestDrive((s) => s.timeScale)
@@ -55,22 +58,24 @@ export default function TestDriveControls() {
   const touch = useMedia(TOUCH)
   useMedia('(max-width: 920px)') // the corner window moves on a narrow phone: redraw its bar
   const box = pipBox()
-  // Loading (the island, the physics' ground, the warm-up) is not worth words over the road (2026-12-16): a small
-  // spinner in the corner says it; only what goes wrong (an island missing or failing, no physics) is written out.
-  const failed = worldState === 'missing' || worldState === 'error' ? worldMessage : simState.state === 'error' ? simState.message : ''
-  const busy = !failed && (worldState === 'loading' || simState.state === 'loading')
-  const status = failed
+  // Until the island and the physics are in there is nothing to drive: the cover says how far it is.
+  const opened = useOpened(world, sim)
+  const failed = failureOf(world, sim)
+  const cover = <IslandCover key="cover" opened={opened} world={world} sim={sim} drive={useTestDrive} />
+  // More about it after a long wait.
+  const panel = <LoadingPanel key="panel" busy={!opened && !failed} />
+  if (!opened) return <>{cover}{panel}</>
 
   return (
     <>
-      {busy && <span className="td-busy" role="status" aria-label="Loading" title="Loading" />}
-      {/* Words after a long wait (the island idle too: it waits for the car). */}
-      <LoadingPanel busy={!failed && (busy || worldState === 'idle')} />
+      {cover}
+      {panel}
       <Performance />
       <div className="td-messages" aria-live="polite">
         <ChallengeHud />
-        {status && <p className="warn">{status}</p>}
+        {failed && <p className="warn">{failed}</p>}
         <OffCourse />
+        <FirstDriveNote />
         <FoundCard />
         {readoutMessage && <p>{readoutMessage}</p>}
         {!replay && messages.map((m) => (

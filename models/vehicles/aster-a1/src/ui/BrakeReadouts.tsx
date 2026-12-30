@@ -1,6 +1,8 @@
 import { useBrake, type BrakeReadout } from '../sim/brakeStore.ts'
 import { pressureColour } from '../sim/brakeView.ts'
 import type { AbsMode } from '../sim/braking.ts'
+import { brakePath } from '../sim/paths.ts'
+import { PathList } from './PathList.tsx'
 
 const css = (bar: number) => pressureColour(bar).getStyle()
 
@@ -43,8 +45,9 @@ function Schematic({ r }: { r: BrakeReadout }) {
       <rect x={84 + piston} y={81} width={3} height={14} className="piston" />
       <rect x={110 + piston / 2} y={81} width={3} height={14} className="piston" />
       <text x={97} y={76} className="label">A</text>
-      <text x={125} y={76} className="label">B</text>
-      <text x={128} y={110} className="label">master cylinder</text>
+      <text x={135} y={76} className="label">B</text>
+      <text x={131} y={109} className="label">master</text>
+      <text x={131} y={121} className="label">cylinder</text>
       {/* pipes from the two chambers to the ABS module */}
       <path d={`M 98 96 V 128 H ${absX}`} className="pipe" stroke={css(r.master)} />
       <path d={`M 126 80 V 52 H ${absX}`} className="pipe" stroke={css(r.master)} />
@@ -108,18 +111,10 @@ export default function BrakeReadouts() {
   const rows: [string, string][] = [
     ['Speed', `${r.speedKmh.toFixed(0)} km/h`],
     ['Wheels front / rear', `${r.wheelRpm.front.toFixed(0)} / ${r.wheelRpm.rear.toFixed(0)} rpm`],
-    ['Pedal travel', percent(r.pedal)],
-    ['Foot force', `${r.foot.toFixed(0)} N`],
-    ['Servo adds', `${(r.servo / 1000).toFixed(2)} kN`],
-    ['Master cylinder', `${r.master.toFixed(0)} bar`],
-    ['Front / rear brakes', `${r.pressure.front.toFixed(0)} / ${r.pressure.rear.toFixed(0)} bar`],
-    ['Torque per wheel F / R', `${r.torque.front.toFixed(0)} / ${r.torque.rear.toFixed(0)} N·m`],
-    ['Deceleration', `${r.decelG.toFixed(2)} g`],
     ['Wheel slip F / R', `${percent(r.slip.front)} / ${percent(r.slip.rear)}`],
     ['ABS front', abs ? ABS_WORDS[r.abs.front] : 'switched off'],
     ['ABS rear', abs ? ABS_WORDS[r.abs.rear] : 'switched off'],
     ['Discs / drums heat', `+${r.heat.front.toFixed(0)} / +${r.heat.rear.toFixed(0)} °C`],
-    ['Last stop', r.stop?.done ? `${r.stop.fromKmh.toFixed(0)} km/h in ${r.stop.distance.toFixed(1)} m` : r.stop ? `${r.stop.distance.toFixed(1)} m so far` : '–'],
   ]
   return (
     <div className="drive-readouts">
@@ -135,6 +130,13 @@ export default function BrakeReadouts() {
         <span className="muted">· white beads move with the fluid</span>
       </div>
       <p className="explain">{explain(r, abs)}</p>
+      <h3>From your foot to the road</h3>
+      <p className="path-key brakes muted small" aria-hidden="true">
+        <span><i className="force" />force</span>
+        <span><i style={{ background: css(100) }} />pressure, as in the pipes</span>
+        <span><i className="torque" />torque on a wheel</span>
+      </p>
+      <PathList label="From your foot on the pedal to the car slowing down" path={brakePath(r)} />
       <dl className="shafts">
         {rows.map(([label, value]) => (
           <div key={label}>

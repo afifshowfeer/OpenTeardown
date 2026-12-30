@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useEscape } from '@openteardown/core/controls'
 import {
   ANALOGUE, ANALOGUE_LABELS, captureStep, inputName, inputValue, newCapture, RAMPABLE, type Capture,
 } from '../sim/padBindings.ts'
@@ -62,18 +63,8 @@ export default function PadPanel() {
     return () => cancelAnimationFrame(frame)
   }, [bind])
 
-  // Esc cancels learning (ahead of the view's own Esc, which would close it).
-  useEffect(() => {
-    if (!learning) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Escape') return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      learn(null)
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [learning, learn])
+  // Esc cancels learning (ahead of the menu's own Esc, which would shut it).
+  useEscape(learning !== null, () => learn(null))
   useEffect(() => () => usePadBindings.getState().learn(null), [])
 
   const standard = pad?.standard ?? true

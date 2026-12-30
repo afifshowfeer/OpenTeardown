@@ -22,7 +22,6 @@ export function useLive<T extends Record<string, number | string | boolean>>(rea
     const id = setInterval(look, 60)
     return () => clearInterval(id)
     // The reader is the component's own and does the same each time.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return now
 }

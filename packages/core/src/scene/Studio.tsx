@@ -30,6 +30,7 @@ const PANELS: Panel[] = [
 export default function Studio({ intensity = 1 }: { intensity?: number }) {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)
+  const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
     const room = new Scene()
     const box = new BoxGeometry(1, 1, 1)
@@ -50,15 +51,17 @@ export default function Studio({ intensity = 1 }: { intensity?: number }) {
     room.traverse((o) => ((o as Mesh).material as MeshBasicMaterial | undefined)?.dispose())
     box.dispose()
     scene.environment = made.texture
+    invalidate()
     return () => {
       if (scene.environment === made.texture) scene.environment = null
       made.dispose()
     }
-  }, [gl, scene])
+  }, [gl, scene, invalidate])
   useEffect(() => {
     scene.environmentIntensity = intensity
+    invalidate()
     return () => void (scene.environmentIntensity = 1)
-  }, [scene, intensity])
+  }, [scene, intensity, invalidate])
   return null
 }
 

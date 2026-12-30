@@ -111,11 +111,12 @@ export class CarCore {
     i.abs = buf[INPUTS.abs] !== 0
     sim.timeScale = buf[INPUTS.timeScale]
     sim.paused = buf[INPUTS.paused] !== 0
-    const dt = buf[INPUTS.dt]
+    const dt = buf[INPUTS.dt], from = performance.now()
     if (this.driver) {
       i.handbrake = 0
       this.driver.step(dt)
     } else sim.update(dt)
+    buf[INPUTS.physicsMs] = performance.now() - from
     if (this.dog?.check()) {
       const e = this.dog.events[this.dog.events.length - 1]
       if (sim.time - (this.sentAt[e.kind] ?? -Infinity) > 30) {

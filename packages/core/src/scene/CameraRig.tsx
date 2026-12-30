@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { useThree } from '@react-three/fiber'
 import { Box3, MathUtils, Object3D, PerspectiveCamera, Sphere, Vector3 } from 'three'
 import type { OrbitControls } from 'three-stdlib'
 import { offsetFor, type Index } from '../data/hierarchy.ts'
 import { useStore } from '../store.ts'
 import { useActiveView, type HomeView, type WorkingView } from '../views.ts'
+import { useGlide } from './useGlide.ts'
 
 /** Higher and further back, to take in the whole car pulled apart. */
 const APART_POSITION: [number, number, number] = [6.3, 5.3, 6.3]
@@ -21,22 +22,46 @@ export default function CameraRig({ index, views, home }: { index: Index; views:
   const insidesShown = useStore((s) => s.insidesShown)
   const { view: working, look } = useActiveView(views)
   const goal = useRef<{ position: Vector3; target: Vector3 } | null>(null)
-  /** The camera has had its first place. */
-  const placed = useRef(false)
+  /** What the last goal was to show, and from how far; null before the first one. */
+  const framed = useRef<{ what: string; distance: number } | null>(null)
+
+  const glide = useGlide((dt) => {
+    if (!goal.current || !controls) return false
+    const k = 1 - Math.exp(-5 * dt)
+    camera.position.lerp(goal.current.position, k)
+    controls.target.lerp(goal.current.target, k)
+    controls.update()
+    if (camera.position.distanceTo(goal.current.position) < 0.005) goal.current = null
+    return goal.current !== null
+  })
 
   useEffect(() => {
     if (!controls) return
+    glide() // the first goal is set before there are controls
     const stop = () => (goal.current = null)
     controls.addEventListener('start', stop)
     return () => controls.removeEventListener('start', stop)
-  }, [controls])
+  }, [controls, glide])
 
   useEffect(() => {
-    const first = !placed.current
-    placed.current = true
+    const first = !framed.current
+    const what = [focusId, exploded, resetCount, insidesShown, working?.id, look].join()
+    const aim = (target: Vector3, position: Vector3) => {
+      const before = framed.current, distance = position.distanceTo(target)
+      framed.current = { what, distance }
+      if (before?.what === what && controls) {
+        // Only the page's size is another (a phone was turned): the visitor keeps the view they had chosen, from as much nearer or
+        // farther as the new picture asks.
+        const view = goal.current ?? { target: controls.target, position: camera.position }
+        const at = view.target.clone()
+        goal.current = { target: at, position: view.position.clone().sub(at).multiplyScalar(distance / before.distance).add(at) }
+      } else goal.current = { target, position }
+      glide()
+    }
     // The view moves the camera itself; the camera is given back by Stage when it closes.
     if (working?.ownsCamera) {
       goal.current = null
+      framed.current = { what, distance: 1 }
       return
     }
     if (working) {
@@ -54,8 +79,7 @@ export default function CameraRig({ index, views, home }: { index: Index; views:
       const narrowest = Math.min(halfFov, Math.atan(Math.tan(halfFov) * (size.width / size.height)))
       // A little lower than centre, so the pedals at the bottom of the view do not cover the wheels.
       const target = sphere.center.clone().add(new Vector3(0, wide ? -0.12 * sphere.radius : 0, 0))
-      goal.current = { target, position: target.clone().addScaledVector(new Vector3(...from).normalize(), ((wide ? 0.85 : 1.25) * sphere.radius) / Math.sin(narrowest)) }
-      return
+      return aim(target, target.clone().addScaledVector(new Vector3(...from).normalize(), ((wide ? 0.85 : 1.25) * sphere.radius) / Math.sin(narrowest)))
     }
     const focused = focusId ? index.byId.get(focusId) : null
     const node = focused?.meshName ? scene.getObjectByName(focused.meshName) : null
@@ -65,10 +89,9 @@ export default function CameraRig({ index, views, home }: { index: Index; views:
       const target = new Vector3(...home.target)
       const position = new Vector3(...(exploded ? APART_POSITION : home.position))
         .sub(target).multiplyScalar(pullBack).add(target)
-      goal.current = { position, target }
       // A model comes on in its place, not gliding there.
       if (first) camera.position.copy(position)
-      return
+      return aim(target, position)
     }
     // Frame the assembled bounds of everything in the view, grown by each explode offset.
     // Parts may still be gliding from the previous view, so measure with all of them at home.
@@ -106,25 +129,9 @@ export default function CameraRig({ index, views, home }: { index: Index; views:
     const halfFov = MathUtils.degToRad(lens.fov / 2)
     const narrowest = Math.min(halfFov, Math.atan(Math.tan(halfFov) * (size.width / size.height)))
     const distance = (sphere.radius / Math.sin(narrowest)) * 0.95
-    goal.current = {
-      target: sphere.center.clone(),
-      position: sphere.center
-        .clone()
-        .addScaledVector(
-          focused?.viewDirection ? new Vector3(...focused.viewDirection).normalize() : VIEW_DIRECTION,
-          distance,
-        ),
-    }
-  }, [focusId, exploded, resetCount, insidesShown, working, look, index, scene, camera, home, size.width, size.height])
-
-  useFrame((_, delta) => {
-    if (!goal.current || !controls) return
-    const k = 1 - Math.exp(-5 * delta)
-    camera.position.lerp(goal.current.position, k)
-    controls.target.lerp(goal.current.target, k)
-    controls.update()
-    if (camera.position.distanceTo(goal.current.position) < 0.005) goal.current = null
-  })
+    const direction = focused?.viewDirection ? new Vector3(...focused.viewDirection).normalize() : VIEW_DIRECTION
+    aim(sphere.center.clone(), sphere.center.clone().addScaledVector(direction, distance))
+  }, [focusId, exploded, resetCount, insidesShown, working, look, index, scene, camera, home, size.width, size.height, glide])
 
   return null
 }

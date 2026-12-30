@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Box3, BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
+import { frameStep } from '@openteardown/core/frame-step'
 import type { RigProps } from '@openteardown/core/views'
 import { COURSE, courseHeight, type Course } from '../sim/bench.ts'
 import { CRAWL_KMH, type BenchView } from '../sim/benchStore.ts'
@@ -36,7 +37,6 @@ interface Placing {
 }
 
 /** Steps and poses `view`'s truck each frame while the view is open; the poser while it is, or null. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function useBenchRig(view: BenchView<any>, root: Object3D, pose: Object3D, placing: Placing) {
   const active = view.useStore((s) => s.active)
   const [poser, setPoser] = useState<TruckPoser | null>(null)
@@ -66,9 +66,12 @@ export function useBenchRig(view: BenchView<any>, root: Object3D, pose: Object3D
     const s = view.useStore.getState()
     const b = view.bench()
     if (!s.active || !b || !poser) return
-    const dt = s.paused ? 0 : Math.min(0.1, delta) * s.scale
+    const frame = frameStep(delta)
     placing.before?.()
-    b.step(dt)
+    const asked = s.paused ? 0 : frame * s.scale
+    b.step(asked, frame)
+    // (Less where the computer is too slow for the truck: it drives in slow motion then.)
+    const dt = Math.max(0, asked - b.letGo)
     const t = b.truck
     if (placing.course) {
       // Attitude: the frame's rotation against its starting heading (the island's rule in TruckRig).
@@ -147,7 +150,6 @@ export function DrivelineRig(p: RigProps) {
   return <RollerRig {...p} view={drivelineView} />
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function RollerRig({ root, pose, view }: RigProps & { view: BenchView<any> }) {
   const light = useTorqueLight(view, root)
   const rollers = useRef<(Mesh | null)[]>([])

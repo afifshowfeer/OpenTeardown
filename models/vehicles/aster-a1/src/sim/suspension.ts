@@ -92,8 +92,8 @@ export const RATES = {
   /** Anti-roll bar and twist beam, N·m per radian of twist. */
   antiRollBar: 900,
   twistBeam: 700,
-  /** Static load on each tyre, N: the engine is at the front. */
-  load: { front: 3_450, rear: 2_550 },
+  /** Static load on each tyre, N: the engine is at the front. The test drive's car: 1150 kg, 62 % of it on the front (vehicle.ts). */
+  load: { front: 3_500, rear: 2_140 },
 }
 
 const v = (p: V3) => new Vector3(...p)
@@ -263,6 +263,16 @@ export interface Loads {
   rearTwist: number
 }
 
+/** Force at the wheel for each radian of twist in the anti-roll bar and in the twist beam, N: their rates over their levers. */
+export function barForces(data: SuspRigData) {
+  const fl = data.corners.FL as StrutCorner
+  const arbLever = Math.hypot(fl.link[1] - data.antiRollBar.point[1], fl.link[2] - data.antiRollBar.point[2])
+  const leverRatio = (fl.link[0] - fl.armPoint[0]) / (fl.wheel[0] - fl.armPoint[0])
+  const rl = data.corners.RL as TrailingCorner
+  const beamLever = Math.hypot(rl.wheel[1] - rl.pivot[1], rl.wheel[2] - rl.pivot[2])
+  return { front: (RATES.antiRollBar / arbLever) * leverRatio, rear: RATES.twistBeam / beamLever }
+}
+
 /**
  * The loads the springs and bars add to each tyre. The bar torque acts through its lever (link to bar
  * axis, or wheel to arm bush) as an up force on one wheel and an equal down force on the other.
@@ -276,15 +286,11 @@ export function loads(data: SuspRigData, poses: Record<CornerId, CornerPose>, an
   }
   const frontTwist = angles.arbL - angles.arbR
   const rearTwist = poses.RL.armAngle - poses.RR.armAngle
-  const fl = data.corners.FL as StrutCorner
-  const arbLever = Math.hypot(fl.link[1] - data.antiRollBar.point[1], fl.link[2] - data.antiRollBar.point[2])
-  const leverRatio = (fl.link[0] - fl.armPoint[0]) / (fl.wheel[0] - fl.armPoint[0])
-  const rl = data.corners.RL as TrailingCorner
-  const beamLever = Math.hypot(rl.wheel[1] - rl.pivot[1], rl.wheel[2] - rl.pivot[2])
+  const force = barForces(data)
   // Signs from the geometry: the bar pushes the higher wheel back down.
   const sign = (a: number, b: number) => Math.sign(a - b) || 0
-  const front = (Math.abs(RATES.antiRollBar * frontTwist) / arbLever) * leverRatio
-  const rear = Math.abs(RATES.twistBeam * rearTwist) / beamLever
+  const front = Math.abs(frontTwist) * force.front
+  const rear = Math.abs(rearTwist) * force.rear
   const fs = sign(poses.FL.travel, poses.FR.travel)
   const rs = sign(poses.RL.travel, poses.RR.travel)
   return {
@@ -300,17 +306,18 @@ export function damperForce(speed: number) {
   return speed >= 0 ? RATES.damper.bump * speed : RATES.damper.rebound * speed
 }
 
-/** Road shapes for the scenarios: how far each wheel is pushed up at a time, metres. */
+/** Road shapes for the scenarios: how far each wheel is pushed up at a time, metres. In the corner the body does the moving (cornering.ts). */
 export type Scenario = 'hump' | 'pothole' | 'corner' | 'rough'
+export type Road = Exclude<Scenario, 'corner'>
 export const SCENARIO_LENGTH: Record<Scenario, number> = { hump: 3.2, pothole: 3.2, corner: 6, rough: 8 }
 
 const hump = (t: number, width: number) => (t > 0 && t < width ? 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / width) : 0)
 
 /**
- * Wheel travel for a scenario at time t, seconds. The car crosses a speed hump or a pothole at 10 km/h,
- * front wheels first, the rear `wheelbase` later; or leans in a corner; or drives on a rough road.
+ * Wheel travel for a road at time t, seconds. The car crosses a speed hump or a pothole at 10 km/h,
+ * front wheels first, the rear `wheelbase` later; or drives on a rough road.
  */
-export function scenarioTravel(kind: Scenario, t: number, wheelbase: number): Record<CornerId, number> {
+export function scenarioTravel(kind: Road, t: number, wheelbase: number): Record<CornerId, number> {
   const speed = 10 / 3.6
   const lag = wheelbase / speed
   const width = 0.9 / speed
@@ -324,11 +331,6 @@ export function scenarioTravel(kind: Scenario, t: number, wheelbase: number): Re
       const f = -0.06 * hump(t - 0.3, width * 0.7)
       const r = -0.06 * hump(t - 0.3 - lag, width * 0.7)
       return { FL: f, FR: 0, RL: r, RR: 0 }
-    }
-    case 'corner': {
-      // Turning right: the body leans to the left, so the left wheels rise towards it.
-      const lean = t < 1 ? 0.5 - 0.5 * Math.cos(Math.PI * t) : t < 4 ? 1 : t < 5 ? 0.5 + 0.5 * Math.cos(Math.PI * (t - 4)) : 0
-      return { FL: 0.04 * lean, FR: -0.035 * lean, RL: 0.032 * lean, RR: -0.028 * lean }
     }
     case 'rough': {
       const road = (x: number, side: number) =>

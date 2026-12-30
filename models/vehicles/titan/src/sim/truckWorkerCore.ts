@@ -47,12 +47,13 @@ export class TruckCore {
   command(cmd: TruckCommand) {
     if (cmd.c === 'build') this.build(cmd.options)
     else {
-      this.truck.reset(this.ground, cmd.x, cmd.y, cmd.heading, cmd.o)
+      if (cmd.c === 'goOn') this.truck.restore(cmd.state)
+      else this.truck.reset(this.ground, cmd.x, cmd.y, cmd.heading, cmd.o)
       this.sounds.reset(this.truck)
       this.messages.reset(this.truck)
     }
     this.done++
-    this.moves++
+    if (cmd.c !== 'goOn') this.moves++
   }
 
   /**

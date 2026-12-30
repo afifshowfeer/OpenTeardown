@@ -171,6 +171,13 @@ test('Automatic: the lever is a selector (drive, reverse, low held, neutral); + 
   assert.equal(truck.controls.autoShift, 1)
   driver.write(0.1, truck, truck.controls)
   assert.equal(truck.controls.autoShift, 0, 'held only long enough for the 100 Hz assist to see it')
+  assert.deepEqual({ x: driver.hand.x, y: driver.hand.y }, { x: 0, y: 1 }, '+ in neutral is D')
+  at(MAIN_L)
+  driver.shift(1, truck)
+  assert.deepEqual({ x: driver.hand.x, y: driver.hand.y }, { x: -1, y: -1 }, '+ in L stays in L')
+  at(0)
+  driver.shift(-1, truck)
+  assert.deepEqual({ x: driver.hand.x, y: driver.hand.y }, { x: 0, y: 0 }, '− in neutral stays there')
 })
 
 test('the switches: stalk and lock switch stop at their ends, the hand throttle steps, the lamps go round', () => {

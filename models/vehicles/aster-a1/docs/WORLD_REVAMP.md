@@ -222,6 +222,16 @@ Taken while building phase 5 (2026-12-19), provisional:
 - **Boulders beside the rock garden are solid,** and stand clear of the track and of the way round it.
 - **Cracks in the pothole lane run in short straight pieces,** as asphalt breaks; the fields of small cells stay.
 
+Taken while putting right what the audit found in the shadows (2026-12-30), provisional:
+
+- **Round the vehicle the hills' shade comes from the land's heights** (`worldHills.ts`), because the land casts no live shadow. How high the
+  shade reaches is worked out once, and the ground, the objects, the plants and the vehicle look it up. Before, a sunlit square travelled
+  through a hill's shade with the car, and what stood above a cliff threw its shadow through the rock.
+- **The vehicle stands in the shade of trees, houses and hills** (`vehicleShade.ts`): it looks into the map of the land's shadows, which has no
+  vehicle in it.
+- **A crown takes less than half of its own live shadow, and none by the edge of the shadow map** (`crownLights` in `worldScatter.ts`). The
+  leaves' light is worked out as for a round crown already, so the full shadow darkened them twice, and only within 30 m of the car.
+
 ## 5. The work
 
 ### Phase 1: make room (no visible change)

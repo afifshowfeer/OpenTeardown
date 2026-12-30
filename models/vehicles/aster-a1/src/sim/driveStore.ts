@@ -22,9 +22,15 @@ export interface Readout {
   gear: Gear
   engine: EngineState
   clutch: ClutchState
+  /** At the crankshaft, what the burning leaves after the engine's own friction, and what the clutch passes on, N·m. */
+  engineTorque: number
   clutchTorque: number
   brakeTorque: number
+  /** ABS is letting pressure out to keep the wheels turning. */
+  abs: boolean
+  /** Front brake discs, K above the air. */
   brakeHeat: number
+  /** 0 = cold, 1 = glowing. */
   clutchHeat: number
   /** Petrol to the engine, g/s; the in-tank pump runs whenever the engine is cranking or running. */
   fuelFlow: number
@@ -74,8 +80,10 @@ export function readCar(pedals: Pedals): Readout {
     gear: car.gear,
     engine: car.state,
     clutch: car.clutchState(pedals),
+    engineTorque: car.engineTorque,
     clutchTorque: car.clutchTorque,
     brakeTorque: car.brakeTorque,
+    abs: !!car.brakes && Math.min(car.brakes.axles.front.absQuiet, car.brakes.axles.rear.absQuiet) < 0.15,
     brakeHeat: car.brakeHeat,
     clutchHeat: car.clutchHeat,
     fuelFlow: car.fuelFlow,

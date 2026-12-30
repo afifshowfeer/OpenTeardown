@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Mesh, Quaternion, Vector3, type Material, type Object3D } from 'three'
+import { frameStep } from '@openteardown/core/frame-step'
 import { useStore } from '@openteardown/core/store'
 import type { RigProps } from '@openteardown/core/views'
 import { BAR, contact } from '../sim/braking.ts'
@@ -23,7 +24,7 @@ import { dusk } from './worldNight.ts'
 import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
 import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
 import { forgetCabin, placeCabin } from './cabinCut.ts'
-import { AT_REST, showCluster, type ClusterReading } from './clusterFace.ts'
+import { AT_REST, KEY_OUT, showCluster, type ClusterReading } from './clusterFace.ts'
 import { showInfo } from './infoFace.ts'
 import { driverLook, hidesInside, InsideParts, isOutside, newWorldPlace, setLens, TestDriveCameras, type CameraContext } from './testDriveCameras.ts'
 import { CarSound } from './carSound.ts'
@@ -34,7 +35,7 @@ import { testDriveRole } from '../sim/testDriveView.ts'
 import PictureInPicture, { PIP, pipBox } from './PictureInPicture.tsx'
 import { ForceArrows } from './forceArrows.ts'
 import { TYRE } from '../sim/tyre.ts'
-import { noteProblem, shown } from '../ui/loadWatch.ts'
+import { noteProblem, shown } from '@openteardown/drive/ui/loadWatch.ts'
 import type { CameraMode, CameraState } from '../sim/testDriveStore.ts'
 
 /**
@@ -174,12 +175,20 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   }, [rig])
 
   // The cabin is placed each frame while driving; nothing is cut once the view closes, and the instruments show the car
-  // at rest again.
-  useEffect(() => () => {
-    forgetCabin()
-    showCluster(AT_REST, 0, true)
-    showInfo(AT_REST, 0, true)
-  }, [])
+  // at rest again. They are painted once with the key out while the loading cover is up: the browser makes what it needs for such faint
+  // lines and letters when they are first asked for, and stopped the picture for 0.4 s as the driver's seat was opened.
+  const painted = useRef(false)
+  useEffect(() => {
+    if (!active) return
+    painted.current = true
+    showCluster(KEY_OUT, 0, true)
+    showInfo(KEY_OUT, 0, true)
+    return () => {
+      forgetCabin()
+      showCluster(AT_REST, 0, true)
+      showInfo(AT_REST, 0, true)
+    }
+  }, [active])
   const odometer = useRef(AT_REST.odometer)
   const reading = useRef<ClusterReading>({ ...AT_REST })
 
@@ -460,7 +469,12 @@ export default function TestDriveRig({ root, pose }: RigProps) {
   useFrame((_, delta) => {
     const state = useTestDrive.getState()
     if (!state.active) return
-    const dt = Math.min(delta, 0.1)
+    if (painted.current && state.world.state === 'ready') {
+      painted.current = false
+      showCluster(AT_REST, 0, true)
+      showInfo(AT_REST, 0, true)
+    }
+    const dt = frameStep(delta)
     pollGamepad(dt)
     const f = tick(dt)
     // Dust, stones, splashes and tracks from the frame shown (live or replayed); tracks and dirt only while driving.

@@ -223,6 +223,7 @@ export class TruckSound {
       this.saw.stop()
       this.sawGain.disconnect()
     } catch (e) {
+      if (this.closed) return
       console.warn('Engine sound: the physical model could not load, so a simpler one plays.', e)
     }
   }

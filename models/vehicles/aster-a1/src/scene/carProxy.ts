@@ -266,12 +266,15 @@ export function thin(geometry: BufferGeometry, cell: number, look = false) {
     of[k] = c
   }
   const kept: number[] = []
-  const seen = new Set<string>()
+  // One number for a triangle's three corners, in order (exact to 200,000 of them: no one piece comes near).
+  const seen = new Set<number>()
+  const corners = count.length
   for (let k = 0; k < index.count; k += 3) {
     const a = of[index.getX(k)], b = of[index.getX(k + 1)], c = of[index.getX(k + 2)]
     if (a === b || b === c || a === c) continue
     // Both sides are drawn, so a triangle and its back are the same.
-    const key = [a, b, c].sort((x, y) => x - y).join()
+    const low = Math.min(a, b, c), high = Math.max(a, b, c)
+    const key = (low * corners + a + b + c - low - high) * corners + high
     if (seen.has(key)) continue
     seen.add(key)
     kept.push(a, b, c)

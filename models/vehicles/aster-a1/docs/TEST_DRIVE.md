@@ -517,6 +517,16 @@ The `Drivetrain` class today ties the wheels rigidly to the car's speed. For the
   where the worker does not start); the collision overlay's contact dots need that. The worker loads the island's
   ground itself, so the ground is held twice. The bug recorder and its watchdog run in the worker beside the simulation
   and hand their recordings to the page.
+  *Since 2026-12-29:* a worker that has fallen behind is not sent every frame. With more than two answers missing and the
+  oldest over 45 ms old, the frame's time goes along with the next ones (`packages/drive/src/sim/frameDebt.ts`), so the
+  steering stays a few frames behind at most; commands and switches always go at once. The 3 s of quiet are counted in the
+  page's own frames, so a page that was put away, or busy for seconds, does not give up a healthy worker. The worker of a
+  closed drive stops after a minute (`workerRest.ts`), its ground with it; the next opening starts one as the first did.
+  Opening the drive again while it is open (Retry) starts only what failed: the ground, the physics or `sights.json`.
+  After a worker went quiet (not after one that failed) the next opening of the drive tries another, once a visit.
+  Physics on the page run no more steps than fit in 8 ms of a frame, or a third of a long frame, by the cost measured as the
+  drive goes (`packages/drive/src/sim/stepBudget.ts`): on a computer too slow for them the car drives in slow motion and the
+  picture stays smooth, where every long frame used to ask for more steps than the last.
 
 ## 5. Cameras
 
@@ -568,7 +578,7 @@ so they stay correct if the model changes.
 
 With **Picture in picture** on (`B`), the driving camera fills the screen and the chosen system camera is drawn in a
 corner window (a second viewport of the same scene: no second copy of the model). So one can drive the pothole lane
-looking ahead and watch the front left strut at the same time. The windows can be swapped (`Tab`).
+looking ahead and watch the front left strut at the same time. The windows can be swapped (`J`).
 *Built (phase 4):* `scene/PictureInPicture.tsx` draws the scene a second time into a window 32 % of the width in the
 top right, through its own camera rig; the casings are switched see-through or solid for that draw, whichever the
 window's camera needs, and the shadow map is reused.
@@ -699,7 +709,7 @@ Task 2 is redesigning the controls for all views, and the test drive will follow
 | Orbit camera | Mouse drag | Right stick |
 | Sound | `M` | Settings |
 | Places | `1`–`9`, `Home` the yard | Places in the dock's settings |
-| Picture in picture | `B`; swap with `Tab` | `RB` |
+| Picture in picture | `B`; swap with `J` | `RB` |
 | Slow motion | `T` (1 → ¼ → 1/10) | D-pad up |
 | Pause / replay | `P` / `Z` | D-pad down / left |
 | Back to the yard | `Home` | |
@@ -737,7 +747,7 @@ sheet down the right side. The first time, a card shows the two thumbs' jobs, ho
 window; **?** shows it again.
 
 *Cameras and settings:* the camera buttons are now two lists, **Camera** and **Corner** (picture in picture: off,
-or any driving or system camera), with **Swap** while the corner is on; the keys `V`, `C`, `B` and `Tab` still
+or any driving or system camera), with **Swap** while the corner is on; the keys `V`, `C`, `B` and `J` still
 work. Settings are grouped: Camera, Steering (touch), Time and replay, Places (a list), Driving aids, Sound and
 display, Controller.
 
@@ -765,6 +775,10 @@ gear, it presses the clutch quickly once the revs fall towards idle. When the re
 handbrake), it presses faster the nearer the engine is to stalling. And when pulling away in too high a gear, it
 keeps the clutch slipping until the gearbox side turns fast enough. With anti-stall off, the engine stalls in each
 case. The stall message now names the cause: either the clutch came up too fast, or the revs fell too low in gear.
+
+*First drive (2026-12-29):* the anti-stall is on for a visitor's first drive, and a line over the view says so and switches it
+off, until the car has driven 20 m (`ui/FirstDriveNote.tsx`). Later drives start without it, as decided on 2026-12-16, unless
+the visitor has set it, there or in Settings; the choice is kept between visits.
 
 The Drive view uses `A`, `S`, `D` for clutch, brake and accelerator. With steering added, `A` and `D` are needed for
 other things, so the test drive moves the clutch to `Shift`. That difference is left for task 2 to resolve.

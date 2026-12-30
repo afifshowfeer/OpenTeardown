@@ -233,7 +233,7 @@ test('truck worker: the same drive to the last digit in a worker thread, read tw
         if (c.c === 'build') {
           link.build(c.options)
           recording = new Recording(link.truck.buffer.length)
-        } else {
+        } else if (c.c === 'reset') {
           link.reset(T, c.x, c.y, c.heading, c.o)
           recording.clear()
         }

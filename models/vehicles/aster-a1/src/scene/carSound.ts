@@ -8,7 +8,7 @@ import gearOutUrl from '../../sounds/gear-out.wav?url'
 import squealAUrl from '../../sounds/squeal-a.wav?url'
 import squealBUrl from '../../sounds/squeal-b.wav?url'
 import starterUrl from '../../sounds/starter.wav?url'
-import { noteProblem, shown } from '../ui/loadWatch.ts'
+import { noteProblem, shown } from '@openteardown/drive/ui/loadWatch.ts'
 
 /**
  * The test drive's sound through Web Audio (TEST_DRIVE 11): "warm hatch", candidate D of the listening test (docs/sound),

@@ -1,0 +1,35 @@
+/* Over the whole view while a drive opens (IslandCover.tsx): the island in a picture, taken in the drive itself. Under the page's own
+   Leave button and the truck's first question, over everything else. */
+.island-cover {
+  position: absolute; inset: 0; z-index: 3; display: grid; align-content: end; justify-items: center;
+  padding: 1rem 1rem calc(1.6rem + env(safe-area-inset-bottom)); text-align: center; color: #fff; cursor: default;
+  background: linear-gradient(#0b0e1200 45%, #0b0e12d0), #6f7a80 url('./island.webp') 64% center / cover;
+  transition: opacity 0.6s;
+}
+.island-cover.leaving { opacity: 0; pointer-events: none; }
+.island-cover-card { width: min(24rem, 100%); display: grid; gap: 0.45rem; text-shadow: 0 1px 4px #0b0e12; }
+.island-cover-card p { margin: 0; }
+.island-cover-card p[role='status'] { font-size: 1.1rem; font-weight: 600; }
+.island-cover-size { font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.island-cover-bar { height: 6px; border-radius: 3px; overflow: hidden; background: #ffffff40; }
+.island-cover-bar span { display: block; height: 100%; border-radius: 3px; background: #ff8a1f; transition: width 0.25s; }
+/* All in, and being made ready: how long that takes is the device's to say. */
+.island-cover-bar.busy span { animation: island-cover-busy 1.2s ease-in-out infinite alternate; }
+@keyframes island-cover-busy { from { opacity: 1; } to { opacity: 0.45; } }
+.island-cover-turn { display: none; font-size: 0.9rem; }
+@media (orientation: portrait) and (hover: none) and (pointer: coarse) { .island-cover-turn { display: block; } }
+/* A phone on its side: one line and the bar, under the truck's question. */
+@media (max-height: 480px) {
+  .island-cover { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+  .island-cover:not(.failed) .island-cover-card { grid-template-columns: auto 1fr; align-items: baseline; gap: 0.3rem 1rem; }
+  .island-cover-size { grid-area: 1 / 2; text-align: right; }
+  .island-cover-bar { grid-column: 1 / -1; }
+}
+.island-cover.failed { align-content: center; background-image: linear-gradient(#0b0e12b0, #0b0e12b0), url('./island.webp'); }
+.island-cover.failed .island-cover-card { padding: 1.1rem; border: 1px solid #2c3541; border-radius: 12px; background: #0b0e12e8; justify-items: center; text-shadow: none; }
+.island-cover.failed h2 { margin: 0; font-size: 1.15rem; }
+.island-cover.failed button { min-height: 44px; margin-top: 0.3rem; padding: 0.5rem 1.4rem; background: #ff8a1f; border-color: #ff8a1f; color: #10141a; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .island-cover, .island-cover-bar span { transition: none; }
+  .island-cover-bar.busy span { animation: none; }
+}

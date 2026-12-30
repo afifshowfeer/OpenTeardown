@@ -5,6 +5,7 @@ import {
 import { LAYERS } from './worldGround.ts'
 import { loadGlb, loadJson } from './worldData.ts'
 import { replace } from './shaderPatch.ts'
+import { underHills } from './worldHills.ts'
 import { BOUNCE } from './worldSky.ts'
 import { sightReactions } from '../sim/sightReactions.ts'
 
@@ -456,6 +457,7 @@ if ( vSFade < 1.0 ) {
 reflectedLight.indirectSpecular *= vTint.a * vTint.a;`)
     // What mirrors shows the sky as it is; the rest takes it at the land's share (BOUNCE).
     shader.fragmentShader = f
+    underHills(shader, ground)
   }
   material.customProgramCacheKey = () => `world-sights-${full}`
   return material

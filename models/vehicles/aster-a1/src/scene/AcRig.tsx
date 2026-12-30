@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { frameStep } from '@openteardown/core/frame-step'
 import { Color, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
 import { FAN_FLOW, PULLEY_RATIO, saturationTemperature } from '../sim/aircon.ts'
 import { Climate } from '../sim/climate.ts'
@@ -120,26 +121,27 @@ export default function AcRig({ root }: { root: Object3D }) {
     }
     running.current = true
     if (!sim.current || restarts.current !== ac.restarts) {
-      sim.current = new Climate(ac.outside)
+      sim.current = new Climate(ac.outside, { rpm: ENGINE_RPM[ac.engine] })
       restarts.current = ac.restarts
       time.current = 0
       angles.current.door = ac.temperature
     }
     const climate = sim.current
     const car = climate.air
-    const dt = Math.min(delta, 0.1)
-    const engineRpm = ENGINE_RPM[ac.engine]
+    const dt = frameStep(delta)
     const a = angles.current
     // The door follows the knob at the speed of its motor.
     a.door += Math.max(-DOOR_SPEED * dt, Math.min(DOOR_SPEED * dt, ac.temperature - a.door))
-    const inputs = { ac: ac.ac, fan: ac.fan, recirculate: ac.recirculate, outside: ac.outside, engineRpm, blend: a.door }
-    climate.update(dt * ac.timeScale, inputs)
+    // The engine is held at the speed picked, and dips when the compressor comes in.
+    const inputs = { ac: ac.ac, fan: ac.fan, recirculate: ac.recirculate, outside: ac.outside, engineRpm: ENGINE_RPM[ac.engine], blend: a.door }
+    climate.run(dt, ac.timeScale, inputs)
+    const engine = climate.engine
     time.current += dt * ac.timeScale
 
     // Spinning parts, drawn slowed down. The pulley always turns with the engine; the shaft only
     // when the clutch holds it, and it spins down quickly when let go.
     const draw = dt / ac.slowMotion
-    const crankSpeed = (engineRpm / 60) * TAU
+    const crankSpeed = (engine.rpm / 60) * TAU
     a.crank += crankSpeed * draw
     const pulleySpeed = crankSpeed * PULLEY_RATIO
     a.engaged += ((car.clutch ? 1 : 0) - a.engaged) * Math.min(1, dt / 0.05)
@@ -239,8 +241,12 @@ export default function AcRig({ root }: { root: Object3D }) {
       ac.publish({
         clutch: car.clutch,
         stopped: car.stopped,
-        wanted: inputs.ac && inputs.fan > 0 && engineRpm > 0,
-        engineRpm,
+        wanted: inputs.ac && inputs.fan > 0 && engine.running,
+        engineRpm: Math.round(engine.rpm),
+        throttle: engine.throttle,
+        throttleFree: engine.free,
+        drag: engine.drag,
+        fall: engine.fall,
         compressorRpm: (a.shaftSpeed / TAU) * 60,
         high: car.high,
         low: car.low,

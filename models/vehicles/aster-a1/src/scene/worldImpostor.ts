@@ -1,4 +1,4 @@
-import { InstancedBufferAttribute, MeshStandardMaterial, PlaneGeometry, Vector3, type Texture } from 'three'
+import { InstancedBufferAttribute, MeshStandardMaterial, PlaneGeometry, Vector3, type IUniform, type Texture } from 'three'
 import { replace } from './shaderPatch.ts'
 
 /**
@@ -55,11 +55,11 @@ export function impostorViews(x: number, z: number, views: number): [number, num
 
 /**
  * The material for the kinds of `specs` (same views, same picture size), whose pictures are the layers of `maps` and `normals`
- * in that order; `patch` adds what every scatter material has (the fade and its dither).
+ * in that order; `patch` adds what every scatter material has (the fade and its dither, the hills' shade).
  */
 export function impostorMaterial(
-  specs: ImpostorSpec[], maps: Texture, normals: Texture,
-  patch: (shader: { vertexShader: string; fragmentShader: string }) => void, soft = true,
+  specs: ImpostorSpec[], maps: IUniform<Texture>, normals: IUniform<Texture>,
+  patch: (shader: { uniforms: Record<string, IUniform>; vertexShader: string; fragmentShader: string }) => void, soft = true,
 ) {
   if (!sameViews(specs)) throw new Error('kinds drawn together must share their views')
   const spec = specs[0]
@@ -69,8 +69,8 @@ export function impostorMaterial(
   // Each kind's half width, half height and middle, m at scale 1.
   const shapes = specs.map((s) => new Vector3(s.half_width, s.half_height, s.middle))
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.impostorMap = { value: maps }
-    shader.uniforms.impostorNormals = { value: normals }
+    shader.uniforms.impostorMap = maps
+    shader.uniforms.impostorNormals = normals
     shader.uniforms.impostorShape = { value: shapes }
     patch(shader)
     let v = replace(shader.vertexShader, '#include <common>', `#include <common>

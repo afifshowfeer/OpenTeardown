@@ -9,7 +9,7 @@
 .tacho .tick { stroke: #98a4b5; stroke-width: 1.5; }
 .tacho .needle { stroke: #ff8a1f; stroke-width: 2.5; stroke-linecap: round; }
 .tacho .hub { fill: #ff8a1f; }
-.tacho text { fill: #98a4b5; font-size: 7px; text-anchor: middle; }
+.tacho text { fill: #98a4b5; font-size: 10px; text-anchor: middle; }
 .tacho text.big { fill: #e6eaf0; font-size: 13px; font-weight: 600; }
 .speed { display: grid; gap: 0.3rem; color: #98a4b5; }
 .speed .big { color: #e6eaf0; font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -21,6 +21,14 @@
 .bar.brake > span { background: linear-gradient(90deg, #ff8a1f, #ff3a0a); }
 .bar.throttle > span { background: linear-gradient(90deg, #3fae6d, #5fd38d); }
 
+/* The views' drawings, 300 units wide: they take the drawer's whole width, and no letter in them is under 11 px on a phone 360 px wide. */
+.plan, .brake-diagram, .wiper-diagram, .ac-diagram, .cool-diagram, .susp-diagram, .light-diagram {
+  display: block; width: calc(100% + 1.2rem); margin-inline: -0.6rem; background: #10151c; border-radius: 6px;
+}
+:is(.plan, .brake-diagram, .wiper-diagram, .ac-diagram, .cool-diagram, .susp-diagram, .light-diagram) .label { fill: #98a4b5; font-size: 12px; text-anchor: middle; }
+:is(.brake-diagram, .wiper-diagram, .ac-diagram, .cool-diagram, .susp-diagram, .light-diagram) .label.start { text-anchor: start; }
+:is(.wiper-diagram, .ac-diagram, .cool-diagram, .susp-diagram) .label.end { text-anchor: end; }
+
 /* Steering view */
 .steer-wheel { width: 8.5rem; cursor: grab; touch-action: none; }
 .steer-wheel:active { cursor: grabbing; }
@@ -28,17 +36,14 @@
 .steer-wheel .hub { fill: #2a313b; stroke: #56606e; }
 .steer-wheel .spoke { stroke: #3b4350; stroke-width: 7; stroke-linecap: round; }
 .steer-wheel .mark { fill: #ff8a1f; }
-.plan { width: 100%; background: #10151c; border-radius: 6px; }
 .plan .body { fill: #1b222c; stroke: #3a4452; }
 .plan .axle { stroke: #3a4452; stroke-dasharray: 3 3; }
 .plan .ray { stroke: #3aa0ff; stroke-dasharray: 4 3; }
 .plan .centre { fill: #3aa0ff; }
 .plan .wheel { fill: #98a4b5; }
 .plan .wheel.front { fill: #ff8a1f; }
-.plan .label { fill: #98a4b5; font-size: 9px; text-anchor: middle; }
 
 /* Brake view */
-.brake-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .brake-diagram .lever { stroke: #98a4b5; stroke-width: 3; stroke-linecap: round; }
 .brake-diagram .pin { fill: #56606e; }
 .brake-diagram .pad { fill: #6b4a2e; }
@@ -49,15 +54,11 @@
 .brake-diagram .abs { fill: #1b222c; stroke: #3a4452; }
 .brake-diagram .abs.on { stroke: #3aa0ff; fill: #12304d; }
 .brake-diagram .disc { fill: #56606e; }
-.brake-diagram .label { fill: #98a4b5; font-size: 8px; text-anchor: middle; }
-.brake-diagram .label.start { text-anchor: start; }
 .brake-diagram .label.value { fill: #e6eaf0; }
-.brake-diagram .label.tiny { font-size: 6px; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; color: #98a4b5; margin-top: 0.4rem; }
 .swatch { display: inline-block; width: 0.8rem; height: 0.5rem; border-radius: 2px; margin-left: 0.3rem; }
 
 /* Wipers view */
-.wiper-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .wiper-diagram .glass { stroke: #3a6a8a; stroke-width: 2; stroke-dasharray: 5 4; }
 .wiper-diagram .arm { stroke: #56606e; stroke-width: 6; stroke-linecap: round; }
 .wiper-diagram .wheel { fill: #2a2418; stroke: #8a6a3a; }
@@ -67,10 +68,8 @@
 .wiper-diagram .link { stroke: #98a4b5; stroke-width: 2.5; stroke-dasharray: 6 3; }
 .wiper-diagram .fixed { fill: #10151c; stroke: #e6eaf0; stroke-width: 1.5; }
 .wiper-diagram .joint { fill: #e6eaf0; }
-.wiper-diagram .label { fill: #98a4b5; font-size: 8px; text-anchor: middle; }
 
 /* Air-conditioning view */
-.ac-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .ac-diagram .side { fill: none; stroke-dasharray: 4 3; }
 .ac-diagram .side.high { stroke: #6b3a2a; }
 .ac-diagram .side.low { stroke: #2a4a6b; }
@@ -80,16 +79,14 @@
 .ac-diagram .valve { fill: #98a4b5; }
 .ac-diagram .compressor { fill: #2a313b; stroke: #56606e; stroke-width: 2; }
 .ac-diagram .compressor.on { stroke: #ff8a1f; }
-.ac-diagram .label { fill: #98a4b5; font-size: 7.5px; text-anchor: middle; }
-.ac-diagram .label.start { text-anchor: start; }
 .ac-diagram .label.dark { fill: #10151c; font-weight: 600; }
-.ac-diagram .label.tiny { font-size: 6.5px; fill: #c9d3e0; }
+.ac-diagram .label.tiny { fill: #c9d3e0; }
 .ac-diagram .pipe.idle { stroke-dasharray: 3 3; opacity: 0.5; }
 .ac-diagram + .ac-diagram { margin-top: 0.4rem; }
 
 /* Engine cooling view */
 .legend { display: flex; gap: 2px; margin: 0.2rem 0 0.4rem; }
-.legend span { flex: 1; font-size: 0.7rem; color: #10141a; font-weight: 600; text-align: center; border-radius: 3px; padding: 1px 0; }
+.legend span { flex: 1; font-size: 0.79rem; color: #10141a; font-weight: 600; text-align: center; border-radius: 3px; padding: 1px 0; }
 .cool-gauge { display: block; width: 150px; margin: 0 auto 0.3rem; }
 .cool-gauge .dial { fill: none; stroke: #39424e; stroke-width: 6; }
 .cool-gauge .dial.hot { stroke: #ff2a1a; }
@@ -97,7 +94,6 @@
 .cool-gauge .hub { fill: #e6eaf0; }
 .cool-gauge .label { fill: #98a4b5; font-size: 9px; text-anchor: middle; }
 .cool-gauge .label.value { fill: #e6eaf0; font-size: 11px; font-weight: 600; }
-.cool-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .cool-diagram .pipe { fill: none; stroke-linejoin: round; }
 .cool-diagram .pipe.idle { stroke-dasharray: 3 3; opacity: 0.55; }
 .cool-diagram .box { stroke: #10151c; }
@@ -110,19 +106,12 @@
 .cool-diagram .fan path { fill: #56606e; }
 .cool-diagram .fan.on circle { stroke: #39c6ff; }
 .cool-diagram .fan.on path { fill: #39c6ff; }
-.cool-diagram .label { fill: #98a4b5; font-size: 7.5px; text-anchor: middle; }
-.cool-diagram .label.start { text-anchor: start; }
 .cool-diagram .label.dark { fill: #10151c; font-weight: 600; }
-.cool-diagram .label.tiny { font-size: 6.5px; fill: #c9d3e0; }
+.cool-diagram .label.tiny { fill: #c9d3e0; }
 
 /* Suspension view */
-.susp-diagram { width: 100%; background: #10151c; border-radius: 6px; }
 .susp-diagram + .susp-diagram { margin-top: 0.4rem; }
-.susp-diagram .label { fill: #98a4b5; font-size: 7.5px; text-anchor: middle; }
-.susp-diagram .label.start { text-anchor: start; }
-.susp-diagram .label.end { text-anchor: end; }
 .susp-diagram .label.value { fill: #e6eaf0; font-weight: 600; }
-.susp-diagram .label.tiny { font-size: 6.5px; }
 .susp-diagram .tyre { fill: #1b212a; stroke: #56606e; stroke-width: 1.5; }
 .susp-diagram .arm { stroke: #c9d3e0; stroke-width: 4; stroke-linecap: round; }
 .susp-diagram .arm.thin { stroke-width: 2.5; }
@@ -149,7 +138,7 @@
 .shifter { width: 8.5rem; cursor: grab; touch-action: none; user-select: none; }
 .shifter:active { cursor: grabbing; }
 .shifter .slot { fill: none; stroke: #39424e; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.shifter text { fill: #98a4b5; font-size: 11px; font-weight: 700; text-anchor: middle; }
+.shifter text { fill: #98a4b5; font-size: 12px; font-weight: 700; text-anchor: middle; }
 .shifter text.current { fill: #ff8a1f; }
 .shifter .knob { fill: #ff8a1f; stroke: #10141a; stroke-width: 2; }
 
@@ -167,7 +156,10 @@
 .drive-left { display: flex; align-items: flex-end; gap: 0.5rem; }
 @media (max-width: 800px), (max-height: 520px) {
   .shifter { width: 6.8rem; }
+  .shifter text { font-size: 14px; }
 }
+/* Under the thumb the lever is smaller, so its numbers are larger in it. */
+.td-touch .shifter text { font-size: 15px; }
 
 /* Test drive: messages over the view, the steering pad, the corner table. */
 .td-messages {
@@ -181,14 +173,14 @@
 .td-messages p.warn { color: #ffe2b0; border-color: #6b4a1f; }
 /* Show performance (Settings): what a frame costs, out of the way of the controls. */
 .td-performance {
-  position: absolute; top: 3.6rem; left: 0.6rem; z-index: 2; pointer-events: none; padding: 0.35rem 0.55rem;
-  border-radius: 0.4rem; background: rgb(16 20 26 / 0.72); color: #cfe3d4; font-size: 0.72rem; line-height: 1.45;
+  position: absolute; top: calc(var(--bar-top, 0.5rem) + var(--icon-button, 2.4rem) + 0.7rem); left: 0.6rem; z-index: 2; pointer-events: none;
+  padding: 0.35rem 0.55rem; border-radius: 0.4rem; background: rgb(16 20 26 / 0.72); color: #cfe3d4; font-size: 0.79rem; line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 /* The phone report's lap (phoneLap.ts): a way to stop it, under the figures. */
 /* Inside the performance box, which lets clicks through; this button takes them. Big enough for a thumb. */
 .td-lap-share { display: block; margin-top: 0.4rem; min-height: 2.2rem; padding: 0.2rem 0.9rem; font-size: 0.85rem; pointer-events: auto; }
-.td-lap-stop { position: absolute; top: 9.6rem; left: 0.6rem; z-index: 3; padding: 0.2rem 0.6rem; font-size: 0.8rem; }
+.td-lap-stop { position: absolute; top: calc(var(--bar-top, 0.5rem) + var(--icon-button, 2.4rem) + 7.2rem); left: 0.6rem; z-index: 3; padding: 0.2rem 0.6rem; font-size: 0.8rem; }
 /* Moments (TEST_DRIVE 6.3): the message takes clicks for its Replay button. */
 .td-messages p.moment { pointer-events: auto; border-color: #3d5a7a; }
 .td-messages p.moment button { margin-left: 0.6rem; padding: 0.1rem 0.6rem; font-size: 0.8rem; }
@@ -201,10 +193,10 @@
 /* Picture in picture (TEST_DRIVE 5.3): the corner window's title bar, over the top of the drawn window. */
 .td-pip-label {
   position: absolute; z-index: 2; display: flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.4rem;
-  font-size: 0.75rem; color: #e8edf3; background: rgb(16 20 26 / 0.7); box-sizing: border-box; pointer-events: auto;
+  font-size: 0.79rem; color: #e8edf3; background: rgb(16 20 26 / 0.7); box-sizing: border-box; pointer-events: auto;
 }
 .td-pip-label span { flex: 1; }
-.td-pip-label button { padding: 0 0.4rem; font-size: 0.72rem; }
+.td-pip-label button { position: relative; padding: 0 0.4rem; font-size: 0.79rem; }
 .td-replay input[type='range'] { flex: 1; min-width: 6rem; }
 .td-replay strong { color: #ff8a1f; }
 .stick.steer-pad { width: 9rem; height: 3.6rem; border-radius: 1.8rem; background: linear-gradient(90deg, #1d2a3a, #151a21 40% 60%, #1d2a3a); }
@@ -246,28 +238,24 @@
 .td-chart { margin: 0.4rem 0; }
 .td-chart svg { width: 100%; height: auto; display: block; }
 .td-chart line.grid { stroke: #2a323d; stroke-width: 1; }
-.td-chart text { fill: #98a4b5; font-size: 9px; font-variant-numeric: tabular-nums; }
-.td-chart text.axis { fill: #c3ccd8; font-size: 10px; }
-.td-chart figcaption { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; font-size: 0.72rem; color: #c3ccd8; }
+.td-chart text { fill: #98a4b5; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.td-chart text.axis { fill: #c3ccd8; }
+.td-chart figcaption { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; font-size: 0.79rem; color: #c3ccd8; }
 .td-chart figcaption i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-right: 0.3rem; vertical-align: -1px; }
 .td-results { margin: 0; padding: 0; list-style: none; font-size: 0.8rem; }
 .td-results button { width: 100%; text-align: left; background: none; border: 0; color: inherit; padding: 0.15rem 0; cursor: pointer; }
 .td-results .pass { color: #6cc08a; font-weight: 700; }
 .td-results .fail { color: #ff8a6b; font-weight: 700; }
 
-/* Loading after the first screen: a small spinner, no words (ui/TestDriveControls.tsx). */
-.td-busy {
-  position: absolute; z-index: 3; bottom: calc(0.6rem + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0;
-  width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid #ffffff33; border-top-color: #ff8a1f;
-  animation: td-spin 0.9s linear infinite; pointer-events: none;
+/* After a long wait, more than the cover says (ui/LoadingPanel.tsx): what is loading, the errors, the device; a screenshot of it says what is stuck. */
+.td-loading {
+  top: calc(var(--bar-top, 0.5rem) + var(--icon-button, 2.4rem) + 0.7rem); width: min(32rem, 94%);
+  max-height: calc(100% - var(--bar-top, 0.5rem) - var(--icon-button, 2.4rem) - 1.4rem); font-size: 0.82rem; line-height: 1.4;
 }
-@keyframes td-spin { to { rotate: 1turn; } }
-/* After a long wait, words instead (ui/LoadingPanel.tsx): what is loading, the errors, the device; a screenshot of it says what is stuck. */
-.td-loading { top: 3.6rem; width: min(32rem, 94%); max-height: calc(100% - 4.4rem); font-size: 0.82rem; line-height: 1.4; }
 .td-loading ul { margin: 0.4rem 0; padding-left: 1.1rem; }
 .td-loading-head { margin: 0.4rem 0 0.1rem; font-weight: 700; color: #ffcf9c; }
-.td-loading-errors { margin: 0; padding-left: 1.3rem; color: #ffd0c4; overflow-wrap: anywhere; font-size: 0.75rem; }
-.td-loading-device { margin: 0.4rem 0; color: #98a4b5; font-size: 0.7rem; overflow-wrap: anywhere; }
+.td-loading-errors { margin: 0; padding-left: 1.3rem; color: #ffd0c4; overflow-wrap: anywhere; font-size: 0.79rem; }
+.td-loading-device { margin: 0.4rem 0; color: #98a4b5; font-size: 0.79rem; overflow-wrap: anywhere; }
 .td-loading .td-menu-buttons button { min-height: 2.2rem; padding: 0.2rem 0.8rem; }
 
 /* What the car did, in the Readouts panel (ui/OffCourse.tsx). */
@@ -279,7 +267,7 @@
 /* A finished run: its Result button opens the card (the line takes clicks, unlike the other messages). */
 .td-messages p.td-challenge.done { pointer-events: auto; }
 .td-messages p.td-challenge.done button { margin-left: 0.5rem; padding: 0.1rem 0.6rem; font-size: 0.82rem; }
-.td-moment-replay { margin-left: 0.4rem; padding: 0 0.45rem; font-size: 0.75rem; }
+.td-moment-replay { margin-left: 0.4rem; padding: 0 0.45rem; font-size: 0.79rem; }
 /* The small, always-there Reset and Replay buttons (2026-12-17). */
 button.td-reset.attention { border-color: #ff8a1f; color: #ffcf9c; box-shadow: 0 0 0 2px rgb(255 138 31 / 0.35); animation: td-glow 1.6s ease-in-out infinite; }
 @keyframes td-glow { 50% { box-shadow: 0 0 0 5px rgb(255 138 31 / 0.15); } }
@@ -310,17 +298,17 @@ button.td-replay-button.fresh::after {
   animation: td-pulse 1.6s ease-in-out infinite;
 }
 @keyframes td-pulse { 0%, 100% { opacity: 1; scale: 1; } 50% { opacity: 0.4; scale: 1.5; } }
-.td-pip-label select { font: inherit; font-size: 0.72rem; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 4px; min-width: 0; flex: 1; }
-.td-pip-hint { color: #98a4b5; font-size: 0.65rem; white-space: nowrap; }
+.td-pip-label select { font: inherit; font-size: 0.79rem; color: inherit; background: #1b212a; border: 1px solid #2c3541; border-radius: 4px; min-width: 0; flex: 1; }
+.td-pip-hint { color: #98a4b5; font-size: 0.79rem; white-space: nowrap; }
 /* A tip offering the corner window on a suspension road. */
 .td-tip {
   position: absolute; z-index: 4; top: calc(6.2rem + env(safe-area-inset-top)); left: 50%; translate: -50% 0;
   display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.4rem 0.35rem 0.7rem; border-radius: 8px;
   background: #0b0e12e6; border: 1px solid #3d5a7a; color: #e6eaf0; font-size: 0.82rem; pointer-events: auto; max-width: 90vw;
 }
-.td-tip button { padding: 0.2rem 0.55rem; font-size: 0.78rem; white-space: nowrap; }
+.td-tip button { padding: 0.2rem 0.55rem; font-size: 0.79rem; white-space: nowrap; }
 /* The lights view */
-.light-diagram { width: 100%; background: #10151c; border-radius: 6px; user-select: none; }
+.light-diagram { user-select: none; }
 .light-diagram .path { cursor: pointer; }
 .light-diagram .back { fill: transparent; }
 .light-diagram .path.chosen .back { fill: #1b222c; }
@@ -336,12 +324,9 @@ button.td-replay-button.fresh::after {
 .light-diagram .fuse:hover rect, .light-diagram .fuse:focus-visible rect { fill: #e6eaf0; }
 .light-diagram .fuse:focus { outline: none; }
 .light-diagram .fuse.out rect { fill: #10151c; stroke: #ff5a4a; stroke-dasharray: 2.5 2; }
-.light-diagram .label { fill: #98a4b5; font-size: 10px; text-anchor: middle; }
-.light-diagram .label.start { text-anchor: start; }
-.light-diagram .label.value { fill: #e6eaf0; font-size: 11px; }
-.light-diagram .label.name { fill: #c9d3e0; font-size: 11px; }
+.light-diagram .label.value { fill: #e6eaf0; }
+.light-diagram .label.name { fill: #c9d3e0; }
 .light-diagram .label.dark { fill: #10151c; font-weight: 700; }
-.light-diagram .label.tiny { font-size: 9px; }
 .light-diagram .bulb { fill: #222a34; stroke: #56606e; }
 .light-diagram .fuse.out .label { fill: #ff5a4a; }
 .light-why { margin: 0.5rem 0; padding-left: 1.1rem; font-size: 0.85rem; line-height: 1.45; }
@@ -353,6 +338,32 @@ button.td-replay-button.fresh::after {
   --btn: 3.4rem; align-self: center; font-size: 1.6rem; background: #151a21; border: 1px solid #2c3541; border-radius: 12px;
 }
 .dock .bar-button.td-handbrake-desk[aria-pressed='true'] { color: #ff7a5c; border-color: #ff5a4a; }
-.dock .bar-button.td-handbrake-desk .key-badge { font-size: 0.62rem; }
 .td-replay .bar-button { --btn: 2.1rem; background: #151a21; }
 .td-replay-done { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.65rem; white-space: nowrap; }
+
+/* The top bar on a touch screen: at 44 px a button, what is also in Settings gives way as the bar gets narrower: the revs, the fog lamp
+   and day or night (World), the hazards (World), the replay (Driving), the main beam (World) and last the corner window (Camera). */
+@container td-bar (max-width: 56rem) { .a1-tbar.touch .td-hud-rpm { display: none; } }
+@container td-bar (max-width: 51.5rem) { .a1-tbar.touch .fog { display: none; } }
+@container td-bar (max-width: 48.3rem) { .a1-tbar.touch :is(.day, .night) { display: none; } }
+@container td-bar (max-width: 45.2rem) { .a1-tbar.touch .hazard { display: none; } }
+@container td-bar (max-width: 42rem) { .a1-tbar.touch .td-replay-button { display: none; } }
+@container td-bar (max-width: 39rem) { .a1-tbar.touch .lamp.main { display: none; } }
+@container td-bar (max-width: 35.7rem) { .a1-tbar.touch .td-pip-button { display: none; } }
+
+/* The messages', the cards' and the replay's buttons on a touch screen: 44 px for a finger. */
+@media (hover: none) and (pointer: coarse) {
+  :is(.td-messages, .td-tip, .td-replay, .td-card, .td-results) button, .td-card-link, .td-lap-share, .td-lap-stop, .td-moment-replay { min-width: 44px; min-height: 44px; }
+  .td-messages p:has(button), .td-tip, .td-replay { padding-block: 0; }
+  .td-replay .bar-button { --btn: 44px; }
+  .td-replay input[type='range'] { height: 44px; }
+  .td-card-close { margin: -0.6rem -0.7rem -0.6rem 0; }
+  /* The corner window's own bar stays low over its picture: its list and buttons react 44 px down, over the picture too. */
+  .td-pip-label { height: 1.6rem; gap: 0; padding: 0 0 0 0.2rem; }
+  .td-pip-label button { min-width: 44px; height: 1.4rem; }
+  .td-pip-label button::after { content: ''; position: absolute; inset: 0 0 auto; height: 44px; }
+  .td-pip-label select {
+    align-self: flex-start; height: 44px; padding: 0 0.3rem calc(44px - 1.4rem); margin-top: 0.1rem; border-color: transparent;
+    background: linear-gradient(#1b212a, #1b212a) top / 100% 1.4rem no-repeat;
+  }
+}

@@ -1,17 +1,18 @@
 import { ArrowHelper, Color, Object3D, Vector3, type Material } from 'three'
 import { TYRE } from '../sim/tyre.ts'
-import type { TestDriveFrame } from '../sim/testDrive.ts'
 
 /**
- * Force arrows (TEST_DRIVE 6.2) at each tyre's contact patch, drawn over everything with the suspension and steering
- * cameras: up, the load on the tyre; flat, the force the tyre makes on the car (along and across the wheel, turned
- * with its steering), orange while the tyre slides (slip over 0.25 or slip angle over 8°). 1 m is 5 kN.
+ * Force arrows (TEST_DRIVE 6.2) at each tyre's contact patch, drawn over everything with the test drive's suspension and
+ * steering cameras and in the Suspension view: up, the load on the tyre; flat, the force the tyre makes on the car (along and
+ * across the wheel, turned with its steering), orange while the tyre slides (slip over 0.25 or slip angle over 8°). 1 m is 5 kN.
  *
  * The arrows hang in `parent` (the car's pose group), placed from each corner's hub. Model axes: X left, Y up, Z
  * forward. Allocates nothing per frame.
  */
 
 export const NEWTONS_PER_METRE = 5000
+/** What the arrows show, for front left, front right, rear left and rear right: a test drive's frame has it, a view works it out. */
+export type TyreForces = Record<'load' | 'wheelSteer' | 'forceAlong' | 'forceAcross' | 'slip' | 'slipAngle', ArrayLike<number>>
 const CORNERS = ['FL', 'FR', 'RL', 'RR']
 const LOAD = new Color('#5aa9ff')
 const GRIP = new Color('#7ee081')
@@ -25,8 +26,12 @@ export class ForceArrows {
   private readonly force: ArrowHelper[] = []
   private readonly hubs: (Object3D | undefined)[]
   private readonly group = new Object3D()
+  private readonly root: Object3D
+  private readonly parent: Object3D
 
-  constructor(private readonly root: Object3D, private readonly parent: Object3D) {
+  constructor(root: Object3D, parent: Object3D) {
+    this.root = root
+    this.parent = parent
     this.hubs = CORNERS.map((c) => root.getObjectByName(`${c}_Hub`))
     for (let i = 0; i < 4; i++) {
       this.load.push(arrow(LOAD))
@@ -38,8 +43,8 @@ export class ForceArrows {
     parent.add(this.group)
   }
 
-  /** Shows the frame's forces, or hides the arrows (`f` null). */
-  update(f: TestDriveFrame | null) {
+  /** Shows the forces, or hides the arrows (`f` null). */
+  update(f: TyreForces | null) {
     this.group.visible = !!f
     if (!f) return
     this.root.updateMatrixWorld()

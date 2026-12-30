@@ -7,6 +7,8 @@
  * illustrative: the car is fictional.
  */
 
+import { BrakeSystem } from './braking.ts'
+
 export type Gear = 'R' | 'N' | 1 | 2 | 3 | 4 | 5
 export const GEARS: Gear[] = ['R', 'N', 1, 2, 3, 4, 5]
 
@@ -38,13 +40,15 @@ export type EngineState = 'off' | 'cranking' | 'running'
 export type ClutchState = 'engaged' | 'slipping' | 'disengaged'
 
 const RPM = 60 / (2 * Math.PI)
-const J_ENGINE = 0.1 // crankshaft, flywheel and pressure plate
+export const J_ENGINE = 0.1 // crankshaft, flywheel and pressure plate
 const J_INPUT = 0.04 // clutch disc, input shaft and the gears it carries
 const J_WHEEL = 1.0 // each road wheel with its brake rotor
 const CLUTCH_CAPACITY = 230 // N·m with the pedal up: more than the engine can make
-const BRAKE_CAPACITY = 2900 // N·m at the wheels, all four brakes together
-const IDLE_RPM = 850
-const LIMIT_RPM = 6400
+/** Below this the tyres no longer slip on the road but stick to it, m/s: the brakes then hold the car by their own friction. */
+const STICK = 0.3
+export const IDLE_RPM = 850
+/** The rev limiter. */
+export const LIMIT_RPM = 6400
 const STALL_RPM = 380
 const START_RPM = 650
 const STEP = 1 / 4000 // the clutch is a stiff coupling, so the model takes small steps
@@ -55,6 +59,12 @@ const PUMPING = 25
 /** What turning the engine costs, N·m, at `rpm`: rubbing and pumps; and the test drive's pumping loss, more the more the throttle is shut. */
 export const engineFriction = (rpm: number) => (7 + 0.0032 * Math.abs(rpm)) * Math.tanh(rpm / RPM / 2)
 export const pumpingLoss = (rpm: number, throttle: number) => PUMPING * (1 - throttle) * Math.min(2, Math.abs(rpm) / 3000) * Math.tanh(rpm / RPM / 2)
+
+/**
+ * Where the idle control holds the throttle at `rpm`, 0 to 1. It also catches the engine when a load pulls it down, as modern
+ * cars do. `open` is what it stands at with the revs where they should be.
+ */
+export const idleThrottle = (rpm: number, open = 0.16) => Math.min(0.7, Math.max(0, open + 0.004 * (IDLE_RPM - rpm)))
 
 /** Full-throttle torque in N·m: 112 N·m peak at 4400 rpm, as in the engine's data. */
 export function fullLoadTorque(rpm: number) {
@@ -145,9 +155,12 @@ export class Drivetrain {
   combustionTorque = 0
   /** The work burning fuel has done so far, J, summed every step (what the watchdog takes the engine to have given). */
   combustionWork = 0
+  /** Torque of the brakes at the four wheels together, N·m. */
   brakeTorque = 0
-  /** 0 = cold, 1 = glowing. */
+  /** Heat of the front brake discs, K above the air. A plain figure: the bug recorder writes the state back into it (bugRecorder.ts). */
   brakeHeat = 0
+  /** The Brakes view's own brakes under this car, so the same pedal stops it alike (the test drive has a set of its own). */
+  readonly brakes: BrakeSystem | null
   /** Heat built up in the clutch by slipping, 0..1. */
   clutchHeat = 0
   message = ''
@@ -158,6 +171,7 @@ export class Drivetrain {
   constructor(spec: DrivetrainSpec = DEFAULT_SPEC, options: DrivetrainOptions = {}) {
     this.spec = spec
     this.differential = options.differential ?? false
+    this.brakes = this.differential ? null : new BrakeSystem()
   }
 
   /** Overall reduction from input shaft to wheels in the current gear; null in neutral. */
@@ -261,9 +275,7 @@ export class Drivetrain {
     // Engine: combustion, the idle controller, the rev limiter, friction and the starter.
     let combustion = 0
     if (this.state === 'running') {
-      // Idle control also catches the engine when a load pulls it down, as modern cars do.
-      const idle = Math.min(0.7, Math.max(0, 0.16 + 0.004 * (IDLE_RPM - rpm)))
-      const throttle = Math.max(pedals.throttle, idle)
+      const throttle = Math.max(pedals.throttle, idleThrottle(rpm))
       combustion = rpm > LIMIT_RPM ? 0 : throttle * fullLoadTorque(rpm)
     }
     let starter = 0
@@ -303,9 +315,9 @@ export class Drivetrain {
     const v = this.wheel * spec.wheelRadius
     const rolling = 0.012 * spec.mass * 9.81 * spec.wheelRadius * Math.tanh(this.wheel / 0.3)
     const drag = 0.5 * 1.2 * 0.66 * v * Math.abs(v) * spec.wheelRadius
-    this.brakeTorque = BRAKE_CAPACITY * pedals.brake * Math.tanh(this.wheel / 0.12)
-    const road = -(rolling + drag + this.brakeTorque)
     const carInertia = spec.mass * spec.wheelRadius ** 2 + 4 * J_WHEEL
+    this.brakeTorque = this.brake(h, v, pedals.brake, carInertia)
+    const road = -(rolling + drag + this.brakeTorque)
 
     const reduction = this.reduction
     if (reduction === null) {
@@ -320,10 +332,21 @@ export class Drivetrain {
       this.wheel = this.input / reduction
     }
     this.stepEngine(h)
+  }
 
-    // Heat: the work done by slipping friction, slowly cooling.
-    const brakePower = Math.abs(this.brakeTorque * this.wheel)
-    this.brakeHeat = Math.min(1, Math.max(0, this.brakeHeat + h * (brakePower / 400000 - 0.08 * this.brakeHeat)))
+  /**
+   * Torque of the brakes at the wheels, from the pedal through the hydraulics and ABS to the tyres (braking.ts). The wheels here
+   * always turn with the car, so the braking the tyres give is felt by car and wheels together, `inertia`.
+   */
+  private brake(h: number, v: number, pedal: number, inertia: number) {
+    const brakes = this.brakes!
+    const slowing = brakes.slow(h, v, pedal)
+    this.brakeHeat = brakes.axles.front.heat
+    if (brakes.axles.front.torque + brakes.axles.rear.torque === 0) return 0
+    const torque = (Math.sign(v) * Math.max(0, slowing) * inertia) / this.spec.wheelRadius
+    if (Math.abs(v) > STICK) return torque
+    const hold = brakes.holding * Math.tanh(this.wheel / 0.12)
+    return Math.abs(hold) > Math.abs(torque) ? hold : torque
   }
 
   /**

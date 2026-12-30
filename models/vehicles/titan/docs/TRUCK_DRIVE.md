@@ -11,7 +11,7 @@ Settings (the cog), Driving, **Help** (with a mouse, also the button beside the 
 
 | Level | You do | The truck does |
 |---|---|---|
-| **Automatic** | accelerator, brake, steering; push the lever to **D** (or **R**) | picks every gear, splits and changes range by itself |
+| **Automatic** | accelerator, brake, steering; push the lever to **D** (or press **+**), or to **R** | picks every gear, splits and changes range by itself |
 | **Helped** (default) | accelerator, brake, steering; pick gears with **+ / −** or the lever | works the clutch and matches the revs on each shift, as a skilled driver's feet would |
 | **Real** | everything, clutch included | nothing: shifts grind or are refused if you get the revs wrong, and the engine stalls |
 

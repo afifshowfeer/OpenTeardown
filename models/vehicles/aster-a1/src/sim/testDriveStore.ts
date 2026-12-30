@@ -3,7 +3,7 @@ import type { WorldStatus } from '@openteardown/drive/drive/driveVehicle.ts'
 import { PLACES, type Place } from '@openteardown/drive/drive/places.ts'
 import { releaseClutch, GEARS, type Gear } from './drivetrain.ts'
 import type { TestDrive, TestDriveFrame } from './testDrive.ts'
-import { CarLink, type CarSim, type Port } from './carLink.ts'
+import { CarLink, MOST_FRAME, type CarSim, type Port } from './carLink.ts'
 import type { Recording } from './bugRecorder.ts'
 import type { WatchEvent } from './watchdog.ts'
 import { Challenges, challengeSpecs, type ChallengeResult, type ChallengeSpec, type ChallengeStatus } from './challenges.ts'
@@ -11,16 +11,20 @@ import type { Feature } from '@openteardown/drive/world/terrainTypes.ts'
 import type { VehicleGeometry } from './vehicle.ts'
 import type { Load } from './mass.ts'
 import type { Ground } from '@openteardown/drive/world/ground.ts'
+import { loadFailure } from '@openteardown/drive/world/loadFailure.ts'
 import type { RoadPlace } from '@openteardown/drive/world/terrain.ts'
+import { StepBudget } from '@openteardown/drive/sim/stepBudget.ts'
+import { WorkerRest } from '@openteardown/drive/sim/workerRest.ts'
 import {
   combineInputs, compassFromSim, eventMessage, followHeight, nextTimeScale, newHeightFollow, newHeld, newKeys, newPointer,
   rampKeys, simFromCompass, updateMessages, momentCamera, newPad, MOMENT_LEAD, MOMENT_REPLAY_SPEED, STATUS_EVENTS,
   type Held, type KeyControls, type Message, type MomentReplay, type PadControls, type PointerControls,
 } from './testDriveLogic.ts'
 import { Replay, copyFrame, type ReplayCar } from './replay.ts'
-import { watchFound, type FoundSight } from './found.ts'
+import { retryFound, watchFound, type FoundSight } from './found.ts'
 import { SightReactions, setSightReactions, sightReactions } from './sightReactions.ts'
-import { noteProblem } from '../ui/loadWatch.ts'
+import { noteProblem } from '@openteardown/drive/ui/loadWatch.ts'
+import { loadJson, WORLD_URL, worldFetch } from '../scene/worldFetch.ts'
 import {
   Lights, newOutput, newTelltales, packLamps, telltales, unpackLamps, viewLights, type CabinOutput, type HeadSwitch, type LampOutput, type LightsView, type Side,
 } from './lights.ts'
@@ -146,7 +150,10 @@ export interface ReplayView {
 
 export interface SimStatus {
   state: 'idle' | 'loading' | 'ready' | 'error'
+  /** In plain words, for the visitor. */
   message: string
+  /** With 'error': the error itself, as the browser gave it. */
+  cause?: string
 }
 
 interface TestDriveState {
@@ -189,6 +196,8 @@ interface TestDriveState {
   replay: ReplayView | null
   abs: boolean
   antiStall: boolean
+  /** The first drive, with the anti-stall on for it: the line that says so shows until the car is under way (ui/FirstDriveNote.tsx). */
+  firstDrive: boolean
   /** Who and what rides along: the driver alone, a passenger, or five people and luggage (mass.ts). */
   carLoad: Load
   /** The car's sound (engine, tyres, road and wind) on or off. */
@@ -197,6 +206,7 @@ interface TestDriveState {
   lights: LightsView
   /** Night on the island (kept between visits): the switch on Auto then has the headlamps on. */
   night: boolean
+  /** Opens the drive at the yard. While it is open (Retry): starts again what failed, and leaves the rest as it is. */
   open: () => void
   close: () => void
   /** Puts the car down at a named spot (and the simulation with it). */
@@ -290,6 +300,26 @@ function rememberedNight() {
   }
 }
 
+const STALL_KEY = 'openteardown-anti-stall'
+/** Driven this far, m, the first drive is under way: its line goes, and the next drive is no longer the first. */
+export const FIRST_DRIVE_M = 20
+/**
+ * What is remembered of the anti-stall: the visitor's own choice ('1' on, '0' off); 'had' once they have driven with it the first
+ * time without choosing; null before that. (No window: the tests, which have driven before.)
+ */
+let stall: string | null = 'had'
+try {
+  if (typeof window !== 'undefined') stall = localStorage.getItem(STALL_KEY)
+} catch {
+  stall = null
+}
+function keepStall(value: string) {
+  stall = value
+  try {
+    if (typeof window !== 'undefined') localStorage.setItem(STALL_KEY, value)
+  } catch { /* no storage here, or it is blocked: kept as long as the visit */ }
+}
+
 export const CHASE: CameraState = { mode: 'chase', yaw: 0, pitch: 0.2, distance: 6.2 }
 
 const atSpot = (id: string) => {
@@ -303,7 +333,12 @@ let ground: (Ground & { nearestRoad?: (x: number, y: number) => RoadPlace | null
   startPosition?: [number, number, number] | null; waterLevel?: (x: number, y: number, reach?: number) => number }) | null = null
 let sim: CarSim | null = null
 let challenges: Challenges | null = null
+/** The ground on its way, and the first simulation with it; null again if the ground does not come. */
 let loading: Promise<void> | null = null
+/** The simulation being made (its worker starting); null when none is. */
+let building: Promise<void> | null = null
+/** Stops the physics worker a minute after the drive closes (`stopWorker`). */
+const rest = new WorkerRest(() => stopWorker())
 let simClock = 0
 let messageId = 0
 const keys: KeyControls = newKeys()
@@ -352,14 +387,11 @@ interface RoadLike { name: string; n: number; x: Float64Array; y: Float64Array; 
 /** How the ground is loaded: the island's terrain in the browser; tests put a flat ground here. */
 type GroundLoader = () => Promise<NonNullable<typeof ground>>
 let loadGround: GroundLoader = async () => {
-  const [{ loadTerrain }, { WORLD_URL }, { worldFetch }] = await Promise.all([
-    import('@openteardown/drive/world/terrain.ts'), import('../scene/worldData.ts'), import('../scene/worldFetch.ts'),
-  ])
+  const { loadTerrain } = await import('@openteardown/drive/world/terrain.ts')
   return loadTerrain(WORLD_URL, worldFetch)
 }
 /** sights.json, for being found (found.ts). */
 const loadSights = async () => {
-  const { loadJson } = await import('../scene/worldData.ts')
   const doc = await loadJson<{ sights?: FoundSight[]; things?: { g: string; sight: string; p: number[] }[] }>('sights.json')
   // What reacts at the sights (sightReactions.ts): glTF axes to the island's.
   const g = ground
@@ -373,7 +405,6 @@ const loadSights = async () => {
 let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading: number) => Promise<CarSim> = async (g, gr, x, y, heading) => {
   if (physicsInWorker()) {
     try {
-      const { WORLD_URL } = await import('../scene/worldData.ts')
       const worker = new Worker(new URL('./carWorker.ts', import.meta.url), { type: 'module' })
       const link = await CarLink.open(worker as unknown as Port, g, { x, y, heading, load: useTestDrive.getState().carLoad, bugs: bugsRecorded() },
         new URL(WORLD_URL, document.baseURI).href)
@@ -398,6 +429,8 @@ export function physicsInWorker() {
 }
 /** The worker failed or went quiet this visit: the physics run on the page from then on. */
 let workerGaveUp = false
+/** After one that went quiet (a phone may put it aside) the next opening of the drive tries another, once a visit. */
+let tryAgain = false, triedAgain = false
 /** A worker that has not answered a frame for this long is given up, ms (*provisional*: a phone may drop a worker unannounced). */
 const WORKER_QUIET_MS = 3000
 /**
@@ -405,13 +438,22 @@ const WORKER_QUIET_MS = 3000
  * last seen (its speed is lost), rather than the car standing still for ever. True when it was given up.
  */
 function giveUpQuietWorker(s: CarSim) {
-  if (!(s instanceof CarLink) || (!s.failed && s.waitedMs < WORKER_QUIET_MS)) return false
+  if (!(s instanceof CarLink) || (!s.failed && s.quietMs < WORKER_QUIET_MS)) return false
   console.warn('The physics worker stopped answering; the physics run on the page from now on.')
   workerGaveUp = true
+  tryAgain = !s.failed && !triedAgain
   s.close()
   sim = null
   void build()
   return true
+}
+/** A body step, s (testDrive.ts `BODY_STEP`; that file is only loaded where the physics run). */
+const BODY_STEP = 1 / 1000
+/** How many of them a frame runs where they run on the page: no more than the picture can bear, the car slows down instead. */
+const budget = new StepBudget()
+/** For tests: a clock of their own for the page's physics; null runs every step, as without a page. */
+export function setPhysicsClock(clock: (() => number) | null) {
+  budget.clock = clock
 }
 /** The bug recorder's flag (ui/bugReport.ts): a dev build or `?debug`. */
 const bugsRecorded = () => Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) ||
@@ -449,13 +491,16 @@ export function watchSim(fn: (sim: TestDrive) => void) {
 /** The ground the simulation drives on, once loaded (the island's terrain in the browser): for the phone report and the bug recorder. */
 export const currentGround = () => ground
 
-/** For tests: replaces the ground loader (and drops any loaded ground and simulation). */
+/** For tests: replaces the ground loader (and drops any loaded ground and simulation: the next `open` is a new drive). */
 export function setGroundLoader(loader: GroundLoader) {
   loadGround = loader
   ground = null
   sim = null
   challenges = null
   loading = null
+  building = null
+  rest.cancel()
+  useTestDrive.setState({ active: false })
 }
 
 /** The zone challenges, once the ground (and its features) has loaded. */
@@ -484,24 +529,39 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
   pip: { on: false, inset: { mode: 'suspension', yaw: 0, pitch: 0, distance: 1 } },
   replay: null,
   abs: true,
-  // Off by default: the clutch is the driver's own (2026-12-16); Settings turns the anti-stall's foot on.
+  // Off by default: the clutch is the driver's own (2026-12-16); Settings turns the anti-stall's foot on, and `open` for a first drive.
   antiStall: false,
+  firstDrive: false,
   carLoad: 'driver',
   sound: true,
   lights: viewLights(lights, null),
   night: rememberedNight(),
   open: () => {
+    rest.cancel()
+    if (get().active) return startSim()
     const car = get().car
     Object.assign(car, atSpot('yard'))
     follow.ready = false
     Object.assign(session, newSession())
     lights.reset()
-    set({ lights: viewLights(lights, null), active: true, look: 'chase', camera: CHASE, xray: false, messages: [], momentCount: 0, lastMoment: null, offCourse: null })
+    set({ lights: viewLights(lights, null), active: true, look: 'chase', camera: CHASE, xray: false, messages: [], momentCount: 0, lastMoment: null, offCourse: null,
+      antiStall: stall === '1' || stall === null, firstDrive: stall === null })
+    if (tryAgain && !building) {
+      tryAgain = workerGaveUp = false
+      triedAgain = true
+      sim = null
+    }
+    if (sim) {
+      sim.reset(car.x, car.y, simFromCompass(car.heading))
+      afterReset()
+    }
     startSim()
   },
   close: () => {
+    get().stopReplay()
     get().releaseAll()
     set({ active: false })
+    if (sim instanceof CarLink) rest.wait()
   },
   jumpTo: (spot) => {
     const s = SPOTS[spot] ?? SPOTS.yard
@@ -581,7 +641,10 @@ export const useTestDrive = create<TestDriveState>((set, get) => ({
     if (gear !== undefined) get().selectGear(gear)
   },
   setAbs: (abs) => set({ abs }),
-  setAntiStall: (antiStall) => set({ antiStall }),
+  setAntiStall: (antiStall) => {
+    keepStall(antiStall ? '1' : '0')
+    set({ antiStall, firstDrive: false })
+  },
   setCarLoad: (carLoad) => {
     set({ carLoad })
     sim?.setLoad(carLoad)
@@ -777,49 +840,69 @@ function afterReset() {
   writeCar(sim.frame, 0)
 }
 
-/** Loads the ground (once) and builds the simulation at the yard, when the model's geometry is in too. */
+/**
+ * Loads the ground (once) and builds the simulation, when the model's geometry is in too. Called again, it starts only what
+ * failed: a ground that is there or on its way, and a simulation that runs, are left alone.
+ */
 function startSim() {
-  if (sim) {
-    const s = SPOTS.yard
-    sim.reset(s.x, s.y, simFromCompass(s.heading))
-    afterReset()
-    return
-  }
-  if (!loading) {
-    useTestDrive.setState({ sim: { state: 'loading', message: 'Loading the ground for the physics…' } })
-    loading = loadGround().then((g) => {
-      ground = g
-      // The challenges read the same features.json the physics loaded (one download).
-      const features = (g as { features?: Feature[] }).features
-      if (features) {
-        challenges = new Challenges(features)
-        setChallenge({ boards: challengeSpecs(features) })
-      }
-      if (g.startPosition) Object.assign(SPOTS.yard, { x: g.startPosition[0], y: g.startPosition[1], z: g.startPosition[2] })
-      return build()
-    }).catch((e: unknown) => {
-      console.error(e)
-      loading = null
-      useTestDrive.setState({ sim: { state: 'error', message: `No physics: ${(e as Error).message}` } })
-    })
-  } else if (ground) void build()
+  retryFound()
+  if (sim) return
+  if (loading) return void build()
+  useTestDrive.setState({ sim: { state: 'loading', message: 'Loading the ground for the physics…' } })
+  loading = loadGround().then((g) => {
+    ground = g
+    // The challenges read the same features.json the physics loaded (one download).
+    const features = (g as { features?: Feature[] }).features
+    if (features) {
+      challenges = new Challenges(features)
+      setChallenge({ boards: challengeSpecs(features) })
+    }
+    if (g.startPosition) Object.assign(SPOTS.yard, { x: g.startPosition[0], y: g.startPosition[1], z: g.startPosition[2] })
+  }).then(build, (e: unknown) => {
+    loading = null
+    simFailed(loadFailure(e), e)
+  })
 }
 
+/** Builds the simulation, one at a time, once the ground and the geometry are in: only for an open drive (a closed one needs no worker). */
 async function build() {
-  if (sim || !geometry || !ground) return
-  const { car } = useTestDrive.getState()
-  const made = await makeSim(geometry, ground, car.x, car.y, simFromCompass(car.heading))
-  if (sim) return
+  if (sim || !geometry || !ground || !useTestDrive.getState().active) return
+  await (building ??= buildSim(geometry, ground).catch((e: unknown) => simFailed('The physics could not be started.', e)).finally(() => { building = null }))
+}
+
+async function buildSim(g: VehicleGeometry, on: Ground) {
+  useTestDrive.setState({ sim: { state: 'loading', message: 'Starting the physics…' } })
+  const { x, y, heading } = useTestDrive.getState().car
+  const made = await makeSim(g, on, x, y, simFromCompass(heading))
+  const { car, carLoad, active } = useTestDrive.getState()
+  // Sent somewhere else while the physics were starting.
+  if (car.x !== x || car.y !== y || car.heading !== heading) made.reset(car.x, car.y, simFromCompass(car.heading))
   sim = made
-  sim.setLoad(useTestDrive.getState().carLoad)
+  sim.setLoad(carLoad)
   afterReset()
   useTestDrive.setState({ sim: { state: 'ready', message: '' } })
+  // Closed while it was starting.
+  if (!active && sim instanceof CarLink) rest.wait()
+}
+
+/** The physics did not start: plain words for the visitor, the error in the console and in `cause`. `open()` tries again. */
+function simFailed(message: string, e: unknown) {
+  console.error(message, e)
+  useTestDrive.setState({ sim: { state: 'error', message, cause: String(e) } })
+}
+
+/** The drive has been closed for a minute: its worker stops. The next opening starts one as the first did. */
+function stopWorker() {
+  if (!(sim instanceof CarLink) || useTestDrive.getState().active) return
+  sim.close()
+  sim = null
+  useTestDrive.setState({ sim: { state: 'idle', message: '' } })
 }
 
 /** The rig hands over the model's geometry (from its node extras) when it mounts. */
 export function attachGeometry(g: VehicleGeometry) {
   geometry = g
-  if (ground && !sim) void build()
+  void build()
 }
 
 /** Lets the clutch key up as the Drive view does (its anti-stall holds the pedal while the revs are low). */
@@ -949,19 +1032,32 @@ export function tick(dt: number): TestDriveFrame | null {
   sim.timeScale = state.timeScale
   sim.paused = state.paused
   const t0 = performance.now()
+  // `ran`: the part of `dt` that was run, on the page itself (stepBudget.ts).
+  let ran = dt
   if (driver) driver(dt)
-  else sim.update(dt)
+  else if (sim instanceof CarLink || state.paused) sim.update(dt)
+  else {
+    const wanted = Math.min(MOST_FRAME, dt * state.timeScale) / BODY_STEP
+    const steps = budget.allow(wanted, dt)
+    if (steps < wanted) ran = (steps * BODY_STEP) / state.timeScale
+    sim.update(ran)
+    budget.ran(steps)
+  }
   cameraAfterWorkerMove()
   if (!(sim instanceof CarLink)) for (const w of simWatchers) w(sim as TestDrive)
   guardNumbers(sim)
   const ms = performance.now() - t0
   live.physicsMs += (ms - live.physicsMs) * 0.05
   const f = sim.frame
-  writeCar(f, state.paused ? 0 : dt * state.timeScale)
+  writeCar(f, state.paused ? 0 : ran * state.timeScale)
   if (!state.paused) {
-    session.distance += Math.abs(f.speed) * dt * state.timeScale
-    session.seconds += dt * state.timeScale
+    session.distance += Math.abs(f.speed) * ran * state.timeScale
+    session.seconds += ran * state.timeScale
     session.topKmh = Math.max(session.topKmh, Math.abs(f.speedKmh))
+    if (state.firstDrive && session.distance > FIRST_DRIVE_M) {
+      keepStall('had')
+      useTestDrive.setState({ firstDrive: false })
+    }
   }
   simClock += dt
   const car = state.car

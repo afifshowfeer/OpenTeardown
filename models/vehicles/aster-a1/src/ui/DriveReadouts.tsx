@@ -1,5 +1,7 @@
 import { DEFAULT_SPEC } from '../sim/drivetrain.ts'
 import { useDrive, type Readout } from '../sim/driveStore.ts'
+import { ratioIn, torquePath } from '../sim/paths.ts'
+import { PathList } from './PathList.tsx'
 
 const MAX_RPM = 7000
 const RED_RPM = 6400
@@ -50,9 +52,6 @@ function Bar({ value, className }: { value: number; className: string }) {
   )
 }
 
-const ratioIn = (gear: Readout['gear']) =>
-  gear === 'N' ? null : gear === 'R' ? DEFAULT_SPEC.reverseRatio : DEFAULT_SPEC.gearRatios[gear - 1]
-
 const ORDINAL = ['', 'first', 'second', 'third', 'fourth', 'fifth']
 
 /** What is going on inside the gearbox in the selected gear. */
@@ -68,13 +67,25 @@ function gearbox(gear: Readout['gear']) {
   return `Gear ${gear}: the fork has pushed the ${sleeve} synchroniser sleeve onto the dog teeth of ${ORDINAL[gear]} gear, locking it to the ${shaft} shaft. That gear pair (lit green) now carries the drive; the other pairs keep turning, but freely.`
 }
 
+/** What the brakes are doing, from the pedal's position and the torque that comes of it. */
+function brakes(r: Readout) {
+  if (r.pedals.brake <= 0.02 || Math.abs(r.speedKmh) <= 0.5) return []
+  const torque = Math.round(Math.abs(r.brakeTorque))
+  if (torque < 5) return ['Brake pedal in its first travel: the pads and shoes are only just reaching the discs and drums. Press further.']
+  const lines = [r.abs
+    ? `Brakes on, harder than the tyres can hold: ABS lets the pressure out and in again so the wheels keep turning, at about ${torque} N·m.`
+    : `Brakes on: the pads and shoes hold the wheels back with ${torque} N·m, turning the car's movement into heat.`]
+  if (r.engine === 'off') lines.push('With the engine off, the servo has only the vacuum it has stored: after a press or two your foot has to push about five times as hard for this.')
+  return lines
+}
+
 /** A sentence about what the drivetrain is doing right now. */
 function explain(r: Readout) {
   if (r.engine === 'off') {
     const start = r.gear === 'N' || r.pedals.clutch > 0.7
       ? 'The engine is stopped. Press Start engine: the starter motor turns the flywheel through its ring gear until the engine fires.'
       : 'The engine is stopped and a gear is engaged. Press the clutch or select neutral before starting.'
-    return `${start} ${gearbox(r.gear)}`
+    return [start, ...brakes(r), gearbox(r.gear)].join(' ')
   }
   if (r.engine === 'cranking') return 'The starter motor is turning the engine over. The pistons move and the valves open, but it has not fired yet.'
   const lines: string[] = []
@@ -89,9 +100,7 @@ function explain(r: Readout) {
     lines.push(`Clutch fully engaged in ${r.gear === 'R' ? 'reverse' : `gear ${r.gear}`}: engine and wheels are locked together. The crankshaft turns ${overall} times for each turn of the wheels.`)
   }
   lines.push(gearbox(r.gear))
-  if (r.pedals.brake > 0.02 && Math.abs(r.speedKmh) > 0.5) {
-    lines.push(`Brakes on: the pads clamp the discs with ${Math.round(Math.abs(r.brakeTorque))} N·m, turning the car's movement into heat.`)
-  }
+  lines.push(...brakes(r))
   if (r.rpm > RED_RPM - 100) lines.push('At the rev limiter: the engine cuts fuel to protect itself. Change up.')
   return lines.join(' ')
 }
@@ -100,13 +109,6 @@ function explain(r: Readout) {
 export default function DriveReadouts() {
   const r = useDrive((s) => s.readout)
   const slowMotion = useDrive((s) => s.slowMotion)
-  const ratio = ratioIn(r.gear)
-  const shafts = [
-    { label: 'Crankshaft and flywheel', rpm: r.rpm, note: r.engine },
-    { label: 'Clutch disc and input shaft', rpm: r.inputRpm, note: r.clutch },
-    { label: 'Output shaft', rpm: r.outputRpm, note: ratio ? `gear ${ratio.toFixed(2)} : 1` : 'not driven' },
-    { label: 'Differential and wheels', rpm: r.wheelRpm, note: `final drive ${DEFAULT_SPEC.finalDrive.toFixed(2)} : 1` },
-  ]
   return (
     <div className="drive-readouts">
       <h2>Drive</h2>
@@ -125,17 +127,12 @@ export default function DriveReadouts() {
         </div>
       </div>
       <p className="explain">{explain(r)}</p>
-      <h3>Shaft speeds</h3>
-      <dl className="shafts">
-        {shafts.map((s) => (
-          <div key={s.label}>
-            <dt>{s.label}</dt>
-            <dd>
-              <strong>{Math.abs(s.rpm).toFixed(0)} rpm</strong> <span className="muted">{s.note}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <h3>From the engine to the wheels</h3>
+      <p className="path-key muted small" aria-hidden="true">
+        <span><i className="speed" />speed</span>
+        <span><i className="torque" />torque, the turning force</span>
+      </p>
+      <PathList label="Speed and torque from the engine to the wheels" path={torquePath(r)} />
       <h3>Heat</h3>
       <dl className="shafts">
         <div>
@@ -144,7 +141,7 @@ export default function DriveReadouts() {
         </div>
         <div>
           <dt>Brake discs</dt>
-          <dd><Bar value={r.brakeHeat} className="brake" /></dd>
+          <dd><Bar value={r.brakeHeat / 600} className="brake" /> <span className="muted">+{r.brakeHeat.toFixed(0)} °C</span></dd>
         </div>
       </dl>
       <h3>Fuel</h3>

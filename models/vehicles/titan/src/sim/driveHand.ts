@@ -8,7 +8,7 @@
  *   it there, pushing, until that gear is in, as a driver's hand does; then lets go (the detent holds it). Neutral pulls it
  *   out. Dragging the knob on the screen moves the hand itself. At Helped, + / − picks the next gear of the 18 and sets the
  *   lever, switch and button for it (the assist works the clutch and revs); at Automatic the lever is the selector and + / −
- *   asks the gearbox for one up or down (assists.ts). At Realistic a gear is asked for with the clutch down: + / − takes the
+ *   asks the gearbox for one up or down (assists.ts), + in neutral for D. At Realistic a gear is asked for with the clutch down: + / − takes the
  *   lever to the next slot of the pattern, across the range only once the driver has preselected it (5 from 4 needs HIGH), and a
  *   clutch key let go early waits for the gear to be in. At Ultra Realistic the lever, switch and button are all the driver's.
  * - **Switches:** the range switch, splitter button, engine brake stalk, spring brake valve, lock switch, front drive switch,
@@ -234,10 +234,12 @@ export class Driver {
     } else if (main + dir >= MAIN_L) this.slot(main + dir, truck)
   }
 
-  /** + / −: one gear up or down. At Helped the next of the 18 (lever, switch and button set for it); at Realistic the lever's next slot; at Automatic the box's. */
+  /** + / −: one gear up or down. At Helped the next of the 18 (lever, switch and button set for it); at Realistic the lever's next slot; at Automatic the box's, and from neutral D. */
   shift(dir: 1 | -1, truck: Truck) {
     this.note = ''
     if (this.sw.assist === Assist.automatic) {
+      // From neutral, one up is D.
+      if (dir > 0 && !this.hand.dragging && Math.abs(this.hand.y) < 0.5) this.slot(2, truck)
       this.autoShift = dir
       this.autoShiftTime = 0.06
       return

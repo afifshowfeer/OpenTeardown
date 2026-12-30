@@ -4562,7 +4562,7 @@
         },
         {
           "label": "Anti-lock",
-          "value": "ABS, four channel",
+          "value": "ABS, four channel; simulated as one channel per axle",
           "sourceId": "design",
           "status": "illustrative"
         },
@@ -4764,7 +4764,7 @@
       "name": "ABS module",
       "category": "brakes",
       "meshName": "ABS_Module",
-      "description": "Hydraulic unit and controller that releases and reapplies pressure to stop a wheel locking.",
+      "description": "Hydraulic unit and controller that releases and reapplies pressure to stop a wheel locking. The unit has a channel for each wheel. The simulation here works with one per axle: the wheel that starts to lock first decides for both, so with ice under one side the wheel on the dry side brakes less than it would in a real car.",
       "explode": {
         "direction": [
           0,
@@ -4777,6 +4777,12 @@
         {
           "label": "Channels",
           "value": 4,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "In the simulation",
+          "value": "one channel per axle",
           "sourceId": "design",
           "status": "illustrative"
         },

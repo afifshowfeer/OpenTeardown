@@ -1,10 +1,10 @@
 /**
- * What the loading panel (LoadingPanel.tsx) shows when the test drive takes long to open (2026-12-25, after a phone
- * stayed on the background colour with only the spinner): how much of the island has come in and when the last file
- * came, and the page's errors. No 3D code: World.tsx and the panel import it.
+ * How much of the island has come in and when the last file came, and the page's errors: for the cover while a drive opens
+ * (IslandCover.tsx) and, when that takes long, the car's loading panel (LoadingPanel.tsx, 2026-12-25, after a phone stayed on the
+ * background colour with only a spinner). No 3D code: World.tsx and both import it.
  */
 
-import { plainName } from '@openteardown/drive/world/worldFiles.ts'
+import { plainName } from '../world/worldFiles.ts'
 
 /** A finished download, as the browser's resource timing gives it. */
 export interface Arrival { name: string; responseEnd: number; encodedBodySize: number }
@@ -27,6 +27,18 @@ export function islandProgress(arrivals: Iterable<Arrival>, sizes: Record<string
     lastAt = Math.max(lastAt ?? 0, a.responseEnd)
   }
   return { mb: bytes / 1e6, files: seen.size, lastAt }
+}
+
+/**
+ * About how long the rest takes, s, when `mb` of `expect` MB are in and `came` of them came in the last `seconds`; null while that
+ * cannot be said, or is not worth saying. Rounded up to what it can promise: 5 s, and from a minute on half a minute.
+ */
+export function timeLeft(mb: number, expect: number | null, came: number, seconds: number) {
+  if (!expect || seconds < 3 || came < 1 || mb >= expect) return null
+  const left = ((expect - mb) / came) * seconds
+  if (left < 5) return null
+  const step = left < 60 ? 5 : 30
+  return Math.ceil(left / step) * step
 }
 
 /** The page's last errors (console errors, uncaught errors and rejections, the graphics stopping), newest last. */
@@ -62,6 +74,11 @@ export const shown = (values: Record<string, number | ArrayLike<number> | undefi
 
 export function noteIsland(sizes: Record<string, number>, expectMb: number | null) {
   island = { sizes, expectMb }
+}
+
+/** The island has closed: the next opening counts its files from the start (the browser may have kept them, but it reads them again). */
+export function forgetArrivals() {
+  arrivals.length = 0
 }
 
 export function loadReport() {

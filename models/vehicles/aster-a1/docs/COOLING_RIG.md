@@ -20,7 +20,9 @@ end. From there it has three ways back to the pump:
   the heater core behind the dashboard, and back to a tee on the lower hose.
 
 Air goes through the radiator because of the car's speed; standing still, or when that is not
-enough, the engine control unit runs the two fans above 99 °C and stops them below 94 °C. The
+enough, the engine control unit runs the two fans above 99 °C and stops them below 94 °C. With
+the air conditioning on they also run for its condenser, up to 80 km/h. The condenser sits in front
+of the radiator and warms the air on its way in, so the radiator has less to cool with. The
 expansion tank takes the coolant that swells out of the radiator's top tank as it warms; its
 pressure cap holds the system at up to 1.1 bar, which raises the boiling point to about 125 °C.
 
@@ -48,11 +50,16 @@ from the drive rig, so they turn in the drive view too.
 
 ## Physics
 
-`src/sim/cooling.ts`; `tests/cooling.test.ts` checks it. Lumped heat balances for the engine with
+`src/sim/cooling.ts`, run by `src/sim/climate.ts` together with the air conditioning
+([AC_RIG.md](AC_RIG.md)); `tests/cooling.test.ts` and `tests/climate.test.ts` check it. Lumped heat
+balances for the engine with
 the coolant in it (30 kJ/K), the radiator (6 kJ/K) and the heater core (1.5 kJ/K), joined by the
 coolant flows. The pump moves 0.42 kg/s per 1000 rpm; 25% goes through the heater core, up to 72%
 through the radiator as the thermostat opens, and the rest takes the bypass. The wax lags the
 coolant by about 15 s. The radiator's heat to the air uses its conductance (700 W/K at 1.5 kg/s of
 air, rising with the air flow) and the air's heat capacity. The engine's heat into the coolant is
-set by what the car is doing: 4 kW idling, 9 kW in town, 22 kW on the motorway, 36 kW towing uphill.
-Values are illustrative.
+set by what the car is doing: 4 kW idling, 9 kW in town, 22 kW on the motorway, 36 kW towing uphill,
+and as much again as the compressor takes with the air conditioning on (about as much of the fuel's
+energy ends up in the coolant as in the crankshaft). The condenser's heat, the cabin's and the
+compressor's together, warms the radiator's air by its flow and heat capacity: about 1.5 °C towing
+uphill at 40 °C, where the engine then runs 4 °C hotter. Values are illustrative.

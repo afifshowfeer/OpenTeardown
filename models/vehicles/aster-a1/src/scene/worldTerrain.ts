@@ -1,5 +1,6 @@
 import { BatchedMesh, BufferAttribute, Group, Matrix4, Mesh, type BufferGeometry, type DataTexture, type Material } from 'three'
 import { loadGlb, type Chunk, type WorldManifest } from './worldData.ts'
+import { Retries } from './retries.ts'
 import { inView, type View } from './worldScatter.ts'
 import { arrival, drawnBands, morphBands, morphTargets, morphWeight, Surface, type ChunkMesh, type MorphBand, type MorphTargets } from './terrainMorph.ts'
 
@@ -57,7 +58,7 @@ interface Slot { geometry: number; instance: number; node: string | null }
 interface PageNode { geometry: BufferGeometry; matrix: Matrix4; mesh: ChunkMesh }
 interface Page {
   /** loading: being fetched; decoded: in, blend targets being worked out; ready: can be drawn. */
-  state: 'loading' | 'decoded' | 'ready' | 'failed'
+  state: 'loading' | 'decoded' | 'ready'
   nodes: Map<string, PageNode>
   /** Each chunk's top surface, for the finer level's blend targets (level 1 pages). */
   surfaces: Map<string, Surface>
@@ -134,6 +135,7 @@ export class Terrain {
   private pages: Map<string, Page>[] = [new Map(), new Map()]
   /** Pages wanted and not yet asked for, with how soon each is needed (s), soonest first. */
   private queue: { level: number; file: string; soon: number }[] = []
+  private readonly retries = new Retries()
   private loading = 0
   private chunks: ChunkState[]
   private byNode = new Map<string, ChunkState>()
@@ -551,7 +553,7 @@ export class Terrain {
   private pump() {
     while (this.loading < PARALLEL && this.queue.length) {
       const { level, file } = this.queue.shift()!
-      if (this.pages[level].has(file)) continue
+      if (this.pages[level].has(file) || this.retries.waits(file, performance.now())) continue
       const page: Page = { state: 'loading', nodes: new Map(), surfaces: new Map(), used: this.frame, todo: [] }
       this.pages[level].set(file, page)
       this.loading++
@@ -569,10 +571,14 @@ export class Terrain {
             page.todo.push(m.name)
           })
           page.state = 'decoded'
+          this.retries.came(file)
         })
         .catch((e) => {
-          console.warn('terrain page', file, e)
-          page.state = 'failed'
+          // Forgotten, so it is asked for again while the land there is wanted.
+          this.pages[level].delete(file)
+          const wait = this.retries.fail(file, performance.now())
+          console.warn(`terrain page ${file}: tried again in ${wait / 1000} s`, e)
+          setTimeout(() => { this.stale = true }, wait + 1)
         })
         .finally(() => {
           this.loading--

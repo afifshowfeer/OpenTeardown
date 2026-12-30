@@ -44,7 +44,8 @@ function Diagram({ r }: { r: WiperReadout }) {
       {[r.pin, r.driverEnd, r.passengerEnd].map((p, i) => <circle key={i} cx={X(p[0])} cy={Y(p[1])} r={3} className="joint" />)}
       <text x={X(MOTOR[0])} y={Y(MOTOR[1]) + 26} className="label">motor crank</text>
       <text x={X(DRIVER[0])} y={Y(DRIVER[1]) + 18} className="label">driver's spindle</text>
-      <text x={X(PASSENGER[0])} y={Y(PASSENGER[1]) + 18} className="label">passenger's spindle</text>
+      <text x={X(PASSENGER[0])} y={Y(PASSENGER[1]) + 18} className="label">passenger's</text>
+      <text x={X(PASSENGER[0])} y={Y(PASSENGER[1]) + 30} className="label">spindle</text>
     </svg>
   )
 }

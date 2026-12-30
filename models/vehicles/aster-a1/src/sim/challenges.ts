@@ -41,7 +41,6 @@ export interface ChallengeSpec {
   name: string
   title: string
   rule: ChallengeRule
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   params: Record<string, any>
   road: string | null
   start: ChallengeLine
@@ -100,7 +99,6 @@ export interface ChallengeStatus { zone: number; title: string; elapsed: number;
 /** Each zone's board: its title and 2-4 short lines on what it teaches and the rule (TEST_DRIVE 3.2 and 6.4). */
 export interface BoardText { title: string; lines: string[] }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function boardText(zone: number, params: Record<string, any> = {}): BoardText {
   const n = (k: string, d: number) => (typeof params[k] === 'number' ? params[k] : d)
   switch (zone) {

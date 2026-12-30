@@ -35,6 +35,8 @@ const HEATER_SHARE = 0.25 // of the pump's flow, through the heater core whateve
 const RADIATOR_SHARE = 0.72 // of the pump's flow, through the radiator with the thermostat fully open
 const FAN_AIR = 0.9 // kg/s that the two fans draw through the radiator with the car standing
 const STILL_AIR = 0.06 // kg/s that drifts through with the car standing and the fans off
+/** With the air conditioning on the fans also run for its condenser, up to this speed, km/h: above it the car pushes enough air through. */
+export const FAN_SPEED = 80
 
 export type Driving = 'off' | 'idle' | 'town' | 'motorway' | 'hill'
 
@@ -57,6 +59,9 @@ export interface CoolInputs {
   /** Air through the heater core (kg/s), and its temperature on the way in. */
   heaterAir: number
   heaterAirIn: number
+  /** The air conditioning is on, and the heat its condenser gives the air on its way to the radiator, W. Left out: none fitted. */
+  airCon?: boolean
+  condenser?: number
 }
 
 /** Boiling point of the coolant at a gauge pressure, °C: pressure raises it, which is why the system is sealed. */
@@ -72,24 +77,29 @@ export class EngineCooling {
   heater: number
   /** How far the thermostat is open, 0 to 1. */
   opening = 0
+  /** The coolant is hot enough to want the fans; and whether they turn, for that or for the air conditioning. */
   fan = false
+  fansTurn = false
   pumpFlow = 0
   radiatorFlow = 0
   bypassFlow = 0
   heaterFlow = 0
-  /** Air through the radiator, kg/s, and its temperature as it leaves. */
+  /** Air through the radiator, kg/s, and its temperature as it comes in (behind the condenser) and as it leaves. */
   air = 0
+  airIn: number
   airOut: number
   heatIn = 0
   heatRadiator = 0
   heatHeater = 0
+  /** Heat the engine's outside gives the air under the bonnet, W. */
+  heatLost = 0
   /** Air leaving the heater core, °C. */
   heaterAirOut: number
   /** Fan cycles so far. */
   fanCycles = 0
 
   constructor(start = 20) {
-    this.engine = this.radiator = this.heater = this.airOut = this.heaterAirOut = start
+    this.engine = this.radiator = this.heater = this.airIn = this.airOut = this.heaterAirOut = start
   }
 
   /** Gauge pressure, bar: the coolant expands as it warms, up to what the cap allows. */
@@ -99,6 +109,11 @@ export class EngineCooling {
 
   get boiling() {
     return this.engine >= boilingPoint(this.pressure)
+  }
+
+  /** Heat that goes into warming the engine, the coolant, the radiator and the heater core up, W: below 0 they give it back. */
+  get heatStored() {
+    return this.heatIn - this.heatRadiator - this.heatHeater - this.heatLost
   }
 
   update(dt: number, input: CoolInputs) {
@@ -115,6 +130,7 @@ export class EngineCooling {
       this.fan = true
       this.fanCycles++
     } else if (this.fan && this.engine < FAN_OFF) this.fan = false
+    this.fansTurn = this.fan || (running && !!input.airCon && input.speed < FAN_SPEED)
 
     // Flows: the pump's output divides at the thermostat housing.
     this.pumpFlow = PUMP_FLOW * (input.rpm / 1000)
@@ -122,13 +138,14 @@ export class EngineCooling {
     this.radiatorFlow = RADIATOR_SHARE * this.opening * this.pumpFlow
     this.bypassFlow = this.pumpFlow - this.heaterFlow - this.radiatorFlow
 
-    // Air through the radiator: pushed by the car's speed, pulled by the fans.
+    // Air through the radiator: pushed by the car's speed, pulled by the fans, and warmed on the way by the condenser in front.
     const ram = 0.25 * 0.3 * 1.2 * (input.speed / 3.6)
-    this.air = STILL_AIR + ram + (this.fan ? FAN_AIR * Math.max(0, 1 - ram / 3) : 0)
+    this.air = STILL_AIR + ram + (this.fansTurn ? FAN_AIR * Math.max(0, 1 - ram / 3) : 0)
     const cAir = this.air * CP_AIR
     const k = cAir * (1 - Math.exp(-(RADIATOR_UA * (this.air / 1.5) ** 0.6) / cAir))
-    this.heatRadiator = k * (this.radiator - input.outside)
-    this.airOut = input.outside + this.heatRadiator / cAir
+    this.airIn = input.outside + (input.condenser ?? 0) / cAir
+    this.heatRadiator = k * (this.radiator - this.airIn)
+    this.airOut = this.airIn + this.heatRadiator / cAir
 
     // Heater core: coolant in from the engine, heat out to the cabin air.
     this.heatHeater = input.heaterAir * CP_AIR * HEATER_EFFECTIVENESS * (this.heater - input.heaterAirIn)
@@ -137,7 +154,8 @@ export class EngineCooling {
     this.heatIn = running ? input.heat : 0
     const toRadiator = this.radiatorFlow * CP_COOLANT * (this.engine - this.radiator)
     const toHeater = this.heaterFlow * CP_COOLANT * (this.engine - this.heater)
-    this.engine += ((this.heatIn - toRadiator - toHeater - ENGINE_LOSS * (this.engine - input.outside)) / C_ENGINE) * dt
+    this.heatLost = ENGINE_LOSS * (this.engine - input.outside)
+    this.engine += ((this.heatIn - toRadiator - toHeater - this.heatLost) / C_ENGINE) * dt
     this.radiator += ((toRadiator - this.heatRadiator) / C_RADIATOR) * dt
     this.heater += ((toHeater - this.heatHeater) / C_HEATER) * dt
   }

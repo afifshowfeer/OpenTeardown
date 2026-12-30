@@ -14,6 +14,8 @@ export function seaMaterial(normals: Texture, island: IslandMap, sky: Texture, t
   material.envMapRotation = turn
   material.onBeforeCompile = (shader) => {
     island.shade(shader)
+    // Its triangles are too large to have the hills' shade at their corners.
+    shader.vertexShader = replace(shader.vertexShader, 'vHill = hillSun( vIsland );', 'vHill = 1.0;')
     Object.assign(shader.uniforms, { seaNormals: { value: normals }, seaTime: time })
     let f = replace(shader.fragmentShader, '#include <map_pars_fragment>', `#include <map_pars_fragment>
 uniform sampler2D seaNormals;

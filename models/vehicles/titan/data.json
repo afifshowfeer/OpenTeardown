@@ -328,7 +328,22 @@
       "category": "cab",
       "meshName": "Pedal_Clutch",
       "description": "Frees the twin-plate clutch; pressed to the floor it also works the clutch brake, which stops the gearbox for a quiet shift into first or reverse.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Clutch bites from",
+          "value": 85,
+          "unit": "% of the travel",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Clutch brake works from",
+          "value": 95,
+          "unit": "% of the travel",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "pedal_brake",
@@ -337,7 +352,15 @@
       "category": "cab",
       "meshName": "Pedal_Brake",
       "description": "Works the dual-circuit foot valve: one circuit for the front axles, one for the rear.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Pressure asked for, floored",
+          "value": 8.5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "pedal_accelerator",
@@ -346,7 +369,15 @@
       "category": "cab",
       "meshName": "Pedal_Accelerator",
       "description": "Asks the engine for torque.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Road speed limiter",
+          "value": 90,
+          "unit": "km/h",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "gear_lever",
@@ -355,7 +386,15 @@
       "category": "cab",
       "meshName": "GearLever",
       "description": "Picks the main gear in an H-gate, with the range switch on its front face and the splitter button on its side: 18 forward speeds from 6 lever positions.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Reverse goes in below",
+          "value": 2,
+          "unit": "km/h",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hand_valve",
@@ -364,7 +403,15 @@
       "category": "cab",
       "meshName": "HandValve",
       "description": "Lets the air out of the spring brakes' chambers, so their springs apply the rear brakes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Spring brakes are free above",
+          "value": 5.5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "parentId": null,
@@ -438,7 +485,22 @@
       "category": "powertrain",
       "meshName": "EngineBlock",
       "description": "Six cylinders in two banks of three, four valves each. Two connecting rods share each of the crank's three throws, so it fires in pairs: 90° apart, then 150°.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Angle between the banks",
+          "value": 90,
+          "unit": "°",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "From cylinder to cylinder",
+          "value": 160,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "turbo",
@@ -447,7 +509,22 @@
       "category": "powertrain",
       "meshName": "Turbo",
       "description": "Exhaust gas spins a turbine that drives a compressor, pushing more air into the cylinders; it takes a moment to spin up.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Boost at full load",
+          "value": 2.4,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Torque without boost",
+          "value": 45,
+          "unit": "% of full",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "crankshaft",
@@ -473,7 +550,22 @@
       "category": "powertrain",
       "meshName": "Piston_1",
       "description": "Cylinder 1, on the right bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 132,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Stroke",
+          "value": 156,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "rod_1",
@@ -499,7 +591,22 @@
       "category": "powertrain",
       "meshName": "Piston_2",
       "description": "Cylinder 2, on the right bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 132,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Stroke",
+          "value": 156,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "rod_2",
@@ -508,7 +615,15 @@
       "category": "powertrain",
       "meshName": "Rod_2",
       "description": "Joins piston 2 to the crank; it shares its throw with rod 5.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, eye to eye",
+          "value": 260,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "piston_3",
@@ -517,7 +632,22 @@
       "category": "powertrain",
       "meshName": "Piston_3",
       "description": "Cylinder 3, on the right bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 132,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Stroke",
+          "value": 156,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "rod_3",
@@ -526,7 +656,15 @@
       "category": "powertrain",
       "meshName": "Rod_3",
       "description": "Joins piston 3 to the crank; it shares its throw with rod 6.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, eye to eye",
+          "value": 260,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "piston_4",
@@ -535,7 +673,22 @@
       "category": "powertrain",
       "meshName": "Piston_4",
       "description": "Cylinder 4, on the left bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 132,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Stroke",
+          "value": 156,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "rod_4",
@@ -544,7 +697,15 @@
       "category": "powertrain",
       "meshName": "Rod_4",
       "description": "Joins piston 4 to the crank; it shares its throw with rod 1.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, eye to eye",
+          "value": 260,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "piston_5",
@@ -553,7 +714,22 @@
       "category": "powertrain",
       "meshName": "Piston_5",
       "description": "Cylinder 5, on the left bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 132,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Stroke",
+          "value": 156,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "rod_5",
@@ -562,7 +738,15 @@
       "category": "powertrain",
       "meshName": "Rod_5",
       "description": "Joins piston 5 to the crank; it shares its throw with rod 2.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, eye to eye",
+          "value": 260,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "piston_6",
@@ -571,7 +755,22 @@
       "category": "powertrain",
       "meshName": "Piston_6",
       "description": "Cylinder 6, on the left bank: a steel piston with a bowl in its crown, where the fuel burns, and three rings.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 132,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Stroke",
+          "value": 156,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "rod_6",
@@ -580,7 +779,15 @@
       "category": "powertrain",
       "meshName": "Rod_6",
       "description": "Joins piston 6 to the crank; it shares its throw with rod 3.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, eye to eye",
+          "value": 260,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "camshaft",
@@ -589,7 +796,21 @@
       "category": "powertrain",
       "meshName": "Camshaft",
       "description": "One shaft in the valley, turned by the crank through the timing gears at half its speed. Its twelve lobes lift the followers and pushrods.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the crank",
+          "value": 0.5,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Valve lift, inlet and exhaust",
+          "value": "12 and 13",
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "injectors",
@@ -598,7 +819,22 @@
       "category": "powertrain",
       "meshName": "Injectors",
       "description": "An injector stands over the middle of each cylinder, fed from a high pressure rail along its bank.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Fuel at idle",
+          "value": 2.5,
+          "unit": "l/h",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Fuel at its best",
+          "value": 190,
+          "unit": "g/kWh",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "oil_pump",
@@ -616,7 +852,15 @@
       "category": "powertrain",
       "meshName": "Flywheel",
       "description": "On the back of the crank: it smooths the uneven firing, the clutch presses against it and the starter turns its toothed rim.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Inertia, with crank and clutch",
+          "value": 3.2,
+          "unit": "kg·m²",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "air_compressor",
@@ -625,7 +869,22 @@
       "category": "powertrain",
       "meshName": "AirCompressor",
       "description": "Driven by the engine, it fills the air tanks that work the brakes, the shifts and the differential locks.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Free air at 1800 rpm",
+          "value": 600,
+          "unit": "l/min",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Pumps between",
+          "value": "7.2 and 8.5",
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cooling",
@@ -702,6 +961,13 @@
           "unit": "mm",
           "sourceId": "design",
           "status": "illustrative"
+        },
+        {
+          "label": "Holds up to",
+          "value": 3200,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
         }
       ]
     },
@@ -737,7 +1003,14 @@
       "category": "powertrain",
       "meshName": "Countershaft",
       "description": "Always turns with the input. Each of the two countershafts carries half the load, and the mainshaft's gears float between them.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the input",
+          "value": 0.5,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "countershaft_right",
@@ -746,7 +1019,14 @@
       "category": "powertrain",
       "meshName": "Countershaft_R",
       "description": "The twin of the left one.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the input",
+          "value": 0.5,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "mainshaft",
@@ -755,7 +1035,15 @@
       "category": "powertrain",
       "meshName": "Mainshaft",
       "description": "Carries the main gears, free to turn until a collar locks one to the shaft.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Distance to each countershaft",
+          "value": 132,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "main_gear_l",
@@ -919,7 +1207,22 @@
       "category": "powertrain",
       "meshName": "CollarMain_34",
       "description": "Slides on the mainshaft between gears 3 and 4, moved by the gear lever through its fork.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Goes in cleanly within",
+          "value": 40,
+          "unit": "rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Grinds up to",
+          "value": 150,
+          "unit": "rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "collar_main_12",
@@ -928,7 +1231,22 @@
       "category": "powertrain",
       "meshName": "CollarMain_12",
       "description": "Slides on the mainshaft between gears 1 and 2, moved by the gear lever through its fork.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Goes in cleanly within",
+          "value": 40,
+          "unit": "rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Grinds up to",
+          "value": 150,
+          "unit": "rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "collar_main_lr",
@@ -937,7 +1255,22 @@
       "category": "powertrain",
       "meshName": "CollarMain_LR",
       "description": "Slides on the mainshaft between the low and reverse gears, moved by the gear lever through its fork.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Goes in cleanly within",
+          "value": 40,
+          "unit": "rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Grinds up to",
+          "value": 150,
+          "unit": "rpm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "drive_gear",
@@ -978,7 +1311,15 @@
       "category": "powertrain",
       "meshName": "AuxCounter",
       "description": "One of the pair that carries the drive round the output shaft for the splitter and low range.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Distance to the output shaft",
+          "value": 130,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "reduction_gear",
@@ -1010,7 +1351,22 @@
       "category": "powertrain",
       "meshName": "CollarRange",
       "description": "Moved by air at the range switch: joins the output shaft to the reduction gear for low range or to the drive gear for high.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Shift time",
+          "value": 0.4,
+          "unit": "s",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Air needed",
+          "value": 5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "output_shaft",
@@ -1019,7 +1375,15 @@
       "category": "powertrain",
       "meshName": "OutputShaft",
       "description": "Passes the drive to the first propshaft.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Most torque, in the lowest gear",
+          "value": 33100,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "reverse_idler",
@@ -1070,7 +1434,21 @@
       "category": "driveline",
       "meshName": "DropGears",
       "description": "Bring the drive down and across to the centre differential.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Teeth, each of three",
+          "value": 30,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Ratio",
+          "value": 1,
+          "unit": ": 1",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "centre_diff",
@@ -1095,7 +1473,21 @@
       "category": "driveline",
       "meshName": "CentreSun",
       "description": "The differential's sun, to the front axles through the front drive collar.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Teeth",
+          "value": 40,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Share of the torque",
+          "value": 40,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "centre_ring",
@@ -1104,7 +1496,21 @@
       "category": "driveline",
       "meshName": "CentreRing",
       "description": "The differential's ring, to the rear axles.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Teeth",
+          "value": 60,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Share of the torque",
+          "value": 60,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "collar_centre_lock",
@@ -1113,7 +1519,22 @@
       "category": "driveline",
       "meshName": "CollarCentreLock",
       "description": "Locks the centre differential for loose ground.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Goes in below",
+          "value": 10,
+          "unit": "rpm across it",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Air needed",
+          "value": 5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "collar_front_drive",
@@ -1122,7 +1543,15 @@
       "category": "driveline",
       "meshName": "CollarFrontDrive",
       "description": "Connects or frees the front axles.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air needed",
+          "value": 5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "parentId": null,
@@ -1148,7 +1577,15 @@
       "category": "driveline",
       "meshName": "Prop_1",
       "description": "From the gearbox to transfer case.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Torque to twist it",
+          "value": 698,
+          "unit": "N·m for each degree",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "prop_2",
@@ -1157,7 +1594,15 @@
       "category": "driveline",
       "meshName": "Prop_2",
       "description": "From the transfer case to axle 2.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Torque to twist it",
+          "value": 698,
+          "unit": "N·m for each degree",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "prop_3",
@@ -1166,7 +1611,15 @@
       "category": "driveline",
       "meshName": "Prop_3",
       "description": "From the axle 2 to axle 1.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Torque to twist it",
+          "value": 698,
+          "unit": "N·m for each degree",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "prop_4",
@@ -1175,7 +1628,15 @@
       "category": "driveline",
       "meshName": "Prop_4",
       "description": "From the transfer case to axle 3.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Torque to twist it",
+          "value": 698,
+          "unit": "N·m for each degree",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "prop_5",
@@ -1184,7 +1645,15 @@
       "category": "driveline",
       "meshName": "Prop_5",
       "description": "From the axle 3 to axle 4.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Torque to twist it",
+          "value": 698,
+          "unit": "N·m for each degree",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "parentId": null,
@@ -1239,7 +1708,15 @@
       "category": "axles",
       "meshName": "AxleHousing_1",
       "description": "The beam with the differential housing.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Clear of the ground by",
+          "value": 400,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "crown_1",
@@ -1264,7 +1741,20 @@
       "category": "driveline",
       "meshName": "PinionGear_1",
       "description": "Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Teeth",
+          "value": 15,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Turns for each turn of the crown wheel",
+          "value": 1.93,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "lock_1",
@@ -1273,7 +1763,22 @@
       "category": "driveline",
       "meshName": "LockCollar_1",
       "description": "Joins the left half shaft to the crown wheel, so both wheels must turn together.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Goes in below",
+          "value": 10,
+          "unit": "rpm across it",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Air needed",
+          "value": 5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "half_shaft_1l",
@@ -1282,7 +1787,14 @@
       "category": "driveline",
       "meshName": "HalfShaft_1L",
       "description": "From the differential to the hub's sun gear, through a joint at the kingpin.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the wheel",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hub_planets_1l",
@@ -1308,7 +1820,22 @@
       "category": "brakes",
       "meshName": "ShoeA_1L",
       "description": "One of the pair pressed against the drum's inside.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Drum diameter",
+          "value": 420,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake torque at 8 bar",
+          "value": 18000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cam_1l",
@@ -1317,7 +1844,15 @@
       "category": "brakes",
       "meshName": "SCam_1L",
       "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for full braking",
+          "value": 8,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "knuckle_1l",
@@ -1380,7 +1915,14 @@
       "category": "driveline",
       "meshName": "HalfShaft_1R",
       "description": "From the differential to the hub's sun gear, through a joint at the kingpin.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the wheel",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hub_planets_1r",
@@ -1406,7 +1948,22 @@
       "category": "brakes",
       "meshName": "ShoeA_1R",
       "description": "One of the pair pressed against the drum's inside.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Drum diameter",
+          "value": 420,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake torque at 8 bar",
+          "value": 18000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cam_1r",
@@ -1415,7 +1972,15 @@
       "category": "brakes",
       "meshName": "SCam_1R",
       "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for full braking",
+          "value": 8,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "knuckle_1r",
@@ -1524,7 +2089,15 @@
       "category": "axles",
       "meshName": "AxleHousing_2",
       "description": "The beam with the differential housing.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Clear of the ground by",
+          "value": 400,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "crown_2",
@@ -1549,7 +2122,20 @@
       "category": "driveline",
       "meshName": "PinionGear_2",
       "description": "Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Teeth",
+          "value": 15,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Turns for each turn of the crown wheel",
+          "value": 1.93,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "lock_2",
@@ -1558,7 +2144,22 @@
       "category": "driveline",
       "meshName": "LockCollar_2",
       "description": "Joins the left half shaft to the crown wheel, so both wheels must turn together.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Goes in below",
+          "value": 10,
+          "unit": "rpm across it",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Air needed",
+          "value": 5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "inter_axle_2",
@@ -1567,7 +2168,15 @@
       "category": "driveline",
       "meshName": "InterAxle_2",
       "description": "Shares the drive between this axle and the next one along, and lets them turn at different speeds. Its lock joins the two.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Share to each axle",
+          "value": 50,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "through_shaft_2",
@@ -1585,7 +2194,14 @@
       "category": "driveline",
       "meshName": "HalfShaft_2L",
       "description": "From the differential to the hub's sun gear, through a joint at the kingpin.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the wheel",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hub_planets_2l",
@@ -1611,7 +2227,22 @@
       "category": "brakes",
       "meshName": "ShoeA_2L",
       "description": "One of the pair pressed against the drum's inside.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Drum diameter",
+          "value": 420,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake torque at 8 bar",
+          "value": 18000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cam_2l",
@@ -1620,7 +2251,15 @@
       "category": "brakes",
       "meshName": "SCam_2L",
       "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for full braking",
+          "value": 8,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "knuckle_2l",
@@ -1683,7 +2322,14 @@
       "category": "driveline",
       "meshName": "HalfShaft_2R",
       "description": "From the differential to the hub's sun gear, through a joint at the kingpin.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the wheel",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hub_planets_2r",
@@ -1709,7 +2355,22 @@
       "category": "brakes",
       "meshName": "ShoeA_2R",
       "description": "One of the pair pressed against the drum's inside.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Drum diameter",
+          "value": 420,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake torque at 8 bar",
+          "value": 18000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cam_2r",
@@ -1718,7 +2379,15 @@
       "category": "brakes",
       "meshName": "SCam_2R",
       "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for full braking",
+          "value": 8,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "knuckle_2r",
@@ -1827,7 +2496,15 @@
       "category": "axles",
       "meshName": "AxleHousing_3",
       "description": "The beam with the differential housing.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Clear of the ground by",
+          "value": 400,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "crown_3",
@@ -1852,7 +2529,20 @@
       "category": "driveline",
       "meshName": "PinionGear_3",
       "description": "Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Teeth",
+          "value": 15,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Turns for each turn of the crown wheel",
+          "value": 1.93,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "lock_3",
@@ -1861,7 +2551,22 @@
       "category": "driveline",
       "meshName": "LockCollar_3",
       "description": "Joins the left half shaft to the crown wheel, so both wheels must turn together.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Goes in below",
+          "value": 10,
+          "unit": "rpm across it",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Air needed",
+          "value": 5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "inter_axle_3",
@@ -1870,7 +2575,15 @@
       "category": "driveline",
       "meshName": "InterAxle_3",
       "description": "Shares the drive between this axle and the next one along, and lets them turn at different speeds. Its lock joins the two.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Share to each axle",
+          "value": 50,
+          "unit": "%",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "through_shaft_3",
@@ -1888,7 +2601,14 @@
       "category": "driveline",
       "meshName": "HalfShaft_3L",
       "description": "From the differential to the hub's sun gear.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the wheel",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hub_planets_3l",
@@ -1914,7 +2634,22 @@
       "category": "brakes",
       "meshName": "ShoeA_3L",
       "description": "One of the pair pressed against the drum's inside.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Drum diameter",
+          "value": 420,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake torque at 8 bar",
+          "value": 18000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cam_3l",
@@ -1923,7 +2658,22 @@
       "category": "brakes",
       "meshName": "SCam_3L",
       "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for full braking",
+          "value": 8,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Torque from the parking spring",
+          "value": 9000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "wheel_3l",
@@ -1969,7 +2719,14 @@
       "category": "driveline",
       "meshName": "HalfShaft_3R",
       "description": "From the differential to the hub's sun gear.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the wheel",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hub_planets_3r",
@@ -1995,7 +2752,22 @@
       "category": "brakes",
       "meshName": "ShoeA_3R",
       "description": "One of the pair pressed against the drum's inside.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Drum diameter",
+          "value": 420,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake torque at 8 bar",
+          "value": 18000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cam_3r",
@@ -2004,7 +2776,22 @@
       "category": "brakes",
       "meshName": "SCam_3R",
       "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for full braking",
+          "value": 8,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Torque from the parking spring",
+          "value": 9000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "wheel_3r",
@@ -2096,7 +2883,15 @@
       "category": "axles",
       "meshName": "AxleHousing_4",
       "description": "The beam with the differential housing.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Clear of the ground by",
+          "value": 400,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "crown_4",
@@ -2121,7 +2916,20 @@
       "category": "driveline",
       "meshName": "PinionGear_4",
       "description": "Turns the crown wheel; set below its middle, so its curved teeth slide as they roll and run quietly.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Teeth",
+          "value": 15,
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Turns for each turn of the crown wheel",
+          "value": 1.93,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "lock_4",
@@ -2130,7 +2938,22 @@
       "category": "driveline",
       "meshName": "LockCollar_4",
       "description": "Joins the left half shaft to the crown wheel, so both wheels must turn together.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Goes in below",
+          "value": 10,
+          "unit": "rpm across it",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Air needed",
+          "value": 5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "half_shaft_4l",
@@ -2139,7 +2962,14 @@
       "category": "driveline",
       "meshName": "HalfShaft_4L",
       "description": "From the differential to the hub's sun gear.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the wheel",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hub_planets_4l",
@@ -2165,7 +2995,22 @@
       "category": "brakes",
       "meshName": "ShoeA_4L",
       "description": "One of the pair pressed against the drum's inside.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Drum diameter",
+          "value": 420,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake torque at 8 bar",
+          "value": 18000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cam_4l",
@@ -2174,7 +3019,22 @@
       "category": "brakes",
       "meshName": "SCam_4L",
       "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for full braking",
+          "value": 8,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Torque from the parking spring",
+          "value": 9000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "wheel_4l",
@@ -2220,7 +3080,14 @@
       "category": "driveline",
       "meshName": "HalfShaft_4R",
       "description": "From the differential to the hub's sun gear.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns for each turn of the wheel",
+          "value": 3,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "hub_planets_4r",
@@ -2246,7 +3113,22 @@
       "category": "brakes",
       "meshName": "ShoeA_4R",
       "description": "One of the pair pressed against the drum's inside.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Drum diameter",
+          "value": 420,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Brake torque at 8 bar",
+          "value": 18000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "cam_4r",
@@ -2255,7 +3137,22 @@
       "category": "brakes",
       "meshName": "SCam_4R",
       "description": "The air chamber's rod turns this S-shaped cam through a lever (the slack adjuster), which spreads the shoes.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for full braking",
+          "value": 8,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Torque from the parking spring",
+          "value": 9000,
+          "unit": "N·m",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "wheel_4r",
@@ -2312,6 +3209,13 @@
       "description": "A multi-leaf spring between hangers on the frame, with a damper beside it.",
       "specs": [
         {
+          "label": "Spring rate",
+          "value": 260,
+          "unit": "N/mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
           "label": "Bump travel",
           "value": 150,
           "unit": "mm",
@@ -2334,7 +3238,29 @@
       "category": "suspension",
       "meshName": "Spring_1R",
       "description": "A multi-leaf spring between hangers on the frame, with a damper beside it.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Spring rate",
+          "value": 260,
+          "unit": "N/mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bump travel",
+          "value": 150,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rebound travel",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "spring_2l",
@@ -2343,7 +3269,29 @@
       "category": "suspension",
       "meshName": "Spring_2L",
       "description": "A multi-leaf spring between hangers on the frame, with a damper beside it.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Spring rate",
+          "value": 260,
+          "unit": "N/mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bump travel",
+          "value": 150,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rebound travel",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "spring_2r",
@@ -2352,7 +3300,29 @@
       "category": "suspension",
       "meshName": "Spring_2R",
       "description": "A multi-leaf spring between hangers on the frame, with a damper beside it.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Spring rate",
+          "value": 260,
+          "unit": "N/mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Bump travel",
+          "value": 150,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Rebound travel",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "trunnion",
@@ -2380,6 +3350,13 @@
       "description": "An inverted leaf spring clamped at the trunnion, its ends on the two rear axles: when one axle rises the other drops.",
       "specs": [
         {
+          "label": "Spring rate at the trunnion",
+          "value": 600,
+          "unit": "N/mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
           "label": "Axle end rise to the bump stop",
           "value": 200,
           "unit": "mm",
@@ -2395,7 +3372,22 @@
       "category": "suspension",
       "meshName": "Beam_R",
       "description": "An inverted leaf spring clamped at the trunnion, its ends on the two rear axles: when one axle rises the other drops.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Spring rate at the trunnion",
+          "value": 600,
+          "unit": "N/mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Axle end rise to the bump stop",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "bump_stops",
@@ -2404,7 +3396,15 @@
       "category": "suspension",
       "meshName": "BumpStops",
       "description": "Rubber stops under the rails over each rear spring seat.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Stop an axle end after",
+          "value": 200,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "parentId": null,
@@ -2445,7 +3445,15 @@
       "category": "steering",
       "meshName": "PitmanArm",
       "description": "Swings with the steering box's output shaft.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, joint to joint",
+          "value": 313,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "steering_worm",
@@ -2454,7 +3462,14 @@
       "category": "steering",
       "meshName": "SteeringWorm",
       "description": "Turned by the steering wheel; balls rolling in its thread push the piston along with little friction.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Turns lock to lock",
+          "value": 5.5,
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "steering_piston",
@@ -2463,7 +3478,22 @@
       "category": "steering",
       "meshName": "SteeringPiston",
       "description": "The nut on the worm and the piston the pump's oil helps to push; the rack on its side turns the sector on the pitman arm's shaft.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Diameter",
+          "value": 86,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Oil pressure, at most",
+          "value": 180,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "steering_reservoir",
@@ -2472,7 +3502,15 @@
       "category": "steering",
       "meshName": "SteeringReservoir",
       "description": "Feeds the pump on the engine's timing case; the box's used oil comes back to it.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Oil to the box, at most",
+          "value": 5.6,
+          "unit": "l/min",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "relay_lever",
@@ -2481,7 +3519,15 @@
       "category": "steering",
       "meshName": "RelayLever",
       "description": "Pivoted on the frame between the axles; its arms set axle 2's smaller angles.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, joint to joint",
+          "value": 290,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "draglink_1",
@@ -2490,7 +3536,15 @@
       "category": "steering",
       "meshName": "DragLink_1",
       "description": "Pitman arm to axle 1's knuckle.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, joint to joint",
+          "value": 684,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "relaylink",
@@ -2499,7 +3553,15 @@
       "category": "steering",
       "meshName": "RelayLink",
       "description": "Pitman arm to the relay lever.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, joint to joint",
+          "value": 1471,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "draglink_2",
@@ -2508,7 +3570,15 @@
       "category": "steering",
       "meshName": "DragLink_2",
       "description": "Relay lever to axle 2's knuckle.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, joint to joint",
+          "value": 873,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "tierod_1",
@@ -2517,7 +3587,15 @@
       "category": "steering",
       "meshName": "TieRod_1",
       "description": "Joins the two knuckles across the axle.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, joint to joint",
+          "value": 1864,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "tierod_2",
@@ -2526,7 +3604,15 @@
       "category": "steering",
       "meshName": "TieRod_2",
       "description": "Joins the two knuckles across the axle.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Length, joint to joint",
+          "value": 1790,
+          "unit": "mm",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "parentId": null,
@@ -2545,7 +3631,15 @@
       "category": "brakes",
       "meshName": "AirDryer",
       "description": "Takes the water out of the compressor's air, so the valves cannot freeze.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Blows off at",
+          "value": 8.5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "protectionvalve",
@@ -2554,7 +3648,22 @@
       "category": "brakes",
       "meshName": "ProtectionValve",
       "description": "Shares the air between the circuits and shuts one off if it leaks.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Air for the parking brake from",
+          "value": 6,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Air for shifts and locks from",
+          "value": 6.5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "footvalve",
@@ -2563,7 +3672,15 @@
       "category": "brakes",
       "meshName": "FootValve",
       "description": "Under the brake pedal: two pistons, one for the front brakes' signal and one for the rear's.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Pressure, pedal floored",
+          "value": 8.5,
+          "unit": "bar",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "relayfront",
@@ -2572,7 +3689,15 @@
       "category": "brakes",
       "meshName": "RelayFront",
       "description": "The pedal's signal opens it, and it fills the front chambers from a tank close by, which is much quicker than through the cab.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Its tank",
+          "value": 60,
+          "unit": "l",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "relayrear",
@@ -2581,7 +3706,15 @@
       "category": "brakes",
       "meshName": "RelayRear",
       "description": "Does the same for the rear axles.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Its tank",
+          "value": 60,
+          "unit": "l",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "relayspring",
@@ -2590,7 +3723,15 @@
       "category": "brakes",
       "meshName": "RelaySpring",
       "description": "Fills or empties the spring brakes for the parking valve in the cab.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Its tank",
+          "value": 20,
+          "unit": "l",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "id": "absvalve_1l",
@@ -2599,7 +3740,22 @@
       "category": "brakes",
       "meshName": "AbsValve_1L",
       "description": "One for each wheel: lets air out of its chamber when the wheel starts to lock.",
-      "specs": []
+      "specs": [
+        {
+          "label": "Lets air out above",
+          "value": 20,
+          "unit": "% slip",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Lets it in again below",
+          "value": 8,
+          "unit": "% slip",
+          "sourceId": "design",
+          "status": "illustrative"
+        }
+      ]
     },
     {
       "parentId": null,
@@ -2648,6 +3804,20 @@
           "unit": "kg",
           "sourceId": "design",
           "status": "illustrative"
+        },
+        {
+          "label": "Each brake circuit",
+          "value": 60,
+          "unit": "l",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Parking, and shifts and locks",
+          "value": "20 and 20",
+          "unit": "l",
+          "sourceId": "design",
+          "status": "illustrative"
         }
       ]
     },
@@ -2663,6 +3833,13 @@
           "label": "Mass",
           "value": 160,
           "unit": "kg",
+          "sourceId": "design",
+          "status": "illustrative"
+        },
+        {
+          "label": "Voltage",
+          "value": 24,
+          "unit": "V",
           "sourceId": "design",
           "status": "illustrative"
         }

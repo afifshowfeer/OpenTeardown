@@ -49,6 +49,7 @@ export function SteeringReadouts() {
   const circle = turningCircle(o.share)
   return (
     <div className="tk-readouts">
+      <h2>Steering</h2>
       <section>
         <h3>Handwheel</h3>
         <table className="tk-table">

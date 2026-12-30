@@ -18,6 +18,7 @@ import {
   type Object3D,
   type Texture,
   type WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three'
 import { linear, worldUrl, type Atmosphere } from './worldData.ts'
 import { haze } from './worldAir.ts'
@@ -173,9 +174,9 @@ export function showSky(dome: Mesh, picture: Texture) {
  * `ground`, the lower half is the island's own radiance (the hemisphere's ground irradiance over π) instead of the
  * horizon's haze: the map everything but the sea takes (see `setUpObjects`), so a wall is not lit from below by a
  * bright sky. With `trees` too, the car's own: its sides mirror what stands along the horizon, and without a dark line
- * there between sky and ground the paint looks flat.
+ * there between sky and ground the paint looks flat. Given back as the target it was drawn into: only that can be freed.
  */
-export function skyEnvironment(gl: WebGLRenderer, atmosphere: Atmosphere, picture: Texture | null, ground = false, trees = false): Texture {
+export function skyEnvironment(gl: WebGLRenderer, atmosphere: Atmosphere, picture: Texture | null, ground = false, trees = false): WebGLRenderTarget {
   const scene = new Scene()
   const a = atmosphere.ambient
   const dome = skyDome(atmosphere, picture, {
@@ -189,7 +190,7 @@ export function skyEnvironment(gl: WebGLRenderer, atmosphere: Atmosphere, pictur
   pmrem.dispose()
   dome.geometry.dispose()
   ;(dome.material as Material).dispose()
-  return target.texture
+  return target
 }
 
 /** Materials of objects.glb whose colour lies on another surface (lines, paint): drawn over it, never under. */

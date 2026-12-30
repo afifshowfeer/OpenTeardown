@@ -52,10 +52,23 @@ body at its lower eye), so they turn about the right point.
    has taken it to. The bars are bent vertex by vertex: beyond ±`straight` each point turns with its
    side, and along the straight middle the turn is shared out linearly. That is the twist.
 
-The scenarios (speed hump, pothole, corner, rough road) set each wheel's travel from a road profile at
-10 km/h, front wheels first and the rear a wheelbase later.
+The roads (speed hump, pothole, rough road) set each wheel's travel from a road profile at 10 km/h,
+front wheels first and the rear a wheelbase later.
+
+In the corner the body does the moving (`src/sim/cornering.ts`): a 30 m bend to the right at 55 km/h
+takes 0.79 g. That force at the road against the car's weight 0.55 m up leans the body, which can also
+rise and dip, until the springs, the anti-roll bar and the twist beam hold it; the dampers slow it on
+the way. It settles at about 2.7°, and at 3.4° with the anti-roll bar unhooked (the button in the
+panel): its left drop link is off, so the bar swings with the right arm, untwisted, and moves no load.
+The load that moves across is the same either way, 3.2 kN; the bar has the front axle take more of it.
+In the same bend the test drive's car leans as far, within a tenth.
+
+Arrows at the tyres (`src/scene/forceArrows.ts`, the test drive's own; a button in the panel hides them) show the
+forces of the road, 1 m for 5 kN: up, the tyre load shown in the panel; in the corner also sideways, the push that
+takes the car round the bend, shared by the four tyres as they are loaded (`sidePush`).
 
 Loads use illustrative rates: springs 30 N/mm front and 24 N/mm rear at the spring, scaled by the
 motion ratio (spring movement per wheel movement, found numerically); the anti-roll bar 900 N·m/rad
 and the twist beam 700 N·m/rad through their levers; dampers 1.4 kN·s/m in bump and 3.8 kN·s/m in
-rebound. The tyre loads at rest are 3.45 kN front and 2.55 kN rear.
+rebound. The tyre loads at rest are 3.5 kN front and 2.14 kN rear, those of the test drive's car
+(1150 kg, 62 % of it on the front).

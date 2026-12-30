@@ -2,7 +2,8 @@ import { useState, type PointerEvent } from 'react'
 
 /**
  * A steering pad worked with the mouse or a finger: drag left or right from the middle; it springs back to the
- * middle when let go. `value` is what to show when it is not being dragged (keys steering the same car).
+ * middle when let go. `value` is what to show when it is not being dragged (keys steering the same car). A meter, not a slider: it
+ * springs back, and the drive's own keys steer.
  */
 export default function SteerPad({ value, onChange, hotkeys }: {
   /** −1 (full right) to 1 (full left), as the simulation's steering input. */
@@ -13,6 +14,7 @@ export default function SteerPad({ value, onChange, hotkeys }: {
 }) {
   const [drag, setDrag] = useState<number | null>(null)
   const at = drag ?? value
+  const words = Math.abs(at) < 0.02 ? 'straight' : `${Math.round(Math.abs(at) * 100)}% ${at > 0 ? 'left' : 'right'}`
   const move = (next: number | null) => {
     setDrag(next)
     onChange(next)
@@ -26,11 +28,12 @@ export default function SteerPad({ value, onChange, hotkeys }: {
     <div className="pedal">
       <div
         className="stick steer-pad"
-        role="slider"
+        role="meter"
         aria-label="Steering, drag left or right"
         aria-valuemin={-100}
         aria-valuemax={100}
         aria-valuenow={Math.round(at * 100)}
+        aria-valuetext={words}
         onPointerDown={(e) => {
           if (e.button !== 0) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -44,7 +47,7 @@ export default function SteerPad({ value, onChange, hotkeys }: {
       <span className="pedal-label">
         Steer <kbd>{hotkeys[0]}</kbd> <kbd>{hotkeys[1]}</kbd>
       </span>
-      <span className="pedal-value">{Math.abs(at) < 0.02 ? 'straight' : `${Math.round(Math.abs(at) * 100)}% ${at > 0 ? 'left' : 'right'}`}</span>
+      <span className="pedal-value">{words}</span>
     </div>
   )
 }

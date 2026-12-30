@@ -1,12 +1,10 @@
 import {
-  BufferAttribute, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
+  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
   MeshLambertMaterial, NearestFilter, RedIntegerFormat, UnsignedShortType, Vector2, Vector4, type IUniform, type Vector3,
 } from 'three'
-import { inflateAsync, unpackHeights } from '@openteardown/drive/world/terrainPng.ts'
 import { replace } from './shaderPatch.ts'
 import { GRASS_LOOK } from './worldGround.ts'
-import { worldUrl } from './worldData.ts'
-import { worldFetch } from './worldFetch.ts'
+import type { LandHeights } from './worldHills.ts'
 import type { IslandMap } from './worldIsland.ts'
 
 /**
@@ -29,6 +27,8 @@ const STEP = 0.8
 /** Half the wheelbase and track (as challenges.ts CAR), m. */
 const AXLE = 1.275
 const WHEEL = 0.765
+/** The points of the longest wheel track there is (graphics.ts). The shader has room for so many whatever the level, so all share it. */
+export const TRAIL = 18
 
 /**
  * Where the wheels have pressed the grass: a list of points, the front axle first, then the rear, then where the rear
@@ -41,9 +41,10 @@ export class GrassTrail {
   private readonly past: { x: number; y: number; c: number; s: number }[]
   private used = 0
 
-  constructor(count: number) {
-    this.points = Array.from({ length: count }, () => new Vector4())
-    this.worn = new Float32Array(count)
+  /** `count` points, in lists with room for `room`. */
+  constructor(count: number, room = count) {
+    this.points = Array.from({ length: room }, () => new Vector4())
+    this.worn = new Float32Array(room)
     this.past = Array.from({ length: count - 2 }, () => ({ x: 0, y: 0, c: 1, s: 0 }))
   }
 
@@ -108,19 +109,15 @@ export interface GrassSpec {
   blades: number
 }
 
-/** The land's heights as the shader reads them: height.bin unpacked. */
-async function heightTexture() {
-  const [head, bytes] = await Promise.all([
-    worldFetch(worldUrl('height.json')).then((r) => r.json() as Promise<{ origin: [number, number]; size: [number, number]; min: number; step: number }>),
-    worldFetch(worldUrl('height.bin')).then((r) => r.arrayBuffer()).then((b) => inflateAsync(new Uint8Array(b))),
-  ])
-  const t = new DataTexture(unpackHeights(bytes, head.size[0], head.size[1]), head.size[0], head.size[1], RedIntegerFormat, UnsignedShortType)
+/** The land's heights as the shader reads them. */
+function heightTexture({ data, origin, size, min, step }: LandHeights) {
+  const t = new DataTexture(data, size[0], size[1], RedIntegerFormat, UnsignedShortType)
   t.internalFormat = 'R16UI'
   t.unpackAlignment = 2
   t.minFilter = t.magFilter = NearestFilter
   t.generateMipmaps = false
   t.needsUpdate = true
-  return { texture: t, place: new Vector4(head.origin[0], head.origin[1], head.min, head.step) }
+  return { texture: t, place: new Vector4(origin[0], origin[1], min, step) }
 }
 
 /** One tuft: `blades` blades of five points. x: side (−1, 1, 0 at the tip); y: 0 at the root to 1; z: which blade. */
@@ -194,8 +191,8 @@ export class Grass {
   readonly group = new Group()
   private readonly uniforms: Record<string, IUniform>
   private trail: GrassTrail
-  private meshes: Mesh[] = []
-  private materials: MeshLambertMaterial[] = []
+  /** The blades and the flowers. */
+  private readonly meshes: Mesh<BufferGeometry, MeshLambertMaterial>[]
   private readonly eye = new Vector4()
   private readonly ahead = new Vector2()
   private readonly car = new Vector4()
@@ -204,11 +201,12 @@ export class Grass {
   private readonly island: IslandMap
   private spec: GrassSpec | null = null
 
-  private constructor(heights: { texture: DataTexture; place: Vector4 }, ground: Record<string, IUniform>, island: IslandMap, spec: GrassSpec) {
+  constructor(land: LandHeights, ground: Record<string, IUniform>, island: IslandMap, spec: GrassSpec) {
+    const heights = heightTexture(land)
     this.group.name = 'Grass'
     this.heights = heights.texture
     this.island = island
-    this.trail = new GrassTrail(spec.trail)
+    this.trail = new GrassTrail(spec.trail, TRAIL)
     this.uniforms = {
       gNoise: ground.gNoise,
       gMean: ground.gMean,
@@ -220,42 +218,45 @@ export class Grass {
       grassLow: this.low,
       grassTrail: { value: this.trail.points },
       grassWorn: { value: this.trail.worn },
+      grassPoints: { value: spec.trail },
     }
-    this.setSpec(spec)
-  }
-
-  static async load(ground: Record<string, IUniform>, island: IslandMap, spec: GrassSpec) {
-    return new Grass(await heightTexture(), ground, island, spec)
-  }
-
-  /** The graphics level's grass (graphics.ts). */
-  setSpec(spec: GrassSpec) {
-    if (spec === this.spec) return
-    this.clear()
-    this.spec = spec
-    this.trail = new GrassTrail(spec.trail)
-    this.uniforms.grassTrail.value = this.trail.points
-    this.uniforms.grassWorn.value = this.trail.worn
-    for (const flowers of [false, true]) {
-      const mesh = new Mesh(
-        geometry(flowers ? clump() : tuft(spec.blades), flowers ? spec.flowers : spec.squares, flowers ? 0.9 : 1.0),
-        this.material(flowers, spec))
+    this.meshes = [false, true].map((flowers) => {
+      const mesh = new Mesh(new BufferGeometry(), this.material(flowers))
       mesh.name = flowers ? 'Wild flowers' : 'Grass blades'
       mesh.frustumCulled = false
       mesh.receiveShadow = true
-      this.meshes.push(mesh)
-      this.group.add(mesh)
-    }
+      return mesh
+    })
+    this.group.add(...this.meshes)
+    this.setSpec(spec)
   }
 
-  private material(flowers: boolean, spec: GrassSpec) {
+  /**
+   * The graphics level's grass (graphics.ts). Only the tufts are others: the meshes stay on the island, and so do their shaders, which
+   * would stop the picture for a third of a second each.
+   */
+  setSpec(spec: GrassSpec) {
+    if (spec === this.spec) return
+    this.spec = spec
+    this.trail = new GrassTrail(spec.trail, TRAIL)
+    this.uniforms.grassTrail.value = this.trail.points
+    this.uniforms.grassWorn.value = this.trail.worn
+    this.uniforms.grassPoints.value = spec.trail
+    const tufts = [geometry(tuft(spec.blades), spec.squares, 1.0), geometry(clump(), spec.flowers, 0.9)]
+    this.meshes.forEach((mesh, i) => {
+      mesh.geometry.dispose()
+      mesh.geometry = tufts[i]
+    })
+  }
+
+  private material(flowers: boolean) {
     const material = new MeshLambertMaterial({ side: DoubleSide })
     material.name = flowers ? 'WB_flowers_game' : 'WB_grass_game'
     material.onBeforeCompile = (shader) => {
       this.island.shade(shader)
       Object.assign(shader.uniforms, this.uniforms)
       let v = replace(shader.vertexShader, '#include <common>', `#include <common>
-#define TRAIL ${spec.trail}
+#define TRAIL ${TRAIL}
 ${flowers ? '#define FLOWERS' : ''}
 ${VERTEX_HEAD}`)
       v = replace(v, 'void main() {', `${GRASS_LOOK}\n${VERTEX}\nvoid main() {\ngrass();`)
@@ -275,8 +276,7 @@ void bladeDirect(const in IncidentLight directLight, const in vec3 geometryPosit
 #define RE_Direct bladeDirect`)
       shader.fragmentShader = f
     }
-    material.customProgramCacheKey = () => `grass-${flowers}-${spec.trail}`
-    this.materials.push(material)
+    material.customProgramCacheKey = () => `grass-${flowers}`
     return material
   }
 
@@ -292,18 +292,11 @@ void bladeDirect(const in IncidentLight directLight, const in vec3 geometryPosit
     this.trail.update(car.x, car.y, car.heading, down)
   }
 
-  private clear() {
-    for (const m of this.meshes) {
-      this.group.remove(m)
-      m.geometry.dispose()
-    }
-    for (const m of this.materials) m.dispose()
-    this.meshes = []
-    this.materials = []
-  }
-
   dispose() {
-    this.clear()
+    for (const m of this.meshes) {
+      m.geometry.dispose()
+      m.material.dispose()
+    }
     this.heights.dispose()
   }
 }
@@ -326,6 +319,7 @@ uniform vec4 grassCar;          // place, sine and cosine of the compass heading
 uniform float grassLow;         // 1: out of the way of a system camera
 uniform vec4 grassTrail[ TRAIL ];
 uniform float grassWorn[ TRAIL ];
+uniform int grassPoints;        // how many of them this level has
 varying vec4 vBlade;            // colour, and how much light comes through
 vec3 gPos = vec3( 0.0 );
 vec3 gNormal = vec3( 0.0, 1.0, 0.0 );`
@@ -344,13 +338,11 @@ vec3 landAt( vec2 p ) {
   vec2 f = vec2( p.x, - p.y ) - heightPlace.xy;
   ivec2 c = clamp( ivec2( floor( f ) ), ivec2( 0 ), textureSize( heightMap, 0 ) - 2 );
   f -= vec2( c );
-  float a = landPoint( c ), d = landPoint( c + 1 );
-  if ( f.x >= f.y ) {
-    float b = landPoint( c + ivec2( 1, 0 ) );
-    return vec3( a + f.x * ( b - a ) + f.y * ( d - b ), b - a, b - d );
-  }
-  float b = landPoint( c + ivec2( 0, 1 ) );
-  return vec3( a + f.y * ( b - a ) + f.x * ( d - b ), d - b, a - b );
+  // Which of the square's two triangles: its third corner lies along x or along y.
+  bool alongX = f.x >= f.y;
+  float a = landPoint( c ), d = landPoint( c + 1 ), b = landPoint( c + ( alongX ? ivec2( 1, 0 ) : ivec2( 0, 1 ) ) );
+  vec2 slope = alongX ? vec2( b - a, d - b ) : vec2( d - b, b - a );
+  return vec3( a + dot( f, slope ), slope.x, - slope.y );
 }
 float fromLine( vec2 p, vec2 a, vec2 b ) {
   vec2 d = b - a, q = p - a;
@@ -426,7 +418,7 @@ void grass() {
   vec2 way = vec2( 0.0 );
   vec2 off = root - grassCar.xy;
   if ( dot( off, off ) < 900.0 ) {
-    for ( int i = 0; i < TRAIL - 1; i ++ ) {
+    for ( int i = 0; i < grassPoints - 1; i ++ ) {
       vec4 a = grassTrail[ i ], b = grassTrail[ i + 1 ];
       float d = min( fromLine( root, a.xy, b.xy ), fromLine( root, a.zw, b.zw ) );
       float w = ( 1.0 - smoothstep( 0.2, 0.42, d ) ) * smoothstep( 0.0, 0.5, grassWorn[ i + 1 ] );

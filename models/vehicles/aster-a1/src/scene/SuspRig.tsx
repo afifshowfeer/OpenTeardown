@@ -1,21 +1,45 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Object3D, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
+import { hitsBatched } from '@openteardown/core/batches'
+import { frameStep } from '@openteardown/core/frame-step'
+import { Matrix4, Object3D, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import {
   apply, CORNERS, cornerPose, damperForce, loads, motionRatio, RATES, scenarioTravel, SCENARIO_LENGTH,
-  type CornerId, type CornerPose, type StrutCorner, type SuspRigData, type TrailingCorner, type V3,
+  type CornerId, type CornerPose, type Loads, type StrutCorner, type SuspRigData, type TrailingCorner, type V3,
 } from '../sim/suspension.ts'
+import { bendForce, LeaningBody, sidePush, steadyLean } from '../sim/cornering.ts'
 import { useSusp, type CornerReadout, type SuspReadout } from '../sim/suspStore.ts'
+import { ForceArrows } from './forceArrows.ts'
 import { SuspensionPoser } from './pose/suspension.ts'
 
 const v = (p: V3) => new Vector3(...p)
 const WHEELBASE = 2.55
+const DEG = 180 / Math.PI
+/** Nothing at any of the four tyres: they stand straight and do not slide here. */
+const NONE = new Float64Array(4)
+
+const spot = new Vector3()
+/** The anti-roll bar with its left drop link unhooked: all of it swings with the right arm, and nothing twists it. */
+function swing({ bar, meshes }: SuspensionPoser['arb'], angle: number) {
+  const axis = v(bar.point)
+  const about = new Matrix4().makeTranslation(axis)
+    .multiply(new Matrix4().makeRotationAxis(v(bar.axis).normalize(), angle))
+    .multiply(new Matrix4().makeTranslation(axis.negate()))
+  for (const { mesh, rest, world, inverse } of meshes) {
+    const move = inverse.clone().multiply(about).multiply(world)
+    const positions = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < rest.length; i += 3) spot.fromArray(rest, i).applyMatrix4(move).toArray(positions.array, i)
+    positions.needsUpdate = true
+  }
+}
 
 /**
  * Moves each wheel up and down while the suspension view is open, and everything it drags with it:
  * the knuckle, strut body, hub and brake ride on the wheel; the control arm and trailing arm swing about
  * their bushes; springs and dampers shorten and lengthen between their seats and top mounts; drive shafts
- * and tie rods swing to follow; the anti-roll bar and twist beam twist. See docs/SUSPENSION_RIG.md.
+ * and tie rods swing to follow; the anti-roll bar and twist beam twist. In the corner the body leans on
+ * all that (cornering.ts), and the wheels move as the body sees them. Arrows at the tyres show what the
+ * road carries and, in the corner, how it pushes. See docs/SUSPENSION_RIG.md.
  */
 export default function SuspRig({ root }: { root: Object3D }) {
   const rig = useMemo(() => SuspensionPoser.create(root), [root])
@@ -24,8 +48,20 @@ export default function SuspRig({ root }: { root: Object3D }) {
   const damper = useRef<Record<CornerId, number | null>>({ FL: null, FR: null, RL: null, RR: null })
   const speed = useRef<Record<CornerId, number>>({ FL: 0, FR: 0, RL: 0, RR: 0 })
   const clock = useRef({ time: 0, runs: -1 })
+  const body = useRef<LeaningBody | null>(null)
   const published = useRef(0)
   const running = useRef(false)
+  // Made in an effect (not a memo), so React's mount, unmount, mount in development leaves one set of arrows.
+  const arrowsIn = useMemo(() => new Object3D(), [])
+  const arrows = useRef<ForceArrows | null>(null)
+  const tyres = useRef({ load: NONE.slice(), forceAcross: NONE.slice(), wheelSteer: NONE, forceAlong: NONE, slip: NONE, slipAngle: NONE })
+  useEffect(() => {
+    const made = arrows.current = new ForceArrows(root, arrowsIn)
+    return () => {
+      made.dispose()
+      arrows.current = null
+    }
+  }, [root, arrowsIn])
   const { camera, gl, size } = useThree()
   const controls = useThree((s) => s.controls) as { enabled: boolean } | null
 
@@ -35,6 +71,7 @@ export default function SuspRig({ root }: { root: Object3D }) {
     const host = gl.domElement.parentElement
     if (!rig || !host) return
     const raycaster = new Raycaster()
+    hitsBatched(raycaster)
     let drag: { id: CornerId; y: number; start: number; perPixel: number; pointer: number } | null = null
     const down = (event: PointerEvent) => {
       const state = useSusp.getState()
@@ -87,6 +124,7 @@ export default function SuspRig({ root }: { root: Object3D }) {
     const { data } = rig
     if (!state.active) {
       if (running.current) {
+        arrows.current?.update(null)
         rig.restore()
         travel.current = { FL: 0, FR: 0, RL: 0, RR: 0 }
         damper.current = { FL: null, FR: null, RL: null, RR: null }
@@ -96,16 +134,25 @@ export default function SuspRig({ root }: { root: Object3D }) {
     }
     if (!running.current) rig.setRigged() // the explode animation leaves these alone
     running.current = true
-    const dt = Math.min(delta, 0.1)
+    const dt = frameStep(delta)
     const simDt = dt / state.slowMotion
 
     // Where each wheel should be: a scenario's road, or the slider, keys and dragging.
     let goal = state.target
     if (state.scenario) {
-      if (clock.current.runs !== state.runs) clock.current = { time: 0, runs: state.runs }
+      if (clock.current.runs !== state.runs) {
+        clock.current = { time: 0, runs: state.runs }
+        body.current = null
+      }
       clock.current.time += simDt
-      if (clock.current.time > SCENARIO_LENGTH[state.scenario]) state.stop()
-      else goal = scenarioTravel(state.scenario, clock.current.time, WHEELBASE)
+      const time = clock.current.time
+      if (time > SCENARIO_LENGTH[state.scenario]) state.stop()
+      else if (state.scenario === 'corner') {
+        body.current ??= new LeaningBody(data)
+        body.current.bar = state.bar
+        body.current.update(simDt, bendForce(time))
+        goal = body.current.travel
+      } else goal = scenarioTravel(state.scenario, time, WHEELBASE)
     }
     const { bump, rebound } = data.travel
     const k = state.scenario ? 1 : 1 - Math.exp(-(state.dragging ? 30 : 9) * dt)
@@ -123,26 +170,41 @@ export default function SuspRig({ root }: { root: Object3D }) {
     }
 
     rig.reset()
-    const { arbL, arbR } = rig.pose(poses)
+    let { arbL, arbR } = rig.pose(poses)
+    if (!state.bar) {
+      swing(rig.arb, arbR)
+      arbL = arbR
+    }
+
+    const l = loads(data, poses, { arbL, arbR })
+    const load = {} as Record<CornerId, number>
+    for (const id of CORNERS) load[id] = (id[0] === 'F' ? RATES.load.front : RATES.load.rear) + l.spring[id] + l.bar[id]
+    const push = sidePush(load, state.scenario === 'corner' ? bendForce(clock.current.time) : 0)
+    const f = tyres.current
+    for (let i = 0; i < 4; i++) {
+      f.load[i] = load[CORNERS[i]]
+      f.forceAcross[i] = -push[CORNERS[i]]
+    }
+    arrows.current?.update(state.forces ? f : null)
 
     if (state.readout === null || performance.now() - published.current > 60) {
       published.current = performance.now()
-      state.publish(readout(data, poses, { arbL, arbR }, speed.current, state.scenario))
+      const corner = state.scenario === 'corner' && body.current ? {
+        force: bendForce(clock.current.time) / 9.81, lean: body.current.lean * DEG,
+        withBar: steadyLean(data, true) * DEG, without: steadyLean(data, false) * DEG,
+      } : null
+      state.publish({ ...readout(data, poses, l, load, push, speed.current, state.scenario), bar: state.bar, corner })
     }
   })
 
-  return null
+  return <primitive object={arrowsIn} />
 }
 
-function readout(data: SuspRigData, poses: Record<CornerId, CornerPose>, arb: { arbL: number; arbR: number },
-  speed: Record<CornerId, number>, scenario: SuspReadout['scenario']): SuspReadout {
-  const l = loads(data, poses, arb)
+function readout(data: SuspRigData, poses: Record<CornerId, CornerPose>, l: Loads, load: Record<CornerId, number>, push: Record<CornerId, number>,
+  speed: Record<CornerId, number>, scenario: SuspReadout['scenario']): Omit<SuspReadout, 'bar' | 'corner'> {
   const corners = {} as Record<CornerId, CornerReadout>
   for (const id of CORNERS) {
     const pose = poses[id]
-    const front = id[0] === 'F'
-    const springLoad = l.spring[id]
-    const barLoad = l.bar[id]
     corners[id] = {
       travel: pose.travel,
       spring: pose.springRest - pose.spring,
@@ -152,9 +214,10 @@ function readout(data: SuspRigData, poses: Record<CornerId, CornerPose>, arb: { 
       camber: pose.camber,
       scrub: pose.scrub,
       motionRatio: motionRatio(data.corners[id], pose.travel),
-      load: (front ? RATES.load.front : RATES.load.rear) + springLoad + barLoad,
-      springLoad,
-      barLoad,
+      load: load[id],
+      springLoad: l.spring[id],
+      barLoad: l.bar[id],
+      push: push[id],
       bumpStop: pose.travel >= data.travel.bump - 1e-3 || pose.travel <= -data.travel.rebound + 1e-3,
       arm: pose.armAngle,
     }

@@ -156,9 +156,9 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
           <path d={arcPath(0, RPM_MAX, 44)} className="tk-rev-track" />
           <path d={arcPath(g0, g1, 44)} className="tk-rev-green" />
           <path d={arcPath(ENGINE.governorStart, RPM_MAX, 44)} className="tk-rev-red" />
-          {[0, 500, 1000, 1500, 2000, 2500].map((r) => {
-            const [x, y] = arcPoint(r, 33)
-            return <text key={r} x={x} y={y + 2.5} className="tk-rev-label">{r / 100}</text>
+          {[0, 1000, 2000].map((r) => {
+            const [x, y] = arcPoint(r, 30)
+            return <text key={r} x={x} y={y + 5} className="tk-rev-label">{r / 100}</text>
           })}
           <line x1="50" y1="50" x2="50" y2="12" className="tk-rev-needle" />
           <circle cx="50" cy="50" r="3.5" className="tk-rev-hub" />
@@ -184,14 +184,20 @@ export default function Hud({ compact = false }: { compact?: boolean }) {
         <div className="tk-bar tk-clutch" title="Clutch pedal: 100 % is on the floor"><span>Clutch</span><em><i /></em><b>0%</b></div>
       </div>
       <div className="tk-lamps">
-        {LOCK_LAMPS.map(([k, label, title]) => <span key={k} className="tk-lamp tk-lock amber" title={title}>{label}</span>)}
-        <span className="tk-lamp tk-front green" title="Front drive in (8x8)">8x8</span>
-        <span className="tk-lamp tk-eb blue" title="Engine brake stalk: stage">EB off</span>
-        <span className="tk-lamp tk-spring red" title="Spring brakes on">(P)</span>
-        <span className="tk-lamp tk-lowair red" title="Low air: stop and let the tanks fill">AIR</span>
-        <span className="tk-lamp tk-abs amber" title="ABS working">ABS</span>
-        <span className="tk-lamp tk-hand green" title="Hand throttle">HT</span>
-        <span className="tk-lamp tk-hold green" title="Automatic: gear held">HOLD</span>
+        <span className="tk-lamp-row">
+          {LOCK_LAMPS.map(([k, label, title]) => <span key={k} className="tk-lamp tk-lock amber" title={title}>{label}</span>)}
+        </span>
+        <span className="tk-lamp-row">
+          <span className="tk-lamp tk-front green" title="Front drive in (8x8)">8x8</span>
+          <span className="tk-lamp tk-eb blue" title="Engine brake stalk: stage">EB off</span>
+          <span className="tk-lamp tk-spring red" title="Spring brakes on">(P)</span>
+          <span className="tk-lamp tk-lowair red" title="Low air: stop and let the tanks fill">AIR</span>
+        </span>
+        <span className="tk-lamp-row">
+          <span className="tk-lamp tk-abs amber" title="ABS working">ABS</span>
+          <span className="tk-lamp tk-hand green" title="Hand throttle">HT</span>
+          <span className="tk-lamp tk-hold green" title="Automatic: gear held">HOLD</span>
+        </span>
       </div>
     </div>
   )

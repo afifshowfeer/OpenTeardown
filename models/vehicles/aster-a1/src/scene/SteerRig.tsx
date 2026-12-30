@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { frameStep } from '@openteardown/core/frame-step'
 import type { Object3D } from 'three'
 import { steer, turningCircle, type SteeringState } from '../sim/steering.ts'
 import { useSteer } from '../sim/steerStore.ts'
@@ -36,7 +37,7 @@ export default function SteerRig({ root }: { root: Object3D }) {
     }
     running.current = true
     const lock = geometry.maxTurns * 2 * Math.PI
-    const dt = Math.min(delta, 0.1)
+    const dt = frameStep(delta)
     let target = steering.target
     if (steering.held.left !== steering.held.right) {
       target = Math.max(-lock, Math.min(lock, target + (steering.held.left ? 1 : -1) * KEY_RATE * dt))

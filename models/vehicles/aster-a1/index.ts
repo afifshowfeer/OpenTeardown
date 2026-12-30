@@ -7,6 +7,7 @@ import { views } from './src/views.ts'
 // The test drive's touch controls, bar and settings, and the working views' controls, shared by the car and the truck: loaded once,
 // before their own.
 import '@openteardown/drive/ui/touch.css'
+import '@openteardown/drive/ui/cover.css'
 import '@openteardown/core/kit.css'
 import './styles.css'
 
@@ -15,6 +16,7 @@ export const asterA1: ModelPack = {
   id: card.id,
   name: card.name,
   kind: card.kind,
+  noun: 'car',
   summary: card.summary,
   dataUrl,
   modelUrl,

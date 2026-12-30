@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { frameStep } from '@openteardown/core/frame-step'
 import {
   AgXToneMapping, BoxGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, Group, HalfFloatType, HemisphereLight, LinearFilter, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, PointLight, RepeatWrapping, RGBAFormat, Scene, SpotLight, SRGBColorSpace, BackSide, type Material, type WebGLRenderer,
@@ -179,7 +180,7 @@ export default function LightsYard() {
     if (!b) return
     const { night } = lightsView.useStore.getState().options
     const l = truckLevels(b.truck, night, levels)
-    const to = night ? DARK : LIT, k = dim.ready ? 1 - Math.exp(-5 * Math.min(delta, 0.1)) : 1
+    const to = night ? DARK : LIT, k = dim.ready ? 1 - Math.exp(-5 * frameStep(delta)) : 1
     dim.ready = true
     for (const key of ['sky', 'sun', 'mirror'] as const) dim[key] += (to[key] - dim[key]) * k
     yard.sky.intensity = dim.sky

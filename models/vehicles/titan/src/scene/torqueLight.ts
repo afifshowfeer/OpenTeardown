@@ -9,7 +9,6 @@ import type { Truck } from '../sim/truck.ts'
  * other way (the wheels turning the engine), brighter the more passes. Works on the material each mesh has while the view is
  * open (the explorer gives every mesh its own there and takes it back after), so nothing needs putting back but the light.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function useTorqueLight(view: BenchView<any>, root: Object3D) {
   const active = view.useStore((s) => s.active)
   const parts = useRef<{ mesh: Mesh; stretch: number }[]>([])

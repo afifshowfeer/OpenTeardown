@@ -124,6 +124,7 @@ export function LightsReadouts() {
   })
   return (
     <div className="tk-readouts">
+      <h2>Lights</h2>
       <section>
         <h3>Lamps</h3>
         <table className="tk-table tk-lamp-table">

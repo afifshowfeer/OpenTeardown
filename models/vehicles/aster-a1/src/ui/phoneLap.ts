@@ -75,8 +75,7 @@ export function frameStats(times: number[]): FrameStats {
 
 const round = (x: number) => Math.round(x * 100) / 100
 
-interface WorldStats { calls?: number; triangles?: number; busyMs?: number; dpr?: number; pixels?: [number, number]; level?: string; rung?: string; auto?: string | null }
-const worldStats = () => (window as { __worldStats?: WorldStats }).__worldStats
+const worldStats = () => useTestDrive.getState().world.stats
 
 let stop = false
 /** Stops a lap that is running (the report is still made from what was driven). */

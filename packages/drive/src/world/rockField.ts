@@ -26,8 +26,9 @@ export interface RockFieldHeader {
   surface_size: [number, number]
 }
 
-/** Triangles in a bucket this many grid cells on a side. */
-const BUCKET = 8
+/** Triangles in a bucket this many grid cells on a side. (With 8, a height among the rocks looked through up to 146 triangles, and
+ *  they were four tenths of what the truck's physics cost there; with 2 it is 18 at most, for 2 MB more.) */
+const BUCKET = 2
 
 export class RockField {
   readonly header: RockFieldHeader
@@ -45,6 +46,8 @@ export class RockField {
   private readonly tx: number
   private readonly ty: number
   private readonly inv: number
+  /** The box round the field (world), a little over: most of the island is outside it. */
+  private readonly box = [Infinity, Infinity, -Infinity, -Infinity]
 
   constructor(header: RockFieldHeader, bytes: Uint8Array) {
     this.header = header
@@ -90,6 +93,14 @@ export class RockField {
     this.tx = header.along[0] / n
     this.ty = header.along[1] / n
     this.inv = 1 / header.step
+    for (const i of [0, ni]) for (const j of [0, nj]) {
+      const s = header.s0 + i * header.step, o = header.o0 + j * header.step
+      const x = this.ox + this.tx * s - this.ty * o, y = this.oy + this.ty * s + this.tx * o
+      this.box[0] = Math.min(this.box[0], x - 0.01)
+      this.box[1] = Math.min(this.box[1], y - 0.01)
+      this.box[2] = Math.max(this.box[2], x + 0.01)
+      this.box[3] = Math.max(this.box[3], y + 0.01)
+    }
   }
 
   /** Grid coordinates (along, across, in cells) of a world point. */
@@ -118,6 +129,8 @@ export class RockField {
 
   /** The field's height at (x, y), NaN off it. */
   height(x: number, y: number): number {
+    const box = this.box
+    if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) return NaN
     let u = this.u(x, y)
     let v = this.v(x, y)
     const [ni, nj] = this.header.cells

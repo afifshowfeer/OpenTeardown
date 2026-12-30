@@ -1,5 +1,12 @@
+import { worldFile } from '@openteardown/drive/world/worldFiles.ts'
+
+/** Served by apps/explorer/worldAssets.ts, relative to the page like the Draco decoder. */
+export const WORLD_URL = 'worlds/aster-a1/'
+/** Where one of its files is: a built site puts a hash of its contents in the name (worldFiles.ts). */
+export const worldUrl = (file: string) => worldFile(WORLD_URL + file)
+
 /**
- * One download per world file while the test drive opens: the drawing (World.tsx, worldData.loadJson) and the
+ * One download per world file while the test drive opens: the drawing (World.tsx, `loadJson`) and the
  * physics (terrain.ts loadTerrain) both read some of the same files (scatter.json), and the dev server sends them
  * with `no-cache`, so two fetches would download twice. Each answer is kept for a short while and handed out as
  * clones; a failure is not kept, so whoever asks again (a Retry button, say) asks the server. No 3D code: the store imports it.
@@ -27,4 +34,15 @@ export const worldFetch: typeof fetch = async (input, init) => {
   setTimeout(drop, KEEP_MS)
   response.then((r) => r.ok || drop(), drop)
   return (await response).clone()
+}
+
+/** One of the export's JSON files. */
+export async function loadJson<T>(file: string): Promise<T> {
+  // Shared with the physics' terrain loader, so a file both read is downloaded once.
+  const r = await worldFetch(worldUrl(file))
+  if (!r.ok) throw new Error(`${file}: ${r.status}`)
+  const type = r.headers.get('content-type') ?? ''
+  // A dev server answers a missing file with the app's index.html.
+  if (type.includes('text/html')) throw new Error(`${file}: not found`)
+  return r.json() as Promise<T>
 }

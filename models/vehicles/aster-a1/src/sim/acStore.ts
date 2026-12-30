@@ -9,6 +9,12 @@ export interface AcReadout {
   stopped: '' | 'cold' | 'pressure'
   wanted: boolean
   engineRpm: number
+  /** The engine's throttle, and where it would stand without the compressor, 0 to 1. */
+  throttle: number
+  throttleFree: number
+  /** What the compressor takes from the crankshaft, N·m, and how far the revs fell when it last came in, rpm. */
+  drag: number
+  fall: number
   compressorRpm: number
   /** bar gauge, and the temperatures the refrigerant boils or condenses at there. */
   high: number

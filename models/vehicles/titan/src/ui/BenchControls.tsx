@@ -15,7 +15,6 @@ import { MATCH_GRIND, MATCH_WINDOW } from '../sim/driveStore.ts'
  * right), the camera, options and keys behind the bar's last buttons. The keys are the test drive's where they do the same.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyView = BenchView<any>
 
 /** The lock switch's positions (spec DRIVELINE.lockPositions). */
@@ -95,7 +94,6 @@ export function actionsFor(view: AnyView, which: { lever?: boolean; feet?: boole
 }
 
 /** The options every view has: slow motion, see-through casings, start again. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function CommonSettings({ s, children }: { s: BenchState<any>; children?: React.ReactNode }) {
   return (
     <>
@@ -186,7 +184,6 @@ export function Lever({ view, keys, source }: { view: AnyView; keys: { name: (id
 }
 
 /** The lights on the parts that carry torque: what the colours mean, and their switch. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function TorqueLightToggle({ s }: { s: BenchState<any> }) {
   return <Toggle label="Light the parts that carry torque (orange: engine to wheels; blue: wheels to engine)" checked={s.options.torqueLight} onChange={(v) => s.setOption('torqueLight', v)} />
 }

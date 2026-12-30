@@ -1,13 +1,10 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import {
   Box3,
   Color,
-  EdgesGeometry,
   Group,
-  LineBasicMaterial,
-  LineSegments,
   Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
@@ -18,8 +15,12 @@ import { isInView, offsetFor, pathTo, resolvePick, selectedOffset, type Index } 
 import { picks, useStore } from '../store.ts'
 import { activeView, useActiveView, type ModelPack, type Role } from '../views.ts'
 import { currentPaint, finishOf, usePaint } from '../paint.ts'
+import { Batches, hitsBatched, Posed } from './batches.ts'
 import { glassy } from './glass.ts'
 import { resetPose } from './keep.ts'
+import { Outlines } from './outline.ts'
+import { Samples, SEE_THROUGH } from './samples.ts'
+import { useGlide } from './useGlide.ts'
 
 /** Where the site serves the decoder for Draco-compressed models (apps/explorer/public/draco). */
 const DRACO_DECODER = 'draco/'
@@ -27,8 +28,10 @@ const HOVER = new Color('#3aa0ff')
 const SELECTED = new Color('#ff8a1f')
 const PAPER = new Color('#ffffff')
 const GLASS_INK = new Color('#b9ccff')
-const INK = '#2b3040'
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** As near its place as a gliding part has to come to be there, m. */
+const THERE = 1e-4
+/** Time a frame may spend on the drawing's outlines, ms. */
+const OUTLINING = 6
 
 /** A material's clear coat, if it has one (only glTF materials that ask for it are made physical). */
 const coatOf = (material: MeshStandardMaterial) => (material instanceof MeshPhysicalMaterial ? material.clearcoat : 0)
@@ -71,8 +74,11 @@ function addInsides(root: Object3D, insides: Object3D) {
   }
 }
 
-/** The model itself: picking, highlighting, exploding, the drawing style, and each working view's rig. */
-export default function ModelView({ index, pack }: { index: Index; pack: ModelPack }) {
+/**
+ * The model itself: picking, highlighting, exploding, the drawing style, and each working view's rig. `moves` counts the frames in
+ * which parts moved, for what follows them (the floor shadow).
+ */
+export default function ModelView({ index, pack, moves }: { index: Index; pack: ModelPack; moves: RefObject<number> }) {
   const gltf = useGLTF(pack.modelUrl, DRACO_DECODER)
   const views = pack.views
   const workingView = () => activeView(views) !== null
@@ -100,7 +106,8 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       mesh: Mesh
       material: MeshStandardMaterial
       base: MeshStandardMaterial
-      componentId: string | null
+      /** The part it belongs to, after the assemblies above it. */
+      path: string[]
       /** Glass: its reflections at full strength (1) or faded with the part (0). */
       shine: { value: number } | null
       /** Its role in each working view, by view id. */
@@ -125,7 +132,8 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
       const roofed = base.name === pack.paints?.material && underRoof(object)
       // The test drive's copy groups colours by material name: the roof's paint is a colour of its own there.
       if (roofed) material.userData.paintGroup = 'roof'
-      meshes.push({ mesh: object, material, base, shine, componentId: componentIdFor(index, object), roles, roofed })
+      const path = pathTo(index, componentIdFor(index, object)).map((c) => c.id)
+      meshes.push({ mesh: object, material, base, shine, path, roles, roofed })
     })
     const parts = [...index.byId.values()].flatMap((component) => {
       const object = component.meshName ? root.getObjectByName(component.meshName) : undefined
@@ -145,13 +153,15 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     const middle = new Box3().setFromObject(root).getCenter(new Vector3())
     return { root, meshes, parts, centres, middle, paint: paint as MeshStandardMaterial | null }
   }, [gltf.scene, insides, index, views, pack.insides, pack.paintOver, pack.paints])
+
+  // What the pack adds to its model beyond the glTF (ModelPack.dress). Before a view's world is told of a new model: it dresses it as
+  // well, on top of this.
+  const gl = useThree((s) => s.gl)
+  const invalidate = useThree((s) => s.invalidate)
+  useLayoutEffect(() => pack.dress?.(root, gl, invalidate) ?? undefined, [pack, root, gl, invalidate])
   useLayoutEffect(() => {
     useStore.setState({ insidesShown: insides !== null })
   }, [insides])
-
-  // What the pack adds to its model beyond the glTF (ModelPack.dress).
-  const gl = useThree((s) => s.gl)
-  useEffect(() => pack.dress?.(root, gl) ?? undefined, [pack, root, gl])
 
   // The visitor's colour and roof (paint.ts).
   const picked = usePaint((s) => s.paint[pack.id])
@@ -171,13 +181,48 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
   // The model's pose in the scene, which the open view's rig may set (pitch, roll, bounce, a place in a world).
   // It sits above the model, so the model keeps its own frame. Left alone while the view is open; put back when
   // it closes, or when another opens.
-  const pose = useMemo(() => new Group(), [])
+  const pose = useMemo(() => new Posed(), [])
   const poseOwner = working?.id ?? null
   useLayoutEffect(() => () => resetPose(pose), [pose, poseOwner])
 
-  // Outlines are only computed the first time the drawing style is used.
-  const outlines = useRef(new Map<Mesh, LineSegments<EdgesGeometry, LineBasicMaterial>>())
-  useEffect(() => () => outlines.current.clear(), [meshes])
+  // Parts that look alike are drawn together (batches.ts).
+  const alone = !!working?.ownsModel
+  const batches = useMemo(() => (alone ? null : new Batches(
+    meshes.map(({ mesh, material, base, roofed }) => ({ mesh, material, base, batch: roofed ? 'roof' : '' })), root, pose)), [alone, meshes, root, pose])
+  useLayoutEffect(() => {
+    if (!batches) return
+    pose.follow = batches.follow
+    invalidate()
+    return () => {
+      pose.follow = null
+      batches.dispose()
+    }
+  }, [batches, pose, invalidate])
+  const { raycaster, camera, scene } = useThree()
+  useLayoutEffect(() => hitsBatched(raycaster), [raycaster])
+  // Pointing at a part draws it by itself, with a shader that nothing on the screen has used yet: made while nothing happens.
+  useEffect(() => {
+    if (!batches) return
+    const timer = setTimeout(() => {
+      const samples = new Group()
+      samples.children = batches.samples()
+      gl.compile(samples, camera, scene)
+    }, 1500)
+    return () => clearTimeout(timer)
+  }, [batches, gl, camera, scene])
+
+  const outlines = useMemo(() => new Outlines(meshes.map((m) => m.mesh)), [meshes])
+  useFrame(() => {
+    if (drawing && outlines.make(OUTLINING)) invalidate()
+  })
+  // What was made for a model that is no longer shown. Two frames later: the one that takes its place (with its insides in, say) uses
+  // the same shaders, which would be thrown away and built anew if nothing used them in between.
+  useEffect(() => () => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      outlines.dispose()
+      for (const { material } of meshes) material.dispose()
+    }))
+  }, [meshes, outlines])
 
   useEffect(() => {
     // A working view shows only its own parts, with casings see-through if asked.
@@ -185,14 +230,19 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     const over = pack.paintOver
     const unpainted = !special && focusId !== null && pathTo(index, focusId).some((c) => c.meshName === over?.unlessOpen)
     const repaint = new Set(over?.materials ?? [])
-    for (const { mesh, material, base, shine, componentId, roles, roofed } of meshes) {
+    for (const { mesh, material, base, shine, path, roles, roofed } of meshes) {
       const role = working ? roles[working.id] : null
-      const path = componentId ? pathTo(index, componentId).map((c) => c.id) : []
+      const componentId = path.at(-1)
       const dimmed = !special && focusId !== null && !(componentId && isInView(index, focusId, componentId))
       const ghost = special && xray && role === 'casing'
       mesh.visible = special ? role !== null : !(dimmed && focusId !== null && index.byId.get(focusId)?.isolate)
-      material.transparent = dimmed || ghost || base.transparent
-      material.opacity = dimmed ? 0.035 : ghost ? 0.14 : base.opacity
+      const clear = dimmed || ghost || base.transparent
+      if (material.transparent !== clear) {
+        material.transparent = clear
+        // Its shader is another one. Nothing else that changes here asks for that, so pointing at a part costs next to nothing.
+        material.needsUpdate = true
+      }
+      material.opacity = dimmed ? 0.035 : ghost ? SEE_THROUGH.opacity : base.opacity
       material.depthWrite = dimmed || ghost ? false : base.depthWrite
       if (shine) shine.value = dimmed || ghost || drawing ? 0 : 1
 
@@ -227,36 +277,56 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
         material.emissiveIntensity = tinted ? 0.85 : dark && !glass ? 0.42 : 0.72
       }
 
-      let lines = outlines.current.get(mesh)
-      if (drawing && !lines) {
-        lines = new LineSegments(new EdgesGeometry(mesh.geometry, 20), new LineBasicMaterial({ color: INK }))
-        lines.raycast = () => {} // outlines must never block picking
-        mesh.add(lines)
-        outlines.current.set(mesh, lines)
-      }
-      if (lines) {
-        lines.visible = drawing
-        lines.material.transparent = dimmed
-        lines.material.opacity = dimmed ? 0.12 : 1
-      }
+      outlines.show(mesh, drawing, dimmed)
       material.toneMapped = !drawing
-      material.needsUpdate = true
     }
-  }, [meshes, paint, finishes, index, focusId, selectedId, hoveredId, drawing, working, xray, pack.paintOver, pack.paints])
+    invalidate()
+  }, [meshes, outlines, paint, finishes, index, focusId, selectedId, hoveredId, drawing, working, xray, pack.paintOver, pack.paints, invalidate])
 
-  useFrame((_, delta) => {
+  // The rigs' own effects have run by now.
+  useEffect(() => {
+    useStore.setState({ insidesReady: insides !== null })
+  }, [insides])
+
+  // A view with a world of its own makes its shaders ahead: those of its casings too, solid and see-through (samples.ts).
+  const world = working?.World ? working.id : null
+  useEffect(() => {
+    if (!world || !batches) return
+    const samples = new Samples(meshes.filter((m) => m.roles[world] === 'casing'))
+    pose.add(samples.group)
+    // A model built anew once the world is there (its insides have come) takes over the shaders of the last one, which goes in a moment,
+    // and has those that went with it made in the background.
+    if (insides) gl.compile(pose, camera, scene)
+    return () => void requestAnimationFrame(() => requestAnimationFrame(() => samples.dispose()))
+  }, [world, batches, meshes, insides, pose, gl, camera, scene])
+
+  const glide = useGlide((dt) => {
     const { focusId, exploded, selectedId } = useStore.getState()
-    const k = reducedMotion ? 1 : 1 - Math.exp(-6 * delta)
+    const k = 1 - Math.exp(-6 * dt)
     const goal = new Vector3()
+    let moved = false
     for (const { id, object } of parts) {
-      if (object.userData.rigged) continue // a working view is moving it
+      if (object.userData.rigged) {
+        // A working view is moving it. One that has just closed lets go of it in the next frame.
+        if (!workingView()) moved = true
+        continue
+      }
       goal.copy(object.userData.home as Vector3)
       const picked = id === selectedId && id !== focusId
       const offset = picked ? selectedOffset(index, focusId, id, exploded) ?? popOut(id, focusId) : offsetFor(index, focusId, id, exploded)
       if (offset) goal.add(new Vector3(...offset.direction).normalize().multiplyScalar(offset.distance))
-      object.position.lerp(goal, k)
+      if (object.position.equals(goal)) continue
+      if (object.position.distanceTo(goal) < THERE) object.position.copy(goal)
+      else object.position.lerp(goal, k)
+      moved = true
     }
+    if (moved) moves.current++
+    return moved
   })
+  useEffect(() => glide(), [parts, working, glide])
+  useEffect(() => useStore.subscribe((s, before) => {
+    if (s.focusId !== before.focusId || s.selectedId !== before.selectedId || s.exploded !== before.exploded) glide()
+  }), [glide])
 
   /** A picked part with no explode direction of its own jumps straight out from the middle of its assembly. */
   const popOut = (id: string, focusId: string | null) => {
@@ -281,6 +351,7 @@ export default function ModelView({ index, pack }: { index: Index; pack: ModelPa
     {inner && wanted && <Suspense fallback={null}><Insides url={inner.url} onLoad={setLoaded} /></Suspense>}
     {views.map((view) => <view.Rig key={view.id} root={root} pose={pose} />)}
     <primitive object={pose}>
+    {batches && <primitive object={batches.group} />}
     <primitive
       object={root}
       onPointerMove={(event: ThreeEvent<PointerEvent>) => {

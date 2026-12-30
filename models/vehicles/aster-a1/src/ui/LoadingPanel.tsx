@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useTestDrive, physicsInWorker } from '../sim/testDriveStore.ts'
 import { chip, currentGraphics, plainName, useGraphicsPrefs } from '../scene/graphics.ts'
-import { loadReport, watchLoading } from './loadWatch.ts'
+import { loadReport, watchLoading } from '@openteardown/drive/ui/loadWatch.ts'
 
 watchLoading()
 
@@ -56,7 +56,7 @@ export function LoadingPanel({ busy }: { busy: boolean }) {
           {lastAgo !== null && `, the last ${lastAgo < 1.5 ? 'just now' : `${Math.round(lastAgo)} s ago`}`}
         </li>
         <li>
-          <strong>Physics:</strong> {sim.state === 'ready' ? 'ready' : sim.message || 'waiting'}
+          <strong>Physics:</strong> {sim.state === 'ready' ? 'ready' : sim.message || 'waiting'}{sim.cause && ` (${sim.cause})`}
           {' · '}{physicsInWorker() ? 'in a worker' : 'on the page'}
         </li>
       </ul>

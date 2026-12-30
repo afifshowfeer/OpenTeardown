@@ -20,6 +20,7 @@ export function GearboxReadouts() {
   if (!r) return <Loading />
   return (
     <div className="tk-readouts">
+      <h2>Gearbox</h2>
       <section>
         <h3>Match meter</h3>
         <MatchMeter r={r.drive} />
@@ -54,6 +55,7 @@ export function DrivelineReadouts() {
   if (!r) return <Loading />
   return (
     <div className="tk-readouts">
+      <h2>Driveline</h2>
       <section>
         <h3>Torque through the driveline</h3>
         <Driveline r={r.drive} />
@@ -81,6 +83,7 @@ export function AirReadouts() {
   const a = r.air
   return (
     <div className="tk-readouts">
+      <h2>Air and brakes</h2>
       <section>
         <h3>Air, bar</h3>
         <table className="tk-table">
@@ -130,6 +133,7 @@ export function SuspensionReadouts() {
   if (!r) return <Loading />
   return (
     <div className="tk-readouts">
+      <h2>Suspension</h2>
       <section>
         <h3>Wheel loads, kN</h3>
         <Wheels values={r.load} unit="kN" warn={(v) => v < 5} />

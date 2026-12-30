@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { advance, useFrame, useThree } from '@react-three/fiber'
+import { BATCHED_LAYER } from '@openteardown/core/batches'
 import { useStore } from '@openteardown/core/store'
 import {
   AgXToneMapping,
@@ -37,9 +38,11 @@ import { carVehicle } from './carVehicle.ts'
 import type { LampOutput } from '../sim/lights.ts'
 import { testDriveRole } from '../sim/testDriveView.ts'
 import {
+  freeShapes,
   linear,
   loadGlb,
   loadJson,
+  stopWorldLoader,
   toGltf,
   worldUrl,
   type Atmosphere,
@@ -48,13 +51,15 @@ import {
 } from './worldData.ts'
 import { worldFetch } from './worldFetch.ts'
 import { Terrain } from './worldTerrain.ts'
-import { WorldTextures } from './worldTextures.ts'
+import { keptFiles, WorldTextures } from './worldTextures.ts'
 import { groundMaterials } from './worldGround.ts'
 import { impostorMaterials, Scatter, shadowBox, STATIC_LAYER, viewOf, type ShadowBox, type View } from './worldScatter.ts'
 import { cachedShadows, LIVE_LAYER, SunShadow } from './worldShadow.ts'
 import { horizonDip, setUpObjects, showSky, skyDome, skyEnvironment, skyPicture, useLook } from './worldSky.ts'
 import { Air, useAir } from './worldAir.ts'
 import { IslandMap } from './worldIsland.ts'
+import { landHeights } from './worldHills.ts'
+import { vehicleShade } from './vehicleShade.ts'
 import { Grass } from './worldGrass.ts'
 import { Sights } from './worldSights.ts'
 import { Stones } from './worldStones.ts'
@@ -73,7 +78,8 @@ import {
   chip, currentGraphics, currentLeaves, DynamicResolution, FramePacer, pacing, plainName, ScreenRate, seeChip, useGraphicsPrefs,
 } from './graphics.ts'
 import { currentRung, describe, Governor, RUNGS, rungIndex } from './quality.ts'
-import { noteIsland } from '../ui/loadWatch.ts'
+import { forgetArrivals, noteIsland } from '@openteardown/drive/ui/loadWatch.ts'
+import { loadFailure } from '@openteardown/drive/world/loadFailure.ts'
 
 /**
  * The test drive's island (docs/TEST_DRIVE.md 3.5): terrain with levels of detail, roads and zones, trees and
@@ -87,6 +93,15 @@ import { noteIsland } from '../ui/loadWatch.ts'
 
 const Y = new Vector3(0, 1, 0)
 const STILL = new Matrix4()
+
+/**
+ * For scripts that measure or photograph the drive, which open it by its address (`?testdrive=…`, `?drive=…`) or say `&stats`:
+ * its figures, the renderer and the land on `window`. Nobody else pays for them.
+ */
+const SCRIPTED = typeof location !== 'undefined' && /[?&](testdrive|drive|stats)(=|&|$)/.test(location.search)
+interface Handles { __worldStats?: unknown; __three?: unknown; __terrain?: unknown }
+/** The full-size textures before the start, not behind the drive: from a dev server, which is on this computer, and with `?textures=full` (to photograph the start). */
+const FULL_AT_ONCE = import.meta.env.DEV || (typeof location !== 'undefined' && new URLSearchParams(location.search).get('textures') === 'full')
 
 /** Meshes of objects.glb (named by material) too small to make out from afar: the Light level leaves them out past `details` m. */
 const DETAIL = /^WB_(plain_metal|ground_standing|line_|stud|kerb|yk_paint|town_yellow|mt_)/
@@ -116,6 +131,8 @@ interface Loaded {
   air: Air
   /** The street lamps' and the yard lamp's glow and pools by night (worldLamps.ts). */
   lamps: Lamps
+  /** Some are drawn at half their size until the drive has started. */
+  textures: WorldTextures
   /** The warm-up (see warmUp): the start's land coming in, waiting, compiling the shaders, uploading, done. */
   warm: 'land' | 'wait' | 'compiling' | 'upload' | 'done'
   /** When the island was ready to draw (performance.now()): the start's land is waited for at most START_LAND_MS. */
@@ -142,7 +159,6 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
   const resolution = useMemo(() => new DynamicResolution(1, 2), [])
   const screenRate = useMemo(() => new ScreenRate(), [])
   // Auto's governor (quality.ts, perf revamp phase 7b): from the rung drawn when the view opened.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const governor = useMemo(() => new Governor(rungIndex(graphics.name)), [choice])
   const pacer = useMemo(() => new FramePacer(), [])
   const island = useMemo(() => {
@@ -152,6 +168,8 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
   }, [])
   const loaded = useRef<Loaded | null>(null)
   const atmosphere = useRef<Atmosphere | null>(null)
+  /** From the scene to the island's axes, for the vehicle's shaders. */
+  const toIsland = useMemo(() => ({ value: new Matrix4() }), [])
 
   const sun = useMemo(() => {
     const light = new DirectionalLight()
@@ -190,6 +208,9 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
     const was = state.frameloop
     const start = state.clock.elapsedTime
     state.setFrameloop('never')
+    // A frame asked for before this would still come, from the canvas's own loop and with the browser's clock in milliseconds, where
+    // 'never' takes seconds: the next one then went back a hundred thousand seconds, and the car stood still for good.
+    state.internal.frames = 0
     state.clock.elapsedTime = start
     let offset = NaN
     let id = 0
@@ -238,7 +259,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
     // Half-size textures on the Light level and the kind of leaves, chosen as the island opens (a later change of level keeps them).
     const { half, thinObjects } = currentGraphics()
     const softLeaves = currentLeaves()
-    const textures = new WorldTextures(gl, { half, anisotropy })
+    const textures = new WorldTextures(gl, { half, anisotropy, kept: FULL_AT_ONCE ? null : keptFiles() })
     setWorld({ state: 'loading', message: 'Loading the island…' })
 
     ;(async () => {
@@ -246,15 +267,22 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
       let atmo: Atmosphere
       try {
         ;[manifest, atmo] = await Promise.all([loadJson<WorldManifest>('world.json'), loadJson<Atmosphere>('atmosphere.json')])
-      } catch {
-        setWorld({ state: 'missing', message: 'The island is not built: world/export is missing (run world/build.py).' })
+      } catch (e) {
+        console.error(e)
+        const unbuilt = import.meta.env.DEV && navigator.onLine
+        setWorld({ state: 'missing', message: unbuilt ? 'The island is not built: world/export is missing (run world/build.py).' : loadFailure(e) })
         return
       }
       if (gone) return
       atmosphere.current = atmo
       // For the loading panel: how much of the island has come in.
       const { files, totals } = manifest as WorldManifest & { files?: Record<string, number>; totals?: { first_load_mb?: number; first_load_light_mb?: number } }
-      if (files) noteIsland(files, (half ? totals?.first_load_light_mb : totals?.first_load_mb) ?? null)
+      if (files) {
+        const all = half ? totals?.first_load_light_mb : totals?.first_load_mb
+        const later = await textures.later(files)
+        if (gone) return
+        noteIsland(files, all === undefined ? null : all - later)
+      }
 
       // Sky, fog and light first, so the view is right while the land streams in.
       ownFog = useAir(atmo.fog)
@@ -282,21 +310,26 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
         const picture = await skyPicture(atmo, half)
         if (gone) return picture.dispose()
         showSky(dome, picture)
-        const seaSky = skyEnvironment(gl, atmo, picture)
-        const landSky = skyEnvironment(gl, atmo, picture, true)
+        const baked = (...with_: boolean[]) => {
+          const sky = skyEnvironment(gl, atmo, picture, ...with_)
+          made.push(sky)
+          return sky.texture
+        }
+        const seaSky = baked()
+        const landSky = baked(true)
         // The car's own, with the woods along the horizon; phones make do with the land's.
-        const carSky = half ? landSky : skyEnvironment(gl, atmo, picture, true, true)
-        made.push(picture, seaSky, landSky)
-        if (carSky !== landSky) made.push(carSky)
+        const carSky = half ? landSky : baked(true, true)
+        made.push(picture)
         const turn = new Euler()
-        const islandMap = IslandMap.load(manifest, half)
+        const heights = landHeights()
+        const islandMap = IslandMap.load(manifest, half, heights, atmo.sun.direction_build)
         const ground = islandMap.then((m) => groundMaterials(manifest, atmo, textures, m, !half))
         const [map, seaNormals, g, grass, sights, terrain, objects, thinned, scatterGltf, offsets, { scatterFile, impostors }] = await Promise.all([
           islandMap,
           textures.load(manifest.sea.normal, false),
           ground,
-          Promise.all([ground, islandMap]).then(([g, m]) => Grass.load(g.uniforms, m, currentGraphics().grass)),
-          ground.then((g) => Sights.load(manifest.sights.file, g.uniforms, landSky, turn, !half)),
+          Promise.all([heights, ground, islandMap]).then(([h, g, m]) => new Grass(h, g.uniforms, m, currentGraphics().grass)),
+          Promise.all([ground, islandMap]).then(([g, m]) => Sights.load(manifest.sights.file, { ...g.uniforms, ...m.uniforms }, landSky, turn, !half)),
           ground.then(async (g) => {
             made.push(g)
             const t = new Terrain(manifest, g.land)
@@ -308,7 +341,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
           loadGlb('scatter.glb').then((g) => withTextures(g, textures)),
           worldFetch(worldUrl(manifest.scatter.ground.file)).then(async (r) => new Int8Array(await r.arrayBuffer())),
           loadJson<ScatterFile>('scatter.json').then(async (scatterFile) => (
-            { scatterFile, impostors: await impostorMaterials(scatterFile, textures, softLeaves) })),
+            { scatterFile, impostors: await impostorMaterials(scatterFile, textures, softLeaves, islandMap) })),
         ])
         if (gone) {
           terrain.dispose()
@@ -324,7 +357,16 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
         // The objects' shadows go into the sun's cached map; the sights' move, and are drawn into it every frame.
         objects.scene.traverse((o) => { if ((o as Mesh).isMesh && o.castShadow) o.layers.enable(STATIC_LAYER) })
         sights.group.traverse((o) => { if (o.castShadow) o.layers.enable(LIVE_LAYER) })
-        undress = mirrorSky(scene, island, carSky, turn)
+        const { hillMap, hillPlace } = map.uniforms
+        const shade = vehicleShade({ ...shadows.land, hillMap, hillPlace, toIsland }, !half)
+        const dress = dressVehicle(scene, island, carSky, turn, shade)
+        undress = dress.off
+        // The viewer builds a model anew when its insides come (the truck's, with a see-through camera): the new one is dressed too,
+        // and what its rig then makes for it.
+        made.push({ dispose: useStore.subscribe((s, before) => {
+          if (s.insidesShown !== before.insidesShown) dress.off()
+          if (s.insidesShown !== before.insidesShown || s.insidesReady !== before.insidesReady) dress.on()
+        }) })
         const objectNodes: Loaded['objectNodes'] = []
         objects.scene.traverse((o) => {
           const mesh = o as Mesh
@@ -357,12 +399,12 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
         }
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
         const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
-        loaded.current = { terrain, scatter, grass, sights, stones, effects, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, lamps, warm: 'land', since: performance.now() }
+        loaded.current = { terrain, scatter, grass, sights, stones, effects, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, lamps, textures, warm: 'land', since: performance.now() }
         worldEffects.now = effects
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
       } catch (e) {
         console.error(e)
-        setWorld({ state: 'error', message: `The island could not be loaded: ${(e as Error).message}` })
+        setWorld({ state: 'error', message: loadFailure(e) })
       }
     })()
 
@@ -371,12 +413,9 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
       worldEffects.now = null
       const l = loaded.current
       loaded.current = null
-      if (l) {
-        island.remove(l.terrain.group)
-        l.terrain.dispose()
-        l.scatter?.dispose()
-        if (l.objects) island.remove(l.objects)
-      }
+      // Everything still hangs from the island here.
+      freeShapes(island)
+      l?.terrain.dispose()
       if (sky.current) {
         scene.remove(sky.current)
         sky.current.geometry.dispose()
@@ -390,11 +429,13 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
       ownDay?.()
       ownLook?.()
       island.clear()
+      stopWorldLoader()
+      forgetArrivals()
       setWorld({ state: 'idle', message: '', stats: null })
-      ;(window as { __worldStats?: unknown }).__worldStats = undefined
-      ;(window as { __three?: unknown }).__three = undefined
+      const w = window as Handles
+      w.__worldStats = w.__three = w.__terrain = undefined
     }
-  }, [gl, scene, island, sun, hemi, shadows, vehicle])
+  }, [gl, scene, island, sun, hemi, shadows, vehicle, toIsland])
 
   // The main thread's time in each frame, for the dynamic resolution: from the first frame callback to the end of the
   // render call (the draw calls are submitted by then; the graphics chip's own work is not in it).
@@ -402,10 +443,17 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
   useFrame(() => {
     busy.current.start = performance.now()
   }, -1000)
-  useEffect(() => {
+  // As this appears, before the canvas's own loop can draw once more.
+  useLayoutEffect(() => {
     const render = gl.render
     gl.render = function (this: WebGLRenderer, ...args: Parameters<WebGLRenderer['render']>) {
-      drawnCar.now?.leaveOut()
+      // The drive is not drawn before the island can be: the loading cover hides the canvas till then. A frame while its shaders are
+      // being made in the background (warmStep) would want them all at once and wait for them on the page's own thread, for 13 s on a
+      // laptop. Other scenes are: the sky's reflections are baked from one of their own (skyEnvironment), black if held back.
+      const warm = loaded.current?.warm
+      if (args[0] === scene && warm !== 'done' && warm !== 'upload') return
+      // The warm-up's picture has the car's real parts in it: left out, they stopped the picture at the first camera that shows them.
+      if (warm === 'done') drawnCar.now?.leaveOut()
       try {
         render.apply(this, args)
       } finally {
@@ -416,7 +464,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
     return () => {
       gl.render = render
     }
-  }, [gl])
+  }, [gl, scene])
 
   const q = useMemo(() => new Quaternion(), [])
   const v = useMemo(() => new Vector3(), [])
@@ -439,6 +487,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
     island.quaternion.copy(q)
     island.position.copy(toGltf(car.x, car.y, car.z, v).applyQuaternion(q).negate())
     island.updateMatrixWorld()
+    toIsland.value.copy(island.matrixWorld).invert()
     if (sky.current) {
       sky.current.position.copy(camera.position)
       sky.current.quaternion.copy(q)
@@ -469,6 +518,8 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
       if (!ready) return
       setWorld({ state: 'ready', message: '' })
       resolution.aim = screenRate.aim
+      // Not with data saving on, nor where Auto has come down to Light meanwhile.
+      if (!currentGraphics().half && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) void l.textures.sharpen()
     }
     // Last frame's busy time (this frame's render has not run yet).
     const b = busy.current
@@ -584,24 +635,27 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
         pagesLoaded: ts.pagesLoaded,
       }
       setWorld({ stats })
-      ;(window as { __worldStats?: unknown }).__worldStats = {
-        ...stats,
-        updateMs: Math.round(updateMs * 100) / 100,
-        pagesLoading: ts.pagesLoading,
-        scatterInstances: l.scatter?.instances ?? 0,
-        scatterShadows: l.scatter?.shadowInstances ?? 0,
-        shadowRedraws: shadows.redraws,
-        screenMs: pacer.screenMs,
-        paceEvery: pacer.every,
-        shadowExact: shadows.exact,
-        settled: l.terrain.settled,
-        camera: [Math.round(bx * 10) / 10, Math.round(by * 10) / 10, Math.round(cam.y * 10) / 10],
-        drawables: drawables(scene, island),
+      if (SCRIPTED) {
+        const w = window as Handles
+        w.__worldStats = {
+          ...stats,
+          updateMs: Math.round(updateMs * 100) / 100,
+          pagesLoading: ts.pagesLoading,
+          scatterInstances: l.scatter?.instances ?? 0,
+          scatterShadows: l.scatter?.shadowInstances ?? 0,
+          shadowRedraws: shadows.redraws,
+          screenMs: pacer.screenMs,
+          paceEvery: pacer.every,
+          shadowExact: shadows.exact,
+          settled: l.terrain.settled,
+          camera: [Math.round(bx * 10) / 10, Math.round(by * 10) / 10, Math.round(cam.y * 10) / 10],
+          drawables: drawables(scene, island),
+        }
+        // For scripts that measure the drawing (performance checks): the renderer, scene and camera.
+        w.__three = { gl, scene, camera }
+        // For the level-switch counter (docs/performance/lap.mjs --switches): the terrain's chunks and the island they move with.
+        w.__terrain = { terrain: l.terrain, island }
       }
-      // For scripts that measure the drawing (performance checks): the renderer, scene and camera.
-      ;(window as { __three?: unknown }).__three = { gl, scene, camera }
-      // For the level-switch counter (docs/performance/lap.mjs --switches): the terrain's chunks and the island they move with.
-      ;(window as { __terrain?: unknown }).__terrain = { terrain: l.terrain, island }
     }
   })
 
@@ -637,22 +691,27 @@ function rideOn(top: Object3D, island: Object3D) {
   top.updateMatrixWorld = () => {}
 }
 
-/** Gives the car the sky to mirror while the island is open; returns what takes it away again. */
-function mirrorSky(scene: Scene, island: Object3D, env: Texture, turn: Euler) {
-  const given = new Set<MeshStandardMaterial>()
-  scene.traverse((o) => {
+/** Gives the vehicle the sky to mirror and the land's shade to stand in while the island is open. `on` again: what has come since, too. */
+function dressVehicle(scene: Scene, island: Object3D, env: Texture, turn: Euler, shade: ReturnType<typeof vehicleShade>) {
+  const undo = new Map<MeshStandardMaterial, () => void>()
+  const on = () => scene.traverse((o) => {
     let up: Object3D | null = o
     while (up && up !== island) up = up.parent
     if (up || !(o as Mesh).isMesh) return
     for (const m of [(o as Mesh).material].flat() as MeshStandardMaterial[]) {
-      if (!m.isMeshStandardMaterial || m.envMap) continue
-      given.add(m)
-      Object.assign(m, { envMap: env, envMapRotation: turn, needsUpdate: true })
+      if (!m.isMeshStandardMaterial || undo.has(m)) continue
+      const sunlit = shade(m), mirrors = !m.envMap
+      if (mirrors) Object.assign(m, { envMap: env, envMapRotation: turn })
+      m.needsUpdate = true
+      undo.set(m, () => {
+        sunlit()
+        if (mirrors) Object.assign(m, { envMap: null, envMapRotation: new Euler() })
+        m.needsUpdate = true
+      })
     }
   })
-  return () => {
-    for (const m of given) Object.assign(m, { envMap: null, envMapRotation: new Euler(), needsUpdate: true })
-  }
+  on()
+  return { on, off: () => { undo.forEach((off) => off()); undo.clear() } }
 }
 
 /** A loaded .glb with every material's textures (named in its extras) in place. */
@@ -689,9 +748,10 @@ function warmStep(l: Loaded, gl: WebGLRenderer, scene: Scene, camera: Camera): b
   if (l.warm !== 'upload') return false
   const undo = showEverything(scene, l)
   const scissor = gl.getScissorTest()
-  // Every layer: the car's real parts, its copy and the shadow-only meshes.
+  // Every layer: the car's real parts, its copy and the shadow-only meshes. Not the parts that a batch draws: it has their shapes.
   const layers = camera.layers.mask
   camera.layers.enableAll()
+  camera.layers.disable(BATCHED_LAYER)
   gl.setScissorTest(true)
   gl.setScissor(0, 0, 1, 1)
   gl.render(scene, camera)

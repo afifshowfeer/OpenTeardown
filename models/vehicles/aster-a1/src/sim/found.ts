@@ -77,8 +77,15 @@ export function newlyFound(sights: FoundSight[], seen: ReadonlySet<string>, x: n
 }
 
 let loading = false
+/** The list did not come: it is asked for again when the drive is opened (again), not every frame. */
+let failed = false
 let seenSet: Set<string> | null = null
 let clock = 0
+
+/** The drive was opened, or opened again (Retry): a list that did not come is asked for again. */
+export function retryFound() {
+  if (failed) failed = loading = false
+}
 
 /** Called with the car's place every frame: finds a sight once the list has come (fetched the first time). */
 export function watchFound(x: number, y: number, dt: number, load: () => Promise<{ sights?: FoundSight[] }>) {
@@ -86,7 +93,7 @@ export function watchFound(x: number, y: number, dt: number, load: () => Promise
   if (!s.sights.length) {
     if (!loading) {
       loading = true
-      load().then((doc) => useFound.setState({ sights: doc.sights ?? [] }), () => { /* no sights in this world */ })
+      load().then((doc) => useFound.setState({ sights: doc.sights ?? [] }), () => { failed = true })
     }
     return
   }

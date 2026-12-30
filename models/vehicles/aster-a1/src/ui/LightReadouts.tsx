@@ -7,7 +7,7 @@ const lamps = newOutput()
 const COLOURS = { white: '#eaf3ff', amber: '#ffa41f', red: '#ff3b2a', warm: '#ffd9a0' }
 
 // The diagram's columns, in its own units.
-const X = { battery: 5, fuse: 18, key: 58, control: 88, lamp: 180, end: 296 }
+const X = { battery: 5, fuse: 18, key: 58, control: 88, lamp: 176, end: 296 }
 const ROW = 36
 const TOP = 34
 
@@ -31,7 +31,13 @@ function Path({ row, y, out, chosen, choose, pull }: { row: WireRow; y: number; 
       <rect x={X.battery + 3} y={y - 17} width={X.end - X.battery - 3} height={ROW - 1} className="back" />
       {wire(X.battery, X.fuse, true)}
       <g className={out ? 'fuse out' : 'fuse'} role="button" tabIndex={0} aria-label={`${out ? 'Put back' : 'Pull'} fuse ${fuseLabel(row.fuse)}`}
-        onClick={(e) => { e.stopPropagation(); pull() }} onKeyDown={(e) => { if (e.key === 'Enter') pull() }}>
+        onClick={(e) => { e.stopPropagation(); pull() }} onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return
+          // Not the view's brake as well, nor a page down.
+          e.preventDefault()
+          e.stopPropagation()
+          pull()
+        }}>
         <title>{fuseLabel(row.fuse)}</title>
         <rect x={X.fuse} y={y - 8.5 - (out ? 6 : 0)} width={28} height={17} rx={3} />
         <text x={X.fuse + 14} y={y + 3.6 - (out ? 6 : 0)} className="label dark">{row.fuse}</text>
@@ -43,9 +49,9 @@ function Path({ row, y, out, chosen, choose, pull }: { row: WireRow; y: number; 
       {wire(X.control + 14, X.lamp, through)}
       <circle cx={X.lamp + 6} cy={y} r={6.5} className="bulb"
         style={row.lit ? { fill: COLOURS[row.colour], filter: `drop-shadow(0 0 4px ${COLOURS[row.colour]})` } : undefined} />
-      <text x={X.control - 2} y={y + 13} className="label start tiny">{row.control}</text>
-      <text x={X.lamp + 18} y={y - 1} className="label start name">{row.lamps.split(',')[0]}</text>
-      <text x={X.lamp + 18} y={y + 10} className="label start tiny">{row.lit ? `${row.amps.toFixed(1)} A` : row.wanted && out ? 'fuse out' : 'no current'}</text>
+      <text x={X.control - 10} y={y + 16} className="label start tiny">{row.control}</text>
+      <text x={X.lamp + 18} y={y - 2} className="label start name">{row.lamps.split(',')[0]}</text>
+      <text x={X.lamp + 18} y={y + 11} className="label start tiny">{row.lit ? `${row.amps.toFixed(1)} A` : row.wanted && out ? 'fuse out' : 'no current'}</text>
     </g>
   )
 }

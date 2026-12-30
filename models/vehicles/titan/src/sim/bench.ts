@@ -12,11 +12,13 @@
  * The truck faces north (+Y) from (0, `START_Y`): its left is west (−X). No 3D code, no React.
  */
 
+import { StepBudget } from '@openteardown/drive/sim/stepBudget.ts'
 import { ASPHALT, type Ground, type Solid, type SurfaceGrip } from '@openteardown/drive/world/ground.ts'
 import { Assist } from './assists.ts'
-import { BODY_STEP, WHEELS } from './contracts.ts'
+import { BODY_STEP, CONTROL_KEYS, newControls, WHEELS } from './contracts.ts'
 import { Driver, stepsFor } from './driveHand.ts'
 import { gearNews } from './gearbox.ts'
+import { runLamps } from './lamps.ts'
 import { Truck } from './truck.ts'
 import type { SoundEvents } from './truckSound.ts'
 
@@ -39,6 +41,8 @@ const NO_SOLIDS: Solid[] = []
 
 /** Frames this long at most are stepped in one go (a stalled tab must not run the truck for seconds). */
 const MOST_STEPS = 100
+/** A truck that is there for its lamps only: this long after the last thing that moved, s, nothing else of it is run any more. */
+const STILL_AFTER = 3
 
 const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 
@@ -129,6 +133,8 @@ export interface BenchSetup {
   guards?: boolean
   startCold?: boolean
   frontDrive?: number
+  /** It stands there for its lamps (the Lights view): once nothing else moves, only they are run. */
+  lampsOnly?: boolean
 }
 
 /**
@@ -149,6 +155,12 @@ export class Bench {
   readonly events = { gear: 0, air: 0, brake: 0, drive: 0, engine: 0 }
   /** The mechanisms' sounds, gathered after each step for a view that plays them (the Engine view), or null. */
   sounds: SoundEvents | null = null
+  /** How much of the time asked for the last `step` let go, s: a computer too slow for it sees the truck slow down (stepBudget.ts). */
+  letGo = 0
+  private readonly budget = new StepBudget()
+  /** With `lampsOnly`: how long nothing has moved, s, and the controls as they were. */
+  private still = 0
+  private readonly before = newControls()
 
   constructor(setup: BenchSetup) {
     this.start(setup)
@@ -169,15 +181,27 @@ export class Bench {
     this.start0.set(this.truck.chassis.pos)
     this.carry.t = 0
     this.handRate = 0
+    this.still = 0
     this.sounds?.reset(this.truck)
   }
 
-  /** Runs `seconds` of simulated time (whole body steps, the rest carried); the number of steps. */
-  step(seconds: number) {
+  /** Runs `seconds` of simulated time (whole body steps, the rest carried) in a frame of `frame` seconds; the number of steps. */
+  step(seconds: number, frame = seconds) {
     const t = this.truck
-    const n = Math.min(MOST_STEPS, stepsFor(seconds, this.carry))
-    if (n === 0) return 0
+    const wanted = Math.min(MOST_STEPS, stepsFor(seconds, this.carry))
+    this.letGo = 0
+    if (wanted === 0) return 0
+    const n = this.still > STILL_AFTER ? wanted : this.budget.allow(wanted, frame)
+    this.letGo = (wanted - n) * BODY_STEP
     this.driver.write(n * BODY_STEP, t, t.controls)
+    if (this.setup.lampsOnly) {
+      this.still = this.moving() ? 0 : this.still + n * BODY_STEP
+      if (this.still > STILL_AFTER) {
+        runLamps(t, n * BODY_STEP)
+        this.handRate = 0
+        return n
+      }
+    }
     const e = this.events, hand = t.chassis.handwheel
     for (let k = 0; k < n; k++) {
       t.step(this.ground)
@@ -190,8 +214,21 @@ export class Bench {
       if (t.driveline.event) e.drive = t.driveline.event
       if (t.engine.event) e.engine = t.engine.event
     }
+    this.budget.ran(n)
     this.handRate = (t.chassis.handwheel - hand) / (n * BODY_STEP)
     return n
+  }
+
+  /** Whether anything but the lamps' switches has moved, or is on its way: a pedal, the key, the lever, a shift, the engine starting or running down. */
+  private moving() {
+    const t = this.truck, c = t.controls, was = this.before
+    let moved = false
+    for (const k of CONTROL_KEYS) {
+      if (k === 'lamps' || c[k] === was[k]) continue
+      was[k] = c[k]
+      moved = true
+    }
+    return moved || c.leverForce > 0 || t.assists.phase !== 0 || t.engine.mode === 1 || (!t.engine.running && t.rpm > 1)
   }
 
   /**

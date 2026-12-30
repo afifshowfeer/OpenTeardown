@@ -79,6 +79,16 @@ test('the car stays stopped while the brake is held', () => {
   assert.ok(car.stop?.done)
 })
 
+test('the ABS is simulated per axle, and its part says so', () => {
+  const { axles } = new BrakeSystem()
+  assert.deepEqual(Object.keys(axles), ['front', 'rear'], 'one channel for each of these')
+  const { components } = JSON.parse(readFileSync(new URL('../data.json', import.meta.url), 'utf8')) as { components: { id: string; description: string; specs: { value: unknown }[] }[] }
+  const part = components.find((c) => c.id === 'abs_module')!
+  assert.match(part.description, /one per axle/)
+  assert.ok(part.specs.some((s) => s.value === 'one channel per axle'))
+  assert.ok(components.find((c) => c.id === 'braking')!.specs.some((s) => /simulated as one channel per axle/.test(String(s.value))))
+})
+
 test('the model carries the brake rig', () => {
   const buffer = readFileSync(new URL('../model.glb', import.meta.url))
   const nodes: { name: string; extras?: Record<string, unknown> }[] =

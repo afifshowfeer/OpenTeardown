@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEscape } from './escape.ts'
 import Icon, { type IconName } from './Icon.tsx'
 import type { Keymap } from './keys.ts'
 import KeysPanel from './KeysPanel.tsx'
@@ -19,7 +20,8 @@ export type Tone = 'orange' | 'green' | 'blue' | 'amber' | 'red'
 /**
  * One button in the bar. Shows `icon`, `symbol` (any small drawing) or `text` (where the car itself prints words: the
  * wiper stalk's INT, an engine speed). `label` is its words, on hover and for screen readers. `pressed` lights it in
- * `tone`, a tell-tale's colour. `onHold` makes it work while held (a flash of the main beam, the brake pedal).
+ * `tone`, a tell-tale's colour. `onHold` makes it work while held, by a pointer or by Space or Enter (a flash of the main beam, the
+ * brake pedal).
  */
 export function ViewButton({ icon, symbol, text, label, hotkey, pressed, tone = 'orange', disabled, onClick, onHold, className, children }: {
   icon?: IconName
@@ -35,15 +37,32 @@ export function ViewButton({ icon, symbol, text, label, hotkey, pressed, tone = 
   className?: string
   children?: ReactNode
 }) {
+  const held = useRef(false)
+  const setHeld = (down: boolean) => {
+    if (held.current === down) return
+    held.current = down
+    onHold?.(down)
+  }
+  const letGo = () => setHeld(false)
+  const presses = (e: KeyboardEvent) => e.key === 'Enter' || e.key === ' '
   const hold = onHold
     ? {
         onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
           e.currentTarget.setPointerCapture(e.pointerId)
-          onHold(true)
+          setHeld(true)
         },
-        onPointerUp: () => onHold(false),
-        onPointerCancel: () => onHold(false),
-        onLostPointerCapture: () => onHold(false),
+        onPointerUp: letGo,
+        onPointerCancel: letGo,
+        onLostPointerCapture: letGo,
+        onKeyDown: (e: KeyboardEvent) => {
+          if (!presses(e)) return
+          e.preventDefault()
+          setHeld(true)
+        },
+        onKeyUp: (e: KeyboardEvent) => {
+          if (presses(e)) letGo()
+        },
+        onBlur: letGo,
       }
     : {}
   return (
@@ -148,14 +167,10 @@ function Tools<L extends string>({ looks, settings, keys, note, noKeys }: {
     const away = (e: Event) => {
       if (!box.current?.contains(e.target as Node)) setOpen(null)
     }
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopImmediatePropagation(), setOpen(null))
     window.addEventListener('pointerdown', away, true)
-    window.addEventListener('keydown', esc, true)
-    return () => {
-      window.removeEventListener('pointerdown', away, true)
-      window.removeEventListener('keydown', esc, true)
-    }
+    return () => window.removeEventListener('pointerdown', away, true)
   }, [open])
+  useEscape(open !== null, () => setOpen(null))
   const toggle = (name: 'camera' | 'settings' | 'keys') => setOpen((now) => (now === name ? null : name))
   const current = looks ? looks.looks[looks.value]?.label : undefined
   return (

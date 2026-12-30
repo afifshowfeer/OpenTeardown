@@ -21,10 +21,9 @@ import { loadTerrainFromDir } from '@openteardown/drive/world/terrainNode.ts'
 
 test('graphics: phones and tablets get the light level, a desktop the full one', () => {
   assert.equal(autoLevel({ touch: true, cores: 8, memoryGb: 8 }), 'light')
-  assert.equal(autoLevel({ touch: false, cores: 8, memoryGb: 16 }), 'full')
-  assert.equal(autoLevel({ touch: false, cores: 2 }), 'light')
-  assert.equal(autoLevel({ touch: false, memoryGb: 2 }), 'light')
-  assert.equal(autoLevel({ touch: false }), 'full')
+  assert.equal(autoLevel({ touch: false, cores: 8, memoryGb: 16, chip: CARD }), 'full')
+  assert.equal(autoLevel({ touch: false, cores: 2, chip: CARD }), 'light')
+  assert.equal(autoLevel({ touch: false, memoryGb: 2, chip: CARD }), 'light')
   // Light changes to the cheaper versions sooner and draws less far.
   assert.ok(drawDistances([60, 600], GRAPHICS.light)[0] < 60)
   assert.ok(drawDistances([60, 600], GRAPHICS.light)[2] < 600)
@@ -36,10 +35,15 @@ const CARD = 'ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Dir
 const BUILT_IN = 'ANGLE (AMD, AMD Radeon(TM) Graphics (0x000015BF) Direct3D11 vs_5_0 ps_5_0, D3D11)'
 
 test('graphics: a chip built into the processor gets the medium level, a graphics card the full one', () => {
-  for (const name of [CARD, 'ANGLE (AMD, AMD Radeon RX 7600 (0x7480) Direct3D11)', 'ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics)', 'Apple M2', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)', '']) {
+  for (const name of [CARD, 'ANGLE (AMD, AMD Radeon RX 7600 (0x7480) Direct3D11)', 'ANGLE (Intel, Intel(R) Arc(TM) A770 Graphics)', 'Apple M2', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)']) {
     assert.equal(autoLevel({ touch: false, chip: name }), 'full', name)
   }
   for (const name of [BUILT_IN, 'ANGLE (Intel, Intel(R) UHD Graphics 620 (0x5917) Direct3D11)', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics)', 'ANGLE (AMD, AMD Radeon(TM) Vega 8 Graphics)', 'ANGLE (AMD, AMD Radeon 780M Graphics)', 'Intel(R) Arc(TM) Graphics']) {
+    assert.equal(autoLevel({ touch: false, chip: name }), 'medium', name)
+  }
+  // Safari's name for all of them, a browser that keeps it to itself, and a chip newer than this list.
+  for (const name of ['Apple GPU', '', 'Mozilla', 'Some New Chip 9000']) {
+    assert.equal(chipOf(name), 'unknown', name)
     assert.equal(autoLevel({ touch: false, chip: name }), 'medium', name)
   }
   assert.equal(chipOf('Google SwiftShader'), 'none')

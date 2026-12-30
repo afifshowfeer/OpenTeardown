@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { onGrid, outOfRoom, ROOM, shadowMargin, windowAt } from '../src/scene/worldShadow.ts'
+import { DirectionalLight, Matrix4, ShaderChunk, Vector3 } from 'three'
+import { inMap, onGrid, outOfRoom, ROOM, shadowMargin, windowAt } from '../src/scene/worldShadow.ts'
 import { GRAPHICS } from '../src/scene/graphics.ts'
-import { shadowBox } from '../src/scene/worldScatter.ts'
+import { useBeam } from '../src/scene/headlampBeam.ts'
+import { crownLights, shadowBox } from '../src/scene/worldScatter.ts'
 
 // The sun's cached shadow map (src/scene/worldShadow.ts, perf revamp phase 7): a border of whole texels round the plain map.
 
@@ -58,5 +60,37 @@ test('a map drawn while the car moves sits on a grid fixed to the island: across
     }
     // Along the sun it has not moved.
     assert.ok(Math.abs(dot(box.d, g) - dot(box.d, { x, y, z })) < 1e-9)
+  }
+})
+
+test("a place in the land's map is where three.js would have it for the light that drew the map", () => {
+  const towards = new Vector3(0.3, 0.64, -0.7).normalize(), at = new Vector3(3, 1.5, -2), reach = 25
+  const across = new Vector3().crossVectors(new Vector3(0, 1, 0), towards).normalize(), up = new Vector3().crossVectors(towards, across)
+  const sun = new DirectionalLight(), { camera } = sun.shadow
+  Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 400 })
+  sun.target.position.copy(at)
+  sun.position.copy(towards).multiplyScalar(150).add(at)
+  sun.target.updateMatrixWorld()
+  sun.updateMatrixWorld()
+  camera.updateProjectionMatrix()
+  sun.shadow.updateMatrices(sun)
+  const ours = inMap(at, across, up, towards, reach, false, new Matrix4())
+  for (const p of [at, new Vector3(0, 0, 0), new Vector3(-9, 4, 12)]) {
+    const a = p.clone().applyMatrix4(ours), b = p.clone().applyMatrix4(sun.shadow.matrix)
+    assert.ok(a.distanceTo(b) < 1e-6, `${a.toArray()} and ${b.toArray()}`)
+    // With the depth the other way round (a float buffer), near is 1.
+    const c = p.clone().applyMatrix4(inMap(at, across, up, towards, reach, true, new Matrix4()))
+    assert.ok(Math.abs(a.z + c.z - 1) < 1e-6 && a.x === c.x && a.y === c.y)
+  }
+})
+
+test("a crown's light shadow is in the sun's light only, by day and with the headlamps' beams in the shader", () => {
+  const undo = useBeam()
+  const night = ShaderChunk.lights_fragment_begin
+  undo()
+  for (const chunk of [ShaderChunk.lights_fragment_begin, night]) {
+    const lines = crownLights(chunk).split('\n').filter((line) => line.includes('crownShade('))
+    assert.equal(lines.length, 1)
+    assert.match(lines[0], /directionalShadowMap\[ i \].*shadowIntensity \* crownShade\( vDirectionalShadowCoord\[ i \] \),/)
   }
 })

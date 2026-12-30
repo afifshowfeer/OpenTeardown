@@ -1,8 +1,7 @@
-import { Color, Matrix4, Vector3 } from 'three'
+import { Color, Matrix4, Vector3, type InstancedMesh, type Object3D } from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
-import { worldFile } from '@openteardown/drive/world/worldFiles.ts'
-import { worldFetch } from './worldFetch.ts'
+import { worldUrl } from './worldFetch.ts'
 import type { ImpostorSpec } from './worldImpostor.ts'
 import type { GroundLayer } from './worldGround.ts'
 import type { StonesSpec } from './worldStones.ts'
@@ -13,10 +12,8 @@ import type { StonesSpec } from './worldStones.ts'
  * means; only what the drawing uses is typed here.
  */
 
-/** Served by apps/explorer/worldAssets.ts, relative to the page like the Draco decoder. */
-export const WORLD_URL = 'worlds/aster-a1/'
-/** Where one of its files is: a built site puts a hash of its contents in the name (worldFiles.ts). */
-export const worldUrl = (file: string) => worldFile(WORLD_URL + file)
+// Where the files are, and the small JSON ones (no 3D code there, so the store can use them too).
+export { loadJson, WORLD_URL, worldUrl } from './worldFetch.ts'
 /** Where the site serves the Draco decoder (apps/explorer/public/draco), as ModelView does. */
 const DRACO_DECODER = 'draco/'
 
@@ -107,24 +104,34 @@ export function placementMatrix(p: Placement, out: Float32Array, at: number) {
 export const IDENTITY = new Matrix4()
 
 let loader: GLTFLoader | null = null
+let draco: DRACOLoader | null = null
 /** One glTF loader for the world: Draco is decoded in the decoder's own web workers, off the main thread. */
 export function worldLoader() {
   if (!loader) {
-    const draco = new DRACOLoader().setDecoderPath(DRACO_DECODER)
+    draco = new DRACOLoader().setDecoderPath(DRACO_DECODER)
     draco.setWorkerLimit(4)
     loader = new GLTFLoader().setDRACOLoader(draco)
   }
   return loader
 }
+/** Ends its workers, once the island has closed (the next one makes its own). */
+export function stopWorldLoader() {
+  draco?.dispose()
+  loader = draco = null
+}
+
+/**
+ * Takes every shape under `root` off the graphics card. The materials stay, so their shaders are there the next time the island
+ * opens (their textures belong to WorldTextures), but for the cut-out leaves': three.js keeps a copy of those for their shadow, and
+ * the leaf's picture with it, until the material goes.
+ */
+export function freeShapes(root: Object3D) {
+  root.traverse((o) => {
+    const mesh = o as InstancedMesh
+    mesh.geometry?.dispose()
+    if (mesh.isInstancedMesh) mesh.dispose()
+    for (const m of [mesh.material ?? []].flat()) if (m.alphaTest > 0 || m.alphaToCoverage) m.dispose()
+  })
+}
 
 export const loadGlb = (file: string): Promise<GLTF> => worldLoader().loadAsync(worldUrl(file))
-
-export async function loadJson<T>(file: string): Promise<T> {
-  // Shared with the physics' terrain loader, so a file both read is downloaded once.
-  const r = await worldFetch(worldUrl(file))
-  if (!r.ok) throw new Error(`${file}: ${r.status}`)
-  const type = r.headers.get('content-type') ?? ''
-  // A dev server answers a missing file with the app's index.html.
-  if (type.includes('text/html')) throw new Error(`${file}: not found`)
-  return r.json() as Promise<T>
-}

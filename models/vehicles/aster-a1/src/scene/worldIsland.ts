@@ -4,12 +4,14 @@ import {
 import { worldUrl, type WorldManifest } from './worldData.ts'
 import { replace } from './shaderPatch.ts'
 import { beamLight } from './headlampBeam.ts'
+import { HILL_SUN, hillMap, type LandHeights } from './worldHills.ts'
 import type { ShadowBox } from './worldScatter.ts'
 
 /**
  * The island map (world/wb/island_map.py): one picture of the whole island, read by position. Its red is the sun as
  * the ground sees it, with the shadows of hills, trees and buildings baked in: the sun never moves, so past the live
- * shadow box round the car every tree still stands on its shadow, for one texture read. Under the sea its green is
+ * shadow box round the car every tree still stands on its shadow, for one texture read. Inside the box the hills' shade comes
+ * from a map of its own (worldHills.ts), and what stands on the land casts live. Under the sea its green is
  * the depth (worldSea.ts), on land how much grass grows. Its blue and alpha, and two more maps read the same way
  * (`groundMap`, `coverMap`), are for the ground (worldGround.ts) and the grass (worldGrass.ts).
  */
@@ -30,9 +32,10 @@ export class IslandMap {
   private readonly across = new Vector3()
   private readonly along = new Vector3()
 
-  private constructor(map: Texture, ground: Texture, cover: Texture, at: WorldManifest['island_map'], half: boolean) {
+  private constructor(map: Texture, ground: Texture, cover: Texture, at: WorldManifest['island_map'], half: boolean, land: LandHeights, sun: readonly number[]) {
     const { a, b, w, h } = islandPlace(at, half)
-    this.maps = [map, ground, cover]
+    const hills = hillMap(land, sun)
+    this.maps = [map, ground, cover, hills.texture]
     this.uniforms = {
       islandMap: { value: map },
       groundMap: { value: ground },
@@ -41,10 +44,13 @@ export class IslandMap {
       islandBox: { value: this.box },
       islandAcross: { value: this.across },
       islandAlong: { value: this.along },
+      hillMap: { value: hills.texture },
+      hillPlace: { value: new Vector4(...hills.place) },
     }
   }
 
-  static async load(manifest: Pick<WorldManifest, 'island_map' | 'cover_map'>, half: boolean) {
+  /** `heights`: the land's; `sun`: the way to it, build axes. */
+  static async load(manifest: Pick<WorldManifest, 'island_map' | 'cover_map'>, half: boolean, heights: Promise<LandHeights>, sun: readonly number[]) {
     const at = manifest.island_map
     const files = [...(half ? [at.half, at.ground_half] : [at.file, at.ground]), manifest.cover_map.file]
     const [map, ground, cover] = await Promise.all(files.map(async (file) => {
@@ -56,7 +62,7 @@ export class IslandMap {
       t.needsUpdate = true
       return t
     }))
-    return new IslandMap(map, ground, cover, at, half)
+    return new IslandMap(map, ground, cover, at, half, await heights, sun)
   }
 
   /** Where the live shadows are drawn: past it the baked ones take over. */
@@ -72,7 +78,7 @@ export class IslandMap {
    */
   shade(shader: Shader, byInstance = false) {
     Object.assign(shader.uniforms, this.uniforms)
-    shader.vertexShader = replace(replace(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vIsland;'),
+    shader.vertexShader = replace(replace(shader.vertexShader, '#include <common>', `#include <common>\nvarying vec3 vIsland;${HILL_SUN}`),
       '#include <project_vertex>', `#include <project_vertex>
 {
   vec4 p = vec4(transformed, 1.0);
@@ -83,9 +89,11 @@ export class IslandMap {
   p = ${byInstance ? 'instanceMatrix[3]' : 'instanceMatrix * p'};
 #endif
   vIsland = p.xyz;
+  vHill = hillSun( vIsland );
 }`)
     const f = replace(shader.fragmentShader, '#include <common>', `#include <common>
 varying vec3 vIsland;
+varying float vHill;
 uniform sampler2D islandMap;
 uniform vec4 islandPlace;
 uniform vec4 islandBox;
@@ -93,11 +101,11 @@ uniform vec3 islandAcross;
 uniform vec3 islandAlong;
 vec2 islandUv(vec3 p) { return vec2(p.x + islandPlace.x, p.z + islandPlace.y) * islandPlace.zw; }
 vec4 islandAt(vec3 p) { return texture2D(islandMap, islandUv(p)); }
-// The sun at p: the baked shadows, coming in over the last metres of the live ones.
+// The sun at p: the hills' shade, and past the live shadows all the baked ones, coming in over the last metres.
 float islandSun(vec3 p) {
   vec3 d = (vec3(p.x, -p.z, p.y) - islandBox.xyz) * islandBox.w;
   float past = max(abs(dot(d, islandAcross)), abs(dot(d, islandAlong)));
-  return mix(1.0, islandAt(p).r, smoothstep(0.8, 0.97, past));
+  return mix(vHill, islandAt(p).r, smoothstep(0.8, 0.97, past));
 }`)
     shader.fragmentShader = replace(f, '#include <lights_fragment_begin>', SUNLIT)
   }

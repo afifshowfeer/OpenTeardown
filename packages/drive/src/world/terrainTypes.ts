@@ -40,7 +40,6 @@ export interface RoadsJson {
 }
 
 /** One entry of features.json: `kind` names it; the rest is the shape (see each zone module's formula). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Feature = { kind: string; [key: string]: any }
 
 export interface ScatterKind {
