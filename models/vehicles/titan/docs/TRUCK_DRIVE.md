@@ -169,7 +169,7 @@ The controls both vehicles have are on the same keys as the Aster A1's. Every on
 | Accelerator / brake / clutch | W / S / Shift | RT / LT / LB |
 | Steering | A, D | left stick |
 | Gear + / − (Helped, Automatic) | E / Q | d-pad up / down |
-| Lever to 1/5, 2/6, 3/7, 4/8, L, R, neutral | 1, 2, 3, 4, 5, R, N | right stick (across and along the gate), X for neutral |
+| Lever to 1/5, 2/6, 3/7, 4/8, L, R, neutral | 1, 2, 3, 4, 5, R, N | right stick (the knob follows it), X for neutral |
 | Range / split | Z / X | Y / RB |
 | Engine brake: next stage | B | B (round) |
 | Spring brakes | Space | A |
@@ -184,6 +184,13 @@ The controls both vehicles have are on the same keys as the Aster A1's. Every on
 | Driving cameras / parts cameras | V / C | View |
 | Slow motion / pause / replay / sound | T / P / L / M | Menu (pause) |
 | Reset here / back to the yard | Backspace / Home | |
+
+**The gear lever on a stick.** Settings, Controls, Gamepad: choose the left or the right stick (steering on it moves to the other).
+The knob on the screen follows the stick. Keep it pushed until the gear is in; then let go, and the gear stays. To change, push
+again: the other way, into another slot, or straight across for neutral. At Automatic, forward is D, back is N, and to the left
+are R and L.
+**Camera on the same stick** is a button of your choice (none until you pick one): hold it and the stick looks round until you let go;
+click it and the stick stays the camera's until the next click.
 
 **On a phone**, held sideways, the layout is the Aster A1's with the truck's own buttons on the right:
 

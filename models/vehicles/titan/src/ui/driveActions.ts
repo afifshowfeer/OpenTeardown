@@ -2,7 +2,9 @@ import type { Action } from '@openteardown/core/controls'
 import { currentDriver, currentTruck, DRIVING_CAMERAS, SYSTEM_CAMERAS, useDrive } from '../sim/driveStore.ts'
 import { LAMP, type Held } from '../sim/driveHand.ts'
 import { MAIN_L, MAIN_R } from '../sim/gearbox.ts'
-import { bindings, readPad, type PadPress, type PadRaw, usePadBindings } from '../sim/padBindings.ts'
+import { Assist } from '../sim/assists.ts'
+import { StickCamera, StickLever } from '../sim/stickLever.ts'
+import { bindings, inputName, leverStick, readPad, type PadPress, type PadRaw, usePadBindings } from '../sim/padBindings.ts'
 
 /**
  * The truck's keys (TRUCK.md phase 9 step 2; the defaults are TRUCK_REVAMP.md 4.7's: the car's wherever both have the control). Every one can be given
@@ -74,8 +76,12 @@ export const ACTIONS: Action[] = [
 
 let padHeld = new Set<PadPress>()
 let padSeen = false
-/** The pad's lever: the slot last pushed into, so a stick held there is one push. */
-let padSlot = -1
+/** The lever's stick, whether its hand is on the lever now, and the button that lends the stick to the camera. */
+const lever = new StickLever()
+let leverHeld = false
+const stickCamera = new StickCamera()
+/** A stick pushed right over turns the camera this fast, rad/s: round, and up or down. *Provisional.* */
+const LOOK = { yaw: 2.4, pitch: 1.4 }
 
 const PRESS: Partial<Record<PadPress, () => void>> = {
   gearUp: withTruck((t) => dr().shift(1, t)),
@@ -111,10 +117,11 @@ export function firstPad(): PadRaw | null {
 }
 
 /**
- * Reads the pad into the driver: its pedals and steering (analogue), the right stick as the hand on the lever (pushed into
- * a slot of the H, it sends the hand there), and its buttons' presses. Nothing when no pad is connected.
+ * Reads the pad into the driver: its pedals and steering (analogue), a stick as the hand on the lever (sim/stickLever.ts) or,
+ * while its button says so, as the camera's, and its buttons' presses. `dt` is the frame's real time, s. Nothing when no pad
+ * is connected.
  */
-export function pollPad() {
+export function pollPad(dt: number) {
   const raw = firstPad()
   const d = dr()
   if (!raw) {
@@ -122,6 +129,9 @@ export function pollPad() {
       d.pad.throttle = d.pad.brake = d.pad.clutch = 0
       d.pad.steer = null
       padSeen = false
+      padHeld = new Set()
+      stickCamera.reset()
+      dropLever()
     }
     return
   }
@@ -129,25 +139,60 @@ export function pollPad() {
   const f = readPad(raw, map, padHeld)
   if (!padSeen) {
     padSeen = true
-    td().say('Pad connected: RT accelerates, LT brakes, LB is the clutch, the right stick is the lever (change them in Settings, Controls).')
+    const stick = ['the left stick is the lever', 'the right stick is the lever'][leverStick(map)]
+    td().say(`Pad connected: accelerator ${inputName(map.throttle)}, brake ${inputName(map.brake)}, clutch ${inputName(map.clutch)}${stick ? `, ${stick}` : ''} (change them in Settings, Controls).`)
   }
   d.pad.throttle = f.pedals.throttle
   d.pad.brake = f.pedals.brake
   d.pad.clutch = f.pedals.clutch
   // The stick steers while it is off centre; let go, the wheel comes back as it does from the keys (and the keys work).
   d.pad.steer = f.axes.steer !== 0 ? f.axes.steer : null
-  // The lever: the stick pushed well into a slot's direction sends the hand there once.
-  const x = f.axes.leverX, y = f.axes.leverY
   const t = currentTruck()
-  if (t && Math.hypot(x, y) > 0.7 && Math.abs(y) > 0.5) {
-    const plane = x < -0.5 ? -1 : x > 0.5 ? 1 : 0
-    const main = plane < 0 ? (y > 0 ? MAIN_R : MAIN_L) : 2 + 2 * plane + (y > 0 ? 0 : 1)
-    if (main !== padSlot) d.slot(main, t)
-    padSlot = main
-  } else if (Math.hypot(x, y) < 0.3) padSlot = -1
+  moveStick(f.axes.leverX, f.axes.leverY, f.down.has('stickCamera'), f.held.has('stickCamera'), dt)
   d.keys.horn = d.keys.horn || f.held.has('horn')
   if (f.down.has('key') || (padHeld.has('key') && !f.held.has('key'))) d.ignition(f.held.has('key'), !!t?.engine.running)
   if (!f.held.has('horn') && padHeld.has('horn')) d.keys.horn = false
   for (const p of f.down) PRESS[p]?.()
   padHeld = f.held
+}
+
+/** The hand off the lever, if the stick had it there. */
+function dropLever() {
+  if (!leverHeld) return
+  leverHeld = false
+  const d = dr()
+  d.drag(d.hand.x, d.hand.y, false)
+}
+
+/** The lever's stick (x right, y forward) for this frame: the lever's, or the camera's while its button lends it. */
+function moveStick(x: number, y: number, pressed: boolean, held: boolean, dt: number) {
+  const now = performance.now() / 1000
+  const s = td(), d = dr(), t = currentTruck()
+  // In the settings a press is a button being chosen, not used.
+  if (pressed && !s.menu) stickCamera.press(now)
+  if (!held && stickCamera.release(now)) {
+    s.say(stickCamera.on ? 'The stick moves the camera. Click again for the gear lever.' : 'The stick is the gear lever again.', 2.5)
+  }
+  if (s.menu || !t || stickCamera.on || s.replay) {
+    lever.lend()
+    dropLever()
+    if (s.menu || (x === 0 && y === 0)) return
+    const step = dt > 0 ? Math.min(0.1, dt) : 0
+    const c = s.camera
+    // Right looks right, forward looks up: from the driver's seat the eye turns, elsewhere the camera goes round the truck.
+    const pitch = c.pitch + y * LOOK.pitch * step * (c.mode === 'cab' ? 1 : -1)
+    s.setCamera({ yaw: c.yaw - x * LOOK.yaw * step, pitch: Math.max(-0.6, Math.min(0.9, pitch)) })
+    return
+  }
+  if (d.sw.assist === Assist.automatic) {
+    dropLever()
+    const slot = lever.select(x, y)
+    if (slot >= 0) d.slot(slot, t)
+    return
+  }
+  const main = t.gearbox.main
+  const to = lever.step(x, y, main.engaged ? main.gear : 0, now)
+  if (!to) return dropLever()
+  d.drag(to.x, to.y, true)
+  leverHeld = true
 }
