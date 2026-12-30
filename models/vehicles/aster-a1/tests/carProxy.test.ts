@@ -118,6 +118,27 @@ test('the copy is a few draws, and closing it leaves the model as it was', () =>
   assert.deepEqual(pose.children, [root])
 })
 
+test('the copy gets simpler when the level goes down in a drive, in the same place, and never finer again', () => {
+  const root = new Group(), pose = new Group()
+  root.add(new Mesh(new BoxGeometry(1, 1, 1, 60, 60, 60), new MeshStandardMaterial({ name: 'Paint' })))
+  pose.add(root)
+  root.updateMatrixWorld(true)
+  const proxy = new CarProxy({ root, moving: new Set(), live: new Set(), glowing: new Map(), inside: () => false })
+  proxy.build(pose, new Set())
+  proxy.update(true, false, false)
+  const corners = () => (proxy.meshes[0] as Mesh).geometry.index!.count
+  const whole = corners(), children = pose.children.length
+  proxy.thinTo(0.1)
+  const thinned = corners()
+  assert.ok(thinned < whole / 4, `${whole} to ${thinned}`)
+  assert.deepEqual([proxy.meshes[0].name, proxy.meshes[0].visible, pose.children.length], ['Car_Solid', true, children])
+  proxy.thinTo(0.01)
+  assert.equal(corners(), thinned)
+  proxy.update(true, false, false)
+  proxy.dispose()
+  assert.deepEqual(pose.children, [root])
+})
+
 test('parts that glow together share a colour, and the clear coat reaches the palette', () => {
   const root = new Group()
   const add = (name: string, material: MeshStandardMaterial) => {

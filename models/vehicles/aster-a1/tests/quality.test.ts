@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GRAPHICS, type Learned } from '../src/scene/graphics.ts'
-import { currentRung, describe, Governor, RUNGS, rungIndex, rungOf, type FrameIn } from '../src/scene/quality.ts'
+import { currentRung, describe, Governor, LongFrames, RUNGS, rungIndex, rungOf, type FrameIn } from '../src/scene/quality.ts'
 
 const AIM = 1000 / 60
 /** `seconds` of frames from `frame(rung)`; the rungs it changed to, with when. */
@@ -60,11 +60,23 @@ test('quality: a rung that makes frames late is undone and not tried again for a
 
 test('quality: late frames with no sharpness left step down gently, to the floor and no further', () => {
   const g = new Governor(rungOf('medium'))
-  const changes = run(g, 60, () => ({ ms: 40, cpuMs: 30, sharpAtTop: false, struggling: true }))
+  const changes = run(g, 60, () => ({ ms: 22, cpuMs: 18, sharpAtTop: false, struggling: true }))
   assert.equal(g.rung, 0)
   assert.equal(changes.length, rungOf('medium'))
   for (let i = 1; i < changes.length; i++) assert.ok(changes[i].at - changes[i - 1].at >= 5.9, 'one step per 6 s of late frames')
   assert.match(g.reason, /processor limits/)
+})
+
+test('quality: a start far too high is left at once, not a rung every six seconds', () => {
+  const g = new Governor(rungOf('full'))
+  const changes = run(g, 8, () => ({ ms: 80, cpuMs: 4, sharpAtTop: false, struggling: true }))
+  assert.equal(g.rung, 0)
+  assert.ok(changes.at(-1)!.at < 6, `on the floor after ${changes.at(-1)!.at.toFixed(1)} s`)
+})
+
+test('quality: frames that all take over a quarter of a second count; a single one, or a hidden tab, does not', () => {
+  const l = new LongFrames()
+  assert.deepEqual([400, 16, 400, 400, 400, 400, 16, 60_000].map((ms) => l.take(ms)), [400, 16, 400, 400, 250, 250, 16, 60_000])
 })
 
 test('quality: a processor-bound device does not climb (more to draw would not help)', () => {

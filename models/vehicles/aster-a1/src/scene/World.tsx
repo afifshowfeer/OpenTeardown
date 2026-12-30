@@ -77,7 +77,8 @@ import CollisionOverlay from './CollisionOverlay.tsx'
 import {
   chip, currentGraphics, currentLeaves, DynamicResolution, FramePacer, pacing, plainName, ScreenRate, seeChip, useGraphicsPrefs,
 } from './graphics.ts'
-import { currentRung, describe, Governor, RUNGS, rungIndex } from './quality.ts'
+import { graphicsChip } from '@openteardown/core/chip'
+import { currentRung, describe, Governor, LongFrames, RUNGS, rungIndex, rungNow } from './quality.ts'
 import { forgetArrivals, noteIsland } from '@openteardown/drive/ui/loadWatch.ts'
 import { loadFailure } from '@openteardown/drive/world/loadFailure.ts'
 
@@ -161,6 +162,8 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
   // Auto's governor (quality.ts, perf revamp phase 7b): from the rung drawn when the view opened.
   const governor = useMemo(() => new Governor(rungIndex(graphics.name)), [choice])
   const pacer = useMemo(() => new FramePacer(), [])
+  const long = useMemo(() => new LongFrames(), [])
+  const calm = useRef(0)
   const island = useMemo(() => {
     const g = new Group()
     g.name = 'Island'
@@ -300,7 +303,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
       sun.color.copy(linear(atmo.sun.colour))
       sun.intensity = atmo.sun.intensity
       shadows.aim(atmo.sun.direction_build)
-      shadows.size(Math.min(atmo.sun.shadow.map_size, currentGraphics().shadowMap), Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
+      shadows.size(Math.min(atmo.sun.shadow.map_size, rungNow().shadowMap), Math.min(atmo.sun.shadow.frustum_m, rungNow().shadowSize))
       sun.shadow.bias = atmo.sun.shadow.bias
       sun.shadow.normalBias = atmo.sun.shadow.normal_bias
       sun.shadow.radius = 2
@@ -328,7 +331,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
           islandMap,
           textures.load(manifest.sea.normal, false),
           ground,
-          Promise.all([heights, ground, islandMap]).then(([h, g, m]) => new Grass(h, g.uniforms, m, currentGraphics().grass)),
+          Promise.all([heights, ground, islandMap]).then(([h, g, m]) => new Grass(h, g.uniforms, m, rungNow().grass)),
           Promise.all([ground, islandMap]).then(([g, m]) => Sights.load(manifest.sights.file, { ...g.uniforms, ...m.uniforms }, landSky, turn, !half)),
           ground.then(async (g) => {
             made.push(g)
@@ -385,10 +388,10 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
         if (far.batches.length) objects.scene.add(...far.batches)
         const scatter = new Scatter(scatterFile, scatterGltf, impostors, map,
           { offsets, step: manifest.scatter.ground.step_m, levels: manifest.scatter.ground.levels }, terrain, softLeaves)
-        scatter.setGraphics(currentGraphics())
+        scatter.setGraphics(rungNow())
         const [sx, sy, sz] = atmo.sun.direction_gltf
         // Chosen as the island opens, like the textures' size.
-        const effects = new WorldEffects(currentGraphics().effects, new Vector3(sx, sy, sz), sun, hemi)
+        const effects = new WorldEffects(rungNow().effects, new Vector3(sx, sy, sz), sun, hemi)
         made.push(effects)
         // Before the island takes them over (rideOn): the pools hang in objects.glb beside the lamps.
         const lamps = setUpLamps(objects.scene)
@@ -398,7 +401,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
           rideOn(part, island)
         }
         // Ready once the warm-up has run (useFrame below): until then the loading message stays up.
-        const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, currentGraphics().shadowSize))
+        const shadow = shadowBox(atmo.sun.direction_build, Math.min(atmo.sun.shadow.frustum_m, rungNow().shadowSize))
         loaded.current = { terrain, scatter, grass, sights, stones, effects, objects: objects.scene, objectNodes, movables: null, sun: new Vector3(sx, sy, sz).normalize(), shadow, map, seaTime: sea.time, turn, air, lamps, textures, warm: 'land', since: performance.now() }
         worldEffects.now = effects
         setWorld({ state: 'loading', message: 'Getting the island ready…' })
@@ -518,21 +521,24 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
       if (!ready) return
       setWorld({ state: 'ready', message: '' })
       resolution.aim = screenRate.aim
+      calm.current = performance.now() + 700
       // Not with data saving on, nor where Auto has come down to Light meanwhile.
       if (!currentGraphics().half && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) void l.textures.sharpen()
     }
     // Last frame's busy time (this frame's render has not run yet).
     const b = busy.current
     const cpuMs = b.end > 0 ? Math.max(0, b.end - lastStart.current) : 0
-    if (resolution.frame(delta * 1000, cpuMs)) setDpr(resolution.dpr)
+    // The first moment after the loading is uneven on any device, and says nothing of what it can draw.
+    const frameMs = performance.now() < calm.current ? Infinity : long.take(delta * 1000)
+    if (resolution.frame(frameMs, cpuMs)) setDpr(resolution.dpr)
     // On Auto, the governor climbs and descends the rungs one at a time, and the rung is remembered for this chip.
     if (choice === 'auto') {
       // The screen's rate as seen while the island loaded (a busy processor makes the screen itself look slower).
-      const r = governor.frame({ ms: delta * 1000, cpuMs, aim: pacer.every * Math.min(pacer.screenMs, resolution.aim), sharpAtTop: resolution.dpr >= resolution.max - 1e-6, struggling: resolution.struggling })
+      const r = governor.frame({ ms: frameMs, cpuMs, aim: pacer.every * Math.min(pacer.screenMs, resolution.aim), sharpAtTop: resolution.dpr >= resolution.max - 1e-6, struggling: resolution.struggling })
       if (r !== null) useGraphicsPrefs.getState().setLearned({ chip: chip(), level: RUNGS[r].level, rung: RUNGS[r].name, on: Date.now() })
     }
     // Still late on the floor, or a level chosen: a steady 40 or 30 rather than an uneven 40-something (and 60 tried now and then).
-    if (pacer.drawn(delta * 1000, resolution.struggling, choice !== 'auto' || governor.rung === 0)) {
+    if (pacer.drawn(frameMs, resolution.struggling, choice !== 'auto' || governor.rung === 0)) {
       resolution.restart()
       governor.restart(pacer.every * Math.min(pacer.screenMs, resolution.aim))
     }
@@ -630,6 +636,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
         rung: graphics.name,
         auto: choice === 'auto' ? describe(graphics, 1000 / (pacer.every * Math.min(pacer.screenMs, resolution.aim)), governor.why) : null,
         chip: plainName(chip()),
+        speed: graphicsChip().speed,
         pixels: [gl.domElement.width, gl.domElement.height] as [number, number],
         chunksPerLevel: ts.chunksPerLevel,
         pagesLoaded: ts.pagesLoaded,

@@ -90,9 +90,6 @@ const COLOUR = 0
 const GLOW = 1
 const SURFACE = 2
 
-/** The grid the solid parts are thinned to on the Light graphics level, m: under a pixel from the chase camera. */
-const LIGHT_GRID = 0.008
-
 /**
  * The grid the cabin's parts are thinned to on every level, m (CAR_REVAMP.md phase 9). Seen only through the glass, from 3 m
  * at the nearest (orbit) and 5 m behind (chase), a pixel there is 4 to 7 mm across: the stitching, the switches and the
@@ -331,6 +328,8 @@ export class CarProxy {
   private readonly batches: { mesh: BatchedMesh; pieces: number[] }[] = []
   private insideMeshes: Mesh[] = []
   private casters: BatchedMesh | null = null
+  /** What the solid parts are thinned to, m. */
+  private grid = 0
   private on = false
   /** The model's own children, while they are left out, and what stands there instead. */
   private own: Object3D[] | null = null
@@ -371,18 +370,19 @@ export class CarProxy {
   }
 
   /**
-   * Makes the copy (once), with a shadow from `casters`, and adds it to `parent` (the car's pose group). `light` thins
-   * the solid parts too.
+   * Makes the copy (once), with a shadow from `casters`, and adds it to `parent` (the car's pose group). `light` leaves the clear
+   * coat out, and the solid parts are thinned to `grid` m (Graphics.car: 8 mm is under a pixel from the chase camera).
    */
-  build(parent: Object3D, casters: ReadonlySet<Mesh>, light = false) {
+  build(parent: Object3D, casters: ReadonlySet<Mesh>, light = false, grid = 0) {
     if (this.meshes.length) return
+    this.grid = grid
     drawnCar.now = this
     const solid = this.material(false, light, true)
     const solidInside = this.material(false, light)
     const clear = this.material(true, light)
     const pick = (inside: boolean, see: boolean) => this.parts.filter((p) => p.inside === inside && p.clear === see)
-    const outer = this.batch('Car_Solid', pick(false, false), solid, true, light ? LIGHT_GRID : 0)
-    const inner = this.batch('Car_Inside', pick(true, false), solidInside, true, light ? LIGHT_GRID : 0)
+    const outer = this.batch('Car_Solid', pick(false, false), solid, true, grid)
+    const inner = this.batch('Car_Inside', pick(true, false), solidInside, true, grid)
     const glass = this.batch('Car_Glass', pick(false, true), clear, false)
     const fluids = this.batch('Car_InsideFluids', pick(true, true), clear, false)
     this.insideMeshes = [inner, fluids].filter((m) => m !== null)
@@ -401,6 +401,24 @@ export class CarProxy {
       parent.add(m)
     }
     this.refresh()
+  }
+
+  /** The solid parts anew, thinned to a coarser `grid` (the graphics level went down in the drive); a finer one waits for the next drive. */
+  thinTo(grid: number) {
+    if (!this.meshes.length || grid <= this.grid) return
+    this.grid = grid
+    for (const [name, inside] of [['Car_Solid', false], ['Car_Inside', true]] as const) {
+      const was = this.meshes.find((m) => m.name === name) as BatchedMesh | undefined
+      if (!was) continue
+      const mesh = this.batch(name, this.parts.filter((p) => p.inside === inside && !p.clear), was.material as Material, true, grid)!
+      mesh.visible = was.visible
+      was.parent?.add(mesh)
+      this.meshes[this.meshes.indexOf(was)] = mesh
+      this.insideMeshes = this.insideMeshes.map((m) => (m === was ? mesh : m))
+      this.batches.splice(this.batches.findIndex((b) => b.mesh === was), 1)
+      was.removeFromParent()
+      was.dispose()
+    }
   }
 
   private batch(name: string, parts: CarProxy['parts'], material: Material, join: boolean, grid = 0) {

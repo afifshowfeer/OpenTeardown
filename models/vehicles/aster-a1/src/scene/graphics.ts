@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { graphicsChip } from '@openteardown/core/chip'
 import type { GrassSpec } from './worldGrass.ts'
 import type { EffectsSpec } from './worldEffects.ts'
 
@@ -55,6 +56,8 @@ export interface Graphics {
   grass: GrassSpec
   /** Dust, stones, splashes and tracks (worldEffects.ts): Light throws a quarter of the particles, keeps tracks 20 s, no soft edges. */
   effects: EffectsSpec
+  /** The grid the car's outside copy is thinned to, m (carProxy.ts); 0 leaves it whole. */
+  car: number
   /** Half-size textures, the plainer ground, sea, stones and sights, and the land's sky on the car. Chosen as the island opens. */
   half: boolean
 }
@@ -71,13 +74,13 @@ export const currentLeaves = () => softLeaves(currentGraphics().level, touchScre
 
 export const GRAPHICS: Record<GraphicsLevel, Graphics> = {
   full: {
-    level: 'full', maxDpr: 2, minDpr: 0.75, shadowMap: 2048, shadowSize: 60, near: 1, mid: 1, far: 1, plants: 1, thinFrom: Infinity, thinTo: 1, details: 1000, thinObjects: Infinity,
+    car: 0, level: 'full', maxDpr: 2, minDpr: 0.75, shadowMap: 2048, shadowSize: 60, near: 1, mid: 1, far: 1, plants: 1, thinFrom: Infinity, thinTo: 1, details: 1000, thinObjects: Infinity,
     grass: { squares: [[9500, 18], [7000, 42], [4500, 95]], flowers: [[1500, 22], [1300, 60]], trail: 18, blades: 5 },
     effects: { share: 1, particles: 2048, tracks: 8192, keep: 60, soft: true },
     half: false,
   },
   medium: {
-    level: 'medium', maxDpr: 1.5, minDpr: 0.75, shadowMap: 1536, shadowSize: 48, near: 0.5, mid: 0.65, far: 0.9, plants: 0.9, thinFrom: 200, thinTo: 0.5, details: 500, thinObjects: 60,
+    car: 0, level: 'medium', maxDpr: 1.5, minDpr: 0.75, shadowMap: 1536, shadowSize: 48, near: 0.5, mid: 0.65, far: 0.9, plants: 0.9, thinFrom: 200, thinTo: 0.5, details: 500, thinObjects: 60,
     grass: { squares: [[5600, 17], [4200, 40], [2400, 80]], flowers: [[1000, 22], [700, 50]], trail: 14, blades: 5 },
     effects: { share: 0.6, particles: 1536, tracks: 6144, keep: 60, soft: true },
     half: false,
@@ -86,7 +89,7 @@ export const GRAPHICS: Record<GraphicsLevel, Graphics> = {
     level: 'light', maxDpr: 1.5, minDpr: 0.75, shadowMap: 1024, shadowSize: 42, near: 0.35, mid: 0.5, far: 0.8, plants: 0.8, thinFrom: 150, thinTo: 0.35, details: 300, thinObjects: 30,
     grass: { squares: [[1700, 14], [1300, 38]], flowers: [[500, 20]], trail: 9, blades: 4 },
     effects: { share: 0.25, particles: 512, tracks: 2048, keep: 20, soft: false },
-    half: true,
+    car: 0.008, half: true,
   },
 }
 
@@ -104,11 +107,11 @@ export function chipOf(name: string): Chip {
   return 'unknown'
 }
 
-/** The name the browser gives the chip the island is drawn by; empty until the canvas is there, or where it is kept secret. */
+/** The name the browser gives the chip, known before anything is drawn (core's chip.ts); empty where it is kept secret. */
 let chipName = ''
-export const chip = () => chipName
+export const chip = () => (chipName ||= graphicsChip().name)
 export function seeChip(gl: { getContext(): WebGLRenderingContext | WebGL2RenderingContext }) {
-  if (chipName) return
+  if (chip()) return
   const c = gl.getContext()
   const names = c.getExtension('WEBGL_debug_renderer_info')
   chipName = String(c.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : c.RENDERER) ?? '')
@@ -120,15 +123,36 @@ export function plainName(name: string) {
   return inside.replace(/^ANGLE \w+ Renderer: /, '').replace(/\((TM|R)\)/gi, '').split(/ \(0x| Direct3D| OpenGL| Vulkan|, /)[0].replace(/\s+/g, ' ').trim()
 }
 
+/** What Auto goes by: `speed` is the chip's, as measured (core's chip.ts), null or left out where it could not be. */
+export interface Device { touch: boolean; cores?: number; memoryGb?: number; chip?: string; speed?: number | null }
+
+/** The rungs (quality.ts) Auto may start on, from the most, and how fast a chip has to be for each. */
+const STARTS: readonly { rung: string; level: GraphicsLevel; from: number }[] = [
+  { rung: 'full', level: 'full', from: 1.6 },
+  { rung: 'medium', level: 'medium', from: 0.35 },
+  { rung: 'light, shadows, trees', level: 'light', from: 0.2 },
+  { rung: 'light', level: 'light', from: 0.13 },
+  { rung: 'floor', level: 'light', from: 0 },
+]
+
 /**
- * A touch screen with no mouse (as core's TOUCH_SCREEN), a small, slow device, or the kind of graphics chip. An unknown one starts in
- * the middle, where Auto's governor (quality.ts) climbs within seconds if it can: starting too high is seen as stutter.
+ * Where Auto starts on a device it has not seen before; its governor (quality.ts) goes on from there. By how fast the chip is
+ * measured to be. Where it could not be measured, by the kind of chip its name says, and in the middle for an unknown one: starting too
+ * high is seen as stutter. A touch screen with no mouse (as core's TOUCH_SCREEN) or a small, slow computer starts on Light at most.
  */
-export function autoLevel(env: { touch: boolean; cores?: number; memoryGb?: number; chip?: string }): GraphicsLevel {
-  if (env.touch) return 'light'
-  if ((env.cores ?? 8) <= 2 || (env.memoryGb ?? 8) <= 2) return 'light'
+export function autoStart(env: Device): { rung: string; level: GraphicsLevel } {
+  const small = env.touch || (env.cores ?? 8) <= 2 || (env.memoryGb ?? 8) <= 2
   const kind = chipOf(env.chip ?? '')
-  return kind === 'none' ? 'light' : kind === 'card' ? 'full' : 'medium'
+  const by = env.speed ?? { card: 2, none: 0, 'built-in': small ? 0.15 : 0.5, unknown: small ? 0.15 : 0.5 }[kind]
+  return STARTS.find((s) => by >= s.from && !(small && s.level !== 'light'))!
+}
+
+export const autoLevel = (env: Device): GraphicsLevel => autoStart(env).level
+
+/** This device, for `autoStart`. */
+export function thisDevice(): Device {
+  const nav = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { deviceMemory?: number })
+  return { touch: touchScreen(), cores: nav?.hardwareConcurrency, memoryGb: nav?.deviceMemory, chip: chip(), speed: graphicsChip().speed }
 }
 
 /**
@@ -138,18 +162,21 @@ export function autoLevel(env: { touch: boolean; cores?: number; memoryGb?: numb
 export interface Learned { chip: string; level: GraphicsLevel; on: number; rung?: string }
 export const KEEP = 7 * 24 * 3600 * 1000
 
-/** The lower of the two levels, if what was learned was learned on this chip and lately. */
-export function withLearned(level: GraphicsLevel, learned: Learned | null, name: string, now: number): GraphicsLevel {
+/**
+ * What was learned on this chip lately, over what Auto would start on: the lower of the two levels, or, where it `mayRise` (not on a
+ * phone, whose memory is short), the level the governor (quality.ts) stood on, higher too.
+ */
+export function withLearned(level: GraphicsLevel, learned: Learned | null, name: string, now: number, mayRise = false): GraphicsLevel {
   if (!learned || learned.chip !== name || !(now - learned.on < KEEP)) return level
+  if (mayRise && learned.rung) return learned.level
   return LEVELS[Math.max(LEVELS.indexOf(level), LEVELS.indexOf(learned.level))] ?? level
 }
 
 /** The level for this device now. */
 export function currentGraphics(choice: GraphicsChoice = useGraphicsPrefs.getState().graphics): Graphics {
   if (choice !== 'auto') return GRAPHICS[choice] ?? GRAPHICS.full
-  const nav = typeof navigator === 'undefined' ? undefined : (navigator as Navigator & { deviceMemory?: number })
-  const level = autoLevel({ touch: touchScreen(), cores: nav?.hardwareConcurrency, memoryGb: nav?.deviceMemory, chip: chipName })
-  return GRAPHICS[withLearned(level, useGraphicsPrefs.getState().learned, chipName, Date.now())]
+  const device = thisDevice()
+  return GRAPHICS[withLearned(autoLevel(device), useGraphicsPrefs.getState().learned, chip(), Date.now(), !device.touch)]
 }
 
 interface GraphicsPrefs {
@@ -270,7 +297,9 @@ export class DynamicResolution {
     if (this.since < 1) return false
     if (this.slowFor >= 0.75 && this.dpr > this.min) {
       if (this.tried && this.since < TRY) this.wait = Math.min(MOST, this.wait * 2)
-      this.step(this.avg > this.aim * 1.5 ? -2 * STEP : -STEP)
+      // Twice too slow or worse: at once to where the pixels would fit, not there by steps of a second each.
+      const fits = this.dpr * Math.sqrt(this.aim / this.avg)
+      this.step(this.avg > this.aim * 2 ? Math.min(-2 * STEP, Math.floor(fits / STEP) * STEP - this.dpr) : this.avg > this.aim * 1.5 ? -2 * STEP : -STEP)
       this.tried = false
       return true
     }

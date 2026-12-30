@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./data": "./src/data/index.ts",
     "./store": "./src/store.ts",
+    "./chip": "./src/chip.ts",
     "./views": "./src/views.ts",
     "./open-view": "./src/openView.ts",
     "./card": "./src/card.ts",

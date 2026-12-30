@@ -23,6 +23,7 @@ import { carBody } from './headlampBeam.ts'
 import { dusk } from './worldNight.ts'
 import { CarProxy, seeNeither, seeProxy } from './carProxy.ts'
 import { currentGraphics, useGraphicsPrefs } from './graphics.ts'
+import { rungNow } from './quality.ts'
 import { forgetCabin, placeCabin } from './cabinCut.ts'
 import { AT_REST, KEY_OUT, showCluster, type ClusterReading } from './clusterFace.ts'
 import { showInfo } from './infoFace.ts'
@@ -261,10 +262,13 @@ export default function TestDriveRig({ root, pose }: RigProps) {
     shadowed.current = true
     // The copy casts what the solid car casts; the real parts then cast nothing (see the frame callback).
     rig.proxy.build(pose, new Set(meshes.filter((c) => casts(c, false) && !rig.inside.has(c.mesh)).map((c) => c.mesh)),
-      currentGraphics().half)
+      currentGraphics().half, rungNow().car)
     rig.proxy.layer(true)
     copyCasts.current = false
+    // A level further down thins the car as well.
+    const follow = useGraphicsPrefs.subscribe(() => rig.proxy.thinTo(rungNow().car))
     return () => {
+      follow()
       meshes.forEach((c) => (c.mesh.castShadow = false))
       casters.current = []
       shadowed.current = false

@@ -570,3 +570,41 @@ local production builds, measured in turn.
 
 **To measure again:** `npm run check` opens the built site in a browser and prints the longest standstills, the truck's pace on the switchbacks
 and what a drive leaves on the graphics card. The tools of section 2 are as they were.
+
+## 12. Auto measures the chip (2026-12-30)
+
+Branch `feature/auto-graphics`. "Before" is `main` at c241658.
+
+**How Auto starts.** `packages/core` `chip.ts` has the graphics chip draw a small piece of work off the screen as the page opens (many
+small triangles, some arithmetic for each pixel) and times it. The speed is 1 for a good built-in chip (Radeon 780M). `autoStart`
+(`graphics.ts`) picks the rung: Full from 1.6, Medium from 0.35, `light, shadows, trees` from 0.2, `light` from 0.13, else `floor`. The
+chip's name counts only where the timing fails. The governor (`quality.ts`) climbs and descends from there, as before, and what it
+learned on a chip counts for a week.
+
+| Chip | Speed at the first visit | Starts on |
+|---|---|---|
+| GeForce RTX 4060 Laptop | 4.4 to 4.7 | full |
+| Radeon 780M | 0.84 | medium, full after 3 s |
+| the same, every draw repeated 4 / 10 / 20 times | about 0.27 / 0.08 to 0.09 / 0.06 | light / floor / floor |
+| SwiftShader (the processor draws) | 0.01 | floor |
+
+Repeating every draw call is how a weaker chip was imitated: no old laptop was at hand. 10 times is thought to be near an Intel UHD 620.
+
+**What a first visit is like**, car's drive in the forest, 1536 x 864 at 1.25, frames a second:
+
+| Chip | Before | Now |
+|---|---|---|
+| 10 times slower | 14 to 30, and 28 s to reach its rung, a steady 30 | about 60 from the third second |
+| 20 times slower | not measured | a steady 30 from the fourth second |
+| 4 times slower | 23 to 55 for 4 s, then 60 at sharpness 0.75 | 48 to 57 for 7 s, then 60 at sharpness 0.875 |
+| Radeon 780M, RTX 4060 | 60 | 60, the same rungs |
+
+**What was wrong:**
+- The car's copy was made before the chip's name was known, so what had been learned was not looked up: a slow computer always drew the
+  car whole, 400,000 of the 720,000 triangles at `floor`. A rung now says how far the car is thinned (`car`), in the drive as well.
+- A page that opened on `floor` kept Light's grass, trees and shadows until the rung changed.
+- Frames of over a quarter of a second were all left out as gaps, so a device that slow was never given less (`LongFrames`).
+- Too high a start was left by one rung in six seconds. Frames 1.6 times too late now take 1.5 s, and the sharpness goes to where it fits at once.
+
+**Keep in mind:** the first timing cannot be trusted. The graphics card took 2.8 s for it once, waking up, and looked slower than SwiftShader.
+At least three are made and the quickest counts.
