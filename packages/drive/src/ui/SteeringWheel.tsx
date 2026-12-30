@@ -13,7 +13,8 @@ const returnRate = (kmh: number) => RETURN * Math.max(0.2, Math.min(1, Math.abs(
  * A steering wheel turned with a finger (TEST_DRIVE 7): grab it anywhere and turn it round its middle, as far as a
  * real one, 450° each way (900° lock to lock), and it goes to the car one to one. Let go and it winds back to the
  * middle. `value` (−1 full right to 1 full left) is shown while it is not held (the keys or a pad steering). `lock`: its turn
- * from lock to lock, degrees, where the vehicle's is not the 900° of a car.
+ * from lock to lock, degrees, where the vehicle's is not the 900° of a car. A meter, not a slider: it winds back, and the drive's own
+ * keys steer.
  */
 export default function SteeringWheel({ value, onChange, speedKmh = 20, lock = WHEEL_LOCK }: {
   value: number
@@ -60,15 +61,17 @@ export default function SteeringWheel({ value, onChange, speedKmh = 20, lock = W
   }
 
   const shown = turn ?? -value * HALF
+  const words = Math.abs(shown) < 3 ? 'straight' : `${Math.round(Math.abs(shown))}° ${shown > 0 ? 'right' : 'left'}`
   return (
     <div className="td-wheel">
       <svg
         viewBox="-50 -50 100 100"
-        role="slider"
+        role="meter"
         aria-label={`Steering wheel: turn it with a finger, ${HALF}° each way`}
         aria-valuemin={-HALF}
         aria-valuemax={HALF}
         aria-valuenow={Math.round(shown)}
+        aria-valuetext={words}
         onPointerDown={(e) => {
           if (held.current) return
           cancelAnimationFrame(back.current)
@@ -99,7 +102,7 @@ export default function SteeringWheel({ value, onChange, speedKmh = 20, lock = W
           <rect className="mark" x="-3" y="-47" width="6" height="9" rx="2" />
         </g>
       </svg>
-      <span className="td-wheel-angle">{Math.abs(shown) < 3 ? 'straight' : `${Math.round(Math.abs(shown))}° ${shown > 0 ? 'right' : 'left'}`}</span>
+      <span className="td-wheel-angle">{words}</span>
     </div>
   )
 }

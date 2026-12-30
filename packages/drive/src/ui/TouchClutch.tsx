@@ -6,7 +6,8 @@ import { buzzOnce } from './haptics.ts'
  * the thumb down and the pedal comes up with it, through the biting point (the band on the pedal) to fully up, and
  * back up again to press it. Lift the thumb and it comes up on its own (`onRelease`, the store's ramp). The pedal's
  * height in pixels is its whole travel, so the bite has most of the pedal to be found in, and a phone that can
- * vibrate gives a short tick as the clutch starts to bite.
+ * vibrate gives a short tick as the clutch starts to bite. It springs back, so a screen reader gets a meter and not a slider to set:
+ * the drive's own keys work the pedal.
  */
 export default function TouchClutch({ value, onChange, onRelease, bite, engagement }: {
   value: number
@@ -30,11 +31,12 @@ export default function TouchClutch({ value, onChange, onRelease, bite, engageme
   return (
     <div
       className="td-clutch"
-      role="slider"
+      role="meter"
       aria-label="Clutch: hold to press it down, slide down to let it up through the bite"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(value * 100)}
+      aria-valuetext={`${Math.round(value * 100)}% down`}
       onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
         if (held.current) return
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -60,7 +62,7 @@ export default function TouchClutch({ value, onChange, onRelease, bite, engageme
       </div>
       <div className="td-pedal-fill" style={{ height: `${value * 100}%` }} />
       <span className="td-clutch-label">Clutch</span>
-      <span className="td-clutch-hint" aria-hidden>hold · slide ↓</span>
+      <span className="td-clutch-hint" aria-hidden><span className="td-clutch-hold">hold<br /></span>slide ↓</span>
     </div>
   )
 }

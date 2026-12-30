@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon, type IconName } from '@openteardown/core/controls'
+import { Icon, useEscape, type IconName } from '@openteardown/core/controls'
 
 export type MenuTab = 'driving' | 'camera' | 'world' | 'display' | 'controls'
 
@@ -38,10 +38,16 @@ export default function SettingsFrame({ tab, onTab, onClose, touch, paused, onPa
   useEffect(() => {
     opened = tab
   }, [tab])
-  // The focus goes into the menu, so the keyboard works it straight away.
+  // The focus goes into the menu, so the keyboard works it straight away, and back to where it was afterwards.
   useEffect(() => {
+    const before = document.activeElement
     panel.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus()
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected) before.focus()
+    }
   }, [])
+  // Escape shuts the menu; the drive goes on.
+  useEscape(true, onClose)
   const onTabKey = (e: ReactKeyboardEvent) => {
     const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0
     if (!step) return

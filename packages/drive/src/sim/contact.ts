@@ -158,15 +158,16 @@ export function invMass(R: Float64Array, M: number, Ms: number, Ix: number, Iy: 
  * Steps (of h seconds) a body point clear of the ground can be left alone: until it could have come down by its
  * clearance, or gone AHEAD along its path, whichever is sooner, and no more than 30. The clearance counts the ground
  * where the point will be then too, so a step or a rock just ahead is seen in time. Every step while within 5 mm.
+ * `spare` is how much faster than now it may come down meanwhile, m/s (and, past the usual 1, go along the ground).
  */
-export function lookAgain(ground: Ground, px: number, py: number, pz: number, hp: number, vx: number, vy: number, vz: number, h: number): number {
-  const vh = length2(vx, vy)
+export function lookAgain(ground: Ground, px: number, py: number, pz: number, hp: number, vx: number, vy: number, vz: number, h: number, spare = 1): number {
+  const vh = length2(vx, vy) + spare - 1
   let n = Math.min(30, Math.floor(AHEAD / (vh * h + 1e-9)))
   if (n < 1) return 1
   const ha = ground.height(px + vx * n * h, py + vy * n * h)
   const clear = pz - Math.max(hp, ha) - 0.005
   if (clear <= 0) return 1
-  n = Math.min(n, Math.floor(clear / ((Math.abs(vz) + 1) * h)))
+  n = Math.min(n, Math.floor(clear / ((Math.abs(vz) + spare) * h)))
   return n < 1 ? 1 : n
 }
 
