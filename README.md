@@ -18,16 +18,20 @@ npm install
 npm run dev        # http://localhost:5173
 npm test           # every package's and model's tests
 npm run build      # the static website, in apps/explorer/dist
+npm run check      # opens the built website in Chrome or Edge and tries it: the pages, both drives, a lost connection
 ```
+
+`npm run check -- explorer` leaves out the test drives, which need a graphics chip. The checks are in
+`apps/explorer/checks`; how to run one of them is at the top of `run.mjs`.
 
 ### Install as an app
 
 The built site is a Progressive Web App: a manifest (`apps/explorer/public/manifest.webmanifest`, icons in
 `public/icons/`) and a service worker (`apps/explorer/serviceWorker.js`, written into `dist/sw.js` by `pwa.ts` with
 the build's file list). The first visit stores what the site needs to open (about 3 MB to download), then, once the
-page has been open for a while, the truck and the sounds (about 2 MB more). The test drive's island, about 50 MB in
-all and up to 30 MB of it before the first drive, is stored as it is used. What is stored works offline, and an
-update downloads only the files that changed; the build prints the sizes. An **Install app** button appears in the
+page has been open for a while, the truck and the sounds (about 2 MB more). The test drive's island is stored as it is
+used: it is about 50 MB in all, a first drive waits for 18 MB, and the full-size textures follow while you drive. What is
+stored works offline, and an update downloads only the files that changed; the build prints the sizes. An **Install app** button appears in the
 header where the browser offers installing (Chrome, Edge, Android). On iPhone and iPad it shows how to do it from
 Safari's Share menu (Add to Home Screen). When a version newer than the page has downloaded, an **Update** button
 reloads into it.
@@ -78,6 +82,7 @@ exports a `ModelPack`, loaded when somebody wants the model:
 ```ts
 export const myRadio: ModelPack = {
   id: card.id, name: card.name, kind: card.kind, summary: card.summary,   // import card from './card.json'
+  noun: 'radio',    // what the page calls it: "any part of the radio"
   dataUrl,          // import dataUrl from './data.json?url'
   modelUrl,         // import modelUrl from './model.glb?url'
   views: [],        // working views: optional, a model works without any

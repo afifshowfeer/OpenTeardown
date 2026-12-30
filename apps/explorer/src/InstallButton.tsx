@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Icon } from '@openteardown/core/controls'
+import { Icon, useEscape } from '@openteardown/core/controls'
 import { applyUpdate, install, useInstall } from './install.ts'
 
 /**
@@ -9,6 +9,7 @@ import { applyUpdate, install, useInstall } from './install.ts'
 export default function InstallButton() {
   const { canPrompt, installed, ios, update } = useInstall()
   const [help, setHelp] = useState(false)
+  useEscape(help, () => setHelp(false))
   return (
     <>
       {update && (

@@ -73,6 +73,7 @@ import modelUrl from './model.glb?url'
 
 export const cityBike: ModelPack = {
   id: card.id, name: card.name, kind: card.kind, summary: card.summary,
+  noun: 'bike',   // what the page calls it: "any part of the bike"
   dataUrl, modelUrl, views: [],
 }
 export default cityBike
