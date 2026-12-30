@@ -15,6 +15,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Ground } from '@openteardown/drive/world/ground.ts'
+import { loadFailure } from '@openteardown/drive/world/loadFailure.ts'
 import type { WorldStatus } from '@openteardown/drive/drive/driveVehicle.ts'
 import { PLACES } from '@openteardown/drive/drive/places.ts'
 import { nextTimeScale, TIME_SCALES } from '@openteardown/drive/drive/timeScale.ts'
@@ -28,6 +29,8 @@ import { SoundEvents } from './truckSound.ts'
 import { TruckMessages } from './truckMessages.ts'
 import { TruckLink } from './truckLink.ts'
 import type { Port } from '@openteardown/drive/sim/workerPort.ts'
+import { StepBudget } from '@openteardown/drive/sim/stepBudget.ts'
+import { WorkerRest } from '@openteardown/drive/sim/workerRest.ts'
 
 /** Where the world export is served (apps/explorer/worldAssets.ts), as the car's worldData.ts `WORLD_URL` says. */
 export const WORLD_URL = 'worlds/aster-a1/'
@@ -69,7 +72,10 @@ export type MenuTab = 'driving' | 'camera' | 'world' | 'display' | 'controls'
 
 export interface SimStatus {
   state: 'idle' | 'loading' | 'ready' | 'error'
+  /** In plain words, for the visitor. */
   message: string
+  /** With 'error': the error itself, as the browser gave it. */
+  cause?: string
 }
 
 export interface Message { id: number; text: string; until: number }
@@ -111,6 +117,7 @@ export interface DriveState {
   active: boolean
   look: string
   xray: boolean
+  /** Opens the drive. While it is open (Retry): starts again what failed, and leaves the rest as it is. */
   open: () => void
   close: () => void
 
@@ -204,6 +211,16 @@ const messages = new TruckMessages()
 let link: TruckLink | null = null
 /** The page's truck stops waiting for the worker after this long without an answer, ms (*provisional*, as the car's). */
 const WORKER_QUIET_MS = 3000
+/**
+ * A worker that went quiet (a phone may put one aside) is tried once more: after this long on the page, ms (*provisional*), a new
+ * one is started (`retryAt`), and takes the truck over as it drives (`relief`, until the next live frame). One that failed is not.
+ */
+const RETRY_MS = 10_000
+let retryAt = Infinity
+let retried = false
+let relief: TruckLink | null = null
+/** Stops the worker a minute after the drive closes (`stopWorker`). */
+const rest = new WorkerRest(() => stopWorker())
 /** The live state while a replay plays, and the frame a replay is at. */
 let liveState: Float64Array | null = null
 let replayFrame = 0
@@ -238,12 +255,16 @@ export const useDrive = create<DriveState>()(
       look: 'chase',
       xray: false,
       open: () => {
-        set((s) => ({ active: true, paused: false, replay: null, menu: null, askMode: !s.modeChosen }))
+        rest.cancel()
+        if (!get().active) set((s) => ({ active: true, paused: false, replay: null, menu: null, askMode: !s.modeChosen }))
         void start()
       },
       close: () => {
         set({ active: false, replay: null })
         liveState = null
+        relief?.close()
+        relief = null
+        if (link) rest.wait()
       },
 
       world: { state: 'idle', message: '', stats: null },
@@ -300,16 +321,16 @@ export const useDrive = create<DriveState>()(
       },
       setBallast: (b) => {
         set({ ballast: b })
-        void rebuild()
+        remake()
       },
       setNight: (on) => set({ night: on }),
       setGuards: (on) => {
         set({ guards: on })
-        void rebuild()
+        remake()
       },
       setStartCold: (on) => {
         set({ startCold: on })
-        void rebuild()
+        remake()
       },
       setAntiStall: (on) => {
         driver.sw.antiStall = on ? 1 : 0
@@ -393,13 +414,16 @@ export function modeLock(level: number): string {
 const ASSIST_STARTS = [
   'clutch down (Shift), + (E) for first, and clutch up with a little accelerator',
   '+ (E) for a gear, and accelerate',
-  'the lever to D (1), and accelerate',
+  '+ (E) for D, and accelerate',
   'clutch down (Shift), the lever to 1, and clutch up with a little accelerator',
 ]
 
 const td = () => useDrive.getState()
 
-/** Loads the ground (once) and builds the truck at the chosen place. */
+/**
+ * Loads the ground (once) and builds the truck at the chosen place. Called again, it starts only what failed: a ground that is
+ * there or on its way, and a truck that runs, are left alone.
+ */
 async function start() {
   if (truck) return
   if (!loading) {
@@ -408,19 +432,29 @@ async function start() {
       (g) => {
         ground = g
       },
-      (e: Error) => {
+      (e: unknown) => {
         loading = null
-        useDrive.setState({ sim: { state: 'error', message: `The ground could not be loaded: ${e.message}` } })
+        simFailed(loadFailure(e), e)
       },
     )
   }
   await loading
-  if (!ground || truck) return
+  // Closed meanwhile: a closed drive needs no worker.
+  if (!ground || truck || !td().active) return
   // Once, however many times the drive is opened meanwhile: two workers started at once left the page reading the other's truck.
-  await (building ??= openWorker().then(() => (truck ? undefined : rebuild())).finally(() => { building = null }))
+  await (building ??= openWorker().then(rebuild).then(() => {
+    // Closed while the worker was starting.
+    if (link && !td().active) rest.wait()
+  }, (e: unknown) => simFailed('The physics could not be started.', e)).finally(() => { building = null }))
 }
 /** The worker starting and the first truck being built. */
 let building: Promise<void> | null = null
+
+/** The drive did not start: plain words for the visitor, the error in the console and in `cause`. `open()` tries again. */
+function simFailed(message: string, e: unknown) {
+  console.error(message, e)
+  useDrive.setState({ sim: { state: 'error', message, cause: String(e) } })
+}
 
 /** Whether to run the truck in a worker: where there are workers, unless the address says `truckWorker=0`. */
 let useWorker = () => typeof Worker !== 'undefined' && !/[?&]truckWorker=0\b/.test(globalThis.location?.search ?? '')
@@ -430,19 +464,24 @@ export function setWorkerChoice(choose: () => boolean) {
   useWorker = choose
 }
 
-/** Starts the truck's physics worker; on any failure the truck runs on the page. */
+/** Starts the truck's physics worker, if it may; on any failure the truck runs on the page. */
 async function openWorker() {
   if (link || !useWorker()) return
   useDrive.setState({ sim: { state: 'loading', message: 'Starting the physics…' } })
+  link = await startWorker()
+}
+
+async function startWorker() {
   const s = td()
   try {
     const w = new Worker(new URL('./truckWorker.ts', import.meta.url), { type: 'module' })
     const l = await TruckLink.open(w as unknown as Port, { ballast: s.ballast, guards: s.guards, startCold: s.startCold }, new URL(WORLD_URL, globalThis.document?.baseURI).href)
     l.sink = { sounds, before: (t) => recording?.before(t), after: linkAfter }
     l.onError = (m) => console.warn(`The truck's physics worker failed (${m}): the truck runs on the page.`)
-    link = l
+    return l
   } catch (e) {
     console.warn(`The truck's physics worker did not start (${(e as Error).message}): the truck runs on the page.`)
+    return null
   }
 }
 
@@ -455,6 +494,10 @@ function linkAfter(t: Truck, from: number, steps: number, said: string[] | null,
 /** Back to the page: the worker failed or went quiet. The truck goes on from the last frame read. */
 function leaveWorker() {
   if (!link) return
+  if (!link.failed) {
+    console.warn('The truck\'s physics worker stopped answering: the truck runs on the page.')
+    if (!retried) retryAt = performance.now() + RETRY_MS
+  }
   link.close()
   truck = link.truck
   link = null
@@ -462,13 +505,54 @@ function leaveWorker() {
   sounds.reset(truck)
 }
 
+/** On the page after a worker that went quiet: starts the one that is to take over, and hands the truck to it once it has started. */
+function callRelief() {
+  if (relief) {
+    const s = td(), l = relief, state = truck!.snapshot()
+    relief = null
+    // Another ballast chosen while it started.
+    if (l.options.ballast !== s.ballast || l.options.guards !== s.guards) l.build({ ballast: s.ballast, guards: s.guards, startCold: s.startCold })
+    l.goOn(state)
+    link = l
+    truck = l.truck
+    sounds.reset(truck)
+  } else if (performance.now() > retryAt) {
+    retryAt = Infinity
+    retried = true
+    void startWorker().then((l) => {
+      // Closed, or the drive begun anew meanwhile.
+      if (l && truck && !link && td().active) relief = l
+      else l?.close()
+    })
+  }
+}
+
+/**
+ * The drive has been closed for a minute: the worker stops, and the page's truck, which was its copy, goes with it. The next
+ * opening starts both as the first did, at the place last chosen.
+ */
+function stopWorker() {
+  if (!link || td().active) return
+  link.close()
+  link = null
+  truck = null
+  recording = null
+  welcome = welcomeShown = null
+  useDrive.setState({ messages: [], readout: null, sim: { state: 'idle', message: '' } })
+}
+
 /** The first words to the driver, said once the island is drawn (so a slow load does not hide them). */
 let welcome: string | null = null
 /** The welcome said, taken down once the spring brakes are off (it would tell a moving driver they are parked). */
 let welcomeShown: string | null = null
 
+/** A setting the truck is built with was changed: a new truck, unless the first is still to be built (it reads the setting then). */
+function remake() {
+  if (truck) rebuild()
+}
+
 /** A new truck (a new drive: tanks and drums as the settings say) at the place chosen. */
-async function rebuild() {
+function rebuild() {
   if (!ground) return
   const s = td()
   if (link) {
@@ -532,6 +616,12 @@ function writePlace() {
 
 /** The most body steps one frame runs (0.1 s): a long frame is not caught up all at once. */
 const MOST_STEPS = 100
+/** And on the page itself no more than the picture can bear, live or in a replay: the truck slows down instead (stepBudget.ts). */
+const budget = new StepBudget()
+/** For tests: a clock of their own for the page's physics; null runs every step, as without a page. */
+export function setPhysicsClock(clock: (() => number) | null) {
+  budget.clock = clock
+}
 
 /**
  * One frame: the driver's hands and feet go in, the truck runs `dt` seconds of real time (scaled and paused as set), the
@@ -560,8 +650,15 @@ export function tick(dt: number): boolean {
   const simDt = (dt > 0 ? Math.min(0.1, dt) : 0) * s.timeScale
   if (s.replay && recording) {
     const r = s.replay
-    const goal = Math.min(r.end, r.t + simDt)
-    while (replayFrame < recording.frameCount && recording.frameTime(replayFrame) < goal - 1e-9) replayFrame = recording.play(t, g, replayFrame, takeSound)
+    let goal = Math.min(r.end, r.t + simDt)
+    const from = t.time
+    const most = budget.allow(simDt / BODY_STEP, dt) * BODY_STEP
+    while (replayFrame < recording.frameCount && recording.frameTime(replayFrame) < goal - 1e-9) {
+      replayFrame = recording.play(t, g, replayFrame, takeSound)
+      // As far as it got in this frame.
+      if (t.time - from > most - 1e-9 && replayFrame < recording.frameCount) goal = Math.min(goal, recording.frameTime(replayFrame))
+    }
+    budget.ran((t.time - from) / BODY_STEP)
     writePlace()
     if (goal >= r.end - 1e-6 || replayFrame >= recording.frameCount) {
       // At the end: the live drive again, where it stood.
@@ -570,9 +667,11 @@ export function tick(dt: number): boolean {
     publish(t, now)
     return true
   }
-  const n = Math.min(MOST_STEPS, stepsFor(simDt, carry))
-  if (link && (link.failed || link.waitedMs > WORKER_QUIET_MS)) leaveWorker()
-  driver.write(n * BODY_STEP, t, link ? link.controls : t.controls)
+  if (link && (link.failed || link.quietMs > WORKER_QUIET_MS)) leaveWorker()
+  else if (!link) callRelief()
+  const wanted = Math.min(MOST_STEPS, stepsFor(simDt, carry))
+  const n = link ? wanted : budget.allow(wanted, dt)
+  driver.write(n * BODY_STEP, truck!, link ? link.controls : t.controls)
   if (driver.note) {
     s.say(driver.note)
     driver.note = ''
@@ -595,6 +694,7 @@ export function tick(dt: number): boolean {
     messages.after(t, say)
   }
   physicsMs += (performance.now() - p0 - physicsMs) * 0.1
+  budget.ran(n)
   recording?.add(from, n, t.controls)
   writePlace()
   publish(t, now)
@@ -642,7 +742,12 @@ export function readout(t: Truck): Readout {
 /** For tests: forgets the drive (the next `open` loads and builds again). */
 export function resetDriveForTests() {
   link?.close()
-  link = null
+  relief?.close()
+  link = relief = null
+  retryAt = Infinity
+  retried = false
+  budget.clock = null
+  rest.cancel()
   building = null
   truck = null
   ground = null

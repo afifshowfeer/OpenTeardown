@@ -23,7 +23,8 @@ const icon = (name: IconName) => createElement(Icon, { name })
 
 /**
  * The truck's working views, in toolbar order: its test drive on the island, in full screen (TRUCK.md phase 9; the island is
- * the car's World through its one seam, scene/TruckWorld.tsx, loaded only when the view opens); then the bench views of
+ * the car's World through its one seam, scene/TruckWorld.tsx, loaded only when the view opens; `far` is that world's, whose sea
+ * reaches as far: aster-a1 worldSky.ts SEA_REACH); then the bench views of
  * phase 11 and task 13, each the whole truck simulated as on the island with only its part drawn: the engine with everything
  * it turns, the gearbox on its stand, the driveline on rollers, the steering, the suspension over a ramp, the air and brakes.
  */
@@ -31,7 +32,7 @@ export const views: WorkingView[] = [
   { id: 'testdrive', label: 'Test drive', leave: 'Leave test drive', icon: icon('road'), featured: true,
     blurb: 'drive it round the island, in full screen', store: useDrive, role: driveRole,
     looks: { chase: { label: 'Chase', frame: [], from: [0, 0.3, -1] } }, Rig: TruckRig, Controls: DriveControls,
-    Readouts: DriveReadouts, World: lazy(() => import('./scene/TruckWorld.tsx')), ownsCamera: true, far: 2500, immersive: true },
+    Readouts: DriveReadouts, World: lazy(() => import('./scene/TruckWorld.tsx')), ownsCamera: true, far: 20_000, immersive: true },
   { id: 'engine', label: 'Engine', leave: 'Leave engine view', icon: icon('engine'), group: 'go',
     blurb: 'from the pistons to the hubs on rollers: the parts that carry the torque light up', store: engineView.useStore,
     role: engineRole, looks: ENGINE_LOOKS, wide: ['all'], Rig: EngineRig, Controls: EngineControls, Readouts: EngineReadouts },

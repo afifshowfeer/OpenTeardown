@@ -96,11 +96,19 @@ export function lampLevels(i: LampInputs, out: LampLevels): LampLevels {
 
 const inputs: LampInputs = { lamps: 0, time: 0, key: false, running: false, brake: false, reverse: false, dark: false, guards: true }
 
+/** How long each truck has stood with only its lamps running, s (bench.ts): their clock goes on without the truck's. */
+const stood = new WeakMap<Truck, number>()
+/** Runs only a standing truck's lamps for `seconds`: the switches as the driver has them, and the flashers' clock. */
+export function runLamps(t: Truck, seconds: number) {
+  t.drive.lamps = t.controls.lamps
+  stood.set(t, (stood.get(t) ?? 0) + seconds)
+}
+
 /** The truck's lamps as it stands. */
 export function truckLevels(t: Truck, dark: boolean, out: LampLevels): LampLevels {
   const d = t.drive
   inputs.lamps = d.lamps
-  inputs.time = t.time
+  inputs.time = t.time + (stood.get(t) ?? 0)
   inputs.key = d.key > 0
   inputs.running = t.engine.running
   inputs.brake = d.brake > PEDAL_ON || t.brakes.service > 0.3

@@ -10,11 +10,15 @@
  * phones when the page read whichever answer had come). A command that puts the truck somewhere new is done on the page's
  * truck at once (so it is drawn there) and sent; the worker's answers to frames sent before it are dropped.
  *
+ * A worker that has fallen behind is not given a message for every frame (packages/drive frameDebt.ts): the frame's steps go
+ * along with the next. A command, or a change of a switch or button, always goes at once, so none is missed.
+ *
  * Each answered frame goes to `sink` as it is read: `before` with the page's truck as it stood (the replay's snapshot),
  * then `after` with the truck as the worker left it, the steps run, what was said and whether the frame may be recorded
  * (not the first after a move: the page's truck stood where the page put it, not exactly where the worker did).
  */
 
+import { FrameDebt } from '@openteardown/drive/sim/frameDebt.ts'
 import { Dictionary, type FramePacker } from '@openteardown/drive/sim/framePack.ts'
 import { START_LIMIT_MS, type Port } from '@openteardown/drive/sim/workerPort.ts'
 import { newControls, packControls, type Controls } from './contracts.ts'
@@ -33,9 +37,18 @@ export interface LinkSink {
 
 interface Answer { buf: Float64Array; words: string[] | null; said: string[] | null }
 
+/** The most body steps one frame runs, as on the page (driveStore.ts `MOST_STEPS`). */
+const MOST_STEPS = 100
+/** The controls that are switches and buttons: a change of one is a press, which must not be missed. */
+const SWITCHES = [
+  'range', 'split', 'engineBrake', 'parkBrake', 'locks', 'frontDrive', 'handThrottle', 'key', 'horn', 'lamps', 'assist', 'autoShift',
+  'autoHold', 'antiStall',
+] as const satisfies readonly (keyof Controls)[]
+
 export class TruckLink {
-  /** The page's truck: what the worker's frames are copied into. */
+  /** The page's truck: what the worker's frames are copied into; and how it was built. */
   truck: Truck
+  options: TruckOptions
   /** What the page's driver writes each frame; sent with it. */
   readonly controls: Controls = newControls()
   /** The worker's steps' time a frame, ms (as it sends it). */
@@ -59,10 +72,21 @@ export class TruckLink {
   private movesRead = 0
   private readonly sentAt: number[] = []
   private readonly arrived: Answer[] = []
+  /** Body steps not sent yet, while the worker is behind. */
+  private readonly debt = new FrameDebt(MOST_STEPS, true)
+  /** The switches as last sent. */
+  private readonly sent = new Float64Array(SWITCHES.length).fill(NaN)
+  /**
+   * How long the worker has left the page without an answer, ms: counted a frame at a time, a long one as a tenth of a
+   * second, so a page that stood still itself (put away, or busy for seconds) does not take its worker for dead.
+   */
+  quietMs = 0
+  private frameAt = 0
 
   private constructor(port: Port, size: number, options: TruckOptions) {
     this.port = port
     this.size = size
+    this.options = options
     this.truck = this.makeTruck(options)
     this.view = truckView(this.truck)
     this.packer = truckPacker(this.view, this.dict)
@@ -113,17 +137,25 @@ export class TruckLink {
     })
   }
 
-  /** How long the oldest frame sent has waited for its answer, ms (0 when none waits). */
-  get waitedMs() { return this.sentAt.length ? performance.now() - this.sentAt[0] : 0 }
   /** True from a command that moves the truck until the worker's frame after it is read. */
   get behind() { return this.movesRead < this.movesSent }
 
   /** One page frame: reads the answers up to two frames back, then sends this frame's steps and controls. */
   update(steps: number) {
+    const now = performance.now(), since = now - this.frameAt
+    this.quietMs = this.sentAt.length ? this.quietMs + Math.min(100, since) : 0
+    this.frameAt = now
     const arrived = this.arrived
     while (arrived.length > 0 && arrived.length + this.sentAt.length > 1) this.read(arrived.shift()!)
+    let switched = false
+    for (let i = 0; i < SWITCHES.length; i++) if (this.controls[SWITCHES[i]] !== this.sent[i]) switched = true
+    if (!switched && !this.queue.length && this.debt.behind(this.sentAt, now)) {
+      this.debt.keep(steps)
+      return
+    }
+    for (let i = 0; i < SWITCHES.length; i++) this.sent[i] = this.controls[SWITCHES[i]]
     const buf = this.spare.pop() ?? new Float64Array(this.size)
-    buf[HEAD.steps] = steps
+    buf[HEAD.steps] = steps + this.debt.along(steps, since)
     packControls(this.controls, buf, CONTROLS_AT)
     let cmds: TruckCommand[] | undefined
     if (this.queue.length) {
@@ -131,7 +163,7 @@ export class TruckLink {
       this.queue = []
     }
     const m: ToWorker = { t: 'update', buf, cmds }
-    this.sentAt.push(performance.now())
+    this.sentAt.push(now)
     this.port.postMessage(m, [buf.buffer])
   }
 
@@ -142,6 +174,7 @@ export class TruckLink {
 
   /** A new truck (ballast, cold start): on the page at once, in the worker with the next frame. */
   build(options: TruckOptions) {
+    this.options = options
     this.truck = this.makeTruck(options)
     this.view = truckView(this.truck)
     this.packer = truckPacker(this.view, this.dict)
@@ -156,6 +189,12 @@ export class TruckLink {
     this.send({ c: 'reset', x, y, heading, o: { ...o } })
   }
 
+  /** Takes over a truck of the same build that the page has driven until now, as it stands or drives (its snapshot). */
+  goOn(state: Float64Array) {
+    this.truck.restore(state)
+    this.queue.push({ c: 'goOn', state })
+  }
+
   close() {
     this.port.onmessage = null
     this.port.terminate?.()
@@ -168,6 +207,7 @@ export class TruckLink {
   }
 
   private send(c: TruckCommand) {
+    this.debt.clear()
     this.queue.push(c)
     this.movesSent++
   }
@@ -189,6 +229,7 @@ export class TruckLink {
     this.packer.unpack(buf, this.view, FRAME_AT)
     t.restored()
     this.physicsMs = buf[HEAD.physicsMs]
+    this.debt.took(buf[HEAD.steps], this.physicsMs)
     sink?.sounds?.addFrom(buf, SOUNDS_AT)
     sink?.after(t, from, buf[HEAD.steps], a.said, !first)
     this.spare.push(buf)
@@ -197,6 +238,7 @@ export class TruckLink {
   private receive(m: FromWorker) {
     if (m.t === 'frame') {
       this.arrived.push({ buf: m.buf, words: m.words, said: m.said })
+      this.quietMs = 0
       const sent = this.sentAt.shift()
       if (sent !== undefined) this.roundTripMs += (performance.now() - sent - this.roundTripMs) * 0.05
     } else if (m.t === 'error') {

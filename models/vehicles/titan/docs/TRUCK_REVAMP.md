@@ -478,7 +478,7 @@ frame, gearbox camera 8.6 and 8.2, ready to drive in 13.5 and 13.7 s, a physics 
 - **Lamps:** 19 kinds in `src/sim/lamps.ts`, one head switch (Auto, Off, Side, Dipped), at 90 flashes a minute. The headlamps are in the band under the cab at 1.32 m: at 1.68 m they broke UN R48's limit of
   1.5 m. Driving lamps on the bull bar or on the roof, not both (R48 allows two pairs of main beams). `scene/truckGlare.ts` draws the glare.
 - **Night:** in the drive menu, or `&night=1` in the address. The headlamp light is the A1's own, given the truck's lamp places by a small optional addition to three shared files; the A1 draws as before.
-- **Lights view:** a dark yard with a measured wall 10 m ahead that shows the dipped beam's edge, every lamp on its own switch, and a list of what each lamp needs to light.
+- **Lights view:** a dark yard with a measured wall 10 m ahead that shows the dipped beam's edge, every lamp on its own switch, and a list of what each lamp needs to light. Since 2026-12-29 its truck is run whole only while something on it moves (the pedal, the lever, the key and 3 s after); switching lamps runs nothing but their flashers' clock (`bench.ts` `lampsOnly`, `tests/lightsBench.test.ts`).
 - **Looks:** six paints; dirt, cast metal and tyre relief made as the page opens, so no texture is downloaded.
 - Sizes: `model.glb` 4.33 MB, 285,288 triangles of 300,000, 213 meshes; `insides.glb` 4.78 MB. Clearance check clean but for the known tyre-to-rail grazes. All 227 truck tests pass.
 - **For phase 11:** in the cab at night only the gauges' faces show; the lamps on the dash are still to do.

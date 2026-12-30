@@ -117,6 +117,8 @@ export class TruckPoser {
 
   constructor(root: Object3D) {
     this.root = root
+    // From every part's own place (the viewer's `home`): one picked just before still stands out of its assembly, and would stay there.
+    root.traverse((o) => { if (o.userData.home) o.position.copy(o.userData.home as Vector3) })
     root.updateMatrixWorld(true)
     this.rootInv.copy(root.matrixWorld).invert()
     const extras = (o: Object3D) => o.userData as Record<string, unknown>
@@ -424,8 +426,10 @@ export class TruckPoser {
     for (const n of ['FootValvePiston_Front', 'FootValvePiston_Rear', 'FootValvePlunger']) this.travelTo(n, d.brake)
     // The steering box: the pitman arm's sector and the ball nut's rack move together.
     this.set('SteeringPiston', (_, n) => { n.position.z += SECTOR_RADIUS * link.pitman })
-    // Links, dampers and propshafts last, from where their ends are now.
+    // Links, dampers and propshafts last, from where their ends are now in the model: its own tilt is the pose's, and would turn them about
+    // their length.
     this.root.updateMatrixWorld(true)
+    this.rootInv.copy(this.root.matrixWorld).invert()
     for (const a of this.aims) {
       if (a.spin >= 0) {
         a.node.userData.angle = angle[PROP_SHAFT[a.spin]]

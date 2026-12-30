@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { tap } from '@openteardown/core/controls'
+import { tap, useEscape } from '@openteardown/core/controls'
 import { Assist } from '../sim/assists.ts'
 import { currentDriver, useDrive } from '../sim/driveStore.ts'
 import type { Switches as SwitchState } from '../sim/driveHand.ts'
@@ -18,6 +18,7 @@ export default function Switches({ touch, onClose }: { touch?: boolean; onClose:
     const id = setInterval(() => setSw({ ...currentDriver().sw }), 150)
     return () => clearInterval(id)
   }, [])
+  useEscape(true, onClose)
   const d = currentDriver()
   const act = (fn: () => void) => () => {
     fn()

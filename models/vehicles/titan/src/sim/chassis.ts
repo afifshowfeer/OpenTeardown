@@ -113,6 +113,12 @@ const SOLIDS_REACH = 12
 const SOLIDS_EVERY = 50
 /** The ground's height found above the rim is moved onto the ray from the wheel's centre by at most this, m (the car's LEVEL). */
 const LEVEL = 0.03
+/** The contact points are looked at in bundles against the solids (`reaching`): those of one body in a cube of this size, m. */
+const BUNDLE = 0.8
+/** Added to a bundle's reach, for rounding, m. */
+const SLACK = 1e-3
+/** How far from a wheel's centre the ground is looked at (`contact`), m. */
+const PATCH_REACH = Math.hypot(TYRE.radius, Math.max(...Array.from(ACROSS, Math.abs))) + SLACK
 
 /** The ground under one tyre, in its wheel's plane (tyrePatch.ts): filled afresh for each wheel. */
 const groundP = new Float64Array(ANGLES * LINES)
@@ -128,8 +134,16 @@ export interface ChassisOptions {
   layout?: StateLayout
 }
 
+/**
+ * After a jolt every point looks again, once, and until `BRACED_FOR` steps later each allows for coming down this much faster than
+ * it does (`lookAgain`'s `spare`, 1 otherwise), m/s. So more jolts change nothing while they add up to less than that: a truck that
+ * knocks against a rock jolts at every step for a while, and looking all round at each (5,700 heights) cost up to 2 ms a step.
+ */
+const BRACED = 4
+const BRACED_FOR = 60
+
 /** Scalars in the state slice (after the arrays), in this order. */
-const SCALARS = ['handwheel', 'step', 'solidsAt', 'rescues', 'resets', 'tipped'] as const
+const SCALARS = ['handwheel', 'step', 'solidsAt', 'rescues', 'resets', 'tipped', 'bracedTo', 'shaken'] as const
 
 /**
  * The chassis. Typical use, each body step of `BODY_STEP`:
@@ -273,7 +287,10 @@ export class Chassis implements ChassisModule {
   private readonly sumFx = new Float64Array(WHEELS)
   private readonly sumFy = new Float64Array(WHEELS)
   private readonly subs = new Int32Array(WHEELS)
-  private solids: Solid[] = []
+  private readonly solids: Solid[] = []
+  /** Of each of `solids`: its footprint's circle (x, y, radius), its top, and 1 when it is a step (`nearStep`); not a wall's. */
+  private solidsBox = new Float64Array(64)
+  private solidsStep = new Uint8Array(64)
   private solidsFresh = false
   private readonly near: Solid[] = []
   /** Per solid in `near`: 1 when the tyres climb it as ground (no taller than `CHASSIS.tyreStep`), else 0. */
@@ -290,6 +307,27 @@ export class Chassis implements ChassisModule {
   /** For a wall in `near`: its stretch's box (x0, y0, x1, y1) grown by its reach in `solidPush`; a point outside it is never in. */
   private nearWall = new Float64Array(256)
   private readonly wallView: { shape: 'wall'; points: [number, number, number][]; height: number; thickness: number }[] = []
+  /** The steps within the reach of the wheel being worked on (`contact`), and how many. */
+  private nearSteps = new Int32Array(64)
+  private nearStepsN = 0
+  /**
+   * The points in bundles, for the solids: which one each point is in (contact points, then a bundle a wheel for the tyres' rings);
+   * what each bundle moves with, its middle (as `pointAt`) and the radius of the ball round its points, m. Beside the switchbacks
+   * a hundred posts and stones stand within reach of the truck's middle, and each of its 2,985 points was held against each of
+   * them every step: 1.9 ms a step, twice as long as the step itself lasts, so the physics fell behind and the game with it.
+   * A bundle that cannot reach a solid takes all its points with it, and nothing else changes: the same points meet the same
+   * solids in the same order, so the same truck, bit for bit.
+   */
+  private readonly bundleOf: Uint16Array
+  private readonly bundleBody: Uint8Array
+  private readonly bundleAt: Float64Array
+  private readonly bundleSize: Float64Array
+  /** Each bundle's middle in the world and its reach this step, and the solids (places in `near`) it can reach: in `nearOf`, from
+   *  `nearFirst[b]` to `nearFirst[b + 1]`. */
+  private readonly nearPlace: Float64Array
+  private readonly nearFirst: Int32Array
+  private nearOf = new Int32Array(1024)
+  private nearSome = new Int32Array(64)
   /** Axle forces along the frame's up axis (N) and torques about their own centre (N·m), summed each step. */
   private readonly axleForce = new Float64Array(AXLES)
   private readonly axleTorque = new Float64Array(AXLES)
@@ -451,6 +489,13 @@ export class Chassis implements ChassisModule {
       }
     }
     for (let r = 0; r < RING_N; r++, k++) this.pointBody[k] = Body.Ring
+    const bundles = bundled(this.pointBody, this.pointAt, n)
+    this.bundleOf = bundles.of
+    this.bundleBody = bundles.body
+    this.bundleAt = bundles.at
+    this.bundleSize = bundles.size
+    this.nearPlace = new Float64Array(4 * bundles.body.length)
+    this.nearFirst = new Int32Array(bundles.body.length + 1)
     this.pointLoad = new Float64Array(total)
     this.pointWorld = new Float64Array(3 * total)
     const most = total * 2
@@ -571,7 +616,7 @@ export class Chassis implements ChassisModule {
     this.patchState.fill(0); this.slipState.fill(0)
     this.nextLook.fill(0); this.touchKind.fill(0); this.stuckAt.fill(-2); this.stick.fill(0)
     this.faceStep.fill(-2)
-    this.scalars[5] = 0
+    this.scalars[5] = 0; this.scalars[6] = 0; this.scalars[7] = 0
     const c = Math.cos(heading), s = Math.sin(heading)
     // Where each wheel's centre should be: the ground under it (the truck level) plus the tyre's radius less its static deflection.
     const want = new Float64Array(WHEELS)
@@ -671,9 +716,12 @@ export class Chassis implements ChassisModule {
    * Call `prepareAxles` first.
    */
   private placePoint(k: number) {
-    const body = this.pointBody[k]
     const at = this.pointAt
-    let x = at[3 * k], y = at[3 * k + 1], z = at[3 * k + 2]
+    this.placeOn(this.pointBody[k], at[3 * k], at[3 * k + 1], at[3 * k + 2])
+  }
+
+  /** The same for a point of `body` at (x, y, z) on it (as `pointAt`). */
+  private placeOn(body: number, x: number, y: number, z: number) {
     let vx = 0, vy = 0
     if (body >= Body.Axle1 && body <= Body.Axle4) {
       const a = body - 1
@@ -759,6 +807,7 @@ export class Chassis implements ChassisModule {
       let pressed = 0
       const standing = uz > 0.1
       if (standing) {
+        this.stepsBy(cx, cy)
         for (let j = 0; j < ANGLES; j++) {
           const dx = SIN[j] * fx - COS[j] * ux
           const dy = SIN[j] * fy - COS[j] * uy
@@ -1047,7 +1096,14 @@ export class Chassis implements ChassisModule {
     // A jolt (a landing, a knock): the points left alone because they seemed far from the ground look again at once.
     const dv = Math.abs(this.vel[0] - v0) + Math.abs(this.vel[1] - v1) + Math.abs(this.vel[2] - v2)
     const dw = Math.abs(this.omega[0] - o0) + Math.abs(this.omega[1] - o1) + Math.abs(this.omega[2] - o2)
-    if (dv + 2.5 * dw + 0.25 * jolt > CONTACT.jolt) this.nextLook.fill(0)
+    // Braced (`BRACED`), they need not until the jolts since then add up to what they allowed for.
+    const shake = dv + 2.5 * dw + 0.25 * jolt
+    sc[7] += shake
+    if (shake > CONTACT.jolt && (sc[1] >= sc[6] || sc[7] > BRACED - 1)) {
+      this.nextLook.fill(0)
+      sc[6] = sc[1] + BRACED_FOR
+      sc[7] = 0
+    }
     for (let i = 0; i < WHEELS; i++) this.spin[i] += this.wheelSpeed[i] * h
     this.readAxles()
     for (let i = 0; i < WHEELS; i++) {
@@ -1238,8 +1294,10 @@ export class Chassis implements ChassisModule {
     let worstDepth = CONTACT.net
     let deepest = 0, deepGround = 0, deepSolid = 0
     this.pointLoad.fill(0)
-    for (let k = 0; k < this.nPoints; k++) {
-      if (this.nextLook[k] > step) continue
+    const nextLook = this.nextLook, points = this.nPoints
+    const spare = step < sc[6] ? BRACED : 1
+    for (let k = 0; k < points; k++) {
+      if (nextLook[k] > step) continue
       this.placePoint(k)
       const px = this.wp[0], py = this.wp[1], pz = this.wp[2]
       const wo = 3 * k
@@ -1250,7 +1308,7 @@ export class Chassis implements ChassisModule {
       if (pen > 0) {
         groundTouch(ground, px, py, pz, hp, this.pos[0], this.pos[1], this.touchKind[k])
         this.touchKind[k] = touch[4]
-        this.nextLook[k] = step + 1
+        nextLook[k] = step + 1
         if (n < most) {
           const body = this.pointBody[k]
           const sp = onFrameBody(body) ? spB : spA
@@ -1269,29 +1327,31 @@ export class Chassis implements ChassisModule {
           n++
         }
       } else {
-        this.nextLook[k] = step + lookAgain(ground, px, py, pz, hp, vx, vy, vz, h)
+        nextLook[k] = step + lookAgain(ground, px, py, pz, hp, vx, vy, vz, h, spare)
         this.touchKind[k] = 0
       }
     }
     // Solids: looked up round the truck every SOLIDS_EVERY steps, then those each point could reach.
     this.solidForce = 0
     if (!this.solidsFresh || step - sc[2] >= SOLIDS_EVERY) {
-      this.solids = ground.solidsNear(this.pos[0], this.pos[1], SOLIDS_REACH)
+      this.lookUpSolids(ground)
       sc[2] = step
       this.solidsFresh = true
     }
-    const near = this.solidsBy(this.solids, ground)
-    if (near.length) {
-      const all = this.nPoints + RING_N
+    const near = this.solidsBy()
+    if (near.length && this.reaching()) {
+      const all = points + RING_N
+      const first = this.nearFirst, of = this.nearOf, bundleOf = this.bundleOf
       for (let k = 0; k < all; k++) {
-        const ring = k >= this.nPoints
+        const start = first[bundleOf[k]], end = first[bundleOf[k] + 1]
+        if (start === end) continue
+        const ring = k >= points
         if (ring) this.placeRing((k - this.nPoints) >> 4, (k - this.nPoints) & 15)
         else this.placePoint(k)
         const px = this.wp[0], py = this.wp[1], pz = this.wp[2]
-        for (let s = 0; s < near.length; s++) {
+        for (let j = start; j < end; j++) {
           if (n >= most) break
-          // The tyres climb a step (in `contact`): their rings meet only what is taller.
-          if (ring && this.nearStep[s]) continue
+          const s = of[j]
           const solid = near[s]
           // Its footprint's circle: most points are far from most solids.
           const bo = 4 * s
@@ -1353,30 +1413,134 @@ export class Chassis implements ChassisModule {
     return n
   }
 
-  /** Whether (x, y, z) is inside one of this step's solids other than `not`. Overwrites `push`. */
-  /** The ground the tyres press on at (x, y): the ground, or the top of a step standing on it (`nearStep`). */
+  /**
+   * Which of `near` each bundle's points could be in this step: into `nearOf`, in `near`'s order, `nearFirst` saying where each
+   * bundle's start. False when none can be in any. A ring's bundle is given no steps: the tyres climb those (in `contact`), so
+   * their rings meet only what is taller.
+   */
+  private reaching(): boolean {
+    const at = this.bundleAt, body = this.bundleBody, size = this.bundleSize, place = this.nearPlace, all = body.length
+    const R = this.R, x0 = this.pos[0], y0 = this.pos[1]
+    // The truck's outline on the ground, along its heading and across it: from the bundles, so nothing of it is outside.
+    const el = length2(R[2], R[5])
+    const ex = el > 1e-6 ? R[2] / el : 1, ey = el > 1e-6 ? R[5] / el : 0
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity, low = Infinity
+    for (let b = 0; b < all; b++) {
+      const o = 4 * b, on = body[b]
+      let r = size[b] + SLACK
+      if (on === Body.Ring) {
+        const w = 3 * (b - (all - WHEELS))
+        place[o] = this.wheelCentre[w]; place[o + 1] = this.wheelCentre[w + 1]; place[o + 2] = this.wheelCentre[w + 2]
+      } else {
+        const x = at[3 * b]
+        // A beam's points go up and down by the seats' travel at both its ends, so its bundle stretches with them.
+        if (on === Body.BeamL || on === Body.BeamR) {
+          const s2 = this.sinRoll[2], s3 = this.sinRoll[3]
+          r += r * (Math.max(Math.abs(s2), Math.abs(s3)) + (Math.abs(this.heave[2] - this.heave[3]) + (Math.abs(x) + r) * Math.abs(s2 - s3)) / (AXLE.z[2] - AXLE.z[3]))
+        }
+        this.placeOn(on, x, at[3 * b + 1], at[3 * b + 2])
+        place[o] = this.wp[0]; place[o + 1] = this.wp[1]; place[o + 2] = this.wp[2]
+      }
+      place[o + 3] = r
+      const dx = place[o] - x0, dy = place[o + 1] - y0
+      const a = dx * ex + dy * ey, c = dy * ex - dx * ey
+      if (a - r < a0) a0 = a - r
+      if (a + r > a1) a1 = a + r
+      if (c - r < b0) b0 = c - r
+      if (c + r > b1) b1 = c + r
+      if (place[o + 2] - r < low) low = place[o + 2] - r
+    }
+    // Those the outline reaches at all: beside a road, mostly none.
+    const box = this.nearBox, count = this.near.length
+    if (this.nearSome.length < count) this.nearSome = new Int32Array(2 * count)
+    const some = this.nearSome
+    let m = 0
+    for (let s = 0; s < count; s++) {
+      const o = 4 * s, r = box[o + 2]
+      // (A wall's radius and top are infinite: its box is looked at below.)
+      if (r !== Infinity) {
+        const dx = box[o] - x0, dy = box[o + 1] - y0
+        const a = dx * ex + dy * ey, c = dy * ex - dx * ey
+        if (a + r < a0 || a - r > a1 || c + r < b0 || c - r > b1 || low > box[o + 3]) continue
+      }
+      some[m++] = s
+    }
+    if (m === 0) return false
+    if (this.nearOf.length < m * all) this.nearOf = new Int32Array(2 * m * all)
+    const of = this.nearOf, first = this.nearFirst
+    let n = 0
+    for (let b = 0; b < all; b++) {
+      first[b] = n
+      const o = 4 * b, x = place[o], y = place[o + 1], z = place[o + 2], r = place[o + 3], ring = body[b] === Body.Ring
+      for (let i = 0; i < m; i++) {
+        const s = some[i], w = 4 * s
+        if (ring && this.nearStep[s]) continue
+        if (box[w + 2] === Infinity) {
+          if (x + r < this.nearWall[w] || y + r < this.nearWall[w + 1] || x - r > this.nearWall[w + 2] || y - r > this.nearWall[w + 3]) continue
+        } else if (length2(x - box[w], y - box[w + 1]) > box[w + 2] + r || z - r > box[w + 3]) continue
+        of[n++] = s
+      }
+    }
+    first[all] = n
+    return n > 0
+  }
+
+  /** The steps within the reach of the wheel whose centre is at (x, y), into `nearSteps` for `tyreGround`. */
+  private stepsBy(x: number, y: number) {
+    this.nearStepsN = 0
+    if (this.steps === 0) return
+    const count = this.near.length, box = this.nearBox
+    if (this.nearSteps.length < count) this.nearSteps = new Int32Array(2 * count)
+    for (let s = 0; s < count; s++) {
+      if (!this.nearStep[s] || length2(x - box[4 * s], y - box[4 * s + 1]) > box[4 * s + 2] + PATCH_REACH) continue
+      this.nearSteps[this.nearStepsN++] = s
+    }
+  }
+
+  /** The ground the tyres press on at (x, y): the ground, or the top of a step standing on it (`stepsBy`, for this wheel). */
   private tyreGround(ground: Ground, x: number, y: number): number {
     let h = ground.height(x, y)
-    if (this.steps === 0) return h
-    const near = this.near
-    for (let s = 0; s < near.length; s++) {
-      if (!this.nearStep[s]) continue
-      const o = 4 * s
+    for (let j = 0; j < this.nearStepsN; j++) {
+      const s = this.nearSteps[j], o = 4 * s
       if (length2(x - this.nearBox[o], y - this.nearBox[o + 1]) > this.nearBox[o + 2]) continue
-      const t = stepTop(near[s], x, y)
+      const t = stepTop(this.near[s], x, y)
       if (t > h) h = t
     }
     return h
   }
 
+  /** Whether (x, y, z) is inside one of this step's solids other than `not`. Overwrites `push`. */
   private inOther(not: Solid, x: number, y: number, z: number): boolean {
     for (const s of this.near) if (s !== not && solidPush(s, x, y, z, this.pos[0], this.pos[1])) return true
     return false
   }
 
+  /** Looks up the solids round the truck, into `solids` (a copy: the ground's own list is used again by whoever asks next), with
+   *  what `solidsBy` needs of each: none of it changes while they stand. */
+  private lookUpSolids(ground: Ground) {
+    const solids = this.solids
+    const found = ground.solidsNear(this.pos[0], this.pos[1], SOLIDS_REACH)
+    const count = solids.length = found.length
+    if (this.solidsBox.length < 4 * count) this.solidsBox = new Float64Array(8 * count)
+    if (this.solidsStep.length < count) this.solidsStep = new Uint8Array(2 * count)
+    const box = this.solidsBox
+    for (let i = 0; i < count; i++) {
+      const s = solids[i] = found[i], o = 4 * i
+      this.solidsStep[i] = 0
+      if (s.shape === 'wall') continue
+      if (s.shape === 'cylinder') { box[o] = s.x; box[o + 1] = s.y; box[o + 2] = s.radius; box[o + 3] = s.z1 }
+      else if (s.shape === 'hull') { box[o] = s.x; box[o + 1] = s.y; box[o + 2] = s.r; box[o + 3] = s.z1 }
+      else if (s.shape === 'ellipsoid') { box[o] = s.centre[0]; box[o + 1] = s.centre[1]; box[o + 2] = Math.max(s.radii[0], s.radii[1]); box[o + 3] = s.centre[2] + s.radii[2] }
+      else { box[o] = s.centre[0]; box[o + 1] = s.centre[1]; box[o + 2] = 0.5 * Math.hypot(s.size[0], s.size[1]); box[o + 3] = s.centre[2] + s.size[2] / 2 }
+      // A stump, stone or block no taller than the step stands to the tyres as ground to climb (the body and axles still meet it).
+      this.solidsStep[i] = box[o + 3] - ground.height(box[o], box[o + 1]) < CHASSIS.tyreStep ? 1 : 0
+    }
+  }
+
   /** Of `solids`, those that could reach the truck (no point of it is more than 5 m from its centre of mass), into `near`, with
    *  each one's footprint circle (x, y, radius + 5 cm) and top in `nearBox`. */
-  private solidsBy(solids: Solid[], ground: Ground): Solid[] {
+  private solidsBy(): Solid[] {
+    const solids = this.solids
     const near = this.near
     near.length = 0
     this.nearUse.length = 0
@@ -1386,18 +1550,14 @@ export class Chassis implements ChassisModule {
     if (this.nearStep.length < solids.length) this.nearStep = new Uint8Array(solids.length * 2)
     if (this.nearFrom.length < solids.length) this.nearFrom = new Int32Array(solids.length * 2)
     if (this.nearWall.length < 4 * solids.length) this.nearWall = new Float64Array(8 * solids.length)
-    const cx = this.pos[0], cy = this.pos[1]
-    for (const s of solids) {
-      let x: number, y: number, r: number, top: number
-      if (s.shape === 'cylinder') { x = s.x; y = s.y; r = s.radius; top = s.z1 }
-      else if (s.shape === 'ellipsoid') { x = s.centre[0]; y = s.centre[1]; r = Math.max(s.radii[0], s.radii[1]); top = s.centre[2] + s.radii[2] }
-      else if (s.shape === 'box') { x = s.centre[0]; y = s.centre[1]; r = 0.5 * Math.hypot(s.size[0], s.size[1]); top = s.centre[2] + s.size[2] / 2 }
-      else if (s.shape === 'hull') { x = s.x; y = s.y; r = s.r; top = s.z1 }
-      else {
+    const cx = this.pos[0], cy = this.pos[1], at = this.solidsBox
+    for (let k = 0; k < solids.length; k++) {
+      const s = solids[k]
+      if (s.shape === 'wall') {
         // A wall: the circle round its points.
-        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z1 = -Infinity
-        for (const p of s.points) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); z1 = Math.max(z1, p[2]) }
-        x = (x0 + x1) / 2; y = (y0 + y1) / 2; r = 0.5 * Math.hypot(x1 - x0, y1 - y0) + s.thickness; top = z1 + s.height
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity
+        for (const p of s.points) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) }
+        const x = (x0 + x1) / 2, y = (y0 + y1) / 2, r = 0.5 * Math.hypot(x1 - x0, y1 - y0) + s.thickness
         // The way-keeping key is the wall's first point, as the car's.
         if (length2(x - cx, y - cy) > r + 5.2) continue
         // The segments that can reach the truck: within its 5.2 m and the wall's own reach in `solidPush`.
@@ -1435,16 +1595,16 @@ export class Chassis implements ChassisModule {
         box[o] = s.points[0][0]; box[o + 1] = s.points[0][1]; box[o + 2] = Infinity; box[o + 3] = Infinity
         continue
       }
+      const x = at[4 * k], y = at[4 * k + 1], r = at[4 * k + 2]
       if (length2(x - cx, y - cy) > r + 5.2) continue
       const o = 4 * near.length
-      // A stump, stone or block no taller than the step stands to the tyres as ground to climb (the body and axles still meet it).
-      const step = top - ground.height(x, y) < CHASSIS.tyreStep ? 1 : 0
+      const step = this.solidsStep[k]
       this.nearStep[near.length] = step
       this.nearFrom[near.length] = 0
       this.steps += step
       near.push(s)
       this.nearUse.push(s)
-      box[o] = x; box[o + 1] = y; box[o + 2] = r + 0.05; box[o + 3] = top + 0.05
+      box[o] = x; box[o + 1] = y; box[o + 2] = r + 0.05; box[o + 3] = at[4 * k + 3] + 0.05
     }
     return near
   }
@@ -1590,6 +1750,37 @@ export class Chassis implements ChassisModule {
     this.stuckAt.fill(-2)
     this.solidsFresh = false
   }
+}
+
+/** The first `n` points in bundles (chassis `bundleOf`): those of one body in one cube of `BUNDLE` m; then a bundle a wheel for the
+ *  tyres' rings, their middles the wheels' centres. */
+function bundled(body: Uint8Array, at: Float64Array, n: number) {
+  const cells = new Map<string, number[]>()
+  for (let k = 0; k < n; k++) {
+    const cell = `${body[k]} ${Math.floor(at[3 * k] / BUNDLE)} ${Math.floor(at[3 * k + 1] / BUNDLE)} ${Math.floor(at[3 * k + 2] / BUNDLE)}`
+    const points = cells.get(cell)
+    if (points) points.push(k)
+    else cells.set(cell, [k])
+  }
+  const all = cells.size + WHEELS
+  const out = { of: new Uint16Array(body.length), body: new Uint8Array(all).fill(Body.Ring), at: new Float64Array(3 * all), size: new Float64Array(all) }
+  let b = 0
+  for (const points of cells.values()) {
+    out.body[b] = body[points[0]]
+    for (let i = 0; i < 3; i++) {
+      let lo = Infinity, hi = -Infinity
+      for (const k of points) { lo = Math.min(lo, at[3 * k + i]); hi = Math.max(hi, at[3 * k + i]) }
+      out.at[3 * b + i] = (lo + hi) / 2
+    }
+    for (const k of points) {
+      out.of[k] = b
+      out.size[b] = Math.max(out.size[b], length3(at[3 * k] - out.at[3 * b], at[3 * k + 1] - out.at[3 * b + 1], at[3 * k + 2] - out.at[3 * b + 2]))
+    }
+    b++
+  }
+  for (let r = 0; r < RING_N; r++) out.of[n + r] = b + (r >> 4)
+  for (let i = 0; i < WHEELS; i++) out.size[b + i] = length2(TYRE.radius, TYRE.width / 2)
+  return out
 }
 
 /** The top of a solid at (x, y), or −∞ off it: a cylinder's and a box's flat tops, a boulder's dome. */

@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { Icon, useKeys } from '@openteardown/core/controls'
+import IslandCover, { failureOf, useOpened } from '@openteardown/drive/ui/IslandCover.tsx'
 import { useDrive } from '../sim/driveStore.ts'
 import { ACTIONS } from './driveActions.ts'
 import ModeCard from './ModeCard.tsx'
@@ -45,12 +46,16 @@ export default function DriveControls() {
   const menu = useDrive((s) => s.menu)
   const askMode = useDrive((s) => s.askMode)
   const [help, setHelp] = useState(false)
-  const failed = world.state === 'missing' || world.state === 'error' ? world.message : sim.state === 'error' ? sim.message : ''
-  const busy = !failed && (world.state === 'loading' || sim.state === 'loading')
+  const failed = failureOf(world, sim)
+  // Until the island and the physics are in there is nothing to drive: the cover says how far it is, and the first question can be answered.
+  const opened = useOpened(world, sim)
+  const cover = <IslandCover key="cover" opened={opened} world={world} sim={sim} drive={useDrive} />
+  const question = askMode && !failed && <ModeCard key="question" />
+  if (!opened) return <>{cover}{question}</>
 
   return (
     <>
-      {busy && <span className="tk-busy" role="status" aria-label="Loading" title="Loading" />}
+      {cover}
       <TruckBar touch={touch} compact={compact} keys={touch ? undefined : keys} />
       <div className="tk-messages" aria-live="polite">
         {failed && <p className="warn">{failed}</p>}
@@ -62,7 +67,7 @@ export default function DriveControls() {
       <TruckPerformance />
       {replay && <ReplayBar />}
       {touch ? !replay && <TouchDrive help={help} onHelp={setHelp} /> : <DesktopDrive rangeKey={keys.name('range')} splitKey={keys.name('split')} />}
-      {askMode && !failed && <ModeCard />}
+      {question}
       {menu && <TruckSettings keys={keys} touch={touch} onHelp={touch ? () => { td().setMenu(null); setHelp(true) } : undefined} />}
     </>
   )

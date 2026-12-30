@@ -61,7 +61,7 @@ export const suspensionView = benchView<SuspensionLook>({
 export const lightsView = benchView<LightsLook>({
   look: 'all',
   options: { ...base, night: true },
-  setup: (o) => ({ assist: Assist.helped, gear: 0, parked: true, guards: o.guards }),
+  setup: (o) => ({ assist: Assist.helped, gear: 0, parked: true, guards: o.guards, lampsOnly: true }),
 })
 
 // Where a script can reach them (docs/views/views.mjs takes the views' pictures and drives them).

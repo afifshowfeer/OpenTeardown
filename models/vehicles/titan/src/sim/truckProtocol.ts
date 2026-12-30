@@ -18,10 +18,14 @@ export const CONTROLS_AT = HEAD.size
 export const SOUNDS_AT = CONTROLS_AT + CONTROL_KEYS.length
 export const FRAME_AT = SOUNDS_AT + SOUND_KEYS.length
 
-/** What the page may ask, in order with the frames. Both put the truck somewhere new: the page waits for the frame after. */
+/**
+ * What the page may ask, in order with the frames. `build` and `reset` put the truck somewhere new: the page waits for the frame
+ * after. `goOn` hands over a truck the page has driven until now (its snapshot): it goes on from there as if nothing had happened.
+ */
 export type TruckCommand =
   | { c: 'build'; options: TruckOptions }
   | { c: 'reset'; x: number; y: number; heading: number; o: StartOptions }
+  | { c: 'goOn'; state: Float64Array }
 
 /** Page to worker. */
 export type ToWorker =

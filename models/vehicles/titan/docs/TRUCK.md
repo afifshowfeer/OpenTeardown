@@ -1193,7 +1193,7 @@ splitter never went in); starts half on a bank (the truck set down into the grou
   metre" with the truck's 14.2 t); **solid**, the truck's own: a point more than 0.3 m inside a solid for 50 ms, counted apart
   from falls (it is not what the truck stands on).
 - The Automatic selector, on the same lever: forward or back anywhere but the gate's left is drive; left forward is reverse; left back
-  is drive held in low range (L); the neutral rail is neutral; + and − on `autoShift`.
+  is drive held in low range (L); the neutral rail is neutral; + and − on `autoShift`, and + in neutral is D.
 
 **Other decisions.**
 - `housingTorque` (each axle housing's torque about its own axis) is **not** added: the chassis puts each tyre's force on the frame at
@@ -1783,7 +1783,13 @@ on car, yard, town, rocks and straight; bonnet, driver, orbit and trackside on y
 assists left them; the contact solver's arrays and the solids near it stay in the worker), read two frames behind as the car's is.
 The replay is recorded on the page from the frames as read. The test drive runs the truck in the worker where there are workers,
 on the page with `?truckWorker=0` or if the worker fails or is quiet 3 s (*provisional*). The page's driver reads the page's truck,
-two frames old (*provisional*; the assists that work the clutch and lever run in the worker, inside the steps).
+two frames old (*provisional*; the assists that work the clutch and lever run in the worker, inside the steps). Since 2026-12-29 a
+worker that falls behind gets a frame's steps along with the next, and a closed drive's worker stops after a minute, both as the car's
+(aster-a1 `docs/TEST_DRIVE.md`, Where the physics run); the next opening then builds a new truck at the place last chosen.
+After a worker went quiet (not after one that failed), a new one is tried once, after 10 s of driving on the page: it takes the truck
+over as it stands (`goOn` in `truckProtocol.ts`: the whole state, so nothing jumps, and the replay runs on across the change).
+Physics on the page (the test drive's, its replays', the working views') are held to 8 ms of a frame as the car's are: the truck slows down, not the picture
+(before, a step dearer than its own millisecond, as against a rock on a slower computer, ended at a few frames a second).
 `tests/truckWorker.test.ts`: an island drive (hill climb on Automatic, the rock crawl on Helped, a new truck with full ballast on the
 long straight, the key off and on) the same to the last digit on the page, in the core and in a worker thread, frame by frame;
 the page's truck reads as the worker's in every field outside the working arrays; the replay recorded from the worker's frames

@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Object3D, Quaternion, Vector3 } from 'three'
+import { Euler, Group, Object3D, Quaternion, Vector3 } from 'three'
 import { flatGround } from '@openteardown/drive/world/ground.ts'
 import { TruckPoser } from '../src/scene/truckPose.ts'
 import { BODY_STEP } from '../src/sim/contracts.ts'
@@ -140,6 +140,35 @@ test('the steering wheel turns about its column, to the left for left', () => {
     m.pose(s, PLACES[0])
     assert.ok(at(m.root, 'SteeringWheel').distanceTo(centre) < 1e-6)
   }
+})
+
+test('a part the viewer had jumped out of its assembly goes home as a view takes the truck, and drives there', () => {
+  const root = sceneOf(file.gltf), parts = ['SteeringWheel', 'Beam_L', 'Door_L'].map((name) => node(root, name))
+  const homes = parts.map((o) => (o.userData.home = o.position.clone()) as Vector3)
+  for (const o of parts) o.position.add(new Vector3(0.4, -0.1, 0.12))
+  const poser = new TruckPoser(root), truck = new Truck()
+  truck.reset(flatGround(0), 0, 2, 0, { gear: 0, running: true, parked: true })
+  poser.pose(truck, 0, 0)
+  parts.forEach((o, i) => assert.ok(o.position.distanceTo(homes[i]) < 0.01, `${o.name} stands ${o.position.distanceTo(homes[i])} m off`))
+  poser.dispose()
+  parts.forEach((o, i) => assert.ok(o.position.distanceTo(homes[i]) < 1e-9, `${o.name} is left ${o.position.distanceTo(homes[i])} m off`))
+})
+
+test('on a slope every part stands in the truck as it does on the level: a link is not turned about its length', () => {
+  const { root, pose } = posed(), tilt = new Group()
+  tilt.add(root)
+  const places = () => {
+    pose(0.4, PLACES[7])
+    const all = new Map<string, number[]>()
+    root.traverse((o) => { if (o.name) all.set(o.name, o.matrix.toArray()) })
+    return all
+  }
+  const level = places()
+  tilt.quaternion.setFromEuler(new Euler(0.35, 0, 0.25))
+  tilt.position.set(0.1, 0.2, 0)
+  tilt.updateMatrixWorld(true)
+  const off = [...places()].filter(([name, m]) => m.some((x, i) => Math.abs(x - level.get(name)![i]) > 1e-5)).map(([name]) => name)
+  assert.deepEqual(off, [])
 })
 
 test("the model's joints are spec.ts LINKAGE's", () => {

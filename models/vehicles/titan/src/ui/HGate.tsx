@@ -22,12 +22,17 @@ function useSource(source?: LeverSource) {
   return { assist: source ? source.assist : driveAssist, src: ref }
 }
 
+/** The gate's words: what it is, the gear that is in, and how it is worked. */
+const gateWords = (auto: boolean, gear: string) =>
+  auto ? `Selector, in ${gear}. Drag the knob to D, N, R or L` : `Gear lever, in ${gear}. Drag the knob into a slot`
+
 /**
  * The gear lever's gate on the screen (TRUCK.md phase 9 step 2): six slots in an H, R and L on the left, 1 and 2 in the
  * middle, 3 and 4 on the right, which read 5 to 8 as soon as the range switch is up (TRUCK_REVAMP.md 4.3). The thumb (or the
  * mouse) drags the knob: the hand pulls the lever where it is put and shifter.ts moves it as far as the gate and the collars
  * let it, so the knob drawn is the lever itself; on it, the gear that is in. The range switch and splitter button are beside
- * the gate (`RangeSplit`). At Automatic the gate is the selector: D forward, R reverse, L low held, N the middle.
+ * the gate (`RangeSplit`). At Automatic the gate is the selector: D forward, R reverse, L low held, N the middle. A screen reader
+ * gets its name with the gear in it, not a slider to set: + and − and the drive's keys change gear.
  */
 export default function HGate({ size = 'normal', source }: { size?: 'normal' | 'large'; source?: LeverSource }) {
   const { assist, src } = useSource(source)
@@ -39,7 +44,7 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
 
   // The knob follows the lever, and the numbers the range switch, every frame.
   useEffect(() => {
-    let raf = 0
+    let raf = 0, shown = ''
     const numbers = [...gate.current!.querySelectorAll<SVGTextElement>('[data-main]')]
     const frame = () => {
       raf = requestAnimationFrame(frame)
@@ -52,9 +57,10 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
       k.style.top = `${50 - y * 36}%`
       const box = t.gearbox
       const gear = gearName(gearNumber(box.main.engaged ? box.main.gear : 0, box.range.actual, box.split.actual))
-      if (k.textContent !== gear) {
+      if (shown !== gear) {
+        shown = gear
         k.textContent = gear
-        gate.current!.setAttribute('aria-valuetext', gear)
+        gate.current!.setAttribute('aria-label', gateWords(auto, gear))
       }
       const range = src.current.driver()?.sw.range ?? 0
       for (const n of numbers) {
@@ -82,9 +88,8 @@ export default function HGate({ size = 'normal', source }: { size?: 'normal' | '
     <div
       ref={gate}
       className={`tk-gate ${size}${auto ? ' auto' : ''}`}
-      role="slider"
-      aria-label={auto ? 'Selector: drag the knob to D, N, R or L' : 'Gear lever: drag the knob into a slot'}
-      aria-valuetext="N"
+      role="group"
+      aria-label={gateWords(auto, 'N')}
       onPointerDown={(e) => {
         if (e.button !== 0) return
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -170,10 +175,9 @@ export function PlusMinus({ source }: { source?: LeverSource } = {}) {
     const t = src.current.truck()
     if (t) src.current.driver()?.shift(dir, t)
   }
-  return (
-    <div className="tk-plusminus" role="group" aria-label="Gear up or down">
-      <button aria-label="Gear up" onPointerDown={(e) => { e.preventDefault(); shift(1) }}>+</button>
-      <button aria-label="Gear down" onPointerDown={(e) => { e.preventDefault(); shift(-1) }}>−</button>
-    </div>
+  // Pressed as the thumb lands, as Range and Split; a key on the button clicks (detail 0).
+  const button = (dir: 1 | -1, name: string, sign: string) => (
+    <button aria-label={name} onPointerDown={(e) => { if (e.button === 0) { e.preventDefault(); shift(dir) } }} onClick={(e) => { if (e.detail === 0) shift(dir) }}>{sign}</button>
   )
+  return <div className="tk-plusminus" role="group" aria-label="Gear up or down">{button(1, 'Gear up', '+')}{button(-1, 'Gear down', '−')}</div>
 }

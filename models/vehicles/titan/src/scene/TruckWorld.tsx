@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import World, { type Follow } from '../../../aster-a1/src/scene/World.tsx'
 import { carBody } from '../../../aster-a1/src/scene/headlampBeam.ts'
@@ -6,7 +6,8 @@ import { dusk } from '../../../aster-a1/src/scene/worldNight.ts'
 import { useTestDrive } from '../../../aster-a1/src/sim/testDriveStore.ts'
 import { currentTruck, useDrive } from '../sim/driveStore.ts'
 import { truckLamps } from './truckLamps.ts'
-import { truckBody, truckNight } from './truckNight.ts'
+import { truckBody, truckNight, truckShown } from './truckNight.ts'
+import { TruckShadow } from './truckShadow.ts'
 
 /**
  * The island for the truck's test drive: the world drawing (aster-a1 src/scene/World.tsx) round the truck as a
@@ -37,5 +38,18 @@ export default function TruckWorld() {
     truckNight.amount = dusk.amount
     truckNight.boost = dusk.lamps
   }, -600)
+  // The truck's shadow, once the truck is posed (TruckRig's frame, -500). Made anew with the model (its insides come with a camera).
+  const shadow = useRef<TruckShadow | null>(null)
+  const drop = () => {
+    shadow.current?.dispose()
+    shadow.current = null
+  }
+  useEffect(() => drop, [])
+  useFrame(() => {
+    const { root, pose } = truckShown
+    if (shadow.current && shadow.current.root !== root) drop()
+    if (root && pose) shadow.current ??= new TruckShadow(root, pose)
+    shadow.current?.update(useDrive.getState().xray)
+  }, -450)
   return <World vehicle={truckVehicle} />
 }

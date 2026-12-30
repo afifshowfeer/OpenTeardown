@@ -310,7 +310,7 @@ function Help({ assist, touch }: { assist: number; touch: boolean }) {
         no clutch. A switch pulses while the gearbox has yet to follow. 3H is third, high half.</p>
       <ol>
         <li>It starts parked on its spring brakes: {touch ? 'tap (P) under the gate to release them' : <><kbd>Space</kbd> releases them</>}.</li>
-        {assist === Assist.automatic && <li>Automatic: the lever is the selector. {touch ? 'Drag the knob up to D' : <>Press <kbd>1</kbd> for drive</>}, then
+        {assist === Assist.automatic && <li>Automatic: the lever is the selector. {touch ? 'Tap + or drag the knob up to D' : <>Press <kbd>1</kbd> or <kbd>E</kbd> for drive</>}, then
           accelerate; {touch ? 'R' : <kbd>R</kbd>} reverses. + and − ask for one gear up or down.</li>}
         {assist === Assist.helped && <li>Helped: {touch ? 'tap +' : <>press <kbd>E</kbd> (+)</>} for a starting gear, then accelerate; the clutch
           lets in by itself. + and − step through the 18 gears; you may also move the lever and press Range and Split yourself.</li>}

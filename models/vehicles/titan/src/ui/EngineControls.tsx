@@ -66,8 +66,9 @@ export function EngineReadouts() {
   const e = r.engine, d = r.drive
   return (
     <div className="tk-readouts">
+      <h2>Engine</h2>
       <section>
-        <h3>Engine</h3>
+        <h3>Speed, torque and fuel</h3>
         <table className="tk-table">
           <tbody>
             <tr><th>Speed</th><td>{r0(r.rpm)} rpm</td><th>Boost</th><td>{e.boost.toFixed(2)} bar</td></tr>

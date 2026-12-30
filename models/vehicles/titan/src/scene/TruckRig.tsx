@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Quaternion, Vector3, type Object3D, type PerspectiveCamera } from 'three'
-import { useStore } from '@openteardown/core'
+import { frameStep, useStore } from '@openteardown/core'
 import type { RigProps } from '@openteardown/core/views'
 import { buzzOnce, engineBeat, stopEngineBeat } from '@openteardown/drive/ui/haptics.ts'
 import { currentDriver, currentGround, currentSounds, currentTruck, openFromUrl, tick, useDrive } from '../sim/driveStore.ts'
@@ -9,7 +9,7 @@ import { poseQuaternion } from '../sim/pose.ts'
 import { pollPad } from '../ui/driveActions.ts'
 import { useTouchPrefs } from '../ui/touchPrefs.ts'
 import { TruckGlare } from './truckGlare.ts'
-import { truckBody, truckNight } from './truckNight.ts'
+import { truckBody, truckNight, truckShown } from './truckNight.ts'
 import { TruckPoser } from './truckPose.ts'
 import { CabTouch, REACH } from './cabTouch.ts'
 import { chaseLag, placeCamera } from './driveCameras.ts'
@@ -55,10 +55,12 @@ export default function TruckRig({ root, pose }: RigProps) {
     if (import.meta.env.DEV) (globalThis as { __truckRoot?: unknown }).__truckRoot = root
     setPoser(p)
     const g = (glare.current = new TruckGlare(root, pose))
+    Object.assign(truckShown, { root, pose })
     chaseLag.heading = NaN
     chaseLag.yaw = 0
     return () => {
       setPoser(null)
+      Object.assign(truckShown, { root: null, pose: null })
       glare.current = null
       g.dispose()
       p.dispose()
@@ -164,7 +166,7 @@ export default function TruckRig({ root, pose }: RigProps) {
     if (!active || !poser) return
     // The viewer eases each part to its place by the frame's time, and the island's frame pacer can hand it one frame that
     // goes back (as it takes the loop over): the part is then left nowhere (NaN) and vanishes for good. Such a part goes
-    // home. (Provisional: the viewer's own easing wants clamping, a fix for packages/ once task 10 is merged.)
+    // home. (The pacer no longer hands such a frame over, and the viewer's easing refuses it: this is the last guard.)
     for (const o of placed) if (!Number.isFinite(o.position.x + o.position.y + o.position.z)) o.position.copy(o.userData.home as Vector3)
     pollPad()
     tick(delta)
@@ -182,11 +184,12 @@ export default function TruckRig({ root, pose }: RigProps) {
     b.set(q[1], q[2], q[3], q[0])
     pose.quaternion.copy(a.multiply(b))
     pose.position.set(0, 0, 0)
-    pose.updateMatrixWorld()
+    // Its own place alone: the poser works out the parts' when it has put them where they go.
+    pose.updateWorldMatrix(false, false)
     truckBody.copy(pose.matrixWorld)
     const s = useDrive.getState()
     poser.pose(t, dt, s.ballast)
-    placeCamera({ camera, root, pose, poser, state: s.camera, place: s.place, ground: currentGround(), dt: delta > 0 ? Math.min(0.1, delta) : 0 })
+    placeCamera({ camera, root, pose, poser, state: s.camera, place: s.place, ground: currentGround(), dt: frameStep(delta) })
     glare.current?.update(poser.levels, gl.domElement.height, (camera as PerspectiveCamera).fov, truckNight.amount, ch.guards)
     // What a phone lets the hands feel, not in a replay: a gear grinding or going in, and the engine's beat. Read before the
     // sound, which clears the events it has played.
