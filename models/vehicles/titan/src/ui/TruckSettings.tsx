@@ -8,7 +8,7 @@ import { ASSIST_HINTS, CAMERA_LABELS, currentDriver, DRIVING_CAMERAS, modeLock, 
 import { Assist, ASSIST_NAMES, ASSIST_ORDER } from '../sim/assists.ts'
 import { HEAD_SWITCH, headAt, LAMP } from '../sim/lamps.ts'
 import { REPLAY_SECONDS } from '../sim/driveRecord.ts'
-import { bindings, firstMoved, inputName, PAD_AXES, PAD_LABELS, PAD_PEDALS, PAD_PRESSES, type PadAction, type PadRaw, usePadBindings } from '../sim/padBindings.ts'
+import { bindings, firstMoved, inputName, leverStick, PAD_AXES, PAD_LABELS, PAD_PEDALS, PAD_PRESSES, type PadAction, type PadRaw, usePadBindings } from '../sim/padBindings.ts'
 import { firstPad } from './driveActions.ts'
 import { CAN_BUZZ, useTouchPrefs } from './touchPrefs.ts'
 import { runLap, useLap } from './truckLap.ts'
@@ -278,26 +278,32 @@ function PadPanel() {
     raf = requestAnimationFrame(look)
     return () => cancelAnimationFrame(raf)
   }, [waiting])
-  const row = (a: PadAction) => (
-    <div key={a}>
-      <dt>{PAD_LABELS[a]}</dt>
-      <dd>
-        <button className={waiting === a ? 'waiting' : ''} onClick={() => setWaiting(waiting === a ? null : a)}>
-          {waiting === a ? 'press or push…' : inputName(map[a])}
-        </button>
-        {map[a] && <button className="tk-unbind" aria-label={`No input for ${PAD_LABELS[a]}`} onClick={() => usePadBindings.getState().set(a, null)}>×</button>}
-      </dd>
-    </div>
+  const input = (a: PadAction) => (
+    <>
+      <button className={waiting === a ? 'waiting' : ''} aria-label={`${PAD_LABELS[a]}: ${waiting === a ? 'press or push' : inputName(map[a])}`} onClick={() => setWaiting(waiting === a ? null : a)}>
+        {waiting === a ? 'press or push…' : inputName(map[a])}
+      </button>
+      {map[a] && <button className="tk-unbind" aria-label={`No input for ${PAD_LABELS[a]}`} onClick={() => usePadBindings.getState().set(a, null)}>×</button>}
+    </>
   )
+  const row = (a: PadAction) => <div key={a}><dt>{PAD_LABELS[a]}</dt><dd>{input(a)}</dd></div>
   return (
+    <>
+    <Row label="Gear lever stick" hint="The knob on the screen follows this stick. If the steering is on it, the steering moves to the other one">
+      <Segmented label="Gear lever stick" value={leverStick(map)} onChange={(v) => usePadBindings.getState().setLeverStick(v)} options={[[0, 'Left'], [1, 'Right']]} />
+    </Row>
+    <Row label="Camera on the same stick" hint="Hold this button and the stick looks round until you let go; click it and the stick stays the camera’s until the next click">
+      <div className="td-menu-buttons">{input('stickCamera')}</div>
+    </Row>
     <div className="dock-keys tk-pad">
       <p>{connected ? 'A pad is connected.' : 'No pad found: connect one and press a button on it.'} Press a control's input, then the
         button, trigger or stick direction you want for it.</p>
       <dl>
-        {[...PAD_PEDALS, ...PAD_AXES, ...PAD_PRESSES].map(row)}
+        {[...PAD_PEDALS, ...PAD_AXES, ...PAD_PRESSES.filter((p) => p !== 'stickCamera')].map(row)}
       </dl>
       <button disabled={Object.keys(chosen).length === 0} onClick={() => usePadBindings.getState().reset()}>Reset to defaults</button>
     </div>
+    </>
   )
 }
 

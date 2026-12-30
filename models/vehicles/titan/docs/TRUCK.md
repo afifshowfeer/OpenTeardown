@@ -1355,7 +1355,7 @@ DriveReadouts), `styles.css`, `docs/drive/drive.mjs` (drives it in a headless Ch
 |---|---|
 | Accelerator / brake / clutch | RT / LT / LB |
 | Steering | left stick X |
-| Lever across / along the gate | right stick X / Y (pushed into a slot, the hand goes there once) |
+| Lever across / along the gate | right stick X / Y (the lever follows it, `src/sim/stickLever.ts`; either stick can be chosen) |
 | Gear up / down | d-pad up / down |
 | Neutral / range / splitter | X / Y / RB |
 | Engine brake stalk (a stage more, round) | B |
@@ -1363,6 +1363,7 @@ DriveReadouts), `styles.css`, `docs/drive/drive.mjs` (drives it in a headless Ch
 | Lock switch up / down | d-pad right / left |
 | Front drive / horn | L3 / R3 |
 | Camera / pause | View / Menu |
+| Lever's stick to the camera (hold, or click on and off) | not bound |
 | Stalk back, hand throttle, lamps, key, replay, reset | not bound |
 
 **Touch** (the two thumbs). Left thumb: the steering bar (slide; let go and it centres), with the clutch bar beside it at Real (slide

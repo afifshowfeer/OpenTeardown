@@ -168,7 +168,7 @@ export default function TruckRig({ root, pose }: RigProps) {
     // goes back (as it takes the loop over): the part is then left nowhere (NaN) and vanishes for good. Such a part goes
     // home. (The pacer no longer hands such a frame over, and the viewer's easing refuses it: this is the last guard.)
     for (const o of placed) if (!Number.isFinite(o.position.x + o.position.y + o.position.z)) o.position.copy(o.userData.home as Vector3)
-    pollPad()
+    pollPad(delta)
     tick(delta)
     const t = currentTruck()
     if (!t) return

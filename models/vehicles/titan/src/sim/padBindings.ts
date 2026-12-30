@@ -17,6 +17,7 @@ export type PadInput = { kind: 'button'; index: number } | { kind: 'axis'; index
 export const PAD_PEDALS = ['throttle', 'brake', 'clutch'] as const
 export const PAD_AXES = ['steer', 'leverX', 'leverY'] as const
 export const PAD_PRESSES = [
+  'stickCamera',
   'gearUp', 'gearDown', 'neutral', 'range', 'split', 'stalkDown', 'stalkUp', 'park', 'locksUp', 'locksDown', 'front',
   'handUp', 'handDown', 'horn', 'lamps', 'key', 'camera', 'pause', 'replay', 'recover',
 ] as const
@@ -28,6 +29,7 @@ export type PadAction = PadPedal | PadAxis | PadPress
 export const PAD_LABELS: Record<PadAction, string> = {
   throttle: 'Accelerator', brake: 'Brake', clutch: 'Clutch', steer: 'Steering (left is left)',
   leverX: 'Gear lever across the gate', leverY: 'Gear lever along a slot (forward is forward)',
+  stickCamera: 'Gear stick moves the camera (hold, or click on and off)',
   gearUp: 'Gear up (+)', gearDown: 'Gear down (−)', neutral: 'Lever to neutral', range: 'Range switch', split: 'Splitter button',
   stalkDown: 'Engine brake stalk: a stage more', stalkUp: 'Engine brake stalk: a stage less', park: 'Spring brake valve',
   locksUp: 'Lock switch: next position', locksDown: 'Lock switch: back a position', front: 'Front drive switch',
@@ -43,7 +45,7 @@ const a = (index: number, sign: 1 | -1 = 1): PadInput => ({ kind: 'axis', index,
 export const PAD_DEFAULTS: Record<PadAction, PadInput> = {
   throttle: b(7), brake: b(6), clutch: b(4),
   steer: a(0, -1), leverX: a(2, 1), leverY: a(3, -1),
-  gearUp: b(12), gearDown: b(13), neutral: b(2), range: b(3), split: b(5),
+  stickCamera: null, gearUp: b(12), gearDown: b(13), neutral: b(2), range: b(3), split: b(5),
   stalkDown: b(1), stalkUp: null, park: b(0), locksUp: b(15), locksDown: b(14), front: b(10),
   handUp: null, handDown: null, horn: b(11), lamps: null, key: null, camera: b(8), pause: b(9), replay: null, recover: null,
 }
@@ -51,6 +53,8 @@ export const PAD_DEFAULTS: Record<PadAction, PadInput> = {
 interface PadBindingsState {
   chosen: Partial<Record<PadAction, PadInput>>
   set: (action: PadAction, input: PadInput) => void
+  /** Gives the gear lever a whole stick (0 left, 1 right); what was on that stick, the steering say, goes to the other. */
+  setLeverStick: (stick: number) => void
   reset: () => void
 }
 
@@ -70,6 +74,16 @@ export const usePadBindings = create<PadBindingsState>()(
         chosen[action] = input
         return { chosen }
       }),
+      setLeverStick: (stick) => set((s) => {
+        const map = bindings(s.chosen), chosen = { ...s.chosen }
+        for (const k of Object.keys(PAD_DEFAULTS) as PadAction[]) {
+          const i = map[k]
+          if (k !== 'leverX' && k !== 'leverY' && i?.kind === 'axis' && i.index >> 1 === stick) chosen[k] = { ...i, index: i.index ^ 2 }
+        }
+        chosen.leverX = a(stick * 2, 1)
+        chosen.leverY = a(stick * 2 + 1, -1)
+        return { chosen }
+      }),
       reset: () => set({ chosen: {} }),
     }),
     { name: 'openteardown-titan-pad' },
@@ -82,6 +96,14 @@ export const same = (x: PadInput, y: PadInput) =>
 /** Every action's input with the user's choices applied. */
 export function bindings(chosen: Partial<Record<PadAction, PadInput>> = usePadBindings.getState().chosen): Record<PadAction, PadInput> {
   return { ...PAD_DEFAULTS, ...chosen }
+}
+
+/** The stick the gear lever is on: 0 left, 1 right, or −1 when it is not on one whole stick. */
+export function leverStick(map: Record<PadAction, PadInput>) {
+  const x = map.leverX, y = map.leverY
+  if (x?.kind !== 'axis' || y?.kind !== 'axis') return -1
+  for (const s of [0, 1]) if (x.index === s * 2 && y.index === s * 2 + 1) return s
+  return -1
 }
 
 export const inputName = (i: PadInput) =>
