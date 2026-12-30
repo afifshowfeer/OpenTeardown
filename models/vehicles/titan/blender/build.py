@@ -40,7 +40,7 @@ import cabshell  # noqa: E402  (the styled cab's shell, glass and trim)
 import wheel  # noqa: E402  (the tyre, rim, hub and drum the eight wheels share)
 import powertrain  # noqa: E402  (the V6, clutch and gearbox)
 import driveparts  # noqa: E402  (what is inside the transfer case, axles, hubs, brakes, steering box; the air system)
-from pack import pack  # noqa: E402  (makes the finished files smaller)
+from pack import compress, pack  # noqa: E402  (make the finished files smaller)
 
 BLENDER_DIR = Path(__file__).resolve().parent
 PACK = BLENDER_DIR.parent  # models/vehicles/titan
@@ -2237,11 +2237,12 @@ def write_glb(path, objects):
                               export_extras=True, export_morph=True, export_animations=False, use_selection=True)
     for o in objects:
         o.select_set(False)
-    return pack(path)
+    pack(path)
+    return compress(path)
 
 
 def export(render_previews=True):
-    """model.glb and insides.glb (Y up, extras and shape keys), outline.json, the previews."""
+    """model.glb and insides.glb (Y up, extras and shape keys, compressed: only that form is kept), outline.json, the previews."""
     for me in list(bpy.data.meshes):
         if me.users == 0:
             bpy.data.meshes.remove(me)  # meshes left behind by rebuilds

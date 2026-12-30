@@ -19,7 +19,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three'
-import { linear, WORLD_URL, type Atmosphere } from './worldData.ts'
+import { linear, worldUrl, type Atmosphere } from './worldData.ts'
 import { haze } from './worldAir.ts'
 import type { IslandMap } from './worldIsland.ts'
 import { replace } from './shaderPatch.ts'
@@ -105,7 +105,7 @@ color = ( color - ${pivot.toFixed(4)} ) * ${contrast.toFixed(4)} + ${pivot.toFix
 
 /** Loads the sky's picture. */
 export async function skyPicture(atmosphere: Atmosphere, half: boolean): Promise<Texture> {
-  const t = await new TextureLoader().loadAsync(WORLD_URL + (half ? atmosphere.sky.half : atmosphere.sky.file))
+  const t = await new TextureLoader().loadAsync(worldUrl(half ? atmosphere.sky.half : atmosphere.sky.file))
   t.colorSpace = NoColorSpace
   t.generateMipmaps = false
   t.minFilter = t.magFilter = LinearFilter

@@ -376,7 +376,7 @@ let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading:
       const { WORLD_URL } = await import('../scene/worldData.ts')
       const worker = new Worker(new URL('./carWorker.ts', import.meta.url), { type: 'module' })
       const link = await CarLink.open(worker as unknown as Port, g, { x, y, heading, load: useTestDrive.getState().carLoad, bugs: bugsRecorded() },
-        new URL(WORLD_URL, location.href).href)
+        new URL(WORLD_URL, document.baseURI).href)
       link.onBug = (rec, event, asked) => bugSink?.(rec, event, asked)
       link.onError = (message) => console.error('The physics worker stopped:', message)
       return link

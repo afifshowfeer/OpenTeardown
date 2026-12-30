@@ -437,7 +437,7 @@ async function openWorker() {
   const s = td()
   try {
     const w = new Worker(new URL('./truckWorker.ts', import.meta.url), { type: 'module' })
-    const l = await TruckLink.open(w as unknown as Port, { ballast: s.ballast, guards: s.guards, startCold: s.startCold }, new URL(WORLD_URL, globalThis.location?.href).href)
+    const l = await TruckLink.open(w as unknown as Port, { ballast: s.ballast, guards: s.guards, startCold: s.startCold }, new URL(WORLD_URL, globalThis.document?.baseURI).href)
     l.sink = { sounds, before: (t) => recording?.before(t), after: linkAfter }
     l.onError = (m) => console.warn(`The truck's physics worker failed (${m}): the truck runs on the page.`)
     link = l

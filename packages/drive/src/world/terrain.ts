@@ -27,6 +27,7 @@ import {
 } from './terrainRoads.ts'
 import { LOW, lowThingHeight, makeTop, solidHeight, topReach, type LowThing, type Top } from './lowThings.ts'
 import { gritTile, roughPatches } from './roughness.ts'
+import { worldFile } from './worldFiles.ts'
 import type { Feature, HeightHeader, RoadsJson, ScatterJson, SurfaceHeader, TerrainData } from './terrainTypes.ts'
 import { length2 } from './lengths.ts'
 
@@ -1232,7 +1233,7 @@ export function createTerrain(data: TerrainData): Terrain {
 
 /** Loads the world export over fetch (the browser): `base` is the export folder's URL. scatter.json is optional. */
 export async function loadTerrain(base: string, fetchFn: typeof fetch = fetch): Promise<Terrain> {
-  const url = (name: string) => (base.endsWith('/') ? base : base + '/') + name
+  const url = (name: string) => worldFile((base.endsWith('/') ? base : base + '/') + name)
   const json = async <T>(name: string): Promise<T> => {
     const r = await fetchFn(url(name))
     if (!r.ok) throw new Error(`${name}: ${r.status}`)

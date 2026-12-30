@@ -7,7 +7,7 @@
  * For each part the truck can strike with (the cab, frame, bumper, steps, tanks, engine and gearbox, mudguards, mirrors, the
  * axle housings and tie rods, the walking beams, the ballast), its triangles are sampled on a grid `CHASSIS.sampleSpacing`
  * apart and one point kept in each cell of that size for each way the surface faces (six ways): a shell of points on the
- * drawn surfaces, on the part itself to the float (tests/chassis.test.ts checks every one within 1 cm). Phase 8's outline
+ * drawn surfaces, on the part itself (tests/chassis.test.ts checks every one within 0.2 mm). Phase 8's outline
  * (outline.json, each part's furthest vertices) is added, so every part's extremes are there too. Parts inside the cab, the
  * gearbox's internals, lamps, links that move with the steering and the springs' leaves (which bend between frame and axle)
  * are left out. Wheels and tyres are not here: the tyres meet the ground by their contact patch (tyrePatch.ts) and solids by

@@ -136,7 +136,9 @@ export async function openChrome({ phone = false, chip = 'fast', uncapped = fals
 
 /** The roads of the island served on `site`, and `road@metres` turned into an address there, facing along the road. */
 export async function roadsOf(site) {
-  const r = (await (await fetch(`http://localhost:${site}/worlds/aster-a1/roads.json`)).json()).roads
+  // A built site has a hash in the file's name, which its sw.js lists; the dev server has neither.
+  const listed = (await (await fetch(`http://localhost:${site}/sw.js`)).text()).match(/worlds\/aster-a1\/roads\.[0-9a-f]{8}\.json/)
+  const r = (await (await fetch(`http://localhost:${site}/${listed?.[0] ?? 'worlds/aster-a1/roads.json'}`)).json()).roads
   return Array.isArray(r) ? r : Object.entries(r).map(([name, v]) => ({ name, ...v }))
 }
 export function addressOf(network, query) {

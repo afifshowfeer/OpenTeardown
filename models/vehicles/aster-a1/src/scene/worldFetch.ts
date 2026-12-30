@@ -2,7 +2,7 @@
  * One download per world file while the test drive opens: the drawing (World.tsx, worldData.loadJson) and the
  * physics (terrain.ts loadTerrain) both read some of the same files (scatter.json), and the dev server sends them
  * with `no-cache`, so two fetches would download twice. Each answer is kept for a short while and handed out as
- * clones. No 3D code: the store imports it.
+ * clones; a failure is not kept, so whoever asks again (a Retry button, say) asks the server. No 3D code: the store imports it.
  */
 
 /** How long an answer is kept for the other reader, ms. */
@@ -23,7 +23,8 @@ export const worldFetch: typeof fetch = async (input, init) => {
   }
   const response = fetch(input, init)
   cache.set(url, response)
-  setTimeout(() => cache.get(url) === response && cache.delete(url), KEEP_MS)
-  response.catch(() => cache.delete(url))
+  const drop = () => cache.get(url) === response && cache.delete(url)
+  setTimeout(drop, KEEP_MS)
+  response.then((r) => r.ok || drop(), drop)
   return (await response).clone()
 }

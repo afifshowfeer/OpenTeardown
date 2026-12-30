@@ -24,10 +24,13 @@ npm run build      # the static website, in apps/explorer/dist
 
 The built site is a Progressive Web App: a manifest (`apps/explorer/public/manifest.webmanifest`, icons in
 `public/icons/`) and a service worker (`apps/explorer/serviceWorker.js`, written into `dist/sw.js` by `pwa.ts` with
-the build's file list). It pre-caches the app (about 6 MB), caches the test drive's island (about 40 MB) the first
-time it opens, and then works offline. An **Install app** button appears in the header where the browser offers
-installing (Chrome, Edge, Android). On iPhone and iPad it shows how to do it from Safari's Share menu (Add to Home
-Screen). When a new version has downloaded, an **Update** button reloads into it.
+the build's file list). The first visit stores what the site needs to open (about 3 MB to download), then, once the
+page has been open for a while, the truck and the sounds (about 2 MB more). The test drive's island, about 50 MB in
+all and up to 30 MB of it before the first drive, is stored as it is used. What is stored works offline, and an
+update downloads only the files that changed; the build prints the sizes. An **Install app** button appears in the
+header where the browser offers installing (Chrome, Edge, Android). On iPhone and iPad it shows how to do it from
+Safari's Share menu (Add to Home Screen). When a version newer than the page has downloaded, an **Update** button
+reloads into it.
 
 Browsers only allow this over HTTPS (or on `localhost`): try it with `npm run build` then `npm run preview`. The dev
 server does not register the worker.

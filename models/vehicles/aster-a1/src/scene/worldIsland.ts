@@ -1,7 +1,7 @@
 import {
   LinearFilter, LinearMipmapLinearFilter, NoColorSpace, ShaderChunk, TextureLoader, Vector3, Vector4, type IUniform, type Texture,
 } from 'three'
-import { WORLD_URL, type WorldManifest } from './worldData.ts'
+import { worldUrl, type WorldManifest } from './worldData.ts'
 import { replace } from './shaderPatch.ts'
 import { beamLight } from './headlampBeam.ts'
 import type { ShadowBox } from './worldScatter.ts'
@@ -48,7 +48,7 @@ export class IslandMap {
     const at = manifest.island_map
     const files = [...(half ? [at.half, at.ground_half] : [at.file, at.ground]), manifest.cover_map.file]
     const [map, ground, cover] = await Promise.all(files.map(async (file) => {
-      const t = await new TextureLoader().loadAsync(WORLD_URL + file)
+      const t = await new TextureLoader().loadAsync(worldUrl(file))
       t.flipY = false
       t.colorSpace = NoColorSpace
       t.minFilter = LinearMipmapLinearFilter

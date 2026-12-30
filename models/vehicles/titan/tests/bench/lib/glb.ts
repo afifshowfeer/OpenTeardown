@@ -1,21 +1,81 @@
 /**
- * Reads the triangles of model.glb's meshes in the truck frame (Node only, no dependency): for blender/exportContacts.ts,
+ * Reads the triangles of model.glb's meshes in the truck frame (Node only): for blender/exportContacts.ts,
  * which samples the drawn parts' surfaces into the chassis's contact points, and for the test that every felt point lies on a
- * drawn part (drawn = felt). Plain glTF 2.0 as blender/build.py exports it: no Draco, float positions, any index width, node
- * transforms as TRS or matrices. Not for the physics step.
+ * drawn part (drawn = felt). glTF 2.0 as blender/build.py leaves it: Draco-compressed (or not yet), float positions, any index
+ * width, node transforms as TRS or matrices. Not for the physics step.
  */
 
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+
+/** The decoder of the site's compressed models (scripts/compress-model.mjs); it has no types of its own. */
+const draco = await createRequire(import.meta.url)('draco3dgltf').createDecoderModule()
 
 interface Node { name?: string; mesh?: number; children?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; matrix?: number[] }
 interface Accessor { bufferView?: number; byteOffset?: number; componentType: number; count: number; type: string }
 interface BufferView { byteOffset?: number; byteLength: number; byteStride?: number }
-interface Gltf {
+export interface Primitive {
+  attributes: Record<string, number>
+  indices?: number
+  mode?: number
+  extensions?: { KHR_draco_mesh_compression?: { bufferView: number; attributes: Record<string, number> } }
+}
+interface Buffers { accessors: Accessor[]; bufferViews: BufferView[] }
+interface Gltf extends Buffers {
   nodes: Node[]
   scenes: { nodes: number[] }[]
-  meshes: { name?: string; primitives: { attributes: Record<string, number>; indices?: number; mode?: number }[] }[]
-  accessors: Accessor[]
-  bufferViews: BufferView[]
+  meshes: { name?: string; primitives: Primitive[] }[]
+}
+
+/** A primitive's points (x, y, z each) and its triangles' corners among them, compressed or plain. `bin` is the file's binary part. */
+export function pointsOf(json: Buffers, bin: Buffer, p: Primitive): { positions: Float32Array; indices: Uint32Array } {
+  const compressed = p.extensions?.KHR_draco_mesh_compression
+  if (compressed) {
+    const { byteOffset = 0, byteLength } = json.bufferViews[compressed.bufferView]
+    return decode(bin.subarray(byteOffset, byteOffset + byteLength), compressed.attributes.POSITION)
+  }
+  const at = (a: Accessor) => {
+    const view = json.bufferViews[a.bufferView!]
+    return { start: (view.byteOffset ?? 0) + (a.byteOffset ?? 0), stride: view.byteStride ?? 12 }
+  }
+  const a = json.accessors[p.attributes.POSITION]
+  if (a.componentType !== 5126 || a.type !== 'VEC3') throw new Error('positions must be float VEC3')
+  const { start, stride } = at(a)
+  const positions = new Float32Array(a.count * 3)
+  for (let k = 0; k < a.count; k++) for (let c = 0; c < 3; c++) positions[3 * k + c] = bin.readFloatLE(start + k * stride + 4 * c)
+  if (p.indices === undefined) return { positions, indices: Uint32Array.from({ length: a.count }, (_, k) => k) }
+  const i = json.accessors[p.indices], from = at(i).start
+  const indices = new Uint32Array(i.count)
+  for (let k = 0; k < i.count; k++) {
+    indices[k] = i.componentType === 5125 ? bin.readUInt32LE(from + 4 * k) : i.componentType === 5123 ? bin.readUInt16LE(from + 2 * k) : bin.readUInt8(from + k)
+  }
+  return { positions, indices }
+}
+
+function decode(bytes: Buffer, position: number) {
+  const decoder = new draco.Decoder(), buffer = new draco.DecoderBuffer(), mesh = new draco.Mesh()
+  try {
+    buffer.Init(new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), bytes.byteLength)
+    const status = decoder.DecodeBufferToMesh(buffer, mesh)
+    if (!status.ok()) throw new Error(status.error_msg())
+    /** Copies `count` four-byte numbers out of the decoder's memory. */
+    const copy = <T>(count: number, fill: (at: number, bytes: number) => void, make: (memory: ArrayBuffer, at: number, count: number) => T): T => {
+      const at = draco._malloc(count * 4)
+      fill(at, count * 4)
+      const out = make(draco.HEAPF32.buffer, at, count)
+      draco._free(at)
+      return out
+    }
+    const attribute = decoder.GetAttributeByUniqueId(mesh, position)
+    return {
+      positions: copy(mesh.num_points() * 3, (at, size) => decoder.GetAttributeDataArrayForAllPoints(mesh, attribute, draco.DT_FLOAT32, size, at),
+        (memory, at, count) => new Float32Array(memory, at, count).slice()),
+      indices: copy(mesh.num_faces() * 3, (at, size) => decoder.GetTrianglesUInt32Array(mesh, size, at),
+        (memory, at, count) => new Uint32Array(memory, at, count).slice()),
+    }
+  } finally {
+    for (const thing of [mesh, buffer, decoder]) draco.destroy(thing)
+  }
 }
 
 /** One part's triangles, truck frame: 9 numbers a triangle (three corners). `group` is the moving body it rides on. */
@@ -63,30 +123,7 @@ export function readParts(path: string): PartMesh[] {
   if (buf.toString('utf8', 0, 4) !== 'glTF') throw new Error(`${path} is not a glb`)
   const jsonLength = buf.readUInt32LE(12)
   const json = JSON.parse(buf.toString('utf8', 20, 20 + jsonLength)) as Gltf
-  const binStart = 20 + jsonLength + 8
-  const view = (a: Accessor) => {
-    const bv = json.bufferViews[a.bufferView ?? 0]
-    return { start: binStart + (bv.byteOffset ?? 0) + (a.byteOffset ?? 0), stride: bv.byteStride }
-  }
-  const positions = (i: number) => {
-    const a = json.accessors[i]
-    if (a.componentType !== 5126 || a.type !== 'VEC3') throw new Error('positions must be float VEC3')
-    const { start, stride } = view(a)
-    const step = stride ?? 12
-    const out = new Float64Array(a.count * 3)
-    for (let k = 0; k < a.count; k++) for (let c = 0; c < 3; c++) out[3 * k + c] = buf.readFloatLE(start + k * step + 4 * c)
-    return out
-  }
-  const indices = (i: number | undefined, count: number) => {
-    if (i === undefined) return Uint32Array.from({ length: count }, (_, k) => k)
-    const a = json.accessors[i]
-    const { start } = view(a)
-    const out = new Uint32Array(a.count)
-    for (let k = 0; k < a.count; k++) {
-      out[k] = a.componentType === 5125 ? buf.readUInt32LE(start + 4 * k) : a.componentType === 5123 ? buf.readUInt16LE(start + 2 * k) : buf.readUInt8(start + k)
-    }
-    return out
-  }
+  const bin = buf.subarray(20 + jsonLength + 8)
   const parts: PartMesh[] = []
   const visit = (index: number, parent: Mat, body: string) => {
     const n = json.nodes[index]
@@ -97,8 +134,7 @@ export function readParts(path: string): PartMesh[] {
       const tris: number[] = []
       for (const p of json.meshes[n.mesh].primitives) {
         if ((p.mode ?? 4) !== 4) continue
-        const pos = positions(p.attributes.POSITION)
-        const idx = indices(p.indices, pos.length / 3)
+        const { positions: pos, indices: idx } = pointsOf(json, bin, p)
         for (let k = 0; k < idx.length; k++) {
           const v = idx[k] * 3
           const x = pos[v], y = pos[v + 1], z = pos[v + 2]

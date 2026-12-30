@@ -3,7 +3,7 @@ import {
   type Texture, type WebGLRenderer,
 } from 'three'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
-import { WORLD_URL } from './worldData.ts'
+import { worldUrl } from './worldData.ts'
 
 /**
  * The world's textures (world/export/textures/*.ktx2, made by world/bake_textures.mjs). They are Basis files: each
@@ -38,7 +38,7 @@ export class WorldTextures {
   load(file: string, srgb: boolean): Promise<Texture> {
     let made = this.made.get(file)
     if (!made) {
-      made = this.loader.loadAsync(WORLD_URL + textureFile(file, this.half)).then((t) => {
+      made = this.loader.loadAsync(worldUrl(textureFile(file, this.half))).then((t) => {
         t.name = file
         t.wrapS = t.wrapT = RepeatWrapping
         t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
@@ -57,7 +57,7 @@ export class WorldTextures {
    * the loader in the same format and size, so its blocks are copied as they are.
    */
   async stack(files: string[], srgb: boolean): Promise<CompressedArrayTexture> {
-    const layers = await Promise.all(files.map((f) => this.loader.loadAsync(WORLD_URL + textureFile(f, this.half))))
+    const layers = await Promise.all(files.map((f) => this.loader.loadAsync(worldUrl(textureFile(f, this.half)))))
     const { width, height } = layers[0].image
     const format = layers[0].format as CompressedPixelFormat
     files.forEach((file, i) => {

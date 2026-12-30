@@ -4,6 +4,8 @@
  * came, and the page's errors. No 3D code: World.tsx and the panel import it.
  */
 
+import { plainName } from '@openteardown/drive/world/worldFiles.ts'
+
 /** A finished download, as the browser's resource timing gives it. */
 export interface Arrival { name: string; responseEnd: number; encodedBodySize: number }
 
@@ -17,7 +19,8 @@ export function islandProgress(arrivals: Iterable<Arrival>, sizes: Record<string
   const seen = new Set<string>()
   let bytes = 0, lastAt: number | null = null
   for (const a of arrivals) {
-    const file = ISLAND.exec(a.name)?.[1]
+    // A built site has a hash in the name, world.json has not.
+    const file = plainName(ISLAND.exec(a.name)?.[1] ?? '')
     if (!file || seen.has(file)) continue
     seen.add(file)
     bytes += sizes?.[file] ?? a.encodedBodySize

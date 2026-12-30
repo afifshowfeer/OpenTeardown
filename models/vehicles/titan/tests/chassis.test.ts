@@ -231,13 +231,23 @@ test('the same drive gives the same state to the last bit; a snapshot put back g
 
 // ---- Contact points --------------------------------------------------------------------------------------------------
 
-test('contactPoints.ts is what blender/exportContacts.ts makes of model.glb, and every point lies on its part', () => {
-  const set = contactPoints()
+test('contactPoints.ts covers what blender/exportContacts.ts finds on model.glb, and every point lies on its part', () => {
+  // The points were taken before the model was compressed. That moved its vertices by up to 0.1 mm and put its triangles in
+  // another order, so another point may stand for the same cell: they are compared by place, not number by number.
+  const set = contactPoints(), cell = CHASSIS.sampleSpacing * Math.sqrt(3)
   assert.deepEqual([...CONTACT_BODIES], set.bodies)
   assert.deepEqual([...CONTACT_PARTS], set.parts)
-  // (−0 and 0 alike: the file is written as text.)
-  set.points.forEach((p, b) => assert.deepEqual([...CONTACT_POINTS[b]], p.map((v) => v + 0), `${set.bodies[b]}'s points`))
-  set.part.forEach((p, b) => assert.deepEqual([...CONTACT_PART_OF[b]], p, `${set.bodies[b]}'s parts`))
+  set.points.forEach((found, b) => {
+    const kept = CONTACT_POINTS[b], count = kept.length / 3
+    assert.ok(Math.abs(found.length / 3 - count) <= 0.05 * count, `${set.bodies[b]}: ${count} points, the model has ${found.length / 3}`)
+    for (let k = 0; k < found.length / 3; k++) {
+      let near = Infinity
+      for (let j = 0; j < count; j++) {
+        if (CONTACT_PART_OF[b][j] === set.part[b][k]) near = Math.min(near, Math.hypot(...[0, 1, 2].map((c) => found[3 * k + c] - kept[3 * j + c])))
+      }
+      assert.ok(near <= cell, `${set.parts[set.part[b][k]]} at ${found.slice(3 * k, 3 * k + 3)}: no point within a cell's reach`)
+    }
+  })
   const meshes = readParts(fileURLToPath(new URL('../model.glb', import.meta.url)))
   const byName = new Map(meshes.map((m) => [m.name, m.triangles]))
   const origin = (body: string): number[] => {
@@ -255,7 +265,7 @@ test('contactPoints.ts is what blender/exportContacts.ts makes of model.glb, and
       worst = Math.max(worst, distanceToMesh(t, pts[3 * k] + o[0], pts[3 * k + 1] + o[1], pts[3 * k + 2] + o[2]))
     }
   })
-  assert.ok(worst < 0.01, `furthest point ${worst.toFixed(4)} m off its part`)
+  assert.ok(worst < 0.0002, `furthest point ${(worst * 1000).toFixed(3)} mm off its part`)
 })
 
 // ---- The rock crawl --------------------------------------------------------------------------------------------------
