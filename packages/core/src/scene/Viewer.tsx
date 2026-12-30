@@ -13,9 +13,7 @@ import { CAR_SIZE, homeOf, stageFor, useActiveView, type ModelPack, type Passing
 import { leaveView, openView } from '../openView.ts'
 import { PaintButton, PaintPanel } from '../ui/PaintPicker.tsx'
 import Icon from '../controls/Icon.tsx'
-
-/** The canvas's pixel ratio: the screen's, at least 1 and at most 2 (one array, so each render passes the same). */
-const DEFAULT_DPR: [number, number] = [1, 2]
+import { canvasFor, graphicsChip } from '../chip.ts'
 
 /** Plain DOM overlay, so loading never creates a second React root inside the canvas. What starts late takes nothing back. */
 function Loading() {
@@ -115,6 +113,8 @@ export default function Viewer({ index, pack, onDrawn, passing = null, bare = fa
   const World = working?.World
   const size = pack.size ?? CAR_SIZE
   const home = useMemo(() => homeOf(size), [size])
+  // How sharp a picture this device can draw (one object, so each render passes the same).
+  const fits = useMemo(() => canvasFor(graphicsChip().speed), [])
   const [drawn, setDrawn] = useState(false)
   const onScreen = () => {
     setDrawn(true)
@@ -165,8 +165,8 @@ export default function Viewer({ index, pack, onDrawn, passing = null, bare = fa
       }}
       style={{ cursor: hovered ? 'pointer' : 'grab' }}
     >
-      {/* The pixel ratio a world asks for, or the screen's within 1 to 2 (R3F applies it again on every render of this). */}
-      <Canvas key={canvas} camera={{ position: home.position, fov: 35 }} dpr={canvasDpr ?? DEFAULT_DPR} role="img"
+      {/* The pixel ratio a world asks for, or the screen's within what suits the chip (R3F applies it again on every render of this). */}
+      <Canvas key={canvas} camera={{ position: home.position, fov: 35 }} dpr={canvasDpr ?? fits.dpr} gl={fits.gl} role="img"
         aria-label={working ? `${pack.name}: ${working.label}` : `3D model of the ${pack.name}. The Parts list opens its parts too.`}>
         <Graphics onLost={onLost} onBack={redraw} />
         <Loop running={working !== null} />

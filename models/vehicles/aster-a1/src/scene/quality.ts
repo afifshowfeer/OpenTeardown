@@ -1,4 +1,4 @@
-import { currentGraphics, GRAPHICS, KEEP, type Graphics, type GraphicsChoice, type GraphicsLevel, type Learned } from './graphics.ts'
+import { autoStart, chip, GRAPHICS, KEEP, thisDevice, useGraphicsPrefs, type Graphics, type GraphicsChoice, type GraphicsLevel, type Learned } from './graphics.ts'
 
 /**
  * Auto that fits each device (perf revamp phase 7b, decision 16): the graphics levels split into settings, set out as a
@@ -25,7 +25,7 @@ const medium = GRAPHICS.medium
 export const RUNGS: readonly Rung[] = [
   // Below Light, for phones that cannot hold 30 a second there (section 0's one exception): the same settings lower still.
   {
-    ...light, name: 'floor', maxDpr: 1, minDpr: 0.6, shadowMap: 512, shadowSize: 30, near: 0.3, mid: 0.4, far: 0.65, plants: 0.6,
+    ...light, name: 'floor', car: 0.014, maxDpr: 1, minDpr: 0.6, shadowMap: 512, shadowSize: 30, near: 0.3, mid: 0.4, far: 0.65, plants: 0.6,
     thinFrom: 120, thinTo: 0.25, details: 200,
     grass: { squares: [[1000, 12], [700, 30]], flowers: [[300, 18]], trail: 8, blades: 3 },
   },
@@ -54,6 +54,10 @@ const HOLD = 4
 const UNDO_AFTER = 0.75
 /** Seconds of late frames with no sharpness left before a rung down (long enough that heat steps down gently). */
 const DOWN_AFTER = 6
+/** Frames later than `FAR` times the aim are no matter of a warm chip: the start was wrong, so down it goes this soon, s, and two at once if worse still. */
+const FAR = 1.6
+const WORSE = 2.2
+const DOWN_AT_ONCE = 1.5
 /** Never two changes closer than this, s. */
 const GAP = 1
 
@@ -147,10 +151,10 @@ export class Governor {
       }
       return null
     }
-    if (this.strugglingFor >= DOWN_AFTER && this.rung > 0) {
+    if (this.strugglingFor >= (this.avg > f.aim * FAR ? DOWN_AT_ONCE : DOWN_AFTER) && this.rung > 0) {
       this.reason = `frames late: the ${this.limit} limits`
       this.wait = Math.max(this.wait, TRY)
-      return this.set(this.rung - 1)
+      return this.set(Math.max(0, this.rung - (this.avg > f.aim * WORSE ? 2 : 1)))
     }
     const up = this.rung + 1
     if (up <= this.top && this.onTimeFor >= this.wait && this.barred[up] <= 0) {
@@ -181,11 +185,29 @@ export function describe(rung: Rung, perSecond: number, reason: string) {
 }
 
 /**
+ * A frame's time as the resolution and the governor should take it, ms. They leave out a gap of over a quarter of a second (a hidden
+ * tab, a stall); but where such frames keep coming the device is that slow, and must not be left where it is.
+ */
+export class LongFrames {
+  private run = 0
+  take(ms: number) {
+    this.run = ms > 250 ? this.run + 1 : 0
+    return this.run >= 3 && ms < 3000 ? 250 : ms
+  }
+}
+
+/** The rung this device is to be drawn on now. */
+export const rungNow = () => {
+  const { graphics, learned } = useGraphicsPrefs.getState()
+  return currentRung(graphics, learned, chip())
+}
+
+/**
  * The rung to draw now: the chosen level's own, or on Auto the rung learned on this chip lately (where the last visit's
- * governor stood), else the rung of the level Auto picks for the device (graphics.ts `autoLevel`).
+ * governor stood), else the one Auto picks for the device (graphics.ts `autoStart`).
  */
 export function currentRung(choice: GraphicsChoice, learned: Learned | null, chipName: string, now = Date.now()): Rung {
   if (choice !== 'auto') return RUNGS[rungOf(choice)] ?? RUNGS[RUNGS.length - 1]
   const kept = learned && learned.chip === chipName && now - learned.on < KEEP ? rungIndex(learned.rung) : -1
-  return RUNGS[kept >= 0 ? kept : rungOf(currentGraphics('auto').level)]
+  return RUNGS[kept >= 0 ? kept : rungIndex(autoStart(thisDevice()).rung)]
 }

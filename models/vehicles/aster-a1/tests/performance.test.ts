@@ -5,8 +5,9 @@ import { test } from 'node:test'
 import { BoxGeometry, Euler, Frustum, Matrix4, MeshStandardMaterial, PerspectiveCamera, Sphere, Vector3 } from 'three'
 import { fileURLToPath } from 'node:url'
 import {
-  AIM, autoLevel, chipOf, CPU_SHARE, DynamicResolution, GRAPHICS, KEEP, levelBelow, LEVELS, Lowering, plainName, ScreenRate, softLeaves, withLearned,
+  AIM, autoLevel, autoStart, chipOf, CPU_SHARE, DynamicResolution, GRAPHICS, KEEP, levelBelow, LEVELS, Lowering, plainName, ScreenRate, softLeaves, withLearned,
 } from '../src/scene/graphics.ts'
+import { rungIndex } from '../src/scene/quality.ts'
 import { farBatches } from '../src/scene/worldFar.ts'
 import {
   bayer4, DRAW_ORDER, drawDistances, FADE, farWeight, inShadowBox, inView, keptFraction, nearestFirst, nearWeight, shadowBox, shadowInView, TURN, viewOf,
@@ -54,6 +55,20 @@ test('graphics: a chip built into the processor gets the medium level, a graphic
   assert.equal(plainName('Adreno (TM) 740'), 'Adreno 740')
 })
 
+test('graphics: a first visit starts by how fast the chip is measured to be, whatever it is called', () => {
+  const start = (speed: number | null, chip = '', more = {}) => autoStart({ touch: false, chip, speed, ...more }).rung
+  assert.equal(start(4.4, ''), 'full', 'a fast chip whose name is kept secret')
+  assert.equal(start(0.05, 'ANGLE (NVIDIA, NVIDIA GeForce GT 710 Direct3D11)'), 'floor', 'an old card')
+  assert.equal(start(0.84, BUILT_IN), 'medium')
+  assert.equal(start(0.01, 'Google SwiftShader'), 'floor')
+  assert.equal(start(null, CARD), 'full', 'not measured: by its name')
+  const rungs = [0, 0.01, 0.1, 0.15, 0.25, 0.5, 1, 2, 20].map((s) => rungIndex(start(s)))
+  assert.deepEqual(rungs, [...rungs].sort((a, b) => a - b), 'faster never starts lower')
+  assert.ok(rungs.every((r) => r >= 0), 'each is a rung of the ladder')
+  // Phones and small computers have little memory: Light's textures, whatever the chip.
+  for (const more of [{ touch: true }, { memoryGb: 2 }, { cores: 2 }]) assert.equal(autoStart({ touch: false, chip: CARD, speed: 5, ...more }).level, 'light')
+})
+
 test('graphics: each level draws no more than the one above it, and only a card or a phone softens its leaves', () => {
   for (const [more, less] of [[GRAPHICS.full, GRAPHICS.medium], [GRAPHICS.medium, GRAPHICS.light]] as const) {
     for (const k of ['maxDpr', 'shadowMap', 'shadowSize', 'near', 'mid', 'far', 'plants', 'thinFrom', 'thinTo', 'details', 'thinObjects'] as const) assert.ok(less[k] <= more[k], k)
@@ -68,6 +83,9 @@ test('graphics: what a chip turned out to manage holds Auto down, on that chip, 
   assert.equal(withLearned('full', learned, BUILT_IN, 2000), 'full', 'another chip')
   assert.equal(withLearned('full', learned, CARD, 1000 + KEEP), 'full', 'long ago')
   assert.equal(withLearned('full', null, CARD, 2000), 'full')
+  const climbed = { ...learned, level: 'full' as const, rung: 'full' }
+  assert.equal(withLearned('medium', climbed, CARD, 2000, true), 'full', 'and up, where the governor climbed')
+  assert.equal(withLearned('light', climbed, CARD, 2000), 'light', 'but not on a phone')
   assert.deepEqual(LEVELS.map(levelBelow), ['medium', 'light', null])
 })
 
@@ -84,6 +102,8 @@ test('dynamic resolution: steps down when the graphics chip is slow, by two step
   assert.equal(run(r, 10, 21, 4), 1, 'never below the minimum')
   const far = new DynamicResolution(0.75, 1.5)
   assert.equal(run(far, 1.5, 33, 4), 1.25)
+  const hopeless = new DynamicResolution(0.6, 1.5)
+  assert.ok(run(hopeless, 1.5, 100, 4) <= 0.75, 'at once, where it is far too slow')
 })
 
 test('dynamic resolution: comes back on a 60 a second screen, where frames are never quicker than that', () => {

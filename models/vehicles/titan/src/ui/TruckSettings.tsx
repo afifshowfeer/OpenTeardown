@@ -181,7 +181,7 @@ function DisplayPage({ touch, k, onClose }: { touch: boolean; k: Hint; onClose: 
     <>
       <section>
         <h3>Graphics</h3>
-        <Row label="Quality" wide hint={<>Medium suits a laptop&rsquo;s built-in graphics, Light a phone. The sharpness follows the frame rate;
+        <Row label="Quality" wide hint={<>Auto measures how fast this device draws, and follows the frame rate from there. The sharpness adapts at every level;
           leaves and textures change the next time the drive is opened. The Aster A1 uses the same choice.</>}>
           <Segmented label="Graphics quality" value={graphics} onChange={(v) => useGraphicsPrefs.getState().setGraphics(v)}
             options={GRAPHICS.map(([v, label]) => [v, v === 'auto' ? <>{label} <small>({currentGraphics('auto').level})</small></> : label] as const)} />
