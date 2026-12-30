@@ -26,6 +26,8 @@ export interface CornerReadout {
   load: number
   springLoad: number
   barLoad: number
+  /** In the corner, the tyre's push on the car, to its right, newtons. */
+  push: number
   bumpStop: boolean
   /** The arm's angle, radians. */
   arm: number
@@ -33,6 +35,10 @@ export interface CornerReadout {
 
 export interface SuspReadout {
   corners: Record<CornerId, CornerReadout>
+  /** The anti-roll bar is hooked up. */
+  bar: boolean
+  /** In the corner (cornering.ts): the sideways force, g, the body's lean, and where that settles with the bar and without, degrees. */
+  corner: { force: number; lean: number; withBar: number; without: number } | null
   /** Twist across the anti-roll bar and the twist beam, degrees. */
   frontTwist: number
   rearTwist: number
@@ -56,6 +62,10 @@ interface SuspState {
   scenario: Scenario | null
   runs: number
   slowMotion: number
+  /** The anti-roll bar's drop links are hooked up; without the left one the bar swings with the right arm and does nothing. */
+  bar: boolean
+  /** Arrows at the tyres for the forces of the road on them (scene/forceArrows.ts). */
+  forces: boolean
   /** The wheel being dragged in the 3D view, if any. */
   dragging: CornerId | null
   readout: SuspReadout | null
@@ -70,6 +80,8 @@ interface SuspState {
   play: (scenario: Scenario) => void
   stop: () => void
   setSlowMotion: (factor: number) => void
+  setBar: (bar: boolean) => void
+  setForces: (forces: boolean) => void
   setDragging: (corner: CornerId | null) => void
   publish: (readout: SuspReadout) => void
 }
@@ -85,9 +97,11 @@ export const useSusp = create<SuspState>((set) => ({
   scenario: null,
   runs: 0,
   slowMotion: 1,
+  bar: true,
+  forces: true,
   dragging: null,
   readout: null,
-  open: () => set({ active: true, look: 'all', target: REST, scenario: null, pick: 'FL' }),
+  open: () => set({ active: true, look: 'all', target: REST, scenario: null, pick: 'FL', bar: true }),
   close: () => set({ active: false, target: REST, scenario: null, dragging: null }),
   setLook: (look) => set({ look }),
   setXray: (xray) => set({ xray }),
@@ -102,6 +116,8 @@ export const useSusp = create<SuspState>((set) => ({
   play: (scenario) => set((s) => ({ scenario, runs: s.runs + 1, target: REST })),
   stop: () => set({ scenario: null, target: REST }),
   setSlowMotion: (slowMotion) => set({ slowMotion }),
+  setBar: (bar) => set({ bar }),
+  setForces: (forces) => set({ forces }),
   setDragging: (dragging) => set({ dragging }),
   publish: (readout) => set({ readout }),
 }))

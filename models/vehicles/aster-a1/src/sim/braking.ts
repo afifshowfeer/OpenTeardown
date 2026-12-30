@@ -15,6 +15,8 @@ export type Axle = 'front' | 'rear'
 export type AbsMode = 'off' | 'hold' | 'release' | 'reapply'
 
 export const BAR = 1e5
+/** Master cylinder pressure from which the brake counts as pressed, Pa. */
+const PRESSED = 0.2 * BAR
 const G = 9.81
 
 export const BRAKE_SPEC = {
@@ -65,6 +67,9 @@ export type BrakeSpec = typeof BRAKE_SPEC
 
 const area = (bore: number) => (Math.PI * bore * bore) / 4
 const STEP = 1 / 4000
+const AXLES: Axle[] = ['front', 'rear']
+/** How long the body takes to pitch as the braking changes, s: it does not jump. */
+const PITCH = 0.05
 
 /** Tyre grip against slip: the tyre model's curve (shared at the join, packages/drive/src/sim/tyre.ts). */
 export { tyreGrip }
@@ -106,6 +111,9 @@ export function rearBrake(pressure: number, spec: BrakeSpec = BRAKE_SPEC) {
   const clamp = Math.max(0, pressure - spec.contactPressure) * area(spec.wheelCylinderBore)
   return { clamp, torque: spec.shoeFactor * clamp * spec.drumRadius }
 }
+
+/** How brightly a disc or drum glows at a heat above the air, 0 to 1: from 250 K, fully at 600 K. */
+export const discGlow = (heat: number) => Math.min(1, Math.max(0, (heat - 250) / 350))
 
 /** Volume pushed down a pipe as a share of what one wheel takes at full pressure: most goes into
  * closing the clearance, the rest into the hoses swelling and the pads compressing. */
@@ -165,36 +173,53 @@ export class BrakeSystem {
     for (let i = 0; i < steps; i++) this.step(dt / steps, input)
   }
 
-  private step(dt: number, input: BrakeInputs) {
+  /**
+   * The brakes of a car that somebody else moves (the Engine view's, drivetrain.ts): pedal, pressures, ABS, wheels and heat go
+   * on by `dt` at that car's `speed` (m/s, either way). Gives back how hard the tyres slow it, m/s².
+   */
+  slow(dt: number, speed: number, pedal: number) {
+    this.speed = Math.abs(speed)
+    const slowing = this.wheels(dt, pedal, true, 0) / this.spec.mass
+    this.decel += (slowing - this.decel) * Math.min(1, dt / PITCH)
+    return slowing
+  }
+
+  /** What holds the car once it stands, N·m at the wheels: the brakes' friction, or the tyres' grip where that is less. */
+  get holding() {
+    const { mass, grip, frontShare, wheelRadius } = this.spec
+    const most = mass * G * grip * wheelRadius
+    return Math.min(this.axles.front.torque, most * frontShare) + Math.min(this.axles.rear.torque, most * (1 - frontShare))
+  }
+
+  /** One step of pedal, pressures, ABS, wheels and heat at the car's speed now; the force with which the tyres slow the car, N. */
+  private wheels(dt: number, pedal: number, abs: boolean, cruise: number) {
     const s = this.spec
     const r = s.wheelRadius
-    this.master = masterPressure(input.pedal, s)
-    const braking = this.master > 0.2 * BAR
+    this.master = masterPressure(pedal, s)
 
     // Weight moves forward as the car slows, loading the front tyres.
     const transfer = (s.mass * this.decel * s.cgHeight) / s.wheelbase
-    const load: Record<Axle, number> = {
-      front: Math.max(0, s.mass * G * s.frontShare + transfer),
-      rear: Math.max(0, s.mass * G * (1 - s.frontShare) - transfer),
-    }
     // Off the brake, the engine holds the chosen speed through the front wheels.
-    const drive = !braking && input.cruise > this.speed
-      ? Math.min(s.maxDriveTorque, 900 * (input.cruise - this.speed) + 150)
+    const drive = this.master <= PRESSED && cruise > this.speed
+      ? Math.min(s.maxDriveTorque, 900 * (cruise - this.speed) + 150)
       : 0
 
     let force = 0
-    for (const name of ['front', 'rear'] as Axle[]) {
+    for (const name of AXLES) {
       const axle = this.axles[name]
+      const load = name === 'front'
+        ? Math.max(0, s.mass * G * s.frontShare + transfer)
+        : Math.max(0, s.mass * G * (1 - s.frontShare) - transfer)
       const target = name === 'front' ? this.master : rearPressure(this.master, s)
       // Positive when the wheel turns slower than the road goes by (braking), negative when driving.
       const rim = axle.omega * r
       axle.slip = Math.max(-1, Math.min(1, (this.speed - rim) / Math.max(this.speed, rim, 2)))
-      this.antiLock(axle, target, dt, input.abs)
+      this.antiLock(axle, target, dt, abs)
 
       const brake = name === 'front' ? frontBrake(axle.pressure, s) : rearBrake(axle.pressure, s)
       axle.torque = 2 * brake.torque
       // The tyre pushes back against the car when the wheel turns slower than the road goes by.
-      const grip = tyreGrip(axle.slip, s.grip) * load[name]
+      const grip = tyreGrip(axle.slip, s.grip) * load
       force += grip
       // Friction opposes turning; near standstill it holds the wheel rather than reversing it.
       const friction = axle.torque * Math.min(1, axle.omega / 0.3)
@@ -203,13 +228,19 @@ export class BrakeSystem {
       axle.heat += (friction * axle.omega * dt) / s.heatCapacity[name]
       axle.heat -= axle.heat * dt * (0.006 + 0.0006 * this.speed) // air cooling, better when moving
     }
+    return force
+  }
 
+  private step(dt: number, input: BrakeInputs) {
+    const s = this.spec
+    const force = this.wheels(dt, input.pedal, input.abs, input.cruise)
     const drag = this.speed > 0 ? 0.5 * 1.2 * 0.65 * this.speed ** 2 + 0.012 * s.mass * G : 0
     const accel = (-force - drag) / s.mass
-    this.decel += (-accel - this.decel) * Math.min(1, dt / 0.05) // the body pitches, it does not jump
+    this.decel += (-accel - this.decel) * Math.min(1, dt / PITCH)
     this.speed = Math.max(0, this.speed + accel * dt)
 
     // Track the stop: it starts when the brake bites and ends when the car is at rest.
+    const braking = this.master > PRESSED
     if (braking && this.speed > 0.3 && (!this.stop || this.stop.done)) this.stop = { from: this.speed, distance: 0, done: false }
     if (this.stop && !this.stop.done) {
       this.stop.distance += this.speed * dt

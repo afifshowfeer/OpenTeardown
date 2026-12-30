@@ -7,6 +7,7 @@ const css = (celsius: number) => temperatureColour(celsius).getStyle()
 const deg = (celsius: number) => `${celsius.toFixed(0)} °C`
 /** Kilowatts, without a minus sign on a value that rounds to nothing. */
 const kw = (w: number) => `${Math.abs(w) < 50 ? '0.0' : (w / 1000).toFixed(1)} kW`
+const pct = (share: number) => `${Math.round(share * 100)}%`
 
 /**
  * The refrigeration loop as a diagram: compressor, condenser, receiver-drier, expansion valve and
@@ -53,22 +54,23 @@ function Heater({ r }: { r: AcReadout }) {
   const core = coolantColour((r.coolant + r.core) / 2).getStyle()
   const share = Math.round(r.blend * 100)
   return (
-    <svg className="ac-diagram" viewBox="0 0 300 92" role="img"
+    <svg className="ac-diagram" viewBox="0 0 300 118" role="img"
       aria-label={`Heater: coolant ${deg(r.coolant)}, ${share}% of the air through the heater core, vents ${deg(r.vent)}`}>
       <text x={8} y={12} className="label start">heater: coolant from the engine at {deg(r.coolant)}</text>
-      <path d="M 18 40 H 60" className="pipe" stroke={css(r.afterEvap)} />
-      <text x={20} y={34} className="label start tiny">from evaporator {deg(r.afterEvap)}</text>
-      <path d="M 60 40 V 26 H 200 V 40" className={r.blend > 0.97 ? 'pipe idle' : 'pipe'} stroke={css(r.afterEvap)} />
-      <text x={130} y={22} className="label tiny">over the core: {100 - share}%</text>
-      <path d="M 60 40 V 62 H 92" className={r.blend < 0.03 ? 'pipe idle' : 'pipe'} stroke={css(r.afterEvap)} />
-      <rect x={92} y={50} width={60} height={24} rx={3} fill={core} className="box" />
-      <text x={122} y={65} className="label dark">heater core</text>
-      <path d="M 152 62 H 200 V 40" className={r.blend < 0.03 ? 'pipe idle' : 'pipe'} stroke={css(r.heaterOut)} />
-      <text x={176} y={84} className="label tiny">through: {share}%, {deg(r.heaterOut)}</text>
-      <path d="M 200 40 H 282" className="pipe thick" stroke={css(r.vent)} />
-      <text x={262} y={34} className="label tiny">vents {deg(r.vent)}</text>
-      <path d="M 104 88 V 74 M 140 74 V 88" className="pipe" stroke={coolant} />
-      <text x={122} y={90} className="label tiny">coolant</text>
+      <path d="M 18 52 H 60" className="pipe" stroke={css(r.afterEvap)} />
+      <text x={8} y={32} className="label start tiny">evaporator</text>
+      <text x={8} y={45} className="label start tiny">{deg(r.afterEvap)}</text>
+      <path d="M 60 52 V 38 H 200 V 52" className={r.blend > 0.97 ? 'pipe idle' : 'pipe'} stroke={css(r.afterEvap)} />
+      <text x={134} y={32} className="label tiny">over the core: {100 - share}%</text>
+      <path d="M 60 52 V 74 H 86" className={r.blend < 0.03 ? 'pipe idle' : 'pipe'} stroke={css(r.afterEvap)} />
+      <rect x={86} y={62} width={72} height={24} rx={3} fill={core} className="box" />
+      <text x={122} y={78} className="label dark">heater core</text>
+      <path d="M 158 74 H 200 V 52" className={r.blend < 0.03 ? 'pipe idle' : 'pipe'} stroke={css(r.heaterOut)} />
+      <text x={150} y={100} className="label start tiny">through: {share}%, {deg(r.heaterOut)}</text>
+      <path d="M 200 52 H 282" className="pipe thick" stroke={css(r.vent)} />
+      <text x={250} y={44} className="label tiny">vents {deg(r.vent)}</text>
+      <path d="M 104 100 V 86 M 140 86 V 100" className="pipe" stroke={coolant} />
+      <text x={122} y={113} className="label tiny">coolant</text>
     </svg>
   )
 }
@@ -83,8 +85,16 @@ function heaterText(r: AcReadout) {
   return `The blend door sends ${Math.round(r.blend * 100)}% of the air through the heater core, where coolant at ${deg(r.coolant)} from the engine warms it to ${deg(r.heaterOut)}, giving the cabin ${kw(r.heating)}. It mixes with the air that went over the core, at ${deg(r.afterEvap)}, on the way to the vents.${both}`
 }
 
+/** What the engine gives for it (beltEngine.ts). */
+function engineText(r: AcReadout) {
+  if (!r.clutch || r.engineRpm === 0) return ''
+  const caught = r.fall > 10
+    ? ` When the clutch pulled it in, the revs fell by ${r.fall.toFixed(0)} rpm before the throttle caught them.` : ''
+  return ` The engine pays for all this: the compressor's belt holds the crankshaft back with ${r.drag.toFixed(0)} N·m, which takes ${kw(r.power)}, so the throttle stands ${pct(r.throttle)} open instead of ${pct(r.throttleFree)}.${caught}`
+}
+
 function explain(r: AcReadout) {
-  return [acText(r), heaterText(r)].join(' ')
+  return `${acText(r)}${engineText(r)} ${heaterText(r)}`
 }
 
 function acText(r: AcReadout) {
@@ -111,6 +121,7 @@ export default function AcReadouts() {
   if (!r) return <div className="drive-readouts"><h2>AC &amp; heater</h2></div>
   const minutes = Math.floor(r.time / 60)
   const rows: [string, string][] = [
+    ['Engine', r.engineRpm > 0 ? `${r.engineRpm.toFixed(0)} rpm, throttle ${pct(r.throttle)}` : 'off'],
     ['Compressor', r.clutch ? `clutch in, ${r.compressorRpm.toFixed(0)} rpm` : r.stopped === 'cold' ? 'cycled off' : 'clutch out'],
     ['High side', `${r.high.toFixed(1)} bar`],
     ['Low side', `${r.low.toFixed(1)} bar`],
@@ -122,7 +133,7 @@ export default function AcReadouts() {
     ['Outside', deg(r.outside)],
     ['Heat taken from the air', kw(r.cooling)],
     ['Heat from the heater core', kw(r.heating)],
-    ['Power from the engine', kw(r.power)],
+    ['Power from the engine', r.drag < 0.5 ? kw(0) : `${kw(r.power)}, ${r.drag.toFixed(0)} N·m at the crankshaft`],
     ['Clutch cycles', `${r.cycles}`],
     ['Time', `${minutes} min ${Math.floor(r.time % 60)} s`],
   ]
@@ -145,7 +156,7 @@ export default function AcReadouts() {
         ))}
       </dl>
       <p className="muted small">
-        Refrigerant R134a. {timeScale > 1 ? `The clock runs ${timeScale}× faster than real time; ` : ''}spinning parts and the
+        Refrigerant R134a. {timeScale > 1 ? `The clock runs ${timeScale}× faster than real time; spinning` : 'Spinning'} parts and the
         flow are drawn slowed down. All figures are illustrative: this is a fictional car.
       </p>
     </div>

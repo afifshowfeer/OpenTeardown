@@ -83,7 +83,8 @@ the controls also presses the clutch. On the keyboard: `Shift` or `Space` clutch
 `Q` `E` gear down and up (or `1`–`5`, `R`, `N`), `X` lets go of everything. **Clutch anti-stall** (on by default, in Settings)
 waits at the biting point when you let the clutch up too quickly, instead of stalling.
 Let the clutch up too fast and the engine stalls; change gear without the clutch and it refuses. The right-hand panel
-shows engine speed, the speed of each shaft, clutch slip and heat. Physics runs in real time; the parts are drawn
+shows engine speed, the way from the engine through clutch and gearbox to the wheels (with the speed and the torque at each,
+and where the way ends), and heat. Physics runs in real time; the parts are drawn
 slower (5× by default) so they can be followed.
 The **Gearbox** camera button shows gear changes: the fork slides its synchroniser sleeve onto the chosen gear,
 the reverse idler slides into mesh for reverse, and the gear pair carrying the drive lights green.
@@ -103,7 +104,9 @@ about its bushes, the strut body slides up its piston rod, the spring squashes a
 shaft and tie rod swing to follow; the wheel moves on an arc, so its camber changes. At the rear (twist beam) the
 trailing arm swings about its bush, carrying the wheel and drum brake, with the spring and damper between it and the
 body. Move one wheel and the anti-roll bar or the twist beam twists, moving load onto the other wheel. Or drive over
-a speed hump (`H`), a pothole (`P`), a corner (`T`) or a rough road (`R`). The side panel shows all four wheels' travel,
+a speed hump (`H`), a pothole (`P`), a corner (`T`) or a rough road (`R`). In the corner the body leans as far as the
+springs and bars let it; the panel's button unhooks the anti-roll bar, and it leans further. Arrows at the tyres show what the road
+carries and, in the corner, how it pushes the car round. The side panel shows all four wheels' travel,
 a live front view of the front axle and a side view of a trailing arm, the spring and damper movement and force,
 camber and the tyre loads. The rules are in [docs/SUSPENSION_RIG.md](docs/SUSPENSION_RIG.md).
 
@@ -114,7 +117,8 @@ drives the servo and the two master cylinder pistons; the fluid inside the pipes
 white beads move with it, so you can see it flow while the pedal moves and stop once the pads are clamped. Pads,
 caliper pistons and drum shoes close their (exaggerated) gaps, and the wheels slow. Brake hard with **ABS** on and
 the module lights up, letting pressure out and back in to keep the front wheels turning; switch ABS off and they lock.
-The side panel has a live circuit diagram, the forces and pressures, wheel slip and the stopping distance. The whole
+The side panel has a live circuit diagram, the chain from your foot to the road (force, pressure, torque, how hard the car
+slows and where it will stop) and the wheels' slip. The whole
 car runs 4× slower by default. The rules for driving the model are in [docs/BRAKE_RIG.md](docs/BRAKE_RIG.md).
 
 **Wipers** opens the windscreen wipers. Move the stalk (**OFF**, **INT**, **LO**, **HI**, or keys `0`–`3`; `W` `S` step
@@ -139,17 +143,19 @@ cold boiling refrigerant in the evaporator behind the dashboard, cool gas back t
 blower pushing air through the evaporator; then the blend door, which slides as the knob turns, sends it over the
 heater core or through it, where hot coolant from the engine warms it. The heater blows cold until the engine has
 warmed up. The side panel draws the loop with its high and low pressures and the heater's two air paths; the thermostat
-cycles the compressor to stop the evaporator icing. Choose a faster clock to watch the cabin cool or warm, and
+cycles the compressor to stop the evaporator icing. The engine feels it: as the clutch pulls in, the revs dip until the
+throttle has opened further, and the panel says how much. Choose a faster clock to watch the cabin cool or warm, and
 **Start again** after changing the weather. The rules are in [docs/AC_RIG.md](docs/AC_RIG.md).
 
 **Cooling** (engine cooling) opens the engine's cooling system, starting from cold. Pick what the car is doing (`0`–`4`: engine off,
-idling, town, motorway, towing uphill), the weather, and the heater (`H`). The belt turns the water pump's impeller;
+idling, town, motorway, towing uphill), the weather, the heater (`H`) and the air conditioning (`C`), whose condenser warms
+the air before it reaches the radiator. The belt turns the water pump's impeller;
 coolant flows round the water jacket in the block and head, coloured by temperature. While the engine is cold the
 thermostat stays shut and the coolant goes straight back through the bypass; at 88 °C the wax pellet pushes the valve
 open and hot coolant flows down through the radiator, cooling as it goes. Air beads show the air the car's speed pushes
 through; idling on a hot day or towing uphill, the fans switch on. Some coolant always runs through the heater core.
-The side panel has a temperature gauge, a live circuit diagram with each pipe as wide as its flow, the flows and the
-heat in and out. It is also in the list under **Engine cooling**. The rules are in
+The side panel has a temperature gauge, a live circuit diagram with each pipe as wide as its flow, the flows, where the
+engine's heat goes and how warm the air gets on its way through the front. It is also in the list under **Engine cooling**. The rules are in
 [docs/COOLING_RIG.md](docs/COOLING_RIG.md).
 
 The **fuel system** runs from a saddle tank under the rear seat (pump module, and a filler neck up to the cap behind the
@@ -166,7 +172,7 @@ controller input under **Settings, Controller**, which also takes a wheel and pe
 analogue or on/off. On a phone (landscape) the pedals sit under the left thumb and a 900° steering wheel with the
 gear lever under the right; Settings can switch the wheel for tilting the phone. `V` cycles the chase, bonnet, driver's seat, orbit and trackside cameras,
 `C` the system cameras, which look through the body at the suspension, steering, engine,
-gearbox, differential, brakes or cooling while you drive; `B` puts the system camera in a corner window (`Tab` swaps).
+gearbox, differential, brakes or cooling while you drive; `B` puts the system camera in a corner window (`J` swaps).
 The suspension and steering cameras draw each tyre's load and force as arrows; the engine, gearbox and differential
 cameras tint the driveline by the torque it carries. Events worth explaining (a bump stop, a wheel in the air,
 wheelspin, a stall, fading brakes, the thermostat opening...) come up as short messages with a **Replay** button: it

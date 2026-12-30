@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { frameStep } from '@openteardown/core/frame-step'
 import { Object3D, Quaternion, Vector3 } from 'three'
 import { liftAt, linkageFrom, pose, WiperMotor, type P2 } from '../sim/wipers.ts'
 import { useWipers } from '../sim/wiperStore.ts'
@@ -89,7 +90,7 @@ export default function WiperRig({ root }: { root: Object3D }) {
     }
     running.current = true
     const { linkage, place } = rig
-    const dt = Math.min(delta, 0.1) / wipers.slowMotion
+    const dt = frameStep(delta) / wipers.slowMotion
     motor.current.update(dt, wipers.mode)
     worm.current += motor.current.speed * linkage.wormRatio * dt
     const phi = linkage.phiPark + motor.current.angle

@@ -1,5 +1,5 @@
 import {
-  Box2, Camera, DepthFormat, DepthTexture, GreaterEqualCompare, LessEqualCompare, LinearFilter, UnsignedIntType, Vector2, Vector3,
+  Box2, Camera, DepthFormat, DepthTexture, GreaterEqualCompare, LessEqualCompare, LinearFilter, Matrix4, UnsignedIntType, Vector2, Vector3,
   WebGLRenderTarget, type DirectionalLight, type Quaternion, type Scene, type WebGLRenderer,
 } from 'three'
 import { drawnCar } from './carProxy.ts'
@@ -79,6 +79,23 @@ export function onGrid(b: Pick<ShadowBox, 'e1' | 'e2'>, x: number, y: number, z:
   return out
 }
 
+/** The sun's shadow camera: so far from what it looks at, and what it sees from there, m. */
+const AWAY = 150, NEAR = 1, FAR = 400
+
+/**
+ * Where a point of the scene is in a shadow map drawn from the sun over `at`, `reach` m each way: across and up the map and the depth,
+ * each 0 to 1. `across`, `up` and `towards` (the sun) are the shadow camera's axes. What three.js works out for the light that a map
+ * was drawn with, for a map drawn some frames ago.
+ */
+export function inMap(at: Vector3, across: Vector3, up: Vector3, towards: Vector3, reach: number, reversed: boolean, out = new Matrix4()) {
+  const k = 1 / (2 * reach), d = (reversed ? -1 : 1) / (FAR - NEAR), z0 = (AWAY - NEAR + at.dot(towards)) * d + (reversed ? 1 : 0)
+  return out.set(
+    across.x * k, across.y * k, across.z * k, 0.5 - at.dot(across) * k,
+    up.x * k, up.y * k, up.z * k, 0.5 - at.dot(up) * k,
+    -towards.x * d, -towards.y * d, -towards.z * d, z0,
+    0, 0, 0, 1)
+}
+
 /** Frames the car must stand still before the map is drawn again exactly where it stands, and what counts as still, m a frame. */
 const STILL_FRAMES = 30
 const STILL = 1e-4
@@ -99,6 +116,8 @@ export class SunShadow {
   room = 0
   /** Times the cached map has been drawn (a debug figure). */
   redraws = 0
+  /** The land's shadows alone, for the vehicle that stands in them (vehicleShade.ts): the map, its size (0: none), where in it a place is. */
+  readonly land = { landShadow: { value: null as DepthTexture | null }, landShadowSize: { value: new Vector2() }, landShadowAt: { value: new Matrix4() } }
   private readonly gl: WebGLRenderer
   private readonly sun: DirectionalLight
   private cache: WebGLRenderTarget | null = null
@@ -174,6 +193,8 @@ export class SunShadow {
         this.cache = this.target(size)
         this.live = this.target(map)
       }
+      // The one three.js made by itself for frames before this.
+      if (shadow.map !== this.live) shadow.map?.dispose()
       shadow.map = this.live
     } else if (shadow.map && shadow.map.width !== map) {
       shadow.map.dispose()
@@ -185,9 +206,13 @@ export class SunShadow {
   /** The shadow camera's reach, m each way, and the map's size, texels. */
   private frustum(reach: number, size: number) {
     const shadow = this.sun.shadow
-    Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 400 })
+    Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: NEAR, far: FAR })
     shadow.camera.updateProjectionMatrix()
     shadow.mapSize.set(size, size)
+  }
+
+  private get reversed() {
+    return this.gl.state.buffers.depth.getReversed()
   }
 
   /** A render target as three.js makes for the sun's shadow map (WebGLShadowMap), made ready for the copy. */
@@ -195,7 +220,7 @@ export class SunShadow {
     const t = new WebGLRenderTarget(size, size)
     const depth = new DepthTexture(size, size, UnsignedIntType)
     depth.format = DepthFormat
-    depth.compareFunction = this.gl.state.buffers.depth.getReversed() ? GreaterEqualCompare : LessEqualCompare
+    depth.compareFunction = this.reversed ? GreaterEqualCompare : LessEqualCompare
     depth.minFilter = depth.magFilter = LinearFilter
     // As three.js names the sun's (light.name + '.shadowMap'), so the counting tools see the pass.
     depth.name = '.shadowMap'
@@ -261,7 +286,7 @@ export class SunShadow {
   private aimAt(at: Vector3) {
     const { sun } = this
     sun.target.position.copy(at)
-    sun.position.copy(this.towards).multiplyScalar(150).add(at)
+    sun.position.copy(this.towards).multiplyScalar(AWAY).add(at)
     sun.target.updateMatrixWorld()
     sun.updateMatrixWorld()
   }
@@ -305,6 +330,10 @@ export class SunShadow {
       this.redraws++
       ;({ u, v } = this.window(-this.drawnAt.dot(this.across), -this.drawnAt.dot(this.up)))
     }
+    const { landShadow, landShadowSize, landShadowAt } = this.land
+    landShadow.value = cache.depthTexture
+    landShadowSize.value.setScalar(cache.width)
+    inMap(this.drawnAt, this.across, this.up, this.towards, this.half + this.room, this.reversed, landShadowAt.value)
     // The window: from the cached map's corner, the margin and the window's own offset. A blit obeys the scissor test.
     this.corner.set(this.texels + u, this.texels + v)
     this.region.min.copy(this.corner)
@@ -349,6 +378,7 @@ export class SunShadow {
   dispose() {
     this.gl.clear = this.clear
     if (this.sun.shadow.map === this.live) this.sun.shadow.map = null
+    this.land.landShadow.value = null
     this.cache?.dispose()
     this.live?.dispose()
     this.tiny.dispose()

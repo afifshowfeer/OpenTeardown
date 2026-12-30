@@ -9,8 +9,9 @@ import type { Load } from './mass.ts'
 import type { MovableSpec } from '@openteardown/drive/world/ground.ts'
 import type { WatchEvent } from './watchdog.ts'
 
-/** Slots at the head of every buffer, written by the page before it goes to the worker: the frame's inputs. */
-export const INPUTS = { dt: 0, throttle: 1, brake: 2, clutch: 3, handbrake: 4, steer: 5, abs: 6, timeScale: 7, paused: 8, size: 12 } as const
+/** Slots at the head of every buffer, written by the page before it goes to the worker: the frame's inputs. The worker adds how long the
+ *  frame took it, ms (`physicsMs`). */
+export const INPUTS = { dt: 0, throttle: 1, brake: 2, clutch: 3, handbrake: 4, steer: 5, abs: 6, timeScale: 7, paused: 8, physicsMs: 9, size: 12 } as const
 
 /** What the page may ask of the simulation, in order with the frames. */
 export type CarCommand =

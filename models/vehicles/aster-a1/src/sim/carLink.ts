@@ -9,8 +9,12 @@
  * is lost when two answers come between frames. A command that puts the car somewhere new is counted (`movesSent`)
  * and the worker's frames say how many it has done (`movesSeen`): until then they still show the old place, as they
  * should; the store restarts its chase camera when the frame from the new place is in.
+ *
+ * A worker that has fallen behind is not given a message for every frame (packages/drive frameDebt.ts): the frame's time goes
+ * along with the next. A command, or a change of the switches, always goes at once, so none is missed.
  */
 
+import { FrameDebt } from '@openteardown/drive/sim/frameDebt.ts'
 import { Dictionary, FramePacker } from '@openteardown/drive/sim/framePack.ts'
 import { START_LIMIT_MS, type Port } from '@openteardown/drive/sim/workerPort.ts'
 import { INPUTS, MOVES, type CarCommand, type CarStart, type FromWorker, type ToWorker } from './carProtocol.ts'
@@ -46,6 +50,9 @@ export interface CarSim {
   selectGear(gear: Gear): unknown
   setLoad(load: Load): void
 }
+
+/** The most simulated time one frame may run, s: what the simulation itself allows (testDrive.ts `maxStep`). */
+export const MOST_FRAME = 0.1
 
 /** What carries the messages, and how long the worker may take to start (both shared at the join: packages/drive). */
 export type { Port }
@@ -89,6 +96,16 @@ export class CarLink implements CarSim {
   movesSent = 0
   /** Time from sending a frame's inputs to its answer, ms (an average over the last second or so). */
   roundTripMs = 0
+  /** Simulated time not sent yet, while the worker is behind. */
+  private readonly debt = new FrameDebt(MOST_FRAME)
+  /** The switches as last sent. */
+  private readonly sent = { abs: true, timeScale: 1, paused: false }
+  /**
+   * How long the worker has left the page without an answer, ms: counted a frame at a time, a long one as a tenth of a
+   * second, so a page that stood still itself (put away, or busy for seconds) does not take its worker for dead.
+   */
+  quietMs = 0
+  private frameAt = 0
   private readonly sentAt: number[] = []
   private readonly pending: TestDriveEvent[] = []
   /** Frames answered and not read yet: the page reads them at a steady two frames behind (see `update`). */
@@ -155,9 +172,6 @@ export class CarLink implements CarSim {
 
   get drivetrain() { return this.mirror.drivetrain }
 
-  /** How long the oldest frame sent has waited for its answer, ms (0 when none waits): a worker gone quiet. */
-  get waitedMs() { return this.sentAt.length ? performance.now() - this.sentAt[0] : 0 }
-
   /** True from a command that moves the car until the worker's frame after it is in. */
   get behind() { return this.mirror.done < this.lastMove }
   /** Commands that put the car somewhere new done in the frame now held. */
@@ -171,15 +185,28 @@ export class CarLink implements CarSim {
    * frames, at the cost of one frame more lag (*provisional*).
    */
   update(dt: number) {
+    const now = performance.now(), since = now - this.frameAt
+    this.quietMs = this.sentAt.length ? this.quietMs + Math.min(100, since) : 0
+    this.frameAt = now
     const arrived = this.arrived
     while (arrived.length > 0 && arrived.length + this.sentAt.length > 1) this.read(arrived.shift()!)
     const events = this.frame.events
     events.length = 0
     for (let i = 0; i < this.pending.length; i++) events.push(this.pending[i])
     this.pending.length = 0
+    const i = this.inputs, sent = this.sent
+    const own = this.paused || !(dt > 0) ? 0 : Math.min(MOST_FRAME, dt * this.timeScale)
+    const switched = i.abs !== sent.abs || this.timeScale !== sent.timeScale || this.paused !== sent.paused
+    if (!switched && !this.queue.length && this.debt.behind(this.sentAt, now)) {
+      this.debt.keep(own)
+      return
+    }
+    sent.abs = i.abs
+    sent.timeScale = this.timeScale
+    sent.paused = this.paused
+    const more = this.debt.along(own, since)
     const buf = this.spare.pop() ?? new Float64Array(this.size)
-    const i = this.inputs
-    buf[INPUTS.dt] = dt
+    buf[INPUTS.dt] = more > 0 ? dt + more / this.timeScale : dt
     buf[INPUTS.throttle] = i.throttle
     buf[INPUTS.brake] = i.brake
     buf[INPUTS.clutch] = i.clutch
@@ -194,7 +221,7 @@ export class CarLink implements CarSim {
       this.queue = []
     }
     const m: ToWorker = { t: 'update', buf, cmds }
-    this.sentAt.push(performance.now())
+    this.sentAt.push(now)
     this.port.postMessage(m, [buf.buffer])
   }
 
@@ -216,6 +243,7 @@ export class CarLink implements CarSim {
     this.queue.push(c)
     this.issued++
     if (MOVES.has(c.c)) {
+      this.debt.clear()
       this.lastMove = this.issued
       this.movesSent++
     }
@@ -224,6 +252,7 @@ export class CarLink implements CarSim {
   /** Takes an answered frame into the mirror the page reads. */
   private read(a: { buf: Float64Array; words: string[] | null }) {
     if (a.words) this.packer.dict.add(a.words)
+    if (!a.buf[INPUTS.paused]) this.debt.took(Math.min(MOST_FRAME, a.buf[INPUTS.dt] * a.buf[INPUTS.timeScale]), a.buf[INPUTS.physicsMs])
     this.packer.unpack(a.buf, this.mirror, INPUTS.size, false)
     this.packer.appendList(a.buf, 'frame.events', this.pending, INPUTS.size)
     this.spare.push(a.buf)
@@ -232,6 +261,7 @@ export class CarLink implements CarSim {
   private receive(m: FromWorker) {
     if (m.t === 'frame') {
       this.arrived.push({ buf: m.buf, words: m.words })
+      this.quietMs = 0
       const sent = this.sentAt.shift()
       if (sent !== undefined) this.roundTripMs += (performance.now() - sent - this.roundTripMs) * 0.05
     } else if (m.t === 'bug') this.onBug?.(m.rec, m.event, m.asked)

@@ -38,6 +38,7 @@ const ACTIONS: Action[] = [
   { id: 'down', label: 'Pull the wheel down', keys: ['KeyS', 'ArrowDown'], repeat: () => nudge(-STEP) },
   ...SCENARIOS.map((x) => ({ id: x.kind, label: x.label, keys: [`Key${x.key}`], press: () => useSusp.getState().play(x.kind) })),
   { id: 'centre', label: 'Centre', keys: ['KeyC'], press: () => useSusp.getState().centre() },
+  { id: 'bar', label: 'Anti-roll bar on or off', keys: ['KeyB'], press: () => { const s = useSusp.getState(); s.setBar(!s.bar) } },
 ]
 
 const ROAD: Record<Scenario, IconName> = { hump: 'hump', pothole: 'pothole', corner: 'corner', rough: 'rough' }
@@ -63,6 +64,7 @@ export default function SuspControls() {
           <Select label="Slow motion (roads)" value={s.slowMotion} onChange={s.setSlowMotion}
             options={[[1, 'off'], [3, '3× slower'], [8, '8× slower']]} />
           <Toggle label="See-through wheel arches" checked={s.xray} onChange={s.setXray} />
+          <Toggle label="Anti-roll bar hooked up" checked={s.bar} onChange={s.setBar} />
         </>
       }
       keys={keys}

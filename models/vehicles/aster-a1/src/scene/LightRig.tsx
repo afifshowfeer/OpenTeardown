@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { frameStep } from '@openteardown/core/frame-step'
 import { useStore } from '@openteardown/core/store'
 import type { RigProps } from '@openteardown/core/views'
 import { cabinOnBench, stepLights, useLights } from '../sim/lightStore.ts'
@@ -35,7 +36,7 @@ export default function LightRig({ root, pose }: RigProps) {
   useFrame((_, delta) => {
     const s = useLights.getState()
     if (!s.active) return
-    const out = stepLights(Math.min(delta, 0.1))
+    const out = stepLights(frameStep(delta))
     const { drawing } = useStore.getState()
     poser.pose(out, drawing, s.failed)
     cabin.pose(cabinOnBench(), drawing)

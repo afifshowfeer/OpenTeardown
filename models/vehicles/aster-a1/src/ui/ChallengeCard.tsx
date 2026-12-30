@@ -1,3 +1,4 @@
+import { useEscape } from '@openteardown/core/controls'
 import { useStore } from '@openteardown/core/store'
 import type { ViewStore } from '@openteardown/core/views'
 import { useTestDrive } from '../sim/testDriveStore.ts'
@@ -53,6 +54,7 @@ export function ChallengeHud() {
 /** The result card: pass or fail, the reason, the figures, a chart per pair of axes, and the link. */
 export function ChallengeCard() {
   const card = useTestDrive((s) => s.challenge.card)
+  useEscape(card !== null, () => useTestDrive.getState().dismissCard())
   if (!card) return null
   const charts = groupSeries(card.series)
   return (

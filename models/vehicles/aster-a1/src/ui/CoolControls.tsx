@@ -8,6 +8,7 @@ const ORDER: Driving[] = ['off', 'idle', 'town', 'motorway', 'hill']
 const ACTIONS: Action[] = [
   ...ORDER.map((driving, i) => ({ id: driving, label: DRIVING[driving].label, keys: [`Digit${i}`], press: () => useCool.getState().set({ driving }) })),
   { id: 'heater', label: 'Heater', keys: ['KeyH'], press: () => useCool.getState().set({ heater: !useCool.getState().heater }) },
+  { id: 'ac', label: 'Air conditioning', keys: ['KeyC'], press: () => useCool.getState().set({ ac: !useCool.getState().ac }) },
 ]
 
 /**
@@ -44,6 +45,8 @@ export default function CoolControls() {
       <Pill label="Cabin">
         <ViewButton icon="heat" pressed={s.heater} hotkey={keys.name('heater')} onClick={() => set({ heater: !s.heater })}
           label={s.heater ? 'Heater on: hot coolant warms the cabin' : 'Heater off'} />
+        <ViewButton icon="climate" tone="blue" pressed={s.ac} hotkey={keys.name('ac')} onClick={() => set({ ac: !s.ac })}
+          label={s.ac ? 'A/C on: its condenser warms the air before the radiator' : 'A/C off'} />
       </Pill>
     </ViewBar>
   )

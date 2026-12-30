@@ -48,12 +48,21 @@ Belt pulleys keep their `motion: rotate, shaft: crank` from the drive rig.
 
 ## Physics
 
-`src/sim/aircon.ts` (the refrigerant and the air), `src/sim/cooling.ts` (the coolant) and
-`src/sim/climate.ts`, which steps the two together so the heater core's heat comes out of the
-coolant. `tests/aircon.test.ts` and `tests/cooling.test.ts` check them. Lumped heat balances: the
+`src/sim/aircon.ts` (the refrigerant and the air), `src/sim/cooling.ts` (the coolant),
+`src/sim/beltEngine.ts` (the engine that turns the belt) and `src/sim/climate.ts`, which steps them
+together: the heater core's heat comes out of the coolant, the condenser's goes into the radiator's
+air, and the compressor's power comes from the crankshaft. `tests/aircon.test.ts`,
+`tests/climate.test.ts` and `tests/cooling.test.ts` check them. Lumped heat balances: the
 evaporator (seconds), the condenser and the cabin (minutes). Pressures follow R134a's saturation
 curve at the condenser and evaporator temperatures while the compressor runs, and even out when it
 stops. A thermostat drops the clutch at 1 °C at the evaporator and pulls it in again at 4 °C; a
 pressure switch stops the compressor above 28 bar. The air leaving the heater core gets 65% of
 the way to the core's temperature. The engine starts cold, at the outside temperature, so the
 heater blows cold until the engine warms up. Values are illustrative.
+
+The engine is the Engine view's (`drivetrain.ts`: its torque, friction and inertia), out of gear and
+held at the speed chosen. The compressor's drag, its power over the crankshaft's speed (about 14 N·m
+at idle), lands on it as the clutch pulls in: the revs fall by some 60 rpm, the throttle opens and
+catches them, and the control works off what is left within a few seconds; when the clutch lets go
+they flare up for a moment. The engine and the clutch run in real time, whatever clock the
+temperatures run on. The control unit keeps the clutch open until the engine runs by itself.

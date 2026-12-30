@@ -3,6 +3,8 @@ import type { Gear } from '../sim/drivetrain.ts'
 
 const X = [22, 60, 98]
 const Y = { top: 20, middle: 52, bottom: 84 }
+/** The drawing's height and where it starts, with room for the numbers at the size a phone needs. */
+const BOX = { from: -4, height: 112 }
 
 /** The usual five-speed gate: 1-3-5 across the top, 2-4-R across the bottom, neutral between. */
 const GATE: { gear: Exclude<Gear, 'N'>; x: number; y: number }[] = [
@@ -31,14 +33,14 @@ export default function Shifter({ gear, onSelect, hotkeys }: {
 
   const point = (e: PointerEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect()
-    return inGate(((e.clientX - box.left) / box.width) * 120, ((e.clientY - box.top) / box.height) * 104)
+    return inGate(((e.clientX - box.left) / box.width) * 120, ((e.clientY - box.top) / box.height) * BOX.height + BOX.from)
   }
 
   return (
     <div className="pedal">
       <svg
         className="shifter"
-        viewBox="0 0 120 104"
+        viewBox={`0 ${BOX.from} 120 ${BOX.height}`}
         role="group"
         aria-label={`Gear lever, in ${gear === 'N' ? 'neutral' : gear}`}
         onPointerDown={(e) => {
@@ -57,7 +59,7 @@ export default function Shifter({ gear, onSelect, hotkeys }: {
       >
         <path className="slot" d={`M${X[0]} ${Y.top}V${Y.bottom}M${X[1]} ${Y.top}V${Y.bottom}M${X[2]} ${Y.top}V${Y.bottom}M${X[0]} ${Y.middle}H${X[2]}`} />
         {GATE.map((g) => (
-          <text key={String(g.gear)} x={g.x} y={g.y === Y.top ? 10 : 102} className={g.gear === gear ? 'current' : ''}>
+          <text key={String(g.gear)} x={g.x} y={g.y === Y.top ? 9 : 105} className={g.gear === gear ? 'current' : ''}>
             {g.gear}
           </text>
         ))}

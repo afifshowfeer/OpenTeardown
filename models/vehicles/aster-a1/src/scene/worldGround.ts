@@ -68,8 +68,8 @@ export async function groundMaterials(manifest: WorldManifest, atmosphere: Atmos
   noise.needsUpdate = true
 
   const uniforms: Record<string, IUniform> = {
-    gColour: { value: colour },
-    gNormal: { value: normal },
+    gColour: colour,
+    gNormal: normal,
     gNoise: { value: noise },
     gLook: { value: layers.map((l) => new Vector4(1 / l.size_m, l.relief_m, l.roughness, 0)) },
     gMean: { value: layers.map((l) => new Vector3(...l.mean)) },
@@ -249,27 +249,31 @@ Look gTap( int layer, vec2 uv, vec2 dx, vec2 dy, float k ) {
 Look gMix( Look a, Look b, float t ) {
   return Look( mix( a.colour, b.colour, t ), mix( a.tilt, b.tilt, t ), mix( a.rough, b.rough, t ) );
 }
+// One way out of each function: Windows' shader compiler takes an early one for a value not set, and warns.
 Look gPatches( int layer, vec2 uv, vec2 dx, vec2 dy ) {
-  if ( gNext <= 0.0 ) return gTap( layer, uv, dx, dy, gTurn );
-  if ( gNext >= 1.0 ) return gTap( layer, uv, dx, dy, gTurn + 1.0 );
-  Look a = gTap( layer, uv, dx, dy, gTurn );
-  Look b = gTap( layer, uv, dx, dy, gTurn + 1.0 );
-  return gMix( a, b, smoothstep( 0.3, 0.7, gNext + ( b.colour.a - a.colour.a ) * 0.4 ) );
+  Look l = gTap( layer, uv, dx, dy, gNext >= 1.0 ? gTurn + 1.0 : gTurn );
+  if ( gNext > 0.0 && gNext < 1.0 ) {
+    Look b = gTap( layer, uv, dx, dy, gTurn + 1.0 );
+    l = gMix( l, b, smoothstep( 0.3, 0.7, gNext + ( b.colour.a - l.colour.a ) * 0.4 ) );
+  }
+  return l;
 }
 // A layer at p, from above, or from the side where the ground is steep (top: 1 above, 0 the side).
 Look gRead( int layer, vec3 p, vec3 dx, vec3 dy, float top, bool east ) {
   if ( layer < SOIL ) top = 1.0;
-  Look a, b;
+  Look a = Look( vec4( 0.0 ), vec3( 0.0 ), 0.0 );
   if ( top > 0.0 ) {
     a = gPatches( layer, p.xz, dx.xz, dy.xz );
     a.tilt = vec3( a.tilt.x, 0.0, a.tilt.y );
-    if ( top >= 1.0 ) return a;
   }
-  if ( east ) { p.x = p.z; dx.x = dx.z; dy.x = dy.z; }
-  b = gTap( layer, vec2( p.x, - p.y ), vec2( dx.x, - dx.y ), vec2( dy.x, - dy.y ), gTurn );
-  b.tilt = east ? vec3( 0.0, - b.tilt.y, b.tilt.x ) : vec3( b.tilt.x, - b.tilt.y, 0.0 );
-  if ( top <= 0.0 ) return b;
-  return gMix( b, a, smoothstep( 0.2, 0.8, top + ( a.colour.a - b.colour.a ) * 0.5 ) );
+  if ( top < 1.0 ) {
+    if ( east ) { p.x = p.z; dx.x = dx.z; dy.x = dy.z; }
+    Look b = gTap( layer, vec2( p.x, - p.y ), vec2( dx.x, - dx.y ), vec2( dy.x, - dy.y ), gTurn );
+    b.tilt = east ? vec3( 0.0, - b.tilt.y, b.tilt.x ) : vec3( b.tilt.x, - b.tilt.y, 0.0 );
+    if ( top > 0.0 ) b = gMix( b, a, smoothstep( 0.2, 0.8, top + ( a.colour.a - b.colour.a ) * 0.5 ) );
+    a = b;
+  }
+  return a;
 }
 
 // The land's layers at a place, times share. rag: -0.5 to 0.5, ragged; slow: 0 to 1 over tens of metres.

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { frameStep } from '@openteardown/core/frame-step'
 import type { Object3D } from 'three'
 import { BAR, BrakeSystem, contact, displaced, frontBrake, pedalForces, rearBrake, type Axle } from '../sim/braking.ts'
 import { BRAKE_KEY_RATE, useBrake } from '../sim/brakeStore.ts'
@@ -66,7 +67,7 @@ export default function BrakeRig({ root }: { root: Object3D }) {
     }
     running.current = true
     const car = sim.current
-    const dt = Math.min(delta, 0.1)
+    const dt = frameStep(delta)
 
     // A held key pushes the pedal at a steady rate; the pointer's position stays put.
     key.current = brake.held ? Math.min(1, key.current + BRAKE_KEY_RATE.down * dt) : Math.max(0, key.current - BRAKE_KEY_RATE.up * dt)

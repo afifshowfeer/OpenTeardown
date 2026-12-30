@@ -527,3 +527,46 @@ loading screen, the view shook while driving and the picture flickered now and t
 - *Flicker:* each of Auto's steps put sharpness back to its top; on a phone held up by its graphics chip the picture sharpened, frames
   went late and it blurred again, the canvas resized each time (a resize can show a blank frame on phones). A step of Auto's now keeps
   sharpness where it was, inside the new rung's range (`World.tsx`).
+
+## 11. The audit's fixes (2026-12-30)
+
+Branch `feature/audit-fixes`; `main` in the table is 9ca5a46. An audit of 2026-12-29 looked for faults and for wasted work on the whole site; this is what
+fixing them gained. Headless Edge 159, the laptop's built-in Radeon 780M, 1920×1080 at 60 Hz, pixel ratio 1.25, mains power. Both columns are
+local production builds, measured in turn.
+
+| | `main` | The branch |
+|---|---|---|
+| Test drive ready after the button, car / truck | 22.4 / 24.1 s | 10.6 / 11.8 s |
+| Longest standstill while it opens, car / truck | 14.2 / 14.9 s | 1.3 / 2.0 s |
+| Titan on the switchbacks, among the rocks | 5 to 6 pictures a second, at half of real time | 60, in real time |
+| The truck's physics for one picture there (17 steps), most | 32.4 ms | 9.4 ms |
+| First look through the truck's casings, longest standstill | 2.2 to 2.6 s | 0.3 s |
+| Draw calls at rest, car / truck | 703 / 389, 60 times a second | 131 / 147, and none while nothing moves |
+| Draw calls in the truck's drive, town / forest / hill | 484 / 530 / 506 | 248 / 294 / 270 |
+| Island data before the first metre, Full | 29.8 MB | 18.2 MB |
+| Left on the graphics card after three drives with the car | 206 MB in meshes, 64 MB in textures | 21 MB, 14 MB |
+| Memory of the page after three drives with the car | 296 MB | 141 MB |
+
+**What was the matter, and what to keep in mind:**
+- **The drive's opening.** The first frame wanted some hundred shaders at once and waited for them on the page's own thread. Now nothing of
+  the scene is drawn while they are made in the background (`World.tsx`, the wrapped `gl.render`), and the loading cover is up meanwhile.
+- **The truck among rocks.** Each body step held each of the truck's 2,985 points against each solid within 12 m (up to 207 of them). The
+  points that can reach a solid are now found first (`titan/src/sim/chassis.ts`, `packages/drive` `contact.ts`, `rockField.ts`).
+  `titan/tests/bench/stepCost.ts` times it, and its `sum` of places must not change when only the speed does.
+- **A worker that falls behind** got one message a frame all the same, so the queue only grew, and after 3 s the page took the physics over for
+  good. Now the frame's time goes along with the next message (`packages/drive` `frameDebt.ts`), the vehicle slows down instead, and only a
+  worker that does not answer at all is left.
+- **See-through cameras.** `packages/core` `samples.ts` puts one small sample of each kind of casing into the scene for the warm-up. The real
+  parts use its shaders only if their `customProgramCacheKey` is the same to the letter: what patches the vehicle's materials does so in one
+  order, the pack's `dress`, then the island's (`World.tsx` `dressVehicle`, once more when the rig is ready). `gl.info.programs` before and
+  after shows what does not match.
+- **The explorer** draws on demand, and parts that look alike are drawn as one (`batches.ts`). A part is taken out of its batch while it looks
+  different; a new way to change how a part looks has to go through its material, or the batch does not see it.
+- **What a drive leaves behind:** everything the island makes is freed as it closes, and the physics worker a minute later.
+- **Textures** come in half size first and in full size once the drive runs (`worldTextures.ts`).
+- **The forest at Full** (section 1, cause 3) was measured again. With Auto it holds 60 pictures a second for 40 s at full sharpness, on `main` as
+  well: Auto gives a built-in chip hard leaf edges, 9 ms of its time against 12 with the soft ones that Full by hand has. Shorter distances
+  for the near trees, down to half, saved nothing that could be told from the scatter. Left as it is.
+
+**To measure again:** `npm run check` opens the built site in a browser and prints the longest standstills, the truck's pace on the switchbacks
+and what a drive leaves on the graphics card. The tools of section 2 are as they were.

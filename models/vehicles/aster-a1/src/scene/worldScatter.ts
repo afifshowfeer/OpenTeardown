@@ -4,6 +4,7 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
+  ShaderChunk,
   type BufferGeometry,
   type Material,
   type MeshStandardMaterial,
@@ -16,6 +17,7 @@ import { GRAPHICS, type Graphics } from './graphics.ts'
 import { impostorGeometry, impostorMaterial, type ImpostorSpec } from './worldImpostor.ts'
 import type { WorldTextures } from './worldTextures.ts'
 import { replace } from './shaderPatch.ts'
+import { underHills } from './worldHills.ts'
 import { CABIN_GLSL, cabinPlants, cabinToCar } from './cabinCut.ts'
 import type { IslandMap } from './worldIsland.ts'
 
@@ -279,7 +281,7 @@ export function drawDistances(
  * size (their pictures the layers of one texture array), so they are one draw call (perf revamp phase 7). The fades and the
  * dither are added as to every scatter material.
  */
-export async function impostorMaterials(file: ScatterFile, textures: WorldTextures, soft: boolean) {
+export async function impostorMaterials(file: ScatterFile, textures: WorldTextures, soft: boolean, island: Promise<IslandMap>) {
   const groups = new Map<string, [string, ImpostorSpec][]>()
   for (const [name, spec] of Object.entries(file.kinds)) {
     const i = spec.far.impostor
@@ -291,10 +293,13 @@ export async function impostorMaterials(file: ScatterFile, textures: WorldTextur
   const out = new Map<string, Picture>()
   await Promise.all([...groups.values()].map(async (kinds) => {
     const specs = kinds.map(([, i]) => i)
-    const [maps, normals] = await Promise.all([textures.stack(specs.map((i) => i.map), true), textures.stack(specs.map((i) => i.normal), false)])
+    const [maps, normals, { uniforms }] = await Promise.all([
+      textures.stack(specs.map((i) => i.map), true), textures.stack(specs.map((i) => i.normal), false), island,
+    ])
     const material = impostorMaterial(specs, maps, normals, (shader) => {
       patchFade(shader)
       leafLight(shader)
+      underHills(shader, uniforms)
     }, soft)
     material.name = `impostor_${kinds.map(([name]) => name).join('+')}`
     kinds.forEach(([name], layer) => out.set(name, { material, layer }))
@@ -657,14 +662,6 @@ export class Scatter {
       this.shadowChanges++
     }
   }
-
-  dispose() {
-    this.group.traverse((o) => {
-      const m = o as InstancedMesh
-      if (m.isInstancedMesh) m.dispose()
-      if (m.geometry?.type === 'PlaneGeometry') m.geometry.dispose()
-    })
-  }
 }
 
 /**
@@ -677,7 +674,8 @@ export class Scatter {
  *   tens of metres fewer and fewer texels clear the 0.5 cut and the canopy thins to speckles. The alpha is scaled up
  *   by a quarter per mip level, after Ben Golus, "Anti-aliased Alpha Test: The Esoteric Alpha To Coverage" (2017).
  * - **Crowns** (trees and the bush): the leaves' normals are the crown's own round shape (world/wb/impostor.py), so
- *   they hold for both sides of a leaf: three's turning of a back face's normal is undone.
+ *   they hold for both sides of a leaf: three's turning of a back face's normal is undone. Their live shadow is a light one
+ *   (`crownShade`).
  */
 function patchShader(shader: WebGLProgramParametersWithUniforms, cutOut: boolean, crown: boolean) {
   patchFade(shader)
@@ -701,6 +699,9 @@ if ( cabinPlants > 0.5 ) {
   if (crown) {
     fragment = replace(fragment, '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal = nonPerturbedNormal = normalize(vNormal);')
+    fragment = replace(fragment, '#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${CROWN_SHADE}`)
+    // The chunk as it is now: at night the headlamps' beams are in it (headlampBeam.ts).
+    fragment = replace(fragment, '#include <lights_fragment_begin>', crownLights(ShaderChunk.lights_fragment_begin))
   }
   if (cutOut) {
     fragment = replace(
@@ -719,6 +720,23 @@ if ( cabinPlants > 0.5 ) {
     )
   }
   shader.fragmentShader = fragment
+}
+
+/**
+ * How much of the live shadow falls on a crown (nearly all of it is its own): less than half round the car, and none by the edge
+ * of the shadow map. Trees past that edge and their pictures have none, so with the whole of it a light green tree turned nearly
+ * black as the car came within 30 m; without any the near ones look flat.
+ */
+const CROWN_SHADE = `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+float crownShade( const in vec4 at ) {
+  vec2 off = abs( at.xy / at.w - 0.5 ) * 2.0;
+  return 0.45 * ( 1.0 - smoothstep( 0.5, 0.95, max( off.x, off.y ) ) );
+}
+#endif`
+/** three.js's lights with that in the sun's shadow. */
+export function crownLights(chunk: string) {
+  const sun = 'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity'
+  return replace(chunk, sun, `${sun} * crownShade( vDirectionalShadowCoord[ i ] )`)
 }
 
 /**
@@ -796,7 +814,7 @@ export function bayer4(x: number, y: number) {
 
 /**
  * Foliage cut out by its alpha (as exported: MASK at 0.5, double-sided). Plants and rocks take the baked shadow of
- * the place they grow at; a tree's leaves would read its own.
+ * the place they grow at; a tree's leaves would read its own, so trees and bushes take the hills' alone.
  */
 function setUpFoliage(material: MeshStandardMaterial, island: IslandMap, soft: boolean) {
   if (material.userData.wbReady) return
@@ -813,6 +831,7 @@ function setUpFoliage(material: MeshStandardMaterial, island: IslandMap, soft: b
     patchShader(shader, cutOut, crown)
     if (cutOut) leafLight(shader)
     if (low) island.shade(shader, true)
+    else underHills(shader, island.uniforms)
   }
   material.customProgramCacheKey = () => `scatter-${cutOut ? 1 : 0}-${crown ? 1 : 0}-${low ? 1 : 0}`
 }

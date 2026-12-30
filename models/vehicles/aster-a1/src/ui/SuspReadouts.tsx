@@ -1,5 +1,7 @@
+import { BEND } from '../sim/cornering.ts'
 import { PICKED, useSusp, type SuspReadout } from '../sim/suspStore.ts'
 import { RATES, type CornerId } from '../sim/suspension.ts'
+import './readouts.css'
 
 const mm = (m: number) => `${m >= 0 ? '+' : '−'}${Math.abs(m * 1000).toFixed(0)} mm`
 const kn = (n: number) => `${(n / 1000).toFixed(2)} kN`
@@ -33,12 +35,19 @@ function FrontView({ r }: { r: SuspReadout }) {
   const X = (x: number) => 150 + x * scale
   const Y = (y: number) => 165 - y * scale
   const pt = (p: P): P => [X(p[0]), Y(p[1])]
+  // The road under both tyres: level at rest, and tilted against a leaning body.
+  const [left, right] = [r.front.FL.wheel, r.front.FR.wheel]
+  const road = (x: number) => right[1] - 0.31 + ((left[1] - right[1]) / (left[0] - right[0])) * (x - right[0])
+  const twisted = Math.abs(r.frontTwist) > 0.3
   return (
     <svg className="susp-diagram" viewBox="0 0 300 185" role="img"
-      aria-label={`Front suspension from the front: left wheel ${mm(r.corners.FL.travel)}, right wheel ${mm(r.corners.FR.travel)}`}>
+      aria-label={`Front suspension from the front: left wheel ${mm(r.corners.FL.travel)}, right wheel ${mm(r.corners.FR.travel)}${r.corner ? `, the body leaning ${r.corner.lean.toFixed(1)}° to its left` : ''}`}>
       <text x={150} y={10} className="label">from the front, looking at the car</text>
-      <line x1={X(-0.36)} y1={Y(0.25)} x2={X(0.36)} y2={Y(0.25)} className={Math.abs(r.frontTwist) > 0.3 ? 'bar twisted' : 'bar'} />
-      <text x={150} y={Y(0.25) - 5} className="label tiny">anti-roll bar {Math.abs(r.frontTwist) > 0.3 ? `twisted ${Math.abs(r.frontTwist).toFixed(1)}°` : ''}</text>
+      {r.corner && <line x1={0} y1={Y(road(-1))} x2={300} y2={Y(road(1))} className="road" />}
+      <line x1={X(-0.36)} y1={Y(0.25)} x2={X(0.36)} y2={Y(0.25)} className={!r.bar ? 'bar unhooked' : twisted ? 'bar twisted' : 'bar'} />
+      <text x={150} y={Y(0.25) - 5} className="label tiny">
+        anti-roll bar{!r.bar ? ', unhooked' : twisted ? ` twisted ${Math.abs(r.frontTwist).toFixed(1)}°` : ''}
+      </text>
       {(['FL', 'FR'] as const).map((id) => {
         const f = r.front[id]
         const c = r.corners[id]
@@ -63,12 +72,14 @@ function FrontView({ r }: { r: SuspReadout }) {
             <circle cx={ax} cy={ay} r={3.5} className="fixed" />
             <circle cx={tx} cy={ty} r={3.5} className="fixed" />
             <circle cx={bx} cy={by} r={2.5} className="joint" />
-            <text x={wx} y={181} className="label">{id === 'FL' ? 'left' : 'right'} {mm(c.travel)}</text>
+            <text x={id === 'FL' ? 296 : 4} y={181} className={id === 'FL' ? 'label end' : 'label start'}>{id === 'FL' ? 'left' : 'right'} {mm(c.travel)}</text>
           </g>
         )
       })}
       <line x1={X(-0.45)} y1={Y(0.80)} x2={X(0.45)} y2={Y(0.80)} className="body" />
-      <text x={150} y={Y(0.80) - 3} className="label tiny">body (held still)</text>
+      <text x={150} y={Y(0.80) - 7} className="label tiny">
+        body (held still){r.corner ? `, leaning ${r.corner.lean.toFixed(1)}° against the road` : ''}
+      </text>
     </svg>
   )
 }
@@ -137,6 +148,20 @@ function Corners({ r, picked }: { r: SuspReadout; picked: CornerId[] }) {
   )
 }
 
+/** Why the body leans, and by how much (cornering.ts). */
+function cornerText(r: SuspReadout, corner: NonNullable<SuspReadout['corner']>) {
+  const { withBar, without } = corner
+  const [now, other] = r.bar ? [withBar, without] : [without, withBar]
+  const moved = (r.corners.FL.load + r.corners.RL.load - r.corners.FR.load - r.corners.RR.load) / 2
+  return [
+    `Going round a ${BEND.radius} m bend to the right at ${(BEND.speed * 3.6).toFixed(0)} km/h, the tyres push the car sideways at the road, now with ${corner.force.toFixed(2)} g, and its weight, half a metre up, wants to go straight on. So the body leans out of the corner: seen from the body, the left wheels rise and the right ones drop.`,
+    r.bar
+      ? `The springs, the twisted anti-roll bar and the twist beam push back until it holds at ${now.toFixed(1)}°. Without the anti-roll bar it would lean ${other.toFixed(1)}°.`
+      : `With the anti-roll bar unhooked the springs and the twist beam hold it alone, so it leans ${now.toFixed(1)}° instead of ${other.toFixed(1)}°.`,
+    `${kn(moved)} of load has moved to the left wheels. The lean does not change how much, but the bar has the front axle take more of it.`,
+  ].join(' ')
+}
+
 function explain(r: SuspReadout, picked: CornerId[]) {
   const id = picked[0]
   const c = r.corners[id]
@@ -144,7 +169,7 @@ function explain(r: SuspReadout, picked: CornerId[]) {
   const parts: string[] = []
   if (r.scenario === 'hump') parts.push('Driving over a speed hump at 10 km/h: the front wheels ride up it first, the rear ones a wheelbase later. The springs take the shock and the dampers stop the car bouncing on afterwards.')
   if (r.scenario === 'pothole') parts.push('A pothole on the left: the springs push the left wheels down into it so the tyres stay on the road, then the wheels climb back out.')
-  if (r.scenario === 'corner') parts.push('Turning right, the body leans out of the corner to the left: seen from the body, the left wheels rise and the right wheels drop. The anti-roll bar and the twist beam twist, and push back against the lean.')
+  if (r.corner) parts.push(cornerText(r, r.corner))
   if (r.scenario === 'rough') parts.push('A rough road: each wheel follows the bumps on its own, so the body can stay steady.')
   if (Math.abs(c.travel) < 0.002 && !r.scenario) {
     parts.push(front
@@ -162,6 +187,9 @@ function explain(r: SuspReadout, picked: CornerId[]) {
   } else if (!r.scenario) {
     parts.push('The trailing arm swings about its bush and carries the wheel, hub and drum brake with it; the wheel stays upright.')
   }
+  if (!r.bar && !r.corner && Math.abs(r.corners.FL.travel - r.corners.FR.travel) > 0.004) {
+    parts.push('The front wheels are at different heights, but the anti-roll bar is unhooked on the left: it swings with the right arm, twists nothing and moves no load.')
+  }
   if (Math.abs(r.frontTwist) > 0.3) parts.push(`The front wheels are at different heights, so the anti-roll bar is twisted ${Math.abs(r.frontTwist).toFixed(1)}° and moves ${kn(Math.abs(r.corners.FL.barLoad))} of load from the lower wheel onto the higher one.`)
   if (Math.abs(r.rearTwist) > 0.3) parts.push(`The twist beam is twisted ${Math.abs(r.rearTwist).toFixed(1)}°, acting as the rear's anti-roll bar.`)
   if (c.bumpStop) parts.push(c.travel > 0 ? 'The wheel has reached the bump stop, a rubber block on the piston rod that keeps the tyre out of the arch.' : 'The wheel is fully down: the damper is at full length.')
@@ -172,6 +200,10 @@ function explain(r: SuspReadout, picked: CornerId[]) {
 export default function SuspReadouts() {
   const r = useSusp((s) => s.readout)
   const pick = useSusp((s) => s.pick)
+  const bar = useSusp((s) => s.bar)
+  const setBar = useSusp((s) => s.setBar)
+  const forces = useSusp((s) => s.forces)
+  const setForces = useSusp((s) => s.setForces)
   if (!r) return <div className="drive-readouts"><h2>Suspension</h2></div>
   const picked = PICKED[pick]
   const id = picked[0]
@@ -183,12 +215,16 @@ export default function SuspReadouts() {
     ['Spring rate, at the spring', `${((id[0] === 'F' ? RATES.spring.front : RATES.spring.rear) / 1000).toFixed(0)} N/mm`],
     ['Spring moves per mm of wheel', c.motionRatio.toFixed(2)],
     ['Damper', `${c.damper >= 0 ? 'shorter' : 'longer'} by ${Math.abs(c.damper * 1000).toFixed(0)} mm`],
-    ['Damper speed and force', `${c.damperSpeed.toFixed(2)} m/s, ${kn(Math.abs(c.damperForce))}`],
+    ['Damper speed and force', `${(Math.abs(c.damperSpeed) < 0.005 ? 0 : c.damperSpeed).toFixed(2)} m/s, ${kn(Math.abs(c.damperForce))}`],
     ['Camber', deg(c.camber)],
     ['Tyre load', `${kn(c.load)} (spring ${c.springLoad >= 0 ? '+' : '−'}${kn(Math.abs(c.springLoad))}, bar ${c.barLoad >= 0 ? '+' : '−'}${kn(Math.abs(c.barLoad))})`],
-    ['Anti-roll bar twist', `${Math.abs(r.frontTwist).toFixed(1)}°`],
+    ['Anti-roll bar twist', r.bar ? `${Math.abs(r.frontTwist).toFixed(1)}°` : 'none, unhooked'],
     ['Twist beam twist', `${Math.abs(r.rearTwist).toFixed(1)}°`],
   ]
+  if (r.corner) {
+    rows.unshift(['Sideways force', `${r.corner.force.toFixed(2)} g`], ['The body leans', `${Math.abs(r.corner.lean).toFixed(1)}°`],
+      ['This tyre pushes sideways', kn(c.push)])
+  }
   return (
     <div className="drive-readouts">
       <h2>Suspension</h2>
@@ -200,6 +236,17 @@ export default function SuspReadouts() {
       {id[0] === 'F' || picked.length > 2 ? <FrontView r={r} /> : null}
       {id[0] === 'R' || picked.length > 2 ? <RearView r={r} id={rearSide} /> : null}
       <p className="explain">{explain(r, picked)}</p>
+      {forces && (
+        <p className="path-key muted small">
+          <span>Arrows at the tyres, 1 m for 5 kN:</span>
+          <span><i className="load" />the road carries the car</span>
+          <span><i className="push" />and pushes it round the bend</span>
+        </p>
+      )}
+      <div className="readout-switches">
+        <button type="button" onClick={() => setBar(!bar)}>{bar ? 'Unhook the anti-roll bar' : 'Hook the anti-roll bar up again'}</button>
+        <button type="button" onClick={() => setForces(!forces)}>{forces ? 'Hide the arrows' : 'Show the forces as arrows'}</button>
+      </div>
       <h3 className="small">{picked.length === 1 ? NAMES[id] : `${NAMES[id]} (of the wheels picked)`}</h3>
       <dl className="shafts">
         {rows.map(([label, value]) => (
@@ -211,7 +258,8 @@ export default function SuspReadouts() {
       </dl>
       <p className="muted small">
         Front: MacPherson struts with a lower control arm and an anti-roll bar. Rear: a twist beam with separate springs and
-        dampers. Movements are to scale; forces and rates are illustrative, as this is a fictional car.
+        dampers. Movements are to scale; the lean follows from the forces. Forces and rates are illustrative, as this is a
+        fictional car.
       </p>
     </div>
   )

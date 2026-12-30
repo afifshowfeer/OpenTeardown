@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { frameStep } from '@openteardown/core/frame-step'
 import { Color, Object3D } from 'three'
 import { car, KEY_RATES, readCar, useDrive, type PedalName } from '../sim/driveStore.ts'
 import { releaseClutch } from '../sim/drivetrain.ts'
+import { discGlow } from '../sim/braking.ts'
 import { currentPedals, keyPedals } from '../sim/driveView.ts'
 import { FluidPipes } from '@openteardown/core/fluid-pipes'
 import { DrivelinePoser } from './pose/driveline.ts'
@@ -47,7 +49,7 @@ export default function DriveRig({ root }: { root: Object3D }) {
     }
     running.current = true
     // Slow frames still advance the car by the real time that passed (up to a quarter second).
-    const dt = Math.min(delta, 0.25)
+    const dt = frameStep(delta, 0.25)
 
     // Held keys push a pedal down at a steady rate and let it back up; pointer positions stay put. Pedals and
     // car advance together in small steps, so the anti-stall reacts in time however slow the frames are.
@@ -74,7 +76,7 @@ export default function DriveRig({ root }: { root: Object3D }) {
     rig.pose(a, car.gear, dt)
 
     // Hot brake discs glow; a slipping clutch disc glows orange with the heat it is making.
-    rig.glow(car.brakeHeat, car.clutchHeat)
+    rig.glow(discGlow(car.brakeHeat), car.clutchHeat)
 
     // Petrol moves only as fast as the engine burns it; the pump keeps the line under pressure.
     if (fuel) {

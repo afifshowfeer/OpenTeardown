@@ -88,7 +88,8 @@ function Hud({ touch, keys }: { touch?: boolean; keys?: Keymap }) {
  * The test drive's top bar (2026-12-22), the same on a phone and a laptop, in groups that each sit in their own pill:
  * the menu (settings; on a laptop also pause and the keys), the speed and gear between the indicator arrows, the car
  * (engine and every lamp, each one tap), and the view (camera, corner window, slow motion, replay, reset). Symbols,
- * their words on hover and for screen readers; a laptop shows each one's key in its corner.
+ * their words on hover and for screen readers; a laptop shows each one's key at its foot. On a phone each is 44 px, and what is
+ * also in Settings gives way as the bar gets narrower (styles.css).
  */
 export default function TestDriveBar({ touch, keys, onHelp }: { touch?: boolean; keys?: Keymap; onHelp?: () => void }) {
   const paused = useTestDrive((s) => s.paused)
@@ -98,12 +99,12 @@ export default function TestDriveBar({ touch, keys, onHelp }: { touch?: boolean;
   const coached = useTouchPrefs((s) => s.coached)
   return (
     <>
-      <div className={touch ? 'td-bar touch' : 'td-bar'} role="toolbar" aria-label="Test drive">
+      <div className={touch ? 'td-bar a1-tbar touch' : 'td-bar a1-tbar'} role="toolbar" aria-label="Test drive">
         <div className="td-bar-group" role="group" aria-label="Menu">
           <BarButton icon="settings" label="Settings" expanded={!!menu} onClick={() => setMenu(menu ? null : lastTab())} />
           {!touch && <BarButton icon={paused ? 'play' : 'pause'} label={paused ? 'Resume' : 'Pause'} hotkey={k('pause')} pressed={paused}
-            onClick={() => td().togglePause()} />}
-          {!touch && <BarButton icon="keyboard" label="Keys and controller" expanded={menu === 'controls'}
+            className="pause" onClick={() => td().togglePause()} />}
+          {!touch && <BarButton icon="keyboard" label="Keys and controller" expanded={menu === 'controls'} className="keys"
             onClick={() => setMenu(menu === 'controls' ? null : 'controls')} />}
         </div>
         <div className="td-bar-hud"><Hud touch={touch} keys={keys} /></div>

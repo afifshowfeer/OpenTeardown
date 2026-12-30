@@ -54,6 +54,8 @@ export interface ClusterReading {
 
 /** The car at rest with the key on: what the face shows where nothing drives it. */
 export const AT_REST: ClusterReading = { on: true, speed: 0, rpm: 0, gear: 'N', fuel: 0.74, coolant: 20, odometer: 12486, outside: 20 }
+/** The same with the key out: the dials faint on a dark screen. A drive begins with it. */
+export const KEY_OUT: ClusterReading = { ...AT_REST, on: false }
 
 /** A needle's angle (radians, counter-clockwise from the right, y up) for a value on a dial reading 0 to `max`. */
 export const needleAngle = (value: number, max: number) => START - SWEEP * Math.min(1, Math.max(0, value / max))

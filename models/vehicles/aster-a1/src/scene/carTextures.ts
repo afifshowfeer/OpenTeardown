@@ -1,5 +1,5 @@
 import { Mesh, NoColorSpace, RepeatWrapping, Vector2, type MeshStandardMaterial, type Object3D, type Texture, type WebGLRenderer } from 'three'
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
+import { loadKtx2 } from './ktx2.ts'
 import { patchTelltales } from './telltaleShader.ts'
 import { ClusterFace, clusterFaces } from './clusterFace.ts'
 import { InfoFace, infoFaces } from './infoFace.ts'
@@ -29,20 +29,16 @@ export const SURFACES: Record<string, { texture: Name; tile: number; strength: n
   Headliner: { texture: 'felt', tile: 0.15, strength: 0.6 },
 }
 
-/** Where the site serves the Basis transcoder (as for the world's textures). */
-const TRANSCODER = 'basis/'
 const small = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
-let loader: KTX2Loader | null = null
 const loaded = new Map<Name, Promise<Texture>>()
 
 function load(name: Name, renderer: WebGLRenderer) {
   let texture = loaded.get(name)
   if (!texture) {
-    loader ??= new KTX2Loader().setTranscoderPath(TRANSCODER).setWorkerLimit(2).detectSupport(renderer)
     const files = small ? HALF : FILES
     const url = Object.entries(files).find(([path]) => path.endsWith(`/${name}.ktx2`))?.[1]
-    texture = url ? loader.loadAsync(url) : Promise.reject(new Error(`No texture ${name}`))
+    texture = url ? loadKtx2(url, renderer) : Promise.reject(new Error(`No texture ${name}`))
     loaded.set(name, texture)
   }
   return texture
@@ -51,9 +47,9 @@ function load(name: Name, renderer: WebGLRenderer) {
 /**
  * Lays the textures on the model's own materials (ModelPack.dress), lets the instruments' symbols light one by one
  * (telltaleShader.ts) and draws the instruments' face (clusterFace.ts) and the infotainment screen (infoFace.ts); gives back
- * what takes them off again.
+ * what takes them off again. `redraw` asks for a picture of the car once a texture has come in.
  */
-export function dressCar(root: Object3D, renderer: WebGLRenderer) {
+export function dressCar(root: Object3D, renderer: WebGLRenderer, redraw: () => void) {
   const users: { material: MeshStandardMaterial; name: string }[] = []
   const faces: ClusterFace[] = []
   const screens: InfoFace[] = []
@@ -94,6 +90,7 @@ export function dressCar(root: Object3D, renderer: WebGLRenderer) {
       material.normalMap = t
       material.normalScale = new Vector2(surface.strength, surface.strength)
       material.needsUpdate = true
+      redraw()
     }, (error) => console.warn('Car texture not loaded:', error))
   }
   return () => {
@@ -110,5 +107,6 @@ export function dressCar(root: Object3D, renderer: WebGLRenderer) {
       material.normalMap = null
       material.needsUpdate = true
     }
+    for (const t of tiled.values()) t.dispose()
   }
 }

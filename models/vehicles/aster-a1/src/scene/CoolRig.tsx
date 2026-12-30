@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { Color, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
-import { boilingPoint, DRIVING, EngineCooling } from '../sim/cooling.ts'
-import { FAN_FLOW, PULLEY_RATIO } from '../sim/aircon.ts'
+import { frameStep } from '@openteardown/core/frame-step'
+import { Color, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
+import { boilingPoint, DRIVING, type EngineCooling } from '../sim/cooling.ts'
+import { PULLEY_RATIO } from '../sim/aircon.ts'
+import { Climate } from '../sim/climate.ts'
 import { useCool } from '../sim/coolStore.ts'
 import { coolantColour } from '../sim/coolView.ts'
 import { temperatureColour } from '../sim/acView.ts'
@@ -41,7 +43,7 @@ const AREA: Record<Role, number> = {
   lower: 8e-4, heaterFeed: 2e-4, heaterCore: 3e-4, heaterReturn: 2e-4,
 }
 const FAN_RPM = 2500
-const BLOWER_AIR = FAN_FLOW[3] // kg/s through the heater core with the heater on
+const BLOWER = 3 // the cabin fan's setting with the heater or the air conditioning on
 
 /** Coolant flow (kg/s) along a route of each role, out of the sim's split. */
 function flowFor(role: Role, sim: EngineCooling) {
@@ -74,7 +76,8 @@ function temperatureFor(role: Role, sim: EngineCooling, lower: number) {
  * Runs the engine's cooling system while its view is open: the belt turns the water pump, the coolant
  * flows round the engine and out through the thermostat, the bypass, the radiator and the heater core,
  * coloured by its temperature; the thermostat's valve opens as the wax melts, and the fans switch on
- * when the coolant gets too hot.
+ * when the coolant gets too hot. With the air conditioning on, its condenser in front of the radiator
+ * glows and warms the air that comes through, and the fans run for it too.
  */
 export default function CoolRig({ root }: { root: Object3D }) {
   const rig = useMemo(() => {
@@ -85,7 +88,9 @@ export default function CoolRig({ root }: { root: Object3D }) {
         parts.push({ object, position: object.position.clone(), quaternion: object.quaternion.clone() })
       }
     })
-    return { parts, data: readCoolRig(root) }
+    const condenser: MeshStandardMaterial[] = []
+    root.getObjectByName('AC_Condenser')?.traverse((o) => o instanceof Mesh && condenser.push(o.material as MeshStandardMaterial))
+    return { parts, condenser, data: readCoolRig(root) }
   }, [root])
 
   const flows = useMemo(() => {
@@ -106,7 +111,7 @@ export default function CoolRig({ root }: { root: Object3D }) {
     flows?.air.dispose()
   }, [flows])
 
-  const sim = useRef<EngineCooling | null>(null)
+  const sim = useRef<Climate | null>(null)
   const restarts = useRef(-1)
   const angles = useRef({ crank: 0, fan: 0, fanSpeed: 0 })
   const travel = useRef<number[]>([])
@@ -125,22 +130,25 @@ export default function CoolRig({ root }: { root: Object3D }) {
           part.object.position.copy(part.position)
           part.object.quaternion.copy(part.quaternion)
         }
+        for (const m of rig.condenser) m.emissive.setRGB(0, 0, 0)
       }
       running.current = false
       return
     }
     running.current = true
     if (!sim.current || restarts.current !== cool.restarts) {
-      sim.current = new EngineCooling(cool.outside)
+      sim.current = new Climate(cool.outside, { cabin: cool.outside })
       restarts.current = cool.restarts
       time.current = 0
     }
-    const car = sim.current
-    const dt = Math.min(delta, 0.1)
+    const car = sim.current.coolant
+    const air = sim.current.air
+    const dt = frameStep(delta)
     const drive = DRIVING[cool.driving]
-    // With the heater on, the blower pushes cabin-bound air through the heater core.
-    const heaterAir = cool.heater ? BLOWER_AIR : 0
-    car.update(dt * cool.timeScale, { rpm: drive.rpm, speed: drive.speed, heat: drive.heat, outside: cool.outside, heaterAir, heaterAirIn: cool.outside })
+    // With the heater on, the blower pushes cabin-bound air through the heater core; with the air conditioning on, through the evaporator.
+    sim.current.update(dt * cool.timeScale, {
+      ac: cool.ac, fan: cool.heater || cool.ac ? BLOWER : 0, recirculate: false, outside: cool.outside, engineRpm: drive.rpm, blend: cool.heater ? 1 : 0,
+    }, drive)
     time.current += dt * cool.timeScale
 
     // Spinning parts, drawn slowed down.
@@ -148,8 +156,8 @@ export default function CoolRig({ root }: { root: Object3D }) {
     const a = angles.current
     a.crank += (drive.rpm / 60) * TAU * draw
     // The fans run up quickly when switched on and coast down; at speed the passing air turns them a little.
-    const fanTarget = car.fan ? FAN_RPM : (drive.speed / 120) * 500
-    a.fanSpeed += (fanTarget - a.fanSpeed) * Math.min(1, dt / (car.fan ? 0.4 : 2))
+    const fanTarget = car.fansTurn ? FAN_RPM : (drive.speed / 120) * 500
+    a.fanSpeed += (fanTarget - a.fanSpeed) * Math.min(1, dt / (car.fansTurn ? 0.4 : 2))
     a.fan += (a.fanSpeed / 60) * TAU * draw
     for (const { object, position, quaternion } of rig.parts) {
       const data = object.userData
@@ -182,9 +190,16 @@ export default function CoolRig({ root }: { root: Object3D }) {
       // Air through the radiator: about 0.3 m² of core, at 1.2 kg/m³.
       airTravel.current += (car.air / (1.2 * 0.3)) * draw
       for (const pipe of flows.air.pipes) {
-        flows.air.tint(pipe, temperatureColour(pipe.data === 'in' ? cool.outside : car.airOut, colour))
+        flows.air.tint(pipe, temperatureColour(pipe.data === 'in' ? car.airIn : car.airOut, colour))
         flows.air.place(pipe, airTravel.current)
       }
+    }
+
+    // The condenser glows with its own temperature while it sheds heat, as brightly where it is see-through as where it is solid.
+    const shedding = Math.min(1, Math.max(0, air.shed / 2000))
+    for (const m of rig.condenser) {
+      m.emissive.copy(temperatureColour(air.condenser, colour)).multiplyScalar((0.3 * shedding) / Math.max(0.1, m.opacity))
+      m.emissiveIntensity = 1
     }
 
     if (state.clock.elapsedTime - published.current > 0.1) {
@@ -198,17 +213,25 @@ export default function CoolRig({ root }: { root: Object3D }) {
         radiator: car.radiator,
         heater: car.heater,
         opening: car.opening,
-        fan: car.fan,
+        fan: car.fansTurn,
+        fanHot: car.fan,
         fanCycles: car.fanCycles,
+        ac: cool.ac && drive.rpm > 0,
+        condenser: air.condenser,
+        condenserHeat: air.shed,
+        acPower: air.power,
         pumpFlow: car.pumpFlow,
         radiatorFlow: car.radiatorFlow,
         bypassFlow: car.bypassFlow,
         heaterFlow: car.heaterFlow,
         air: car.air,
+        airIn: car.airIn,
         airOut: car.airOut,
         heatIn: car.heatIn,
         heatRadiator: car.heatRadiator,
         heatHeater: car.heatHeater,
+        heatLost: car.heatLost,
+        heatStored: car.heatStored,
         pressure: car.pressure,
         boilingPoint: boilingPoint(car.pressure),
         sections,

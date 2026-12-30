@@ -125,7 +125,7 @@ test('the underbody points sit under the sump, gearbox, rear beam and sills of m
   }
 })
 
-test('standing on the flat, the static loads are section 4.1\'s; the front matches RATES.load within 2 %', () => {
+test('standing on the flat, the static loads are section 4.1\'s, and the Suspension view\'s (RATES.load) within 2 %', () => {
   const car = new TestDrive(geometry, flatGround())
   car.advance(3)
   const [fl, fr, rl, rr] = car.frame.load
@@ -135,7 +135,7 @@ test('standing on the flat, the static loads are section 4.1\'s; the front match
     assert.ok(Math.abs(load / want - 1) < 0.02, `${what}: ${load.toFixed(0)} N, 4.1 gives ${want.toFixed(0)} N`)
   }
   assert.ok(Math.abs(fl / RATES.load.front - 1) < 0.02, `front ${fl.toFixed(0)} N, RATES.load.front ${RATES.load.front} N`)
-  // RATES.load.rear (2550 N) is not what 1150 kg with 62 % on the front gives (2144 N): see the report.
+  assert.ok(Math.abs(rl / RATES.load.rear - 1) < 0.02, `rear ${rl.toFixed(0)} N, RATES.load.rear ${RATES.load.rear} N`)
   for (const t of car.frame.travel) assert.ok(Math.abs(t) < 0.001, 'standing at its ride height')
 })
 

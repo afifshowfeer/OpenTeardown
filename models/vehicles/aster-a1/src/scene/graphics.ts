@@ -92,16 +92,16 @@ export const GRAPHICS: Record<GraphicsLevel, Graphics> = {
 
 /**
  * What draws the picture, from the browser's name for it: a graphics card, a chip built into the processor, or no chip at
- * all (the processor does the drawing). A phone's chip counts as built in; one that is not known counts as a card, as the
- * frame time finds it out soon enough (`Lowering`).
+ * all (the processor does the drawing). A phone's chip counts as built in. Safari says "Apple GPU" for every Mac and iPad, and some
+ * browsers nothing: `unknown`.
  */
-export type Chip = 'card' | 'built-in' | 'none'
+export type Chip = 'card' | 'built-in' | 'none' | 'unknown'
 
 export function chipOf(name: string): Chip {
   if (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(name)) return 'none'
   if (/nvidia|geforce|quadro|radeon(\(tm\))? (rx|pro|r9|w\d)|arc(\(tm\))? [ab]\d{3}|apple m\d/i.test(name)) return 'card'
   if (/intel|uhd|iris|vega|radeon(\(tm\))? (graphics|\d{3}m)|adreno|mali|powervr|xclipse/i.test(name)) return 'built-in'
-  return 'card'
+  return 'unknown'
 }
 
 /** The name the browser gives the chip the island is drawn by; empty until the canvas is there, or where it is kept secret. */
@@ -120,12 +120,15 @@ export function plainName(name: string) {
   return inside.replace(/^ANGLE \w+ Renderer: /, '').replace(/\((TM|R)\)/gi, '').split(/ \(0x| Direct3D| OpenGL| Vulkan|, /)[0].replace(/\s+/g, ' ').trim()
 }
 
-/** A touch screen with no mouse (as core's TOUCH_SCREEN), a small, slow device, or the kind of graphics chip. */
+/**
+ * A touch screen with no mouse (as core's TOUCH_SCREEN), a small, slow device, or the kind of graphics chip. An unknown one starts in
+ * the middle, where Auto's governor (quality.ts) climbs within seconds if it can: starting too high is seen as stutter.
+ */
 export function autoLevel(env: { touch: boolean; cores?: number; memoryGb?: number; chip?: string }): GraphicsLevel {
   if (env.touch) return 'light'
   if ((env.cores ?? 8) <= 2 || (env.memoryGb ?? 8) <= 2) return 'light'
   const kind = chipOf(env.chip ?? '')
-  return kind === 'none' ? 'light' : kind === 'built-in' ? 'medium' : 'full'
+  return kind === 'none' ? 'light' : kind === 'card' ? 'full' : 'medium'
 }
 
 /**

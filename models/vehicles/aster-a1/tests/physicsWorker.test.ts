@@ -73,9 +73,10 @@ function head(buf: Float64Array, f: ReturnType<typeof script>[number]) {
   buf[INPUTS.steer] = steer; buf[INPUTS.abs] = abs; buf[INPUTS.timeScale] = timeScale; buf[INPUTS.paused] = paused
 }
 
-function same(a: Float64Array, b: Float64Array, what: string) {
+/** Fails where two buffers differ, but for the slot `but` (a time the clock gave). */
+function same(a: Float64Array, b: Float64Array, what: string, but = -1) {
   assert.equal(a.length, b.length)
-  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) assert.fail(`${what}: slot ${i} differs, ${a[i]} against ${b[i]}`)
+  for (let i = 0; i < a.length; i++) if (i !== but && !Object.is(a[i], b[i])) assert.fail(`${what}: slot ${i} differs, ${a[i]} against ${b[i]}`)
 }
 
 test('physics worker: the same drive to the last digit in a worker thread as on this thread', async () => {
@@ -132,7 +133,7 @@ test('physics worker: the same drive to the last digit in a worker thread as on 
       head(mine, f)
       here.update(mine, f.cmds)
       await answered
-      same(got!, mine, `frame ${k}`)
+      same(got!, mine, `frame ${k}`, INPUTS.physicsMs)
       made[k] = { x: here.sim.frame.position[0], time: here.sim.frame.time, throttle: here.sim.frame.pedals.throttle }
     }
     const fr = here.sim.frame

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GRAPHICS } from '../src/scene/graphics.ts'
 import { placementMatrix } from '../src/scene/worldData.ts'
-import { GrassTrail, wrapped } from '../src/scene/worldGrass.ts'
+import { GrassTrail, TRAIL, wrapped } from '../src/scene/worldGrass.ts'
 
 // The land (world revamp, phase 4): the grass round the camera, the wheel tracks in it, and things that lean.
 
@@ -52,6 +52,15 @@ test('grass: the Light level has a fraction of the blades', () => {
   assert.ok(blades(GRAPHICS.full) >= 60_000 && blades(GRAPHICS.full) <= 110_000)
   assert.ok(blades(GRAPHICS.medium) <= 0.65 * blades(GRAPHICS.full))
   assert.ok(blades(GRAPHICS.light) <= 12_500)
+})
+
+test('grass: every level draws with one shader, which has room for its wheel track', () => {
+  for (const { grass } of Object.values(GRAPHICS)) assert.ok(grass.trail <= TRAIL, `${grass.trail} points`)
+  const trail = new GrassTrail(9, TRAIL)
+  assert.deepEqual([trail.points.length, trail.worn.length], [TRAIL, TRAIL])
+  for (let y = 0; y <= 20; y += 0.1) trail.update(5, y, 0, true)
+  assert.ok(trail.worn[8] < 0.2 && trail.worn[2] > 0.8, 'its own nine points reach as far as they would alone')
+  assert.ok(trail.worn.subarray(9).every((w) => w === 0))
 })
 
 test('scatter: a placement that leans has its up axis there, and keeps its size and right angles', () => {

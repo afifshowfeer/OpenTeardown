@@ -72,6 +72,8 @@ export class AirCon {
   /** Heat taken from the air and power the compressor draws from the engine, W. */
   cooling = 0
   power = 0
+  /** Heat the condenser gives the outside air, W: the cabin's and the compressor's work. It goes on to the radiator behind it. */
+  shed = 0
   /** Air leaving the vents and entering the evaporator, °C. */
   vent: number
   intake: number
@@ -143,8 +145,10 @@ export class AirCon {
     // Condenser: it sheds the cabin's heat plus the compressor's work, so it runs well above the outside air.
     const cop = Math.min(4, Math.max(1.5, 3 - 0.04 * (this.condenser - this.evaporator - 35)))
     this.power = capacity / cop
-    const condenserTarget = input.outside + (capacity + this.power) / (320 + 0.04 * input.engineRpm)
+    const toAir = 320 + 0.04 * input.engineRpm
+    const condenserTarget = input.outside + (capacity + this.power) / toAir
     this.condenser += (condenserTarget - this.condenser) * Math.min(1, dt / 4)
+    this.shed = toAir * (this.condenser - input.outside)
 
     // Pressures follow saturation while running; stopped, they even out through the expansion valve.
     if (this.clutch) {

@@ -311,6 +311,24 @@ test('time can be slowed and paused, and the frame gives the pose in glTF axes',
   assert.ok(Math.abs(p[2]) < 0.03, 'the car-frame origin is at the ground')
 })
 
+test('a step that runs backwards, or is no number, is no step: the car drives on straight after it', () => {
+  for (const wrong of [-159983, -0.02, NaN]) {
+    const car = new TestDrive(geometry, flatGround(), { heading: NORTH })
+    started(car, 1)
+    const time = car.frame.time
+    car.update(wrong)
+    assert.equal(car.frame.time, time, `${wrong}: time stands still`)
+    car.inputs.brake = 0
+    car.inputs.clutch = 0.6
+    for (let t = 0; t < 4; t += 1 / 60) {
+      car.inputs.throttle = 0.6
+      feedClutch(car, 2500, 1 / 60)
+      car.update(1 / 60)
+    }
+    assert.ok(car.frame.speedKmh > 5, `${wrong}: ${car.frame.speedKmh.toFixed(1)} km/h after 4 s`)
+  }
+})
+
 test('ten seconds of driving simulate in well under the 3 ms a frame budget', () => {
   const car = new TestDrive(geometry, flatGround(), { heading: NORTH })
   started(car, 1)

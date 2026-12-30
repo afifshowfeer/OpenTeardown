@@ -73,7 +73,7 @@ test('the brakes stop the car and warm up', () => {
   assert.ok(speed > 20, `reached ${speed.toFixed(1)} km/h`)
   run(car, 6, () => pedals({ clutch: 1, brake: 1 }))
   assert.ok(Math.abs(car.speedKmh) < 0.5, `still at ${car.speedKmh.toFixed(2)} km/h`)
-  assert.ok(car.brakeHeat > 0.02)
+  assert.ok(car.brakeHeat > 1, `the front discs are ${car.brakeHeat.toFixed(1)} K warmer`)
   assert.equal(car.state, 'running')
 })
 

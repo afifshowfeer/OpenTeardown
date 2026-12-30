@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { frameStep } from '@openteardown/core/frame-step'
 import {
   AgXToneMapping, BackSide, BoxGeometry, CanvasTexture, Color, DataTexture, DataUtils, DirectionalLight, FrontSide, Group, HalfFloatType,
   HemisphereLight, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PMREMGenerator, PointLight, RepeatWrapping,
@@ -254,7 +255,7 @@ export default function LightGarage() {
     const out = lampOnBench()
     // The garage's own lights fade rather than snap.
     const to = night ? DARK : LIT
-    const k = dim.ready ? 1 - Math.exp(-5 * Math.min(delta, 0.1)) : 1
+    const k = dim.ready ? 1 - Math.exp(-5 * frameStep(delta)) : 1
     dim.ready = true
     for (const key of ['sky', 'lamp', 'mirror', 'strip'] as const) dim[key] += (to[key] - dim[key]) * k
     garage.sky.intensity = dim.sky
