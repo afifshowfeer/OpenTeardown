@@ -9,7 +9,8 @@ import { useStore } from './store.ts'
 import Breadcrumb from './ui/Breadcrumb.tsx'
 import ComponentTree from './ui/ComponentTree.tsx'
 import SpecPanel from './ui/SpecPanel.tsx'
-import { closeAll, useActiveView, type ModelPack, type Passing } from './views.ts'
+import { closeAll, useActiveView, type ModelPack, type Passing, type WorkingView } from './views.ts'
+import { useOpened, type Opened } from './opened.ts'
 import { openView } from './openView.ts'
 
 function hasWebGL() {
@@ -36,6 +37,9 @@ class ViewerBoundary extends Component<{ children: ReactNode }, { failed: boolea
   }
 }
 
+/** Without 3D no view can be opened by the page's address. */
+const NO_VIEWS: WorkingView[] = []
+
 /** The model beside this one, behind an arrow at the edge of the 3D view. `busy`: asked for, and on its way. */
 export interface Beside { name: string; busy: boolean; go: () => void }
 
@@ -44,9 +48,10 @@ export interface Beside { name: string; busy: boolean; go: () => void }
  * `previous` and `next`, when given, put an arrow to the model beside it at the left and right edge; `onDrawn` is called
  * once the model is on the screen (or will not be: an error, no 3D); `passing` moves the model across the floor as another takes
  * its place, and `bare` leaves out the floor and the background, for the page underneath to show; `headerExtra` goes at the end of the header (the
- * site's Install button).
+ * site's Install button). `open` is what the page's address asks for, given once the model is on the screen; `onOpened` is told what
+ * is open whenever that changes (opened.ts).
  */
-export default function Explorer({ pack, previous, next, onDrawn, passing, bare, headerExtra }: {
+export default function Explorer({ pack, previous, next, onDrawn, passing, bare, headerExtra, open, onOpened }: {
   pack: ModelPack
   previous?: Beside
   next?: Beside
@@ -54,6 +59,8 @@ export default function Explorer({ pack, previous, next, onDrawn, passing, bare,
   passing?: Passing | null
   bare?: boolean
   headerExtra?: ReactNode
+  open?: Opened
+  onOpened?: (opened: Opened, partName: string | null) => void
 }) {
   const [data, setData] = useState<ModelFile | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -74,6 +81,7 @@ export default function Explorer({ pack, previous, next, onDrawn, passing, bare,
     else if (!partsHidden) toggleParts()
   }, [selectedId])
   const { view: working } = useActiveView(pack.views)
+  useOpened(webgl ? pack.views : NO_VIEWS, index, working, open, onOpened)
 
   useEffect(() => {
     setData(null)

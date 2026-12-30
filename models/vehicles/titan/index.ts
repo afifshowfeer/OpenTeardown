@@ -1,12 +1,15 @@
 import type { ModelPack } from '@openteardown/core/views'
+import card from './card.json' with { type: 'json' }
 import dataUrl from './data.json?url'
 import insidesUrl from './insides.glb?url'
 import modelUrl from './model.glb?url'
 import { layCabFaces } from './src/scene/cabFaces.ts'
 import { dressTruck } from './src/scene/truckTextures.ts'
 import { views } from './src/views.ts'
-// The test drive's touch controls, bar and settings, shared by the car and the truck: loaded once, before their own.
+// The test drive's touch controls, bar and settings, and the working views' controls, shared by the car and the truck: loaded once,
+// before their own.
 import '@openteardown/drive/ui/touch.css'
+import '@openteardown/core/kit.css'
 import './styles.css'
 
 /**
@@ -16,16 +19,11 @@ import './styles.css'
  */
 export { TITAN_SPEC } from './src/spec.ts'
 
-export const titanInfo = {
-  id: 'titan',
-  name: 'Titan',
-  kind: 'vehicle',
-  summary: 'A fictional 8x8 heavy truck: turbo diesel, twin-plate clutch, 18-speed range-splitter gearbox, lockable differentials, air brakes, solid axles and a walking-beam bogie.',
-} as const
-
 export const titan: ModelPack = {
-  ...titanInfo,
-  summary: `${titanInfo.summary} Drive it round the island: Real, Helped or Automatic.`,
+  id: card.id,
+  name: card.name,
+  kind: card.kind,
+  summary: card.summary,
   dataUrl,
   modelUrl,
   size: { scale: 1.95, middle: 0.3 },

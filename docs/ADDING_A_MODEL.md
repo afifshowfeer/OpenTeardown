@@ -1,7 +1,7 @@
 # Adding a model
 
-A model is a folder under `models/<kind>/<id>/`, for example `models/bikes/city-bike/`. It needs three things,
-and can add working views.
+A model is a folder under `models/<kind>/<id>/`, for example `models/bikes/city-bike/`. It needs four things,
+and can add working views and the words of its own pages.
 
 ## 1. The 3D model: `model.glb`
 
@@ -40,25 +40,79 @@ properties in Blender), and the view reads them from `object.userData`.
 
 The full format, and the checks it must pass, are in `packages/core/src/data/schema.ts`.
 
-## 3. The pack: `index.ts` and `package.json`
+## 3. The card: `card.json`
+
+What the site knows of the model before anybody opens it: the arrow that leads to it, its addresses and their titles.
+Every visit loads the cards of all models, so a card holds no more than this:
+
+```json
+{
+  "id": "city-bike",
+  "name": "City bike",
+  "kind": "bike",
+  "what": "a seven-speed city bike",
+  "summary": "Pedal it and watch the gears shift.",
+  "pages": [
+    { "view": "gears", "path": "gears", "name": "Gears", "title": "How a bike's gears work, in 3D" }
+  ]
+}
+```
+
+- `what` says in a few words what it is, as they stand in a title: "City bike: a seven-speed city bike taken apart in 3D".
+- `pages` gives each working view an address of its own (`city-bike/gears/`), in the toolbar's order; a model without
+  views has `[]`. `view` is the view's `id`, `path` the end of the address, `name` its name in a list, and `title` what
+  somebody who does not know the site would look for. Links lead there, so leave a `path` as it is once it is published.
+
+## 4. The pack: `index.ts` and `package.json`
 
 ```ts
 import type { ModelPack } from '@openteardown/core/views'
+import card from './card.json' with { type: 'json' }
 import dataUrl from './data.json?url'
 import modelUrl from './model.glb?url'
 
 export const cityBike: ModelPack = {
-  id: 'city-bike', name: 'City bike', kind: 'bike',
-  summary: 'Pedal it and watch the gears shift.',
+  id: card.id, name: card.name, kind: card.kind, summary: card.summary,
   dataUrl, modelUrl, views: [],
 }
 export default cityBike
 ```
 
-`package.json` names it `@openteardown/<id>` and points `exports` at `index.ts` (copy the Aster A1's). Then add it to
-`apps/explorer/package.json` and to the list in `apps/explorer/src/models.ts`, and run `npm install`.
+`package.json` names it `@openteardown/<id>`, and its `exports` are `index.ts` and `card.json` (copy the Aster A1's). Then
+add it to `apps/explorer/package.json` and to the list in `apps/explorer/src/models.ts`, and run `npm install`:
 
-## 4. Working views (optional)
+```ts
+{ ...cityBike, load: async () => (await import('@openteardown/city-bike')).default },
+```
+
+`cityBike` is the card there, and the pack is loaded when somebody first wants the model. It must therefore bring every
+stylesheet it needs: `index.ts` imports the shared ones it uses (`@openteardown/core/kit.css`,
+`@openteardown/drive/ui/touch.css`), then its own `styles.css`, whose rules are for this model alone.
+
+## 5. Its pages: `pages.json` and `pages/` (optional)
+
+The build writes a plain HTML page for the model and one for each of its views (`apps/explorer/pages.ts`), for search
+engines, link previews and readers without JavaScript. It makes them from the card and the parts data; `pages.json` adds
+the words that neither has, and any of it can be left out:
+
+```json
+{
+  "model": { "description": "…", "text": ["One paragraph.", "And another."] },
+  "views": {
+    "gears": { "description": "…", "text": ["…"], "parts": ["chain", "cassette"] }
+  }
+}
+```
+
+- `description` is what search results and link previews show, about 150 letters. Without one it is the card's `summary`.
+- `text` explains the machine, or what the view shows and why it works that way. Say only what the simulation really does.
+- `parts` are the parts a view's page describes, by id: their names, descriptions and figures come from `data.json`.
+- `views` go by their `path`.
+
+`npm run page-pictures` takes the pages' share pictures (1200 × 630) into `pages/`, from a built and served site; the head
+of `scripts/page-pictures.mjs` says how. A page without one shares the site's own picture.
+
+## 6. Working views (optional)
 
 A working view is a mode that takes over the 3D view to show part of the model running. It is a `WorkingView`
 (`packages/core/src/views.ts`):
@@ -99,8 +153,8 @@ of the test drive's own bar, so the 3D view keeps the room and every view reads 
 - `looks`, `settings` and the keys each sit behind one button at the bar's end, opening upwards.
 - `aside` puts larger controls at the sides, faint until used (the engine's clutch, lever and stick).
 
-Shared building blocks: `@openteardown/core/kit.css` (control panels, sliders, readout rows) and
-`@openteardown/core/fluid-pipes` (fluid flowing along a pipe, coloured by its state).
+Shared building blocks: `@openteardown/core/kit.css` (the bar and its controls, sliders, readout rows; import it in the
+pack's `index.ts`) and `@openteardown/core/fluid-pipes` (fluid flowing along a pipe, coloured by its state).
 
 Look at `models/vehicles/aster-a1/src/` for nine worked examples, from simple (wipers) to involved (drive).
 
@@ -155,7 +209,8 @@ A rig (or world) that needs to draw the scene more than once a frame, such as a 
 draws the main camera first and then its own (see `models/vehicles/aster-a1/src/scene/PictureInPicture.tsx`). Mount it
 only while it is needed.
 
-## 5. Tests
+## 7. Tests
 
 Put tests in `tests/*.test.ts`; `npm test` runs them. At least check that every `meshName` exists in the model (copy
-`vehicle.test.ts` from the Aster A1) and test the physics of each working view.
+`vehicle.test.ts` from the Aster A1) and test the physics of each working view. The site's own tests (`apps/explorer/tests`)
+take in every model of the list: its card and views, its pages, and that its styles stand on their own.

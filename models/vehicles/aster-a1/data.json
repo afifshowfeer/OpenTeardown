@@ -6,7 +6,8 @@
     "kind": "vehicle",
     "maker": "Aster",
     "year": 2026,
-    "fictional": true
+    "fictional": true,
+    "notice": "A fictional design: its figures are illustrative."
   },
   "sources": {
     "design": {

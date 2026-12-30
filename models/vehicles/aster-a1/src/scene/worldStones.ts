@@ -2,7 +2,7 @@ import {
   BufferAttribute, CustomBlending, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer,
   InstancedBufferAttribute, InterleavedBufferAttribute, Mesh, MeshStandardMaterial, ShaderMaterial, SrcColorFactor, ZeroFactor, type IUniform,
 } from 'three'
-import { WORLD_URL } from './worldData.ts'
+import { worldUrl } from './worldData.ts'
 import { worldFetch } from './worldFetch.ts'
 import { replace } from './shaderPatch.ts'
 import { LAYERS } from './worldGround.ts'
@@ -141,7 +141,7 @@ export class Stones {
   }
 
   private async load() {
-    const r = await worldFetch(WORLD_URL + this.spec.file)
+    const r = await worldFetch(worldUrl(this.spec.file))
     if (!r.ok) throw new Error(`${this.spec.file}: ${r.status}`)
     const data = unpack(this.spec, new Uint8Array(await r.arrayBuffer()))
     if (!this.gone) this.data = data

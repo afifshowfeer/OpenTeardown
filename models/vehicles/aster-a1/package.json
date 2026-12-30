@@ -5,7 +5,8 @@
   "description": "The Aster A1, a fictional compact crossover: parts data, 3D model, Blender build script and nine working views",
   "type": "module",
   "exports": {
-    ".": "./index.ts"
+    ".": "./index.ts",
+    "./card.json": "./card.json"
   },
   "dependencies": {
     "@openteardown/core": "*",

@@ -136,4 +136,8 @@ test('the model stays within its budget', () => {
   assert.ok(triangles(insides) <= 350_000, `${triangles(insides)} triangles inside`)
   assert.ok(insides.meshes.length <= 400, `${insides.meshes.length} meshes inside`)
   assert.ok(read('model.glb').length <= 6e6 && read('insides.glb').length <= 5e6, 'the files stay within the plan\'s sizes')
+  // Everyone who opens the site downloads the truck: four times as much without the compression, the last step of build.py's export.
+  for (const [name, file] of [['model.glb', model], ['insides.glb', insides]] as const) {
+    assert.ok(file.extensionsUsed?.includes('KHR_draco_mesh_compression'), `${name}: npm run compress-model -- models/vehicles/titan/${name}`)
+  }
 })

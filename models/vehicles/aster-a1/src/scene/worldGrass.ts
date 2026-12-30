@@ -5,7 +5,7 @@ import {
 import { inflateAsync, unpackHeights } from '@openteardown/drive/world/terrainPng.ts'
 import { replace } from './shaderPatch.ts'
 import { GRASS_LOOK } from './worldGround.ts'
-import { WORLD_URL } from './worldData.ts'
+import { worldUrl } from './worldData.ts'
 import { worldFetch } from './worldFetch.ts'
 import type { IslandMap } from './worldIsland.ts'
 
@@ -111,8 +111,8 @@ export interface GrassSpec {
 /** The land's heights as the shader reads them: height.bin unpacked. */
 async function heightTexture() {
   const [head, bytes] = await Promise.all([
-    worldFetch(`${WORLD_URL}height.json`).then((r) => r.json() as Promise<{ origin: [number, number]; size: [number, number]; min: number; step: number }>),
-    worldFetch(`${WORLD_URL}height.bin`).then((r) => r.arrayBuffer()).then((b) => inflateAsync(new Uint8Array(b))),
+    worldFetch(worldUrl('height.json')).then((r) => r.json() as Promise<{ origin: [number, number]; size: [number, number]; min: number; step: number }>),
+    worldFetch(worldUrl('height.bin')).then((r) => r.arrayBuffer()).then((b) => inflateAsync(new Uint8Array(b))),
   ])
   const t = new DataTexture(unpackHeights(bytes, head.size[0], head.size[1]), head.size[0], head.size[1], RedIntegerFormat, UnsignedShortType)
   t.internalFormat = 'R16UI'

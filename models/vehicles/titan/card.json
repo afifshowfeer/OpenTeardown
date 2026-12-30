@@ -1,0 +1,17 @@
+{
+  "id": "titan",
+  "name": "Titan",
+  "kind": "vehicle",
+  "what": "an 8x8 heavy truck",
+  "summary": "A fictional 8x8 heavy truck: turbo diesel, twin-plate clutch, 18-speed range-splitter gearbox, lockable differentials, air brakes, solid axles and a walking-beam bogie. Drive it round the island: Ultra Realistic, Realistic, Helped or Automatic.",
+  "pages": [
+    { "view": "testdrive", "path": "test-drive", "name": "Test drive", "title": "Drive an 8x8 truck round an island, in 3D" },
+    { "view": "engine", "path": "engine", "name": "Engine", "title": "How a truck's turbo diesel works, in 3D" },
+    { "view": "gearbox", "path": "gearbox", "name": "Gearbox", "title": "How an 18-speed truck gearbox works, in 3D" },
+    { "view": "driveline", "path": "driveline", "name": "Driveline", "title": "How an 8x8 truck's driveline works, in 3D" },
+    { "view": "steering", "path": "steering", "name": "Steering", "title": "How a truck steers four wheels, in 3D" },
+    { "view": "suspension", "path": "suspension", "name": "Suspension", "title": "How a heavy truck's suspension works, in 3D" },
+    { "view": "air", "path": "air-brakes", "name": "Air and brakes", "title": "How truck air brakes work, in 3D" },
+    { "view": "lights", "path": "lights", "name": "Lights", "title": "A heavy truck's lights, lamp by lamp, in 3D" }
+  ]
+}

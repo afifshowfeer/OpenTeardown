@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Index } from '../data/hierarchy.ts'
 import type { Spec, ModelFile } from '../data/schema.ts'
 import { useStore } from '../store.ts'
+import Share from './Share.tsx'
 
 const STATUS_LABEL: Record<Spec['status'], string> = {
   verified: 'Verified',
@@ -25,6 +26,7 @@ export default function SpecPanel({ index, sources, intro }: { index: Index; sou
       <p className="category">{component.category}</p>
       <h2>{component.name}</h2>
       <p>{component.description}</p>
+      <Share key={component.id} />
 
       {component.specs.length > 0 && (
         <dl>

@@ -1,6 +1,7 @@
 import { Color, Matrix4, Vector3 } from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { worldFile } from '@openteardown/drive/world/worldFiles.ts'
 import { worldFetch } from './worldFetch.ts'
 import type { ImpostorSpec } from './worldImpostor.ts'
 import type { GroundLayer } from './worldGround.ts'
@@ -14,6 +15,8 @@ import type { StonesSpec } from './worldStones.ts'
 
 /** Served by apps/explorer/worldAssets.ts, relative to the page like the Draco decoder. */
 export const WORLD_URL = 'worlds/aster-a1/'
+/** Where one of its files is: a built site puts a hash of its contents in the name (worldFiles.ts). */
+export const worldUrl = (file: string) => worldFile(WORLD_URL + file)
 /** Where the site serves the Draco decoder (apps/explorer/public/draco), as ModelView does. */
 const DRACO_DECODER = 'draco/'
 
@@ -114,11 +117,11 @@ export function worldLoader() {
   return loader
 }
 
-export const loadGlb = (file: string): Promise<GLTF> => worldLoader().loadAsync(WORLD_URL + file)
+export const loadGlb = (file: string): Promise<GLTF> => worldLoader().loadAsync(worldUrl(file))
 
 export async function loadJson<T>(file: string): Promise<T> {
   // Shared with the physics' terrain loader, so a file both read is downloaded once.
-  const r = await worldFetch(WORLD_URL + file)
+  const r = await worldFetch(worldUrl(file))
   if (!r.ok) throw new Error(`${file}: ${r.status}`)
   const type = r.headers.get('content-type') ?? ''
   // A dev server answers a missing file with the app's index.html.

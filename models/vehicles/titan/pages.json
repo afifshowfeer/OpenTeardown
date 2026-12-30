@@ -1,0 +1,90 @@
+{
+  "model": {
+    "description": "Take an 8x8 heavy truck apart in 3D: turbo diesel, 18-speed gearbox, lockable differentials, air brakes and walking beams. Then drive it.",
+    "text": [
+      "The Titan is a fictional 8x8 heavy chassis cab, the kind of truck that carries loads where there are no roads. It has four axles, steers with the front two and can drive all eight wheels. Empty, it weighs about 14 tonnes.",
+      "What stands between the pedals and the tyres is modelled as it works: a V6 turbo diesel, a twin-plate clutch, an 18-speed range-splitter gearbox, a transfer case, four driven axles with locks and hub reductions, compressed-air brakes, leaf springs in front and a walking-beam bogie at the rear.",
+      "Click a part to see what it is and what it does, or open an assembly and pull it apart. The working views run the truck's systems one at a time, with the simulation that also drives it on the road: what you do with the pedals, the lever and the switches decides what the parts do."
+    ]
+  },
+  "views": {
+    "test-drive": {
+      "description": "Drive a 14-tonne, eight-wheel-drive truck round an island in your browser, with an 18-speed gearbox: automatic, helped, or double-clutched by you.",
+      "text": [
+        "The Titan drives round the same island as the car, and it does not drive like one. It has eighteen forward gears, brakes that need tanks full of air, a turbo that takes its time, and locks for its differentials.",
+        "Choose how much help you want. Automatic picks every gear. Helped leaves the lever to you and works the clutch. Realistic gives you the clutch and matches the revs. Ultra Realistic does nothing for you: double clutch, or the gears grind and refuse.",
+        "The lever has an H of six slots. The range switch gives the same slots a second, higher set of gears, and the splitter halves the step between them. Going down a long hill, the exhaust brake and the engine brake hold the truck where the drums alone would overheat and fade.",
+        "Cameras look at each axle, under the truck, into the gearbox, and at the steering and the brakes. Drive it empty or loaded, by day or by night, with the keyboard, a gamepad, a steering wheel with pedals, or by touch. The island is loaded only when this view opens."
+      ],
+      "parts": ["cab", "gear_lever", "gearbox", "air_system", "guards"]
+    },
+    "engine": {
+      "description": "A V6 turbo diesel and everything it turns, see-through and on rollers. Slow it down fifty times and follow one cylinder through its four strokes.",
+      "text": [
+        "The truck stands on rollers with its casings see-through, from the pistons to the hubs. Start it, choose a gear and accelerate: the parts that carry the torque light up orange, and blue when it is the wheels that turn the engine.",
+        "Slow it down fifty times, and one cylinder can be followed through intake, compression, power and exhaust, with its valves and its injector. A diesel has no spark plugs. It squeezes the air until that is hot enough to light the fuel.",
+        "The exhaust drives the turbocharger, so the turbo must spin up before it can help. Accelerate from low revs, and the full torque takes about a second to arrive.",
+        "Downhill, the engine can brake as well. The exhaust brake closes a flap in the pipe. The compression brake opens the exhaust valves near the top of the stroke, so that the work of squeezing the air is thrown away and does not push the piston back down. The readouts give each cylinder's stroke and valves, the boost, and the torque along the line."
+      ],
+      "parts": ["engine", "turbo", "crankshaft", "injectors", "flywheel"]
+    },
+    "gearbox": {
+      "description": "Look inside an 18-speed truck gearbox: twin countershafts, dog collars, range and splitter. Learn to double clutch, with a meter for the match.",
+      "text": [
+        "Eighteen gears come from three parts in a row. The main box has the gears on the lever. Behind it the splitter halves each step, and the range gives the same slots a second, higher set of gears. Compressed air moves the range and the splitter.",
+        "All the gears are always in mesh. What moves when you change gear is a collar with teeth on its side, which locks one of them to the shaft. It goes in only when both turn at nearly the same speed, and the main box has no synchronisers to see to that.",
+        "So a driver double clutches: clutch in, lever to neutral, clutch out, let the revs fall or blip them up to suit the next gear, clutch in again, and into the slot. A meter shows how well the speeds match. Get it wrong, and the gears grind or refuse. Ask for help, and the truck matches the revs for you.",
+        "Slow motion shows the collars slide, and the readouts give the speed of every shaft."
+      ],
+      "parts": ["gearbox", "clutch", "countershaft", "mainshaft", "collar_main_12", "collar_split", "collar_range"]
+    },
+    "driveline": {
+      "description": "Put an 8x8 truck on rollers, set the grip under each wheel and switch the locks: see where the torque goes, and why one wheel on ice can stop it.",
+      "text": [
+        "The truck stands on eight rollers, and each has a grip of its own. Turn two of them to ice and accelerate. An open differential shares the torque in a fixed proportion, so the wheel that spins on the ice also limits the wheel that could pull.",
+        "The locks undo that. The first position of the switch locks the centre differential and those between the axles of each pair, the second adds the locks across the two rear axles, and the third those across the front axles. Another switch takes the front axles out of the drive, which makes an 8x4 of the 8x8.",
+        "Each hub has a reduction gear of its own. The shafts and differentials before it can turn three times as fast with a third of the torque, and so be made smaller.",
+        "The readouts draw how each differential shares the torque, and give the speed of every wheel."
+      ],
+      "parts": ["transfer", "centre_diff", "propshafts", "axle_1", "inter_axle_2", "lock_1", "hub_planets_1l"]
+    },
+    "steering": {
+      "description": "Follow the handwheel through a power steering box, links and a relay lever to four steered wheels, and see what changes when the engine stops.",
+      "text": [
+        "The front two axles of the Titan both steer. The handwheel turns a worm in the steering box, where a piston pushed by oil does most of the work and swings the pitman arm. A drag link takes that to axle 1, and a relay lever passes it on to axle 2, which turns less, so that all four wheels roll round the same centre.",
+        "A pump on the engine gives the oil its pressure. Turn the wheel with the engine running, then stop the engine and try again: without the pump it turns slowly, by the strength of your arms alone. The hoses light up with the pressure in them.",
+        "The readouts give the pressure and the flow of the oil, the force on the driver's hands, the angle of each wheel and the turning circle."
+      ],
+      "parts": ["steering", "steering_worm", "steering_piston", "pitman_arm", "relay_lever", "knuckle_1l"]
+    },
+    "suspension": {
+      "description": "Watch an 8x8 truck crawl over ramps: leaf springs in front, and a walking-beam bogie at the rear that keeps its four wheels pressed to the ground.",
+      "text": [
+        "The truck crawls over a ramp or a twisted course by itself while the ground moves under it. Watch the axles roll, the beams rock and the frame tilt, as slowly as you like.",
+        "The front axles hang on leaf springs with a damper beside each. The two rear axles share a bogie: on each side an inverted leaf spring, the walking beam, is clamped in its middle to a tube on which it pivots, with an axle at each end. When one axle climbs, the other is pushed down, so both go on carrying their share of the load.",
+        "Off the road that counts for more than comfort, for a wheel in the air can neither pull nor brake.",
+        "The readouts give the load and the travel of each wheel, and the tilt and roll of the truck. Load it with ballast and see what changes."
+      ],
+      "parts": ["suspension", "spring_1l", "trunnion", "beam_l", "bump_stops", "frame"]
+    },
+    "air-brakes": {
+      "description": "Follow the air from the compressor through dryer, tanks and valves to the brake shoes, let a circuit leak, and see why a truck parks on springs.",
+      "text": [
+        "Compressed air works a truck's brakes. The engine drives the compressor, a dryer takes the water out of the air, and a protection valve shares it between four circuits, each in a colour of its own: red for the front brakes, blue for the rear, green for parking and yellow for the rest. A pipe is as bright as its pressure.",
+        "The pedal sends only a little air, as a signal. Relay valves near the axles answer it and fill the brake chambers from a tank close by, which is much quicker than sending all of it from the cab. Each chamber pushes a rod, the rod turns an S-shaped cam, and the cam spreads two shoes inside the drum.",
+        "The parking brake works the other way round: springs put it on and air holds it off. Without air the truck cannot be driven away.",
+        "Let one circuit leak, and see the valve keep the air of the others. Pump the pedal with the engine off, and the tanks empty until the low air warning comes on."
+      ],
+      "parts": ["air_system", "air_compressor", "airdryer", "protectionvalve", "footvalve", "relayfront", "relayspring", "cam_1l", "absvalve_1l"]
+    },
+    "lights": {
+      "description": "Every lamp of a heavy truck on its own switch, in a dark yard: dipped and main beam, driving, fog and work lamps, roof markers and beacons.",
+      "text": [
+        "The truck stands in a dark yard before a measured wall, and every lamp is on a switch of its own: side lamps, dipped and main beam, driving lamps on the bull bar and on the roof, fog lamps, indicators, work lamps behind the cab, beacons and the lamp in the cab.",
+        "The wall shows what the beams do. The dipped beam ends in an edge, which keeps it out of the eyes of other drivers. Main beam and the driving lamps reach over it.",
+        "Some lamps need others. Main beam needs the dipped beam, and the driving lamps need main beam. The rear fog lamps need the dipped beam or the front fog lamps. The indicators need the key, but the hazard lamps work without it. The readouts list every lamp with what it needs, whether it is lit, and the power it takes."
+      ],
+      "parts": ["lamp_band", "bullbar", "cab", "rear_crossmember"]
+    }
+  }
+}

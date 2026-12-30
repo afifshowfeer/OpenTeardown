@@ -4,6 +4,18 @@
 .slide.coming { z-index: 1; background: none; }
 .slide.unseen { visibility: hidden; }
 
+/* The next model's code did not come (ModelSlider.tsx); the page's own did not (main.tsx) */
+.load-failed {
+  position: fixed; left: 50%; bottom: calc(9rem + env(safe-area-inset-bottom)); z-index: 20; translate: -50% 0;
+  display: flex; align-items: center; gap: 0.7rem; box-sizing: border-box; width: max-content; max-width: calc(100% - 1.5rem); margin: 0;
+  padding: 0.35rem 0.35rem 0.35rem 1rem; border-radius: 8px; background: #161b22; border: 1px solid #ff8a1f; color: #e8edf3;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+.load-failed a { padding: 0.7rem 0.3rem; color: #ffcf9c; white-space: nowrap; }
+.load-failed button { min-width: 2.75rem; min-height: 2.75rem; }
+.start-failed { padding: 0.8rem 1rem; border: 1px solid #ff8a1f; border-radius: 8px; color: #f0f4f8; }
+.start-failed button { min-height: 2.75rem; margin-left: 0.5rem; padding: 0 1rem; font: inherit; }
+
 /* Install as an app (InstallButton.tsx) */
 .install-update { border-color: #ff8a1f; color: #ffcf9c; }
 .install-help {

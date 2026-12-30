@@ -376,7 +376,7 @@ let makeSim: (g: VehicleGeometry, ground: Ground, x: number, y: number, heading:
       const { WORLD_URL } = await import('../scene/worldData.ts')
       const worker = new Worker(new URL('./carWorker.ts', import.meta.url), { type: 'module' })
       const link = await CarLink.open(worker as unknown as Port, g, { x, y, heading, load: useTestDrive.getState().carLoad, bugs: bugsRecorded() },
-        new URL(WORLD_URL, location.href).href)
+        new URL(WORLD_URL, document.baseURI).href)
       link.onBug = (rec, event, asked) => bugSink?.(rec, event, asked)
       link.onError = (message) => console.error('The physics worker stopped:', message)
       return link
@@ -1396,15 +1396,19 @@ export function replayMoment(m: Message) {
   useTestDrive.getState().startReplay(m.replay.at, m.replay.camera as CameraMode, MOMENT_REPLAY_SPEED)
 }
 
+/**
+ * Opens the test drive where the address says (scripted pictures and timing runs, and links to a place): `aster-a1/test-drive/?place=yard`,
+ * or, as it was before the site had pages, `?testdrive=yard`.
+ */
 export function openFromUrl(search: string) {
   const params = new URLSearchParams(search)
-  const spot = params.get('testdrive')
+  const spot = params.get('place') ?? params.get('testdrive')
   if (spot === null) return
   // For scripted screenshots and timing runs.
   ;(globalThis as { __testDrive?: unknown }).__testDrive = Object.assign(useTestDrive, { sim: testDrive, physicsMs, poseMs, ground: () => ground, autodrive })
   const state = useTestDrive.getState()
   state.open()
-  // Anywhere: at=x,y,heading (build axes, m; compass degrees), as testdrive=at&at=-40,180,30.
+  // Anywhere: at=x,y,heading (build axes, m; compass degrees), as place=at&at=-40,180,30.
   const at = params.get('at')?.split(',').map(Number)
   if (at && at.length >= 3 && at.every(Number.isFinite)) SPOTS.at = { label: 'From the address', x: at[0], y: at[1], z: 10, heading: deg(at[2]) }
   state.jumpTo(spot || 'yard')

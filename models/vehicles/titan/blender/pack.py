@@ -1,12 +1,16 @@
-"""Makes a finished .glb smaller without changing what is drawn (three.js reads the result with no decoder).
+"""Makes a finished .glb smaller without changing what is drawn: `pack` (three.js reads the result with no decoder), then `compress`.
 
 Normals go from three 32-bit floats to three signed bytes (KHR_mesh_quantization, half a degree at worst), and texture coordinates
 that no texture uses are dropped. Meshes with shape keys keep their float normals: their shape keys' normals add to them. Meshes
 whose data are byte for byte the same share one copy (the hubs' planets, the brake shoes' springs)."""
 import json
 import struct
+import subprocess
+from pathlib import Path
 
 import numpy as np
+
+REPOSITORY = Path(__file__).resolve().parents[4]
 
 FLOAT, BYTE = 5126, 5120
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -118,4 +122,11 @@ def pack(path):
     text += b" " * (-len(text) % 4)
     path.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(out)) + struct.pack("<I4s", len(text), b"JSON") + text
                      + struct.pack("<I4s", len(out), b"BIN\0") + bytes(out))
+    return path.stat().st_size
+
+
+def compress(path):
+    """Draco-compresses a packed .glb in place, as the car's model is: a quarter of the size, no vertex more than 0.2 mm from where it was,
+    shape keys as they were. Needs Node and the repository's packages (npm ci)."""
+    subprocess.run(["node", str(REPOSITORY / "scripts" / "compress-model.mjs"), str(path)], cwd=REPOSITORY, check=True)
     return path.stat().st_size

@@ -437,7 +437,7 @@ async function openWorker() {
   const s = td()
   try {
     const w = new Worker(new URL('./truckWorker.ts', import.meta.url), { type: 'module' })
-    const l = await TruckLink.open(w as unknown as Port, { ballast: s.ballast, guards: s.guards, startCold: s.startCold }, new URL(WORLD_URL, globalThis.location?.href).href)
+    const l = await TruckLink.open(w as unknown as Port, { ballast: s.ballast, guards: s.guards, startCold: s.startCold }, new URL(WORLD_URL, globalThis.document?.baseURI).href)
     l.sink = { sounds, before: (t) => recording?.before(t), after: linkAfter }
     l.onError = (m) => console.warn(`The truck's physics worker failed (${m}): the truck runs on the page.`)
     link = l
@@ -660,12 +660,13 @@ export async function whenReady() {
 }
 
 /**
- * `?model=titan&drive=<place>[&assist=0|1|2|3][&camera=<mode>][&ballast=0|1|2][&night=1][&diagnostics=1]`: opens the test drive at a place (for scripted
- * pictures and drives, as the car's `?testdrive=`), and puts the store where a script can reach it (`__truckDrive`).
+ * `titan/test-drive/?place=<place>[&assist=0|1|2|3][&camera=<mode>][&ballast=0|1|2][&night=1][&diagnostics=1]`: opens the test drive at a place
+ * (scripted pictures and drives, and links to a place, as the car's), and puts the store where a script can reach it (`__truckDrive`).
+ * Before the site had pages this was `?model=titan&drive=<place>`, which goes on working.
  */
 export function openFromUrl(search: string) {
   const p = new URLSearchParams(search)
-  const spot = p.get('drive')
+  const spot = p.get('place') ?? p.get('drive')
   if (spot === null) return
   ;(globalThis as { __truckDrive?: unknown }).__truckDrive = { useDrive, truck: currentTruck, driver: currentDriver, ground: currentGround, writePlace, physicsWhere }
   const s = td()

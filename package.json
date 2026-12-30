@@ -7,9 +7,10 @@
     "dev": "vite --config apps/explorer/vite.config.ts",
     "build": "tsc --noEmit && vite build --config apps/explorer/vite.config.ts",
     "preview": "vite preview --config apps/explorer/vite.config.ts",
-    "test": "node --experimental-strip-types --test \"packages/*/tests/*.test.ts\" \"models/*/*/tests/*.test.ts\"",
+    "test": "node --experimental-strip-types --test \"packages/*/tests/*.test.ts\" \"models/*/*/tests/*.test.ts\" \"apps/*/tests/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "compress-model": "node scripts/compress-model.mjs"
+    "compress-model": "node scripts/compress-model.mjs",
+    "page-pictures": "node scripts/page-pictures.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

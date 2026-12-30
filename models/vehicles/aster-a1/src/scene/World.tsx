@@ -41,7 +41,7 @@ import {
   loadGlb,
   loadJson,
   toGltf,
-  WORLD_URL,
+  worldUrl,
   type Atmosphere,
   type ScatterFile,
   type WorldManifest,
@@ -306,7 +306,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
           loadGlb(manifest.objects.file).then((g) => withTextures(g, textures)),
           half || thinObjects < 1000 ? loadGlb(manifest.objects.far.file) : null,
           loadGlb('scatter.glb').then((g) => withTextures(g, textures)),
-          worldFetch(WORLD_URL + manifest.scatter.ground.file).then(async (r) => new Int8Array(await r.arrayBuffer())),
+          worldFetch(worldUrl(manifest.scatter.ground.file)).then(async (r) => new Int8Array(await r.arrayBuffer())),
           loadJson<ScatterFile>('scatter.json').then(async (scatterFile) => (
             { scatterFile, impostors: await impostorMaterials(scatterFile, textures, softLeaves) })),
         ])
