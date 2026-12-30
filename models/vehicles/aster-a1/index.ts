@@ -1,18 +1,21 @@
 import type { ModelPack } from '@openteardown/core/views'
+import card from './card.json' with { type: 'json' }
 import dataUrl from './data.json?url'
 import modelUrl from './model.glb?url'
 import { dressCar } from './src/scene/carTextures.ts'
 import { views } from './src/views.ts'
-// The test drive's touch controls, bar and settings, shared by the car and the truck: loaded once, before their own.
+// The test drive's touch controls, bar and settings, and the working views' controls, shared by the car and the truck: loaded once,
+// before their own.
 import '@openteardown/drive/ui/touch.css'
+import '@openteardown/core/kit.css'
 import './styles.css'
 
 /** The Aster A1: a fictional five-door compact crossover with nine working systems. */
 export const asterA1: ModelPack = {
-  id: 'aster-a1',
-  name: 'Aster A1',
-  kind: 'vehicle',
-  summary: 'A fictional five-door compact crossover. Drive it, steer it, brake it, work its suspension, wipers, AC and cooling, and switch its lights.',
+  id: card.id,
+  name: card.name,
+  kind: card.kind,
+  summary: card.summary,
   dataUrl,
   modelUrl,
   views,

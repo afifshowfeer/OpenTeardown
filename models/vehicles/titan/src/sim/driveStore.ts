@@ -660,12 +660,13 @@ export async function whenReady() {
 }
 
 /**
- * `?model=titan&drive=<place>[&assist=0|1|2|3][&camera=<mode>][&ballast=0|1|2][&night=1][&diagnostics=1]`: opens the test drive at a place (for scripted
- * pictures and drives, as the car's `?testdrive=`), and puts the store where a script can reach it (`__truckDrive`).
+ * `titan/test-drive/?place=<place>[&assist=0|1|2|3][&camera=<mode>][&ballast=0|1|2][&night=1][&diagnostics=1]`: opens the test drive at a place
+ * (scripted pictures and drives, and links to a place, as the car's), and puts the store where a script can reach it (`__truckDrive`).
+ * Before the site had pages this was `?model=titan&drive=<place>`, which goes on working.
  */
 export function openFromUrl(search: string) {
   const p = new URLSearchParams(search)
-  const spot = p.get('drive')
+  const spot = p.get('place') ?? p.get('drive')
   if (spot === null) return
   ;(globalThis as { __truckDrive?: unknown }).__truckDrive = { useDrive, truck: currentTruck, driver: currentDriver, ground: currentGround, writePlace, physicsWhere }
   const s = td()

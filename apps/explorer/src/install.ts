@@ -58,12 +58,25 @@ async function newerRelease() {
   return start.ok && !(await start.text()).includes(import.meta.url.split('/').pop()!.split('?')[0])
 }
 
+/** How many loads are under way that nobody has asked for yet. */
+let ahead = 0
+/** Loads something in advance: when it does not come, the page stays as it is, and tries again once somebody asks for it. */
+export async function loadAhead<T>(load: () => Promise<T>) {
+  ahead++
+  try {
+    return await load()
+  } finally {
+    ahead--
+  }
+}
+
 /**
  * A script that does not come may be one of an older release, asked for by a page left open since: the page reloads and is the new
- * one. Only once for each page's script (a loop would be worse than the message the view shows); when only the network failed, the
- * view's own message and its button are all it takes.
+ * one. Only for something that was asked for, and once for each page's script (a loop would be worse than the message the view
+ * shows); when only the network failed, the view's own message and its button are all it takes.
  */
 window.addEventListener('vite:preloadError', async () => {
+  if (ahead) return
   try {
     if (sessionStorage.getItem('ot-reloaded') === import.meta.url || !(await newerRelease())) return
     sessionStorage.setItem('ot-reloaded', import.meta.url)

@@ -2,9 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Whatever the page names is found from the site's own folder, also from a page further in (pages.ts writes those). Offline this
+         page is given for every address, so it works out the folder from the address: what stands before a model's name. -->
+    <base href="./" />
+    <script>document.querySelector('base').href = location.pathname.replace(/\/(?:__MODELS__)(?:\/.*)?$/, '/')</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>OpenTeardown: take a car apart in 3D and see how it works</title>
-    <meta name="description" content="Free interactive 3D car teardown in your browser. Explode a whole car, open the engine, gearbox and clutch, then run the brakes, steering, suspension, cooling and AC, and take it for a test drive. Open source." />
+    <title>OpenTeardown: take a car and an 8x8 truck apart in 3D</title>
+    <meta name="description" content="Take a car and an 8x8 heavy truck apart in 3D in your browser. Run their engines, gearboxes, brakes and steering, then drive them round an island. Free and open source." />
     <link rel="canonical" href="https://open-teardown.vercel.app/" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#10141a" />
@@ -13,15 +17,15 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="OpenTeardown" />
     <meta property="og:url" content="https://open-teardown.vercel.app/" />
-    <meta property="og:title" content="OpenTeardown: take a car apart in 3D" />
-    <meta property="og:description" content="Explode a whole car, open the engine and gearbox, run the brakes, steering and suspension, then take it for a test drive. Free and open source, in your browser." />
+    <meta property="og:title" content="OpenTeardown: take a car and an 8x8 truck apart in 3D" />
+    <meta property="og:description" content="Take a car and an 8x8 heavy truck apart in 3D in your browser. Run their engines, gearboxes, brakes and steering, then drive them round an island. Free and open source." />
     <meta property="og:image" content="https://open-teardown.vercel.app/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="An exploded 3D car: body panels, doors and bumpers pulled apart round the engine bay and seats." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="OpenTeardown: take a car apart in 3D" />
-    <meta name="twitter:description" content="Explode a whole car, run its brakes, steering and suspension, and take it for a test drive. Free and open source." />
+    <meta name="twitter:title" content="OpenTeardown: take a car and an 8x8 truck apart in 3D" />
+    <meta name="twitter:description" content="Take a car and an 8x8 heavy truck apart in 3D in your browser. Run their engines, gearboxes, brakes and steering, then drive them round an island. Free and open source." />
     <meta name="twitter:image" content="https://open-teardown.vercel.app/og-image.jpg" />
 
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -47,7 +51,7 @@
             "@type": "WebApplication",
             "name": "OpenTeardown",
             "url": "https://open-teardown.vercel.app/",
-            "description": "Interactive 3D teardowns: take machines apart and watch them work. The first model is a compact crossover with working engine, gearbox, brakes, steering, suspension, wipers, AC and cooling views and a drivable test drive.",
+            "description": "Interactive 3D teardowns: take machines apart and watch them work. A compact crossover and an 8x8 heavy truck, each with working views of its engine, gearbox, brakes, steering, suspension and lights, and a test drive on an island.",
             "applicationCategory": "EducationalApplication",
             "operatingSystem": "Any (web browser)",
             "browserRequirements": "Requires WebGL",
@@ -64,11 +68,14 @@
     </script>
     <style>
       /* Shown only until the app starts (React replaces #root), and to search engines and readers without JavaScript. */
-      .ot-static { box-sizing: border-box; min-height: 100vh; margin: 0; padding: 48px 24px; background: #10141a; color: #c8d2de;
+      .ot-static { display: block; box-sizing: border-box; min-height: 100vh; margin: 0; padding: 48px 24px; background: #10141a; color: #c8d2de;
         font: 16px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-      .ot-static > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+      .ot-static > *, .ot-static noscript p { max-width: 760px; margin-left: auto; margin-right: auto; }
       .ot-static h1 { color: #f0f4f8; font-size: 2rem; line-height: 1.2; margin-bottom: .5rem; }
       .ot-static h2 { color: #f0f4f8; font-size: 1.2rem; margin-top: 2rem; }
+      .ot-static h3 { color: #f0f4f8; font-size: 1rem; margin-top: 1.4rem; margin-bottom: 0; }
+      .ot-static h3 + p { margin-top: .2rem; }
+      .ot-static .figures { color: #98a4b5; font-size: .9rem; }
       .ot-static a { color: #78aadc; }
       .ot-static img { display: block; width: 100%; height: auto; border-radius: 8px; margin: 1.5rem auto; }
     </style>
@@ -76,35 +83,18 @@
   <body>
     <div id="root">
       <main class="ot-static">
-        <h1>OpenTeardown: take a car apart in 3D and see how it works</h1>
+        <h1>Take machines apart in 3D and see how they work</h1>
         <p>
-          OpenTeardown is a free, open-source 3D teardown that runs in your browser. Click any part of the car to see
-          what it is and what it does, explode the whole car into its parts, then switch to a working view and run it.
+          OpenTeardown is a free, open-source 3D teardown that runs in your browser. Click any part to see what it is and what
+          it does, pull a whole machine into its parts, then switch to a working view and run it: press the pedal, move the
+          lever or turn the wheel, and watch the parts answer.
         </p>
         <img src="./og-image.jpg" width="1200" height="630" alt="An exploded 3D car: body panels, doors and bumpers pulled apart round the engine bay and seats." />
-
-        <h2>Working views</h2>
-        <ul>
-          <li><strong>Engine and gearbox:</strong> drive the car through its gears and watch the clutch, gearbox and differential turn.</li>
-          <li><strong>Steering:</strong> turn the wheel and follow the rack and pinion out to the wheels.</li>
-          <li><strong>Suspension:</strong> push a wheel up into its arch and watch the spring and damper work.</li>
-          <li><strong>Brakes:</strong> press the pedal and watch the fluid move to the disc brakes at the front and the drums at the rear.</li>
-          <li><strong>Wipers, AC and heater, engine cooling:</strong> the linkages, the refrigerant loop and the coolant flow.</li>
-          <li><strong>Test drive:</strong> drive the car round an island with hills, a town and challenge zones, and watch the parts react.</li>
-        </ul>
-
-        <h2>Inside the car</h2>
-        <p>
-          Open the hood to see the engine bay, then take apart the three-cylinder engine, the clutch and the transaxle.
-          Pull any wheel apart into tyre, rim, bolts, hub and brake. Open the body structure to see the steel unibody
-          coloured by steel grade: crash rails, pillars, sills and floor.
-        </p>
-
+<!--models-->
         <h2>Free, open source, works on phones</h2>
         <p>
           It works on desktop and phone browsers, installs as an app and runs offline. The code and models are
-          <a href="https://github.com/afifshowfeer/OpenTeardown">open source on GitHub</a> under the MIT licence; anyone
-          can add a machine.
+          <a href="https://github.com/afifshowfeer/OpenTeardown">open source on GitHub</a>; anyone can add a machine.
         </p>
         <noscript><p><strong>OpenTeardown needs JavaScript and WebGL to show the 3D model.</strong></p></noscript>
       </main>

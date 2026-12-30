@@ -199,3 +199,25 @@ kbd { font: 0.75rem ui-monospace, monospace; border: 1px solid #3a4452; border-b
 @media (max-width: 600px) and (orientation: portrait) {
   .vb-aside { position: static; justify-self: stretch; }
 }
+
+/* The pedals' colours, and the pads they are pressed on (Pedal.tsx). */
+.pedal-track.clutch .pedal-fill { background: #7cc0ff; }
+.pedal-track.brake .pedal-fill { background: #ff5a4a; }
+.pedal-track.throttle .pedal-fill { background: #5fd38d; }
+.pedal-pad {
+  position: absolute; left: 12%; width: 76%; height: 22%; border-radius: 5px;
+  background: repeating-linear-gradient(0deg, #3b4350 0 3px, #2a313b 3px 6px); border: 1px solid #56606e;
+  transform-origin: 50% 0;
+}
+.pedal-track.throttle .pedal-pad { left: 22%; width: 56%; height: 30%; }
+.pedal-track.clutch { cursor: pointer; }
+/* In the bar: a lamp's button, green while the lamp is lit, and the flash button's beam drawn broken, as a flash is short. */
+.vb-button.lamp-lit { color: #5fd38d; }
+.vb-button .lamp-symbol { width: 1.35rem; height: 0.95rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.vb-button.vb-flash .lamp-symbol path + path { stroke-dasharray: 2.2 1.6; }
+/* In the bar: gauges, the gear the big figure. */
+.vb-gauges { gap: 0.75rem; padding: 0 0.75rem; color: #8e9aab; font-size: 0.78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vb-gauges strong { color: #e6eaf0; font-size: 0.95rem; }
+.vb-gauges .vb-gear { min-width: 1.1rem; color: #ff8a1f; font-size: 1.1rem; font-weight: 700; text-align: center; }
+/* The dock's button that folds it. */
+.dock-tools .icon-button { padding: 0; width: 2.4rem; height: 2.4rem; font-size: 1rem; }

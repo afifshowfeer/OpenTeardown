@@ -12,8 +12,8 @@ export interface OfflineCopy {
   used: string[]
 }
 
-/** For search engines and for reading the code: never stored. A page in a folder is answered with the start page when offline. */
-const LEFT_OUT = /^(sw\.js|robots\.txt|sitemap\.xml|.+\.map|.+\/index\.html)$/
+/** For search engines, link previews and reading the code: never stored. A page in a folder is answered with the start page when offline. */
+const LEFT_OUT = /^(sw\.js|robots\.txt|sitemap\.xml|.+\.map|.+\/(index\.html|page\.jpg))$/
 
 /**
  * Sorts a built site's files into the lists of its offline copy. `madeFrom` tells the source files of one, from the top of the

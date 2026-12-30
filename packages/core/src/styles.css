@@ -188,6 +188,11 @@ dd { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; gap: 0.3rem 0.6rem; ali
 .source { flex-basis: 100%; color: #98a4b5; font-size: 0.8rem; }
 .related { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .muted { color: #98a4b5; }
+/* A link to the picked part (Share.tsx) */
+.share { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin: 0.6rem 0; }
+.share button { display: inline-flex; align-items: center; gap: 0.4rem; }
+.share [role='status'] { color: #5fd38d; font-size: 0.85rem; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .share button { min-height: 44px; } }
 .message { padding: 1.5rem; }
 
 

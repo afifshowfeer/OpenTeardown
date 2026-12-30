@@ -1,0 +1,18 @@
+{
+  "id": "aster-a1",
+  "name": "Aster A1",
+  "kind": "vehicle",
+  "what": "a compact crossover",
+  "summary": "A fictional five-door compact crossover. Drive it, steer it, brake it, work its suspension, wipers, AC and cooling, and switch its lights.",
+  "pages": [
+    { "view": "testdrive", "path": "test-drive", "name": "Test drive", "title": "Drive the Aster A1 round an island, in 3D" },
+    { "view": "drive", "path": "engine", "name": "Engine and gears", "title": "How an engine, clutch and gearbox work, in 3D" },
+    { "view": "cooling", "path": "cooling", "name": "Engine cooling", "title": "How engine cooling works, in 3D" },
+    { "view": "steer", "path": "steering", "name": "Steering", "title": "How rack and pinion steering works, in 3D" },
+    { "view": "suspension", "path": "suspension", "name": "Suspension", "title": "How car suspension works, in 3D" },
+    { "view": "brake", "path": "brakes", "name": "Brakes", "title": "How car brakes work, in 3D" },
+    { "view": "lights", "path": "lights", "name": "Lights", "title": "How a car's lights and fuses work, in 3D" },
+    { "view": "wipers", "path": "wipers", "name": "Wipers", "title": "How windscreen wipers work, in 3D" },
+    { "view": "climate", "path": "climate", "name": "Air conditioning and heater", "title": "How car air conditioning and heating work, in 3D" }
+  ]
+}

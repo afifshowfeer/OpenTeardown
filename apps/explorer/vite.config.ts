@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { worldAssets, worldNames } from './worldAssets.ts'
 import { serviceWorker } from './pwa.ts'
+import { sitePages } from './pages.ts'
 import { devReports } from './devReports.ts'
 
 /** The test drive's world; WORLD_EXPORT serves a trial build of it from another folder instead. */
@@ -18,9 +19,10 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   // Relative asset paths, so the built site works from any folder (GitHub Pages serves it from /<repo>/).
   base: './',
-  // serviceWorker stays last: it lists the finished build. `first` is the model the site opens with (src/models.ts).
+  // serviceWorker stays last: it lists the finished build, so after the pages are written into it. `first` is the model the site opens
+  // with (src/models.ts).
   plugins: [
-    react(), worldNames(worlds), worldAssets(worlds), devReports(docs, { titan: titanDocs }),
+    react(), worldNames(worlds), sitePages(), worldAssets(worlds), devReports(docs, { titan: titanDocs }),
     serviceWorker({ first: 'models/vehicles/aster-a1' }),
   ],
   // The physics workers fetch the island's files too, and are built with plugins of their own.

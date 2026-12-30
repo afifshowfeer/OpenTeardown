@@ -35,14 +35,29 @@ reloads into it.
 Browsers only allow this over HTTPS (or on `localhost`): try it with `npm run build` then `npm run preview`. The dev
 server does not register the worker.
 
-### Search engines and link previews
+### Addresses, search engines and link previews
 
-`apps/explorer/index.html` holds the page title, description, canonical address, link-preview tags (Open Graph and
-X) and structured data (schema.org `WebApplication`). Inside `#root` it also holds a plain-text description of the
-site. Search engines and readers without JavaScript see that text, and React replaces it when the app starts. The
-preview image is `public/og-image.jpg` (1200×630, made from `blender/previews/car_exploded.png`).
-`public/robots.txt` and `public/sitemap.xml` point crawlers at the site. If the site moves to another address,
-update the address in all of these files.
+Every model has an address of its own, and so has each of its working views:
+
+| Address | What it opens |
+|---|---|
+| `/titan/` | The Titan |
+| `/titan/driveline/` | Its Driveline view |
+| `/titan/?part=gearbox` | Its gearbox, picked, with its description and figures |
+| `/titan/test-drive/?place=yard` | The test drive, at the yard |
+
+The address follows what is open, and **Share** in a part's information sends a link to that part. Addresses from before
+(`/?model=titan`, `/?testdrive=yard`) go on working.
+
+For each of these pages the build (`apps/explorer/pages.ts`) writes an HTML file with its own title, description,
+canonical address, link-preview tags, structured data (schema.org) and a few hundred words from the model's parts data,
+and lists it in `sitemap.xml`. Search engines and readers without JavaScript see those words, and React replaces them when
+the app starts. The start page's own are in `apps/explorer/index.html`. What a model brings for its pages, share pictures
+included, is in [docs/ADDING_A_MODEL.md](docs/ADDING_A_MODEL.md); the start page's picture is `public/og-image.jpg`
+(1200×630, made from `blender/previews/car_exploded.png`).
+
+If the site moves to another address, update it in `apps/explorer/src/address.ts` (`SITE`), `apps/explorer/index.html` and
+`apps/explorer/public/robots.txt`.
 
 ## How it is organised
 
@@ -57,20 +72,21 @@ apps/explorer/        The website: the explorer, with an arrow from model to mod
 docs/                 How to add a model, and how the pieces fit.
 ```
 
-A model pack is a folder with an `index.ts` that exports a `ModelPack`:
+A model pack is a folder with a `card.json` (its name, summary and addresses, which every visit loads) and an `index.ts` that
+exports a `ModelPack`, loaded when somebody wants the model:
 
 ```ts
 export const myRadio: ModelPack = {
-  id: 'my-radio', name: 'Valve radio', kind: 'electronics', summary: '…',
+  id: card.id, name: card.name, kind: card.kind, summary: card.summary,   // import card from './card.json'
   dataUrl,          // import dataUrl from './data.json?url'
   modelUrl,         // import modelUrl from './model.glb?url'
   views: [],        // working views: optional, a model works without any
 }
 ```
 
-With just `data.json` and `model.glb` a model already gets the parts list, specifications, picking, exploding and the
-drawing style. Working views are where it comes alive; each one is a store, a rig that moves the model, controls and
-a side panel. See **[docs/ADDING_A_MODEL.md](docs/ADDING_A_MODEL.md)**.
+With just those, `data.json` and `model.glb` a model already gets the parts list, specifications, picking, exploding, the
+drawing style and a page of its own. Working views are where it comes alive; each one is a store, a rig that moves the
+model, controls and a side panel. See **[docs/ADDING_A_MODEL.md](docs/ADDING_A_MODEL.md)**.
 
 ## Status
 

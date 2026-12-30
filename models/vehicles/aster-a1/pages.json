@@ -1,0 +1,99 @@
+{
+  "model": {
+    "description": "Take a compact crossover apart in 3D, part by part: engine, gearbox, clutch, brakes, steering and suspension. Then work its systems and drive it.",
+    "text": [
+      "The Aster A1 is a fictional five-door compact crossover, modelled part by part: a three-cylinder petrol engine mounted across the car, a five-speed manual gearbox, front-wheel drive, MacPherson struts at the front and a twist beam at the rear.",
+      "Click any part to see what it is and what it does. Open the bonnet and take the engine, the clutch or the gearbox apart. Pull a wheel into tyre, rim, bolts, hub and brake. Open the body structure to see the steel under the panels, coloured by grade. Or pull the whole car apart at once.",
+      "Its working views run the car's systems one at a time. Each is moved by a simulation and not by a recorded animation: what you do with the pedal, the lever or the switch decides what the parts do."
+    ]
+  },
+  "views": {
+    "test-drive": {
+      "description": "Drive a car with a real clutch and gearbox round an island in your browser, and watch its suspension, steering, brakes and engine work as you go.",
+      "text": [
+        "The test drive puts the Aster A1 on a small island built for it. Tyres, suspension, steering, engine, clutch, gearbox, brakes and cooling, which the other views show one at a time, all work together here.",
+        "Each part of the island brings out something else: a skid pad for steering and body roll, a lane of potholes for springs and dampers, a rock garden that lifts a wheel off the ground, a hill climb for gears and engine heat, a long descent for fading brakes, a forest trail for low grip, a town with speed bumps, and a straight of one kilometre for top speed.",
+        "Cameras fixed to the car look through its body at the suspension, steering, engine, gearbox, differential, brakes or cooling while you drive. When something worth explaining happens, such as a stall or a wheel in the air, a short message says what it was and can play it again slowly.",
+        "Drive with the keyboard, a gamepad, a steering wheel with pedals, or by touch with the phone held sideways, by day or by night. The island is loaded only when this view opens."
+      ],
+      "parts": ["wheel_fl", "suspension", "steering_system", "braking"]
+    },
+    "engine": {
+      "description": "Start a three-cylinder engine, work the clutch and change gear. See pistons, shafts, synchronisers and the differential turn inside see-through casings.",
+      "text": [
+        "This view shows the whole power line of a front-wheel-drive car with its casings see-through: engine, clutch, gearbox, drive shafts and front wheels. Start the engine, press the clutch, move the lever into first, then let the clutch up gently and accelerate. Let it up too quickly and the engine stalls, as it does in a real car.",
+        "The pistons turn the crankshaft, and the flywheel on its end turns the clutch disc that the pressure plate squeezes against it. Press the pedal and the disc is let go, so that you can change gear while nothing drives the gearbox.",
+        "In the gearbox a fork slides a synchroniser sleeve onto the chosen gear, and the pair of gears that carries the drive lights up green. The differential shares it between the front wheels and lets them turn at different speeds in a corner.",
+        "The readouts give the engine's speed, the speed of each shaft, and the slip and the heat of the clutch. The parts are drawn more slowly than they turn, so that they can be followed. Choose Fuel to follow the petrol from the tank to the engine."
+      ],
+      "parts": ["engine", "clutch", "transmission", "drive_shafts", "fuel_system"]
+    },
+    "cooling": {
+      "description": "See how a car engine keeps its temperature: water pump, thermostat, radiator, fans and heater, with the coolant coloured by its heat as it flows.",
+      "text": [
+        "The view starts with a cold engine. Choose what the car is doing, from idling through town driving to towing uphill, and what the weather is, and watch the temperature find its level.",
+        "While the engine is cold the thermostat stays shut and the coolant goes round the engine only, so that it warms up quickly. At 88 °C a pellet of wax in the thermostat pushes its valve open, and hot coolant flows down through the radiator, where the air takes its heat.",
+        "On the road, the car's own speed pushes enough air through the radiator. Standing still on a hot day or towing uphill, it does not, and the electric fans switch on. Some coolant always runs through the heater core: that is where the warm air in the cabin comes from.",
+        "The readouts draw the circuit with each pipe as wide as its flow, and add up the heat that goes in and the heat that goes out."
+      ],
+      "parts": ["cooling_system", "water_pump", "thermostat", "radiator", "cooling_fans"]
+    },
+    "steering": {
+      "description": "Turn the wheel and follow the movement through column, pinion, rack and tie rods to the front wheels, and see why the inner wheel turns further.",
+      "text": [
+        "Turn the steering wheel and follow the movement down the car. The column and two jointed shafts turn a pinion, the pinion slides the rack sideways, and the tie rods push and pull the steering arms until the front wheels point where you want to go. An electric motor on the column adds to the force of your hands.",
+        "In a corner the inner wheel runs on a smaller circle than the outer one, so it has to turn further. The angle of the steering arms sees to that by itself. This is called Ackermann geometry.",
+        "The readouts give the angle of each wheel, the travel of the rack, the steering ratio and the turning circle, with a plan view of the front wheels."
+      ],
+      "parts": ["steering_system", "steering_column", "intermediate_shaft", "steering_rack", "tie_rods", "knuckles"]
+    },
+    "suspension": {
+      "description": "Push a wheel up into its arch and watch spring, damper, control arm and anti-roll bar work: MacPherson struts in front, a twist beam at the rear.",
+      "text": [
+        "Drag any wheel up or down, or send the car over a speed hump, a pothole, a corner or a rough road. The body is held still and the road pushes the wheels, so that every joint and spring can be followed.",
+        "At the front are MacPherson struts. The control arm swings on its bushes, the strut slides along its piston rod and the spring is squashed against its top mount. The wheel moves on an arc, so its lean, called camber, changes on the way.",
+        "At the rear is a twist beam. Each trailing arm swings on its bush and carries a wheel, and the beam between the two arms twists when only one of them moves.",
+        "The spring carries the weight, and the damper stops the car from bouncing on it. The anti-roll bar joins the two front wheels: when one of them rises, the bar twists and moves load onto the other. The readouts give the travel, the forces of spring and damper, the camber and the load on each tyre."
+      ],
+      "parts": ["suspension", "front_dampers", "front_springs", "control_arms", "anti_roll_bar", "rear_beam"]
+    },
+    "brakes": {
+      "description": "Press the pedal and follow the pressure through servo, master cylinder and ABS to the discs and drums, and see what anti-lock braking does.",
+      "text": [
+        "The car rolls at a set speed until you press the pedal. The pushrod works through the servo, which adds to the force of your foot, into the master cylinder. The fluid in the pipes changes colour as its pressure rises, and white beads in it show that it flows only while the pedal moves.",
+        "At the front, calipers squeeze pads against ventilated discs. At the rear, shoes spread against the inside of drums. The gaps are drawn larger than they are, so that you can see them close.",
+        "Brake hard with ABS on, and the module lets pressure out and back in to keep the front wheels turning, because a locked wheel cannot steer. Switch it off, and they lock.",
+        "The readouts draw the hydraulic circuit live, with the forces and pressures, the slip of the wheels and the stopping distance. The car runs four times slower than life unless you change that."
+      ],
+      "parts": ["braking", "brake_pedal", "master_cylinder", "abs_module", "fl_caliper", "fl_disc", "rear_drums"]
+    },
+    "lights": {
+      "description": "Switch every lamp of a car in a dark garage and see the wiring and the fuses behind it. Pull a fuse, or fail an indicator, and see what a driver would.",
+      "text": [
+        "The car stands in a dark garage, ten metres from a wall marked in heights, and its switches are yours: the key, the headlamps with main beam and flash, the indicators, the hazard lamps, the rear fog lamp, the cabin lamp, the brake pedal and reverse gear.",
+        "On the wall, the dipped beam ends in a flat edge just below the height of the lamps, which keeps it out of the eyes of a driver coming the other way. The edge is higher on the left, for this car drives on the left. Main beam fills in the dark above it.",
+        "The readouts draw the wiring with its live paths lit and the current in each, and say why every lamp is on. Press a fuse to pull it out, and see what goes dark. Fail one indicator, and that side flashes twice as fast, which is how a driver finds out."
+      ],
+      "parts": ["headlights", "tail_lights", "indicator_stalk", "fuse_box"]
+    },
+    "wipers": {
+      "description": "One motor, a worm gear, a crank and a linkage: see how the spin of an electric motor becomes the sweep of two windscreen wipers.",
+      "text": [
+        "Move the stalk to intermittent, low or high and follow the movement. The motor spins a worm, the worm turns a wheel fifty times slower, and the crank on that wheel goes round and round. A connecting rod turns those circles into a swing to and fro at the driver's wiper, and a second link makes the passenger's wiper copy it.",
+        "The gear is there because a small motor turns fast with little force, and a wiper needs the opposite.",
+        "Switch the wipers off in the middle of a wipe, and the motor runs on until the blades are parked. A cam on the worm wheel is the switch that stops it in the right place. The readouts draw the linkage as it moves."
+      ],
+      "parts": ["wipers", "wiper_motor", "wiper_linkage", "wiper_arm_r", "wiper_arm_l"]
+    },
+    "climate": {
+      "description": "Follow the refrigerant round its loop: compressor, condenser, expansion valve and evaporator, and see how the engine warms the same air in winter.",
+      "text": [
+        "The car stands outside with its engine cold. Press A/C, set the fan and turn the temperature knob, or change the weather, and watch the cabin cool down or warm up. A faster clock shortens the wait.",
+        "Air conditioning does not make cold, it moves heat. The compressor squeezes the refrigerant, which makes it hot. In the condenser at the front of the car it gives that heat to the outside air and turns liquid. The expansion valve lets its pressure drop, and it boils in the evaporator behind the dashboard, taking heat from the air on its way into the cabin.",
+        "The blend door then sends that air past the heater core or through it. Hot coolant from the engine warms the core, so the heater blows cold until the engine has warmed up.",
+        "The refrigerant is coloured by its temperature, and beads show the air. The readouts draw the loop with its high and its low pressure, and show the thermostat stopping the compressor before the evaporator ices up."
+      ],
+      "parts": ["air_conditioning", "ac_compressor", "ac_condenser", "ac_valve", "ac_hvac"]
+    }
+  }
+}
