@@ -1,3 +1,4 @@
+import { useAway } from '../controls/away.ts'
 import { useEscape } from '../controls/escape.ts'
 import { currentPaint, usePaint } from '../paint.ts'
 import type { ModelPack } from '../views.ts'
@@ -22,8 +23,9 @@ export function PaintPanel({ pack, onClose }: { pack: ModelPack; onClose: () => 
   const roof = usePaint((s) => !!s.roof[pack.id])
   const { pick, setRoof } = usePaint.getState()
   const paints = pack.paints
-  // Escape shuts the panel and leaves the car as it is.
+  // Escape, or a press outside, shuts the panel and leaves the car as it is.
   useEscape(true, onClose)
+  useAway(true, '#paint-panel, [data-tool="paint"]', onClose)
   if (!paints) return null
   const current = currentPaint(paints, picked)
   return (

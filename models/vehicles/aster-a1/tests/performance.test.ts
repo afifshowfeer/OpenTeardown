@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { BoxGeometry, Euler, Frustum, Matrix4, MeshStandardMaterial, PerspectiveCamera, Sphere, Vector3 } from 'three'
 import { fileURLToPath } from 'node:url'
 import {
-  AIM, autoLevel, autoStart, chipOf, CPU_SHARE, DynamicResolution, GRAPHICS, KEEP, levelBelow, LEVELS, Lowering, plainName, ScreenRate, softLeaves, withLearned,
+  AIM, autoLevel, autoStart, chipOf, CPU_SHARE, DynamicResolution, GRAPHICS, KEEP, levelBelow, LEVELS, Lowering, plainName, ScreenRate, sharpness, softLeaves, withLearned,
 } from '../src/scene/graphics.ts'
 import { rungIndex } from '../src/scene/quality.ts'
 import { farBatches } from '../src/scene/worldFar.ts'
@@ -353,4 +353,13 @@ test('road segment boxes: every point a segment takes is inside its box', { skip
     }
   }
   assert.ok(taken > 10000, `${taken} points tested`)
+})
+
+test('sharpness: finer than the screen only at Full on a fast chip, never coarser than before, and no more than a 4K picture', () => {
+  const full = GRAPHICS.full, laptop = 1536 * 864
+  assert.deepEqual(sharpness(full, 1, 4.5, laptop), { min: 0.75, max: 1.5 })
+  assert.equal(sharpness(full, 1.25, 4.5, laptop).max, 1.875)
+  assert.equal(sharpness(full, 2, 4.5, laptop).max, 2, 'a dense screen as it was')
+  assert.equal(sharpness(full, 1, 4.5, 3840 * 2160).max, 1, 'a 4K screen too')
+  for (const [g, speed] of [[full, 1], [full, null], [GRAPHICS.medium, 4.5], [GRAPHICS.light, 4.5]] as const) assert.equal(sharpness(g, 1, speed, laptop).max, 1)
 })

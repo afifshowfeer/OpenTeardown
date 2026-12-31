@@ -26,6 +26,22 @@ export const HEAD_SWITCH = [
 ] as const
 export const headAt = (lamps: number) => Math.max(0, HEAD_SWITCH.findIndex((h) => h.bits === (lamps & HEAD_BITS)))
 
+/**
+ * The switches with what the lamp just switched on needs to light, so that no switch does nothing: the main beam for the driving and
+ * roof lamps (one pair of them at a time), the dipped beam for the main beam and the rear fog lamps, the side lamps for the front fog
+ * lamps. Auto is left alone: it lights the headlamps itself when it is dark.
+ */
+export function withNeeds(lamps: number, bit: number) {
+  if (bit === LAMP.driving) lamps &= ~LAMP.roof
+  if (bit === LAMP.roof) lamps &= ~LAMP.driving
+  if (bit === LAMP.driving || bit === LAMP.roof) lamps |= LAMP.main
+  const dipped = bit === LAMP.main || bit === LAMP.driving || bit === LAMP.roof || (bit === LAMP.rearFog && !(lamps & LAMP.fog))
+  const head = HEAD_SWITCH[headAt(lamps)].id
+  if (dipped && (head === 'off' || head === 'side')) return (lamps & ~HEAD_BITS) | LAMP.dipped
+  if ((bit === LAMP.fog || bit === LAMP.rearFog) && head === 'off') return lamps | LAMP.side
+  return lamps
+}
+
 /** The kinds of lamp, by the `lamp` extra of their node in the model (blender/bodyparts.py `lamp_parts`). */
 export const LAMP_KINDS = [
   'position', 'dipped', 'main', 'driving', 'roof', 'fog', 'turnL', 'turnR', 'sideL', 'sideR', 'marker', 'tail', 'brake', 'rearFog',

@@ -93,6 +93,25 @@ export const GRAPHICS: Record<GraphicsLevel, Graphics> = {
   },
 }
 
+/** As fast as this (core's chip.ts: 1 is a good built-in chip), a chip has time to spare for more pixels than the screen has. */
+const SPARE = 2.5
+/** How many more, each way, and the most in all: about a 4K screen's. */
+const FINER = 1.5
+const MOST_PIXELS = 3840 * 2160
+
+/**
+ * The pixel ratios the picture may take at a level: up to the screen's own, or, at Full on a fast chip, up to half as many again each
+ * way. The canvas's own smoothing works on the edges of triangles only; grass, leaves, railings, small lettering and glints still show
+ * steps on a screen of one pixel to a CSS pixel, and only a finer picture, shrunk to the screen, takes those away. DynamicResolution
+ * gives the extra back first where a frame comes late. `area`: the canvas's, CSS pixels.
+ */
+export function sharpness(g: Pick<Graphics, 'level' | 'minDpr' | 'maxDpr'>, screen: number, speed: number | null, area: number) {
+  const own = Math.min(g.maxDpr, screen)
+  const finer = g.level === 'full' && speed !== null && speed >= SPARE
+    ? Math.min(g.maxDpr, screen * FINER, Math.sqrt(MOST_PIXELS / Math.max(1, area))) : own
+  return { min: Math.min(g.minDpr, screen), max: Math.max(own, finer) }
+}
+
 /**
  * What draws the picture, from the browser's name for it: a graphics card, a chip built into the processor, or no chip at
  * all (the processor does the drawing). A phone's chip counts as built in. Safari says "Apple GPU" for every Mac and iPad, and some

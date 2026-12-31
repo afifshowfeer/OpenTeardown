@@ -1,4 +1,5 @@
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, Matrix4, RGFormat, ShaderChunk, SpotLight } from 'three'
+import type { Headlamps, LampThrow } from '@openteardown/drive/drive/driveVehicle.ts'
 import { BEAM_CONE, beamPicture, dippedBeam, mainBeam } from '../sim/beams.ts'
 import type { LampOutput } from '../sim/lights.ts'
 import { replace } from './shaderPatch.ts'
@@ -16,6 +17,10 @@ import { replace } from './shaderPatch.ts'
  *
  * A second spot at the tail, with no picture, is the rear lamps' light on the road behind: red from the tail, brake and fog
  * lamps, white from the reversing lamps. It is lit only by night (`dusk.rear`), so by day it too is one test.
+ *
+ * A vehicle with more lamps (the truck: roof, fog, work, beacons, indicators) names them (`LampThrow`), and each is one more spot like
+ * the tail's, all passed over by the same one test while none is lit. What three's own light has no use for here carries the rest: the
+ * beam's blue is how far its two lamps are apart, its `decay` whether any other spot is lit, theirs what is added to the distance squared.
  */
 
 /** Where the light comes from: between the headlamps, just ahead of their lenses, model axes, m. */
@@ -57,23 +62,33 @@ const BEAM = `#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )
 		vec2 beamAt = vSpotLightCoord[ 0 ].xy / vSpotLightCoord[ 0 ].w;
 		vec3 toLamp = spotLights[ 0 ].position - geometryPosition;
 		float lampAway = length( toLamp );
-		vec2 rim = 1.0 - smoothstep( 0.36, 0.5, abs( beamAt - 0.5 ) );
-		if ( lampAway < spotLights[ 0 ].distance && rim.x * rim.y > 0.0 ) {
-			float beam = dot( textureLod( spotLightMap[ 0 ], beamAt, 0.0 ).rg, spotLights[ 0 ].color.rg );
+		float apart = spotLights[ 0 ].color.b / vSpotLightCoord[ 0 ].w;
+		float beam = 0.0;
+		if ( lampAway < spotLights[ 0 ].distance ) {
+			for ( int side = 0; side < 2; side ++ ) {
+				vec2 at = beamAt + vec2( side == 0 ? apart : - apart, 0.0 );
+				vec2 rim = 1.0 - smoothstep( 0.36, 0.5, abs( at - 0.5 ) );
+				beam += rim.x * rim.y * dot( textureLod( spotLightMap[ 0 ], at, 0.0 ).rg, spotLights[ 0 ].color.rg );
+				if ( apart == 0.0 ) break;
+			}
+			if ( apart > 0.0 ) beam *= 0.5;
+		}
+		if ( beam > 0.0 ) {
 			directLight.direction = toLamp / lampAway;
-			directLight.color = ${COLOUR} * beam * rim.x * rim.y * ( 1.0 - smoothstep( 0.6, 1.0, lampAway / spotLights[ 0 ].distance ) ) / ( lampAway * lampAway + ${NEAR} );
+			directLight.color = ${COLOUR} * beam * ( 1.0 - smoothstep( 0.6, 1.0, lampAway / spotLights[ 0 ].distance ) ) / ( lampAway * lampAway + ${NEAR} );
 			directLight.visible = true;
 			RE_Direct( directLight, geometryPosition, normalize( geometryNormal + ${GRAIN} * directLight.direction ), geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 		}
 	}
 	#if ( NUM_SPOT_LIGHTS > 1 )
-	if ( spotLights[ 1 ].color.r > 0.0 ) {
-		vec3 toTail = spotLights[ 1 ].position - geometryPosition;
+	if ( spotLights[ 0 ].decay > 0.0 ) for ( int i = 1; i < NUM_SPOT_LIGHTS; i ++ ) {
+		if ( spotLights[ i ].color.r <= 0.0 ) continue;
+		vec3 toTail = spotLights[ i ].position - geometryPosition;
 		float tailAway = length( toTail );
 		directLight.direction = toTail / tailAway;
-		float cone = smoothstep( spotLights[ 1 ].coneCos, spotLights[ 1 ].penumbraCos, dot( directLight.direction, spotLights[ 1 ].direction ) );
-		if ( tailAway < spotLights[ 1 ].distance && cone > 0.0 ) {
-			directLight.color = spotLights[ 1 ].color * cone * ( 1.0 - smoothstep( 0.4, 1.0, tailAway / spotLights[ 1 ].distance ) ) / ( tailAway * tailAway + 1.0 );
+		float cone = smoothstep( spotLights[ i ].coneCos, spotLights[ i ].penumbraCos, dot( directLight.direction, spotLights[ i ].direction ) );
+		if ( tailAway < spotLights[ i ].distance && cone > 0.0 ) {
+			directLight.color = spotLights[ i ].color * cone * ( 1.0 - smoothstep( 0.4, 1.0, tailAway / spotLights[ i ].distance ) ) / ( tailAway * tailAway + spotLights[ i ].decay );
 			directLight.visible = true;
 			RE_Direct( directLight, geometryPosition, normalize( geometryNormal + ${GRAIN} * directLight.direction ), geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
 		}
@@ -96,8 +111,8 @@ export function useBeam() {
 export const carBody = new Matrix4()
 
 /** Dipped in red, main in green. */
-function beamTexture() {
-  const pictures = [dippedBeam, mainBeam].map((beam) => beamPicture(beam, BEAM_CONE, PICTURE))
+function beamTexture({ dipped, main }: Pick<Headlamps, 'dipped' | 'main'>) {
+  const pictures = [dipped, main].map((beam) => beamPicture(beam, BEAM_CONE, PICTURE))
   const data = new Uint16Array(PICTURE * PICTURE * 2)
   for (let i = 0; i < PICTURE * PICTURE; i++) pictures.forEach((p, c) => (data[i * 2 + c] = DataUtils.toHalfFloat(p[i])))
   const t = new DataTexture(data, PICTURE, PICTURE, RGFormat, HalfFloatType)
@@ -110,21 +125,39 @@ export class HeadlampBeam {
   readonly light: SpotLight
   /** The rear lamps' light on the road behind. Without a picture, so it comes second among the spot lights (three puts those with one first). */
   readonly rear: SpotLight
-  private readonly picture = beamTexture()
+  /** The vehicle's other lamps, in the order of `throws`. */
+  readonly others: SpotLight[]
+  private readonly throws: readonly LampThrow[]
+  private readonly picture: DataTexture
+  /** The headlamps' distance from the middle, in the picture's width at 1 m. */
+  private readonly apart: number
 
-  constructor() {
+  constructor({ headlamps, throws = [] }: { headlamps?: Headlamps; throws?: readonly LampThrow[] } = {}) {
+    this.picture = beamTexture(headlamps ?? { dipped: dippedBeam, main: mainBeam })
+    this.apart = (0.5 * (headlamps?.apart ?? 0)) / Math.tan((BEAM_CONE * Math.PI) / 180)
+    this.throws = throws
     const light = new SpotLight(0x000000, 1, REACH, (BEAM_CONE * Math.PI) / 180)
     light.name = 'Headlamp_Beam'
     light.map = this.picture
     this.light = light
     this.rear = new SpotLight(0x000000, 1, REAR_REACH, (REAR_CONE * Math.PI) / 180, 0.55)
     this.rear.name = 'Rear_Lamps_Light'
+    this.rear.decay = 1
+    this.others = throws.map((t) => {
+      const s = new SpotLight(0x000000, 1, t.reach, (t.cone * Math.PI) / 180, t.soft, t.near)
+      s.name = `Lamp_Light_${t.name}`
+      return s
+    })
   }
 
-  /** Both beams on, for the warm-up's one frame: a graphics driver may put off work until a shader first takes a new path. */
+  /** Every light, the beam first. */
+  get all() { return [this.light, this.rear, ...this.others] }
+
+  /** Every light on, for the warm-up's one frame: a graphics driver may put off work until a shader first takes a new path. */
   warm() {
-    this.light.color.setRGB(1, 1, 0)
-    this.rear.color.setRGB(1, 0.02, 0.02)
+    this.light.color.setRGB(1, 1, this.apart)
+    this.light.decay = 1
+    for (const s of [this.rear, ...this.others]) s.color.setRGB(1, 0.02, 0.02)
   }
 
   /**
@@ -134,7 +167,7 @@ export class HeadlampBeam {
   update(lamps: LampOutput, candela: number, rear = 0, at?: { nose: { y: number; z: number }; tail: { y: number; z: number } }) {
     const nose = at?.nose ?? NOSE, tail = at?.tail ?? TAIL
     const { light } = this
-    light.color.setRGB(lamps.LitDipped * candela, lamps.LitMain * candela * MAIN, 0)
+    light.color.setRGB(lamps.LitDipped * candela, lamps.LitMain * candela * MAIN, this.apart)
     light.position.set(0, nose.y, nose.z).applyMatrix4(carBody)
     light.target.position.set(0, nose.y, nose.z + 10).applyMatrix4(carBody)
     // The picture rolls with the car.
@@ -145,11 +178,21 @@ export class HeadlampBeam {
     this.rear.color.setRGB(red * RED.r + white * REVERSE.r, red * RED.g + white * REVERSE.g, red * RED.b + white * REVERSE.b)
     this.rear.position.set(0, tail.y, tail.z).applyMatrix4(carBody)
     this.rear.target.position.set(0, tail.y + TAIL.aim.y, tail.z + TAIL.aim.z).applyMatrix4(carBody)
+    let lit = red + white > 0
+    this.others.forEach((s, i) => {
+      const { at: [x, y, z], aim, colour: [r, g, b] } = this.throws[i]
+      s.color.setRGB(rear * r, rear * g, rear * b)
+      s.position.set(x, y, z).applyMatrix4(carBody)
+      s.target.position.set(x + aim[0], y + aim[1], z + aim[2]).applyMatrix4(carBody)
+      lit ||= s.color.r > 0
+    })
+    light.decay = lit ? 1 : 0
   }
 
   dispose() {
     this.picture.dispose()
     this.light.dispose()
     this.rear.dispose()
+    for (const s of this.others) s.dispose()
   }
 }

@@ -7,6 +7,7 @@ import { useTestDrive } from '../../../aster-a1/src/sim/testDriveStore.ts'
 import { currentTruck, useDrive } from '../sim/driveStore.ts'
 import { truckLamps } from './truckLamps.ts'
 import { truckBody, truckNight, truckShown } from './truckNight.ts'
+import { truckHeadlamps, truckThrows } from './truckThrows.ts'
 import { TruckShadow } from './truckShadow.ts'
 
 /**
@@ -19,6 +20,8 @@ const truckVehicle: Follow = {
   place: useDrive.getState().place,
   lamps: () => truckLamps(currentTruck(), truckNight.dark),
   lampsAt: { nose: { y: 1.33, z: 4.55 }, tail: { y: 0.84, z: -4.15 } },
+  headlamps: truckHeadlamps,
+  throws: truckThrows,
   setWorld: (w) => useDrive.getState().setWorld(w),
 }
 

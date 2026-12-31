@@ -98,7 +98,7 @@ function DesktopDrive(names: { rangeKey: string; splitKey: string }) {
   return (
     <div className="tk-desk">
       <div className="tk-desk-left">
-        <button className="tk-btn tk-wide" aria-expanded={switches} onClick={() => setSwitches((s) => !s)}>Switches</button>
+        <button className="tk-btn tk-wide" data-opens="switches" aria-expanded={switches} onClick={() => setSwitches((s) => !s)}>Switches</button>
         <button className="tk-btn tk-wide" aria-expanded={pedals} onClick={() => setPedals((s) => !s)}><Icon name="pedals" /> Mouse pedals</button>
       </div>
       {pedals && <MousePedals />}
