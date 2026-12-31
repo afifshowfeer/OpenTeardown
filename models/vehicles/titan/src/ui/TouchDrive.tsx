@@ -64,7 +64,7 @@ export default function TouchDrive({ help, onHelp }: { help: boolean; onHelp: (o
               {...tap(() => currentDriver().togglePark())}><Icon name="parked" /></button>
             <button className="tk-round blue" aria-pressed={now.stalk > 0} aria-label={`Engine brake: ${now.stalk ? `stage ${now.stalk - 1}` : 'off'}. Tap for the next stage`}
               {...tap(() => currentDriver().cycleStalk())}><span>EB<b>{now.stalk ? now.stalk - 1 : 'off'}</b></span></button>
-            <button className={`tk-round${now.tray ? ' lit' : ''}`} aria-expanded={tray} aria-label="Locks, front drive, hand throttle and horn"
+            <button className={`tk-round${now.tray ? ' lit' : ''}`} data-opens="switches" aria-expanded={tray} aria-label="Locks, front drive, hand throttle and horn"
               {...tap(() => setTray((o) => !o))}><Icon name="updown" /></button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { advance, useFrame, useThree } from '@react-three/fiber'
 import { BATCHED_LAYER } from '@openteardown/core/batches'
 import { useStore } from '@openteardown/core/store'
@@ -75,7 +75,7 @@ import { setUpLamps, type Lamps } from './worldLamps.ts'
 import WorldBoards from './WorldBoards.tsx'
 import CollisionOverlay from './CollisionOverlay.tsx'
 import {
-  chip, currentGraphics, currentLeaves, DynamicResolution, FramePacer, pacing, plainName, ScreenRate, seeChip, useGraphicsPrefs,
+  chip, currentGraphics, currentLeaves, DynamicResolution, FramePacer, pacing, plainName, ScreenRate, seeChip, sharpness, useGraphicsPrefs,
 } from './graphics.ts'
 import { graphicsChip } from '@openteardown/core/chip'
 import { currentRung, describe, Governor, LongFrames, RUNGS, rungIndex, rungNow } from './quality.ts'
@@ -185,7 +185,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
   const sky = useRef<Mesh | null>(null)
   const hemi = useMemo(() => new HemisphereLight(), [])
   // The headlamps' light: here from the start and dark until they are on (headlampBeam.ts).
-  const beam = useMemo(() => new HeadlampBeam(), [])
+  const beam = useMemo(() => new HeadlampBeam(vehicle), [vehicle])
   // Before anything is drawn, so no shader is made without it.
   useLayoutEffect(useBeam, [])
   useEffect(() => () => beam.dispose(), [beam])
@@ -237,7 +237,8 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
   const sharpFor = useRef<string | null>(null)
   useEffect(() => {
     const screen = typeof devicePixelRatio === 'number' ? devicePixelRatio : 1
-    resolution.range(Math.min(graphics.minDpr, screen), Math.min(graphics.maxDpr, screen))
+    const { min, max } = sharpness(graphics, screen, graphicsChip().speed, gl.domElement.clientWidth * gl.domElement.clientHeight)
+    resolution.range(min, max)
     if (sharpFor.current !== choice) resolution.dpr = resolution.max
     sharpFor.current = choice
     setDpr(resolution.dpr)
@@ -248,7 +249,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
     }
     loaded.current?.scatter?.setGraphics(graphics)
     loaded.current?.grass.setSpec(graphics.grass)
-  }, [graphics, choice, resolution, setDpr, shadows])
+  }, [gl, graphics, choice, resolution, setDpr, shadows])
 
   useEffect(() => {
     let gone = false
@@ -671,10 +672,7 @@ export default function World({ vehicle = carVehicle }: { vehicle?: Follow } = {
       <primitive object={hemi} />
       <primitive object={sun} />
       <primitive object={sun.target} />
-      <primitive object={beam.light} />
-      <primitive object={beam.light.target} />
-      <primitive object={beam.rear} />
-      <primitive object={beam.rear.target} />
+      {beam.all.map((light) => <Fragment key={light.name}><primitive object={light} /><primitive object={light.target} /></Fragment>)}
       <primitive object={island} />
       <WorldBoards island={island} />
       <CollisionOverlay island={island} />

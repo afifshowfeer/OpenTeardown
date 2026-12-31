@@ -20,7 +20,7 @@
 import { BODY_STEP, type Controls } from './contracts.ts'
 import { Assist, rpmAt } from './assists.ts'
 import { gearNumber, MAIN_L, MAIN_R } from './gearbox.ts'
-import { HEAD_BITS, HEAD_SWITCH, headAt, LAMP } from './lamps.ts'
+import { HEAD_BITS, HEAD_SWITCH, headAt, LAMP, withNeeds } from './lamps.ts'
 import { selection, slotTarget } from './shifter.ts'
 import type { Truck } from './truck.ts'
 import { GEARBOX } from '../spec.ts'
@@ -327,6 +327,7 @@ export class Driver {
     if (bit === LAMP.left) this.sw.lamps &= ~LAMP.right
     if (bit === LAMP.right) this.sw.lamps &= ~LAMP.left
     this.sw.lamps ^= bit
+    if (this.sw.lamps & bit) this.sw.lamps = withNeeds(this.sw.lamps, bit)
   }
   /** The stalk and the lock switch from one key or button: on a position, and from the last back to off. */
   cycleStalk() { this.sw.engineBrake = (this.sw.engineBrake + 1) % 4 }
