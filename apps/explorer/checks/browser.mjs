@@ -48,14 +48,14 @@ function keyOf(code) {
 const running = new Map()
 process.on('exit', () => running.forEach((tidy, browser) => { browser.kill(); tidy() }))
 
-/** A new browser with a profile of its own, at `site`, on one of the `SCREENS`. */
-export async function openPage(site, screen = 'computer') {
+/** A new browser with a profile of its own, at `site`, on one of the `SCREENS`; `switches`: more of them for this one. */
+export async function openPage(site, screen = 'computer', switches = []) {
   const path = BROWSERS.find((p) => p && existsSync(p))
   if (!path) throw new Error('No Chrome or Edge found: set CHROME to the path of one.')
   const profile = mkdtempSync(join(tmpdir(), 'openteardown-check-'))
   const browser = spawn(path, [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check',
-    '--mute-audio', '--ignore-gpu-blocklist', '--force_high_performance_gpu', ...(process.env.CHROME_ARGS?.split(' ') ?? []), 'about:blank',
+    '--mute-audio', '--ignore-gpu-blocklist', '--force_high_performance_gpu', ...(process.env.CHROME_ARGS?.split(' ') ?? []), ...switches, 'about:blank',
   ], { stdio: 'ignore' })
   const tidy = () => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 250 }) } catch { /* a file is still locked */ } }
   running.set(browser, tidy)

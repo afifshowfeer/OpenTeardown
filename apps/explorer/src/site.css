@@ -13,8 +13,10 @@
 }
 .load-failed a { padding: 0.7rem 0.3rem; color: #ffcf9c; white-space: nowrap; }
 .load-failed button { min-width: 2.75rem; min-height: 2.75rem; }
-.start-failed { padding: 0.8rem 1rem; border: 1px solid #ff8a1f; border-radius: 8px; color: #f0f4f8; }
-.start-failed button { min-height: 2.75rem; margin-left: 0.5rem; padding: 0 1rem; font: inherit; }
+/* The plain text stays without 3D, and is longer than a phone, whose explorer does not scroll (styles.css). */
+body:has(.ot-static) { overflow: auto; }
+.start-note { padding: 0.8rem 1rem; border: 1px solid #ff8a1f; border-radius: 8px; color: #f0f4f8; }
+.start-note button { min-height: 2.75rem; margin-left: 0.5rem; padding: 0 1rem; font: inherit; }
 
 /* Install as an app (InstallButton.tsx) */
 .install-update { border-color: #ff8a1f; color: #ffcf9c; }

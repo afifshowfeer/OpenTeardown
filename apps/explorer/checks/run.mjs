@@ -40,8 +40,8 @@ let failed = 0
 async function run([name, check]) {
   const began = Date.now(), pages = [], servers = []
   /** A page that is closed when the check is over; what it complains of fails the check, but for `expected` words. */
-  const open = async (screen, { site = shared.site, expected } = {}) => {
-    const page = await openPage(site, screen)
+  const open = async (screen, { site = shared.site, expected, switches } = {}) => {
+    const page = await openPage(site, screen, switches)
     pages.push({ page, expected })
     return page
   }

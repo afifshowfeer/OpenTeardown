@@ -16,7 +16,7 @@ import { activeView, closeAll, useActiveView, type ModelPack, type Passing, type
 import { useOpened, type Opened } from './opened.ts'
 import { openView } from './openView.ts'
 
-function hasWebGL() {
+export function hasWebGL() {
   try {
     return !!document.createElement('canvas').getContext('webgl2')
   } catch {

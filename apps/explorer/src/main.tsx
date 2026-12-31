@@ -1,7 +1,7 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@openteardown/core/styles.css'
-import { sameOpened, type ModelPack } from '@openteardown/core'
+import { hasWebGL, sameOpened, type ModelPack } from '@openteardown/core'
 import { addressOf, readAddress, SITE, titleOf, whole, type Asked } from './address.ts'
 import { MODELS } from './models.ts'
 import ModelSlider from './ModelSlider.tsx'
@@ -79,14 +79,25 @@ async function start() {
   )
 }
 
-start().catch((error) => {
-  console.error('The explorer did not start:', error)
+/** Puts a line with a button on top of the page's plain text. */
+function say(text: string, button: string, onPress: () => void) {
+  document.querySelector('.start-note')?.remove()
   const word = document.createElement('p')
-  word.className = 'start-failed'
+  word.className = 'start-note'
   word.setAttribute('role', 'alert')
-  const again = document.createElement('button')
-  again.textContent = 'Try again'
-  again.onclick = () => location.reload()
-  word.append('The 3D explorer could not be loaded. ', again)
+  const press = document.createElement('button')
+  press.textContent = button
+  press.onclick = onPress
+  word.append(text, ' ', press)
   document.querySelector('.ot-static')?.prepend(word)
+}
+
+const begin = () => void start().catch((error) => {
+  console.error('The explorer did not start:', error)
+  say('The 3D explorer could not be loaded.', 'Try again', () => location.reload())
 })
+
+// Without 3D the plain text says more than the explorer can, and search engines may read the page this way: it keeps its own
+// title, address and links. A link to a part goes to the parts list, which has it.
+if (hasWebGL() || read().part) begin()
+else say('3D is not available on this device.', 'Open the parts list', begin)
