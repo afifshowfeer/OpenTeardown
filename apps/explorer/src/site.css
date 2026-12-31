@@ -26,3 +26,23 @@ body:has(.ot-static) { overflow: auto; }
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.4); font-size: 0.9rem;
 }
 .install-help p { margin: 0 0 0.5rem; }
+
+/* The page's words over the explorer (About.tsx), and the button that opens them: a finger's width also at the screen's edge */
+@media (hover: none) and (pointer: coarse) { .head-button[aria-label='About'] { justify-content: center; min-width: 46px; } }
+.about {
+  box-sizing: border-box; width: min(46rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 3rem); padding: 0; overflow: auto; overscroll-behavior: contain;
+  background: #10141a; color: #c8d2de; border: 1px solid #2c3541; border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+}
+.about::backdrop { background: rgb(0 0 0 / 0.55); }
+.about-close {
+  position: sticky; top: 0.5rem; float: right; z-index: 1; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 46px; height: 46px;
+  margin: 0.5rem 0.5rem 0 0; padding: 0;
+}
+.about-words { padding: 1.2rem 1.4rem 1.6rem; line-height: 1.6; }
+.about-words h1 { margin: 0.6rem 0; color: #f0f4f8; font-size: 1.5rem; line-height: 1.25; }
+.about-words h2 { margin: 1.6rem 0 0.4rem; color: #f0f4f8; font-size: 1.1rem; }
+.about-words h3 { margin: 1.1rem 0 0; color: #f0f4f8; font-size: 1rem; }
+.about-words h3 + p { margin-top: 0.2rem; }
+.about-words .figures { color: #98a4b5; font-size: 0.9rem; }
+.about-words a { display: inline-block; padding: 0.2rem 0; color: #78aadc; }
+.about-words img { display: block; width: 100%; height: auto; border-radius: 8px; }

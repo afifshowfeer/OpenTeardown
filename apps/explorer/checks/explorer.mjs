@@ -75,6 +75,27 @@ export const explorer = [
     return `${paths.length} pages`
   }],
 
+  ['About shows the words of the page that is open, which are there from the start, and Escape closes nothing else', async ({ open }) => {
+    const page = await open('phone')
+    await page.go('/titan/gearbox/')
+    await page.until(`!!document.querySelector('[data-view-exit]')`, 'the gearbox')
+    const heading = `document.querySelector('.about-words h1')?.textContent`, shown = `document.querySelector('.about').open`
+    assert.match(await page.js(heading), /18-speed/)
+    assert.ok(await page.js(`document.querySelectorAll('.about-words a[href]').length > 5 && !${shown}`), 'the links, unopened')
+    await page.press('[aria-label=About]')
+    await page.until(shown, 'the words')
+    assert.deepEqual(await page.cramped().then((all) => all.filter((e) => /^Close/.test(e))), [])
+    await page.key('Escape')
+    await page.until(`!${shown}`, 'the way back')
+    assert.ok(await page.js(`!!document.querySelector('[data-view-exit]')`), 'the view was closed too')
+    await page.key('Escape')
+    await page.until(`location.pathname === '/titan/'`, 'the truck')
+    await page.press('[aria-label=About]')
+    await page.until(`/^Titan/.test(${heading})`, 'the words of the truck')
+    await page.press('.about-close')
+    await page.until(`!${shown}`, 'the way back')
+  }],
+
   ['A link to a part opens it', async ({ open }) => {
     const page = await open()
     await page.go('/titan/?part=gearbox')

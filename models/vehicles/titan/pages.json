@@ -36,6 +36,35 @@
         "So a driver double clutches: clutch in, lever to neutral, clutch out, let the revs fall or blip them up to suit the next gear, clutch in again, and into the slot. A meter shows how well the speeds match. Get it wrong, and the gears grind or refuse. Ask for help, and the truck matches the revs for you.",
         "Slow motion shows the collars slide, and the readouts give the speed of every shaft."
       ],
+      "sections": [
+        {
+          "heading": "How do six lever positions make 18 gears?",
+          "text": [
+            "The lever has slots for L (a crawler gear), 1, 2, 3, 4 and reverse. In low range the five forward slots, each with the splitter in low or high, make gears 1 to 10. In high range slots 1 to 4 are used again, and make gears 11 to 18.",
+            "The range is the big step: low range turns the output 3.74 times slower than high. The splitter is the small one: high split turns it 17 % faster than low. Together they take the Titan from 14.4 to 1 in first gear down to 0.733 to 1 in eighteenth. At 1,000 rpm that is 2.6 km/h in first and 51 km/h in eighteenth."
+          ]
+        },
+        {
+          "heading": "Why does a truck need so many gears?",
+          "text": [
+            "The Titan's diesel gives its full 2,300 N·m only between 1,000 and 1,400 rpm, and works best from 1,000 to 1,500. A car engine can stretch one gear over a much wider range of speeds. A truck engine cannot, so the gears stand close together: above third, each is only 16 to 21 % away from the next.",
+            "With a full load the truck weighs about 30 tonnes, and the right gear decides whether it climbs. Empty, a driver skips most of them and pulls away in third."
+          ]
+        },
+        {
+          "heading": "What does double clutching do?",
+          "text": [
+            "Say you are in gear 13 at 1,500 rpm and want gear 15: the lever goes from slot 2 to slot 3 in high range. At the same road speed the engine side must now turn at about 1,080 rpm. With the lever in neutral and the clutch up, the engine is joined to the gears inside the box, so letting the revs fall slows those gears too. Going down a gear it is the other way round, and takes a blip of the accelerator.",
+            "In this gearbox a collar slides in cleanly when the difference across its teeth is under 40 rpm. Up to 150 rpm it grinds, and above that it refuses. The match meter shows that difference."
+          ]
+        },
+        {
+          "heading": "Why two countershafts?",
+          "text": [
+            "The torque divides between two shafts on opposite sides of the mainshaft. Each gear tooth carries half the load, and the sideways forces on the mainshaft cancel out. The gearbox can be shorter for the same torque."
+          ]
+        }
+      ],
       "parts": ["gearbox", "clutch", "countershaft", "mainshaft", "collar_main_12", "collar_split", "collar_range"]
     },
     "driveline": {
@@ -45,6 +74,35 @@
         "The locks undo that. The first position of the switch locks the centre differential and those between the axles of each pair, the second adds the locks across the two rear axles, and the third those across the front axles. Another switch takes the front axles out of the drive, which makes an 8x4 of the 8x8.",
         "Each hub has a reduction gear of its own. The shafts and differentials before it can turn three times as fast with a third of the torque, and so be made smaller.",
         "The readouts draw how each differential shares the torque, and give the speed of every wheel."
+      ],
+      "sections": [
+        {
+          "heading": "What does 8x8 mean?",
+          "text": [
+            "The first number counts the wheel positions, the second how many of them are driven. An 8x8 has eight and drives all of them. With the front axles switched out of the drive, the Titan is an 8x4: four of its eight wheels pull.",
+            "All eight are for soft ground and steep climbs. On dry asphalt the Titan's figures give an empty truck enough grip for a climb of 85 % with all wheels driven, and of 32 % with the four at the rear."
+          ]
+        },
+        {
+          "heading": "Why can one wheel on ice stop the whole truck?",
+          "text": [
+            "An open differential lets its two sides turn at different speeds, which a corner needs, but it always shares the torque in the same proportion. If one side can take almost none before it spins, the other side gets almost none either.",
+            "The Titan has seven differentials: one between the front and rear pairs of axles, one inside each pair, and one across each of the four axles. With all of them open, one wheel on ice can hold back the other seven. Set one roller's grip to its lowest, accelerate, and watch the bars in the readouts."
+          ]
+        },
+        {
+          "heading": "When should the differential locks be used?",
+          "text": [
+            "Before the truck is stuck, and in the order of the switch. The locks between the axles help the most and disturb the steering the least. The locks across the front axles come last, because they force the steered wheels to turn together and the truck wants to go straight on.",
+            "A lock is a collar with teeth, pushed in by air. In the Titan it goes in only when the difference across it is under 10 rpm, so lift off the accelerator first. Take the locks out again on a hard road: in a corner every wheel follows a circle of its own, and with nothing to give way the shafts wind up against each other."
+          ]
+        },
+        {
+          "heading": "Why is there a gear in every hub?",
+          "text": [
+            "In first gear the gearbox multiplies the engine's torque more than fourteen times. If the axle made the whole of its own reduction in the middle, the half shafts would have to carry all of that. In the Titan the crown wheel gives 1.93 to 1 and the hub another 3 to 1, together 5.8 to 1. The half shafts carry a third of the torque, and the housing in the middle of the axle can be smaller and stand higher over the ground."
+          ]
+        }
       ],
       "parts": ["transfer", "centre_diff", "propshafts", "axle_1", "inter_axle_2", "lock_1", "hub_planets_1l"]
     },
@@ -74,6 +132,35 @@
         "The pedal sends only a little air, as a signal. Relay valves near the axles answer it and fill the brake chambers from a tank close by, which is much quicker than sending all of it from the cab. Each chamber pushes a rod, the rod turns an S-shaped cam, and the cam spreads two shoes inside the drum.",
         "The parking brake works the other way round: springs put it on and air holds it off. Without air the truck cannot be driven away.",
         "Let one circuit leak, and see the valve keep the air of the others. Pump the pedal with the engine off, and the tanks empty until the low air warning comes on."
+      ],
+      "sections": [
+        {
+          "heading": "What happens if a truck loses its air?",
+          "text": [
+            "The parking brakes come on by themselves. In the spring brake chambers of the two rear axles a strong spring pushes the brake on, and only air pressure holds it back. On the Titan those chambers need about 5.5 bar to let go, and below that the springs begin to push.",
+            "The brakes under the pedal have tanks of their own. The low air warning comes on when one of those two circuits falls below 5 bar, which takes about nine full applications of the brakes with the compressor stopped. Below about 7 bar the protection valve lets each circuit keep its own air, so a leak at the front leaves the rear brakes with theirs."
+          ]
+        },
+        {
+          "heading": "Why must a truck build up air before it drives away?",
+          "text": [
+            "The compressor is driven by the engine, so an engine that stands still makes no air. Start the Titan with empty tanks and leave it idling, and it takes about seven minutes until the spring brakes can be released. At 1,200 rpm it takes about half as long. Choose Start cold in the view to try it.",
+            "The protection valve fills the circuits in order: the service brakes first, the parking brakes from 6 bar, and the shifts and differential locks from 6.5 bar. At 8.5 bar the dryer blows off and the compressor rests until the pressure has fallen to 7.2. That blow-off is the hiss you hear from a parked truck."
+          ]
+        },
+        {
+          "heading": "Why air, and not oil as in a car?",
+          "text": [
+            "A car's brakes are pressed by the driver's foot, with some help, through oil that must not leak. A truck's brakes need far more force than a foot can give. Air is free, it can be stored in tanks, and a small leak is made up by the compressor. The same air also works the gearbox's range and splitter and the differential locks.",
+            "The price is a short delay: air has to flow before the shoes press. In the Titan it takes about 0.3 seconds until the brakes pull fully."
+          ]
+        },
+        {
+          "heading": "What does ABS do on a truck?",
+          "text": [
+            "A locked wheel slides, and a sliding front wheel does not steer. Each wheel of the Titan has a valve of its own. When the wheel turns more than 20 % slower than the road passes, the valve lets air out of its chamber, and lets it in again once the slip is under 8 %."
+          ]
+        }
       ],
       "parts": ["air_system", "air_compressor", "airdryer", "protectionvalve", "footvalve", "relayfront", "relayspring", "cam_1l", "absvalve_1l"]
     },

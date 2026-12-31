@@ -107,6 +107,8 @@ the words that neither has, and any of it can be left out:
 
 - `description` is what search results and link previews show, about 150 letters. Without one it is the card's `summary`.
 - `text` explains the machine, or what the view shows and why it works that way. Say only what the simulation really does.
+- `sections` say more under headings of their own, `{ "heading": "…", "text": ["…"] }`: best a question somebody would ask, and
+  its answer.
 - `parts` are the parts a view's page describes, by id: their names, descriptions and figures come from `data.json`.
 - `views` go by their `path`.
 

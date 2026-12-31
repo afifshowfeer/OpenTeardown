@@ -96,6 +96,19 @@ test('the words are there without the app, and say that the figures are illustra
   for (const { card } of packs) assert.ok(main(start).includes(card.name))
 })
 
+test('the sections of pages.json stand on their page, under their headings', () => {
+  let seen = 0
+  for (const { card, words: own } of packs) for (const [path, { sections = [] }] of Object.entries(own.views ?? {})) {
+    const { html } = written.find(({ page }) => page.path === `${card.id}/${path}/`)!
+    for (const { heading, text } of sections) {
+      assert.ok(main(html).includes(`<h2>${heading}</h2>`), `${path}: ${heading}`)
+      assert.ok(text.length, `${path}: nothing under "${heading}"`)
+      seen++
+    }
+  }
+  assert.ok(seen > 0)
+})
+
 test('every page can be reached from the start page, and no link leads nowhere', () => {
   const known = new Set([SITE, ...pages.map((p) => SITE + p.path)])
   const from = new Map([[SITE, links(start, '')], ...written.map(({ page, html }) => [SITE + page.path, links(html, page.path)] as [string, string[]])])
