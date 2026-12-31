@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { activeView, closeAll, Explorer, preloadModel, useStore, type ModelPack, type Opened, type Passing } from '@openteardown/core'
 import type { Asked } from './address.ts'
+import { AboutButton } from './About.tsx'
 import InstallButton from './InstallButton.tsx'
 import { loadAhead } from './install.ts'
 import type { Offer } from './models.ts'
@@ -49,13 +50,15 @@ function afterFrames(then: () => void) {
  * `asked` is what the address asks for, `first` the pack of the model it asked for as the page opened. `onGo` changes the address to
  * another model's, `onStay` back to what is open here, and `onOpened` is told what that is whenever it changes.
  */
-export default function ModelSlider({ models, first, asked, onGo, onStay, onOpened }: {
+export default function ModelSlider({ models, first, asked, onGo, onStay, onOpened, onAbout }: {
   models: Offer[]
   first: ModelPack
   asked: Asked
   onGo: (id: string) => void
   onStay: () => void
   onOpened: (open: Asked, partName: string | null) => void
+  /** Opens the page's words. */
+  onAbout: () => void
 }) {
   const wanted = asked.model
   const [shown, setShown] = useState(wanted)
@@ -182,7 +185,7 @@ export default function ModelSlider({ models, first, asked, onGo, onStay, onOpen
         return (
           <Page key={model.id} pack={packs[model.id]} className={enters ? `slide coming${moving ? '' : ' unseen'}` : 'slide'} asked={asked} busy={busy}
             passing={passing && (enters ? passing.in : passing.out)} bare={enters && phase !== 'settle'}
-            before={models[place(model.id) - 1]} after={models[place(model.id) + 1]} onGo={onGo} onDrawn={setDrawn} onOpened={onOpened}
+            before={models[place(model.id) - 1]} after={models[place(model.id) + 1]} onGo={onGo} onDrawn={setDrawn} onOpened={onOpened} onAbout={onAbout}
             hold={(page) => {
               if (page) pages.current.set(model.id, page)
               else pages.current.delete(model.id)
@@ -201,7 +204,7 @@ export default function ModelSlider({ models, first, asked, onGo, onStay, onOpen
   )
 }
 
-function Page({ pack, className, asked, busy, passing, bare, before, after, onGo, onDrawn, onOpened, hold }: {
+function Page({ pack, className, asked, busy, passing, bare, before, after, onGo, onDrawn, onOpened, onAbout, hold }: {
   pack: ModelPack
   className: string
   asked: Asked
@@ -214,6 +217,8 @@ function Page({ pack, className, asked, busy, passing, bare, before, after, onGo
   onGo: (id: string) => void
   onDrawn: (id: string) => void
   onOpened: (open: Asked, partName: string | null) => void
+  /** Opens the page's words. */
+  onAbout: () => void
   hold: (page: HTMLDivElement | null) => void
 }) {
   const { id } = pack
@@ -228,8 +233,8 @@ function Page({ pack, className, asked, busy, passing, bare, before, after, onGo
   const beside = (m?: Offer) => m && { name: m.name, busy: busy === m.id, go: () => onGo(m.id) }
   return (
     <div ref={hold} className={className} inert={!!busy}>
-      <Explorer pack={pack} previous={beside(before)} next={beside(after)} onDrawn={drawn} passing={passing} bare={bare} headerExtra={<InstallButton />}
-        open={live ? asked : undefined} onOpened={live ? opened : undefined} />
+      <Explorer pack={pack} previous={beside(before)} next={beside(after)} onDrawn={drawn} passing={passing} bare={bare}
+        headerExtra={<><AboutButton onPress={onAbout} /><InstallButton /></>} open={live ? asked : undefined} onOpened={live ? opened : undefined} />
     </div>
   )
 }

@@ -28,7 +28,7 @@ if (!all) throw new Error(`No check has "${words}" in its name.`)
 
 /** A server of the built site: its address, and a way to pull its plug. */
 async function serve() {
-  const server = await preview({ configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)), logLevel: 'error', preview: { open: false } })
+  const server = await preview({ configFile: fileURLToPath(new URL('../vite.config.ts', import.meta.url)), logLevel: 'error', preview: { open: false, strictPort: false } })
   const stop = () => new Promise((r) => { server.httpServer.close(r); server.httpServer.closeAllConnections() })
   return { site: server.resolvedUrls.local[0].replace(/\/$/, ''), stop }
 }

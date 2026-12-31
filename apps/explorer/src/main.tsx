@@ -2,6 +2,7 @@ import { StrictMode, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@openteardown/core/styles.css'
 import { hasWebGL, sameOpened, type ModelPack } from '@openteardown/core'
+import { About, keepWords } from './About.tsx'
 import { addressOf, readAddress, SITE, titleOf, whole, type Asked } from './address.ts'
 import { MODELS } from './models.ts'
 import ModelSlider from './ModelSlider.tsx'
@@ -21,9 +22,17 @@ document.querySelector('base')!.href = ROOT
 /** The start page's title; the other pages' are the models' own (titleOf). */
 const HOME = document.title
 
+/** The page this one came as, by its path on the site; the start page's is empty. */
+const CAME = document.querySelector('link[rel=canonical]')!.getAttribute('href')!.replace(SITE, '')
+/** The page of what is open: a part has none of its own. */
+const pathOf = (open: Asked) => addressOf({ ...open, part: null, within: null }, '', MODELS)
+
 const read = () => readAddress(location.href, ROOT, MODELS)
 
-/** Keeps the page's address and title at what is open. An address that already stands for it stays as it was written. */
+/**
+ * Keeps the page's address and title at what is open, and gives the path of its page on the site. An address that already stands
+ * for it stays as it was written.
+ */
 function follow(open: Asked, partName: string | null) {
   const asked = read()
   if (asked.model !== open.model || !sameOpened(asked, open)) {
@@ -35,8 +44,10 @@ function follow(open: Asked, partName: string | null) {
   }
   const home = location.origin + location.pathname === ROOT && open.model === MODELS[0].id && sameOpened(open, whole(open.model))
   document.title = home ? HOME : titleOf(open, MODELS, partName)
+  const path = home ? '' : pathOf(open)
   // For the browser's own Share button, which sends this one, and for search engines: the page's address, without the part.
-  document.querySelector<HTMLLinkElement>('link[rel=canonical]')!.href = home ? SITE : addressOf({ ...open, part: null, within: null }, SITE, MODELS)
+  document.querySelector<HTMLLinkElement>('link[rel=canonical]')!.href = SITE + path
+  return path
 }
 
 function Site({ first, start }: { first: ModelPack; start: Asked }) {
@@ -44,6 +55,8 @@ function Site({ first, start }: { first: ModelPack; start: Asked }) {
   const [asked, setAsked] = useState(start)
   /** What is open. */
   const open = useRef(start)
+  const [path, setPath] = useState(CAME)
+  const [about, setAbout] = useState(false)
 
   useEffect(() => {
     const onPop = () => setAsked(read())
@@ -53,7 +66,7 @@ function Site({ first, start }: { first: ModelPack; start: Asked }) {
 
   const onOpened = useCallback((now: Asked, partName: string | null) => {
     open.current = now
-    follow(now, partName)
+    setPath(follow(now, partName))
   }, [])
   const onGo = useCallback((model: string) => {
     history.pushState(null, '', addressOf(whole(model), ROOT, MODELS, location.search))
@@ -61,7 +74,15 @@ function Site({ first, start }: { first: ModelPack; start: Asked }) {
   }, [])
   const onStay = useCallback(() => setAsked({ ...open.current }), [])
 
-  return <ModelSlider models={MODELS} first={first} asked={asked} onGo={onGo} onStay={onStay} onOpened={onOpened} />
+  const onAbout = useCallback(() => setAbout(true), [])
+  const onClose = useCallback(() => setAbout(false), [])
+
+  return (
+    <>
+      <ModelSlider models={MODELS} first={first} asked={asked} onGo={onGo} onStay={onStay} onOpened={onOpened} onAbout={onAbout} />
+      <About path={path} root={ROOT} open={about} onClose={onClose} />
+    </>
+  )
 }
 
 /** The model the address asks for is loaded first; until then, and if it cannot be, the page's plain text stays. */
@@ -72,6 +93,7 @@ async function start() {
   // a phone that has not the memory for the island reloads the page by itself, and would never get out of it.
   const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
   const again = visit?.type === 'reload' && pack.views.find((v) => v.id === asked.view)?.immersive
+  keepWords(CAME)
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Site first={pack} start={again ? whole(asked.model) : asked} />

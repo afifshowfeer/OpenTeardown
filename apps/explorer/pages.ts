@@ -24,6 +24,8 @@ interface Words {
   description?: string
   /** Paragraphs. */
   text?: string[]
+  /** More under headings of their own, for who wants to know more: best a question somebody would ask, and its answer. */
+  sections?: { heading: string; text: string[] }[]
   /** The parts a view's page describes, by id. */
   parts?: string[]
 }
@@ -139,6 +141,7 @@ function pageOf(asked: Asked, pack: Pack, packs: Pack[], words: Words, body: str
       `<h1>${text(short(title))}</h1>`,
       ...paragraphs(words.text ?? [card.summary]),
       `<img src="${pictureOf({ path, picture })}" width="1200" height="630" alt="${text(picture.file ? picture.alt : '')}" />`,
+      ...(words.sections ?? []).flatMap((s) => [`<h2>${text(s.heading)}</h2>`, ...paragraphs(s.text)]),
       ...body,
       ...(packs.length > 1 ? ['<h2>Other machines</h2>', ...list(packs.filter((p) => p !== pack).map((p) => `${link(pathOf(whole(p.card.id), models), p.card.name)}, ${text(p.card.what)}`))] : []),
       `<p>${link('', 'OpenTeardown')} is free and open source, and runs in your browser.</p>`,

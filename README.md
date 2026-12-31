@@ -56,9 +56,12 @@ The address follows what is open, and **Share** in a part's information sends a 
 For each of these pages the build (`apps/explorer/pages.ts`) writes an HTML file with its own title, description,
 canonical address, link-preview tags, structured data (schema.org) and a few hundred words from the model's parts data,
 and lists it in `sitemap.xml`. Search engines and readers without JavaScript see those words, and React replaces them when
-the app starts. The start page's own are in `apps/explorer/index.html`. What a model brings for its pages, share pictures
+the app starts; **About** in the header shows them again (`apps/explorer/src/About.tsx`). The start page's own are in `apps/explorer/index.html`. What a model brings for its pages, share pictures
 included, is in [docs/ADDING_A_MODEL.md](docs/ADDING_A_MODEL.md); the start page's picture is `public/og-image.jpg`
 (1200×630, made from `blender/previews/car_exploded.png`).
+
+After a release `.github/workflows/indexnow.yml` tells Bing and others which pages changed (`scripts/indexnow.mjs`); the key is the
+`.txt` file in `apps/explorer/public`. Google does not take part: it reads the sitemap.
 
 If the site moves to another address, update it in `apps/explorer/src/address.ts` (`SITE`), `apps/explorer/index.html` and
 `apps/explorer/public/robots.txt`.

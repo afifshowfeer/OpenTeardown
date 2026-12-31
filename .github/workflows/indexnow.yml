@@ -1,0 +1,37 @@
+name: IndexNow
+
+# Tells Bing and others which pages changed, once Vercel has the release live (scripts/indexnow.mjs).
+on:
+  push:
+    branches: [main]
+    paths: ['apps/explorer/**', 'models/**', 'packages/**']
+
+permissions:
+  contents: read
+  statuses: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: true
+
+jobs:
+  tell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Wait for Vercel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 40); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/status" --jq '[.statuses[] | select(.context == "Vercel")][0].state // "none"')
+            echo "$state"
+            case "$state" in success) exit 0 ;; failure | error) exit 1 ;; esac
+            sleep 15
+          done
+          exit 1
+      - run: node --experimental-strip-types scripts/indexnow.mjs
