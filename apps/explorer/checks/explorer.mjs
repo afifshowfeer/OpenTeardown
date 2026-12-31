@@ -51,6 +51,30 @@ export const explorer = [
     assert.ok(changed < 0.01, `${(100 * changed).toFixed(1)} % of the picture is not as it was before the views`)
   }]),
 
+  ['Without 3D every page keeps its own words, title, address and links, and the parts list opens', async ({ open }) => {
+    const page = await open('phone', { switches: ['--disable-3d-apis'] })
+    await page.go('/')
+    await page.until(`!!document.querySelector('.start-note button')`, 'the start page')
+    const paths = await page.js(`fetch('/sitemap.xml').then((r) => r.text()).then((t) => [...t.matchAll(/<loc>([^<]*)/g)].map((m) => new URL(m[1]).pathname))`)
+    assert.ok(paths.length >= 20, `only ${paths.length} pages in the sitemap`)
+    /** What a search engine takes from a page: `root` is the page as it stands, or as it was sent. */
+    const read = `((root) => ({ title: root.title, address: root.querySelector('link[rel=canonical]').getAttribute('href'),
+      heading: root.querySelector('.ot-static h1')?.textContent, links: [...root.querySelectorAll('.ot-static a')].map((a) => a.getAttribute('href')),
+      words: [...root.querySelectorAll('.ot-static > :not(.start-note, noscript)')].map((e) => e.textContent).join(' ') }))`
+    for (const path of paths) {
+      await page.go(path)
+      await page.until(`location.pathname === '${path}' && !!document.querySelector('.start-note button')`, path)
+      const sent = await page.js(`fetch(location.href).then((r) => r.text()).then((t) => ${read}(new DOMParser().parseFromString(t, 'text/html')))`)
+      assert.deepEqual(await page.js(`${read}(document)`), sent, path)
+      assert.equal(new URL(sent.address).pathname, path)
+      assert.ok(sent.links.length > 5, `${path}: ${sent.links.length} links`)
+    }
+    assert.ok(await page.js(`(scrollTo(0, 1e6), scrollY > 0 || document.documentElement.scrollHeight <= innerHeight)`), 'the text cannot be scrolled')
+    await page.press('.start-note button')
+    await page.until(`!!document.querySelector('.slide h1') && !document.querySelector('.ot-static')`, 'the parts list')
+    return `${paths.length} pages`
+  }],
+
   ['A link to a part opens it', async ({ open }) => {
     const page = await open()
     await page.go('/titan/?part=gearbox')
